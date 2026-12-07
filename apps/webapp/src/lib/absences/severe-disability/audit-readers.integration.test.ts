@@ -8,6 +8,7 @@
  */
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import {
 	createLifecycleDatabaseFixture,
 	type LifecycleDatabaseFixture,
@@ -16,8 +17,10 @@ import {
 
 const mocks = vi.hoisted(() => ({
 	uploadExport: vi.fn(),
-	forwarded: [] as Array<{ action: string; targetType?: string }>,
 }));
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
 
 vi.mock("@/lib/storage/export-s3-client", () => ({
 	uploadExport: mocks.uploadExport,
@@ -26,15 +29,6 @@ vi.mock("@/lib/storage/export-s3-client", () => ({
 vi.mock("@/lib/scheduled-exports/infrastructure/signed-file-url", () => ({
 	signFileUrl: vi.fn(async () => "https://storage.test/report.csv"),
 }));
-vi.mock("@/lib/audit-logger", async (importOriginal) => {
-	const original = await importOriginal<typeof import("@/lib/audit-logger")>();
-	return {
-		...original,
-		forwardAuditToExternalService: (entry: { action: string; targetType?: string }) => {
-			mocks.forwarded.push({ action: entry.action, targetType: entry.targetType });
-		},
-	};
-});
 
 const { db } = await import("@/db");
 const { recordSevereDisabilityPeriod, setSevereDisabilityAlreadyGrantedDays } =
@@ -64,7 +58,7 @@ describe("severe disability audit entries outside the audit log", () => {
 	});
 	beforeEach(async () => {
 		mocks.uploadExport.mockReset();
-		mocks.forwarded.length = 0;
+		audit.entries.length = 0;
 		organizationId = await fixture.createOrganization();
 		admin = await fixture.seedEmployee({ organizationId, role: "admin" });
 		worker = await fixture.seedEmployee({ organizationId });
@@ -121,10 +115,10 @@ describe("severe disability audit entries outside the audit log", () => {
 			[organizationId],
 		);
 		expect(granted.rows).toHaveLength(1);
-		expect(mocks.forwarded.map((entry) => entry.targetType)).not.toContain(
+		expect(audit.entries.map((entry) => entry.targetType)).not.toContain(
 			"severe_disability_period",
 		);
-		expect(mocks.forwarded.map((entry) => entry.action)).not.toContain(
+		expect(audit.entries.map((entry) => entry.action)).not.toContain(
 			"severe_disability_already_granted.set",
 		);
 	});

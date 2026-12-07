@@ -30,9 +30,6 @@ type Database = typeof appDb;
 type Executor = Pick<Database, "select">;
 type MappingRow = typeof payrollExpenseWageTypeMapping.$inferSelect;
 
-/** The row is keyed by organization and kind, not a uuid; as in `logAudit`, the nil uuid stands in. */
-const NO_AUDIT_ENTITY_ID = "00000000-0000-0000-0000-000000000000";
-
 const CODE_COLUMNS = {
 	datev_lohn: "datevWageTypeCode",
 	lexware_lohn: "lexwareWageTypeCode",
@@ -141,7 +138,7 @@ export async function saveExpenseWageTypeMapping(
 		await tx.insert(auditLog).values({
 			organizationId,
 			entityType: "payroll_expense_wage_type_mapping",
-			entityId: NO_AUDIT_ENTITY_ID,
+			entityId: organizationId,
 			action: AuditAction.PAYROLL_EXPENSE_WAGE_TYPE_CHANGED,
 			performedBy: actorUserId,
 			changes: JSON.stringify({ payrollLineKind: kind, from: previous, to: codes }),

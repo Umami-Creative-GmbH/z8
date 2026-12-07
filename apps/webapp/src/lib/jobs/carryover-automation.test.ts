@@ -6,7 +6,7 @@ const calculateAnnualCarryoverMock = vi.fn();
 const accrueVacationPeriodsMock = vi.fn();
 const accrueDueVacationPeriodsMock = vi.fn();
 const expireCarryoverDaysMock = vi.fn();
-const logAuditMock = vi.fn();
+const { logInfo } = vi.hoisted(() => ({ logInfo: vi.fn() }));
 
 vi.mock("@/db", () => ({
 	db: {
@@ -32,14 +32,9 @@ vi.mock("@/lib/absences/vacation.service", () => ({
 	expireCarryoverDays: expireCarryoverDaysMock,
 }));
 
-vi.mock("@/lib/audit-logger", () => ({
-	AuditAction: { TIME_ENTRY_CHAIN_VERIFIED: "TIME_ENTRY_CHAIN_VERIFIED" },
-	logAudit: logAuditMock,
-}));
-
 vi.mock("@/lib/logger", () => ({
 	createLogger: () => ({
-		info: vi.fn(),
+		info: logInfo,
 		error: vi.fn(),
 	}),
 }));
@@ -53,7 +48,7 @@ beforeEach(() => {
 	accrueVacationPeriodsMock.mockReset();
 	accrueDueVacationPeriodsMock.mockReset();
 	expireCarryoverDaysMock.mockReset();
-	logAuditMock.mockReset();
+	logInfo.mockReset();
 	getVacationAllowanceMock.mockResolvedValue({
 		allowCarryover: true,
 		accrualType: "monthly",
@@ -87,7 +82,6 @@ beforeEach(() => {
 		daysExpired: 0,
 		details: [],
 	});
-	logAuditMock.mockResolvedValue(undefined);
 });
 
 afterEach(() => vi.useRealTimers());
@@ -119,6 +113,25 @@ describe("runAnnualCarryover calendar-year scheduling", () => {
 			2025,
 			"system-automation",
 			"UTC",
+		);
+	});
+
+	it("reports the finished run as job telemetry, without names (#2211)", async () => {
+		findManyOrganizationsMock.mockResolvedValue([{ id: "org-1", name: "Calendar Org" }]);
+
+		const { runAnnualCarryover } = await import("./carryover-automation");
+		await runAnnualCarryover(2024);
+
+		expect(logInfo).toHaveBeenLastCalledWith(
+			{
+				jobType: "annual_carryover",
+				fromYear: 2024,
+				organizationsProcessed: 1,
+				successCount: 1,
+				errorCount: 0,
+				duration: 0,
+			},
+			"Annual carryover job completed",
 		);
 	});
 

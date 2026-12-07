@@ -5,7 +5,6 @@ import { Effect } from "effect";
 import { z } from "zod";
 import { user } from "@/db/auth-schema";
 import { employee, project } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { AuthorizationError, NotFoundError } from "@/lib/effect/errors";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
@@ -15,11 +14,7 @@ import {
 	listProjectAttributionExceptions,
 	type ProjectAttributionExceptionView,
 } from "@/lib/travel-expenses/project-attribution-exception-store";
-import {
-	auditLater,
-	expenseAdministrator,
-	revalidateExpenseSettings,
-} from "./expense-settings-effects";
+import { expenseAdministrator, revalidateExpenseSettings } from "./expense-settings-effects";
 
 /**
  * Authorized project attribution exceptions (#605). Only an org admin with an
@@ -128,24 +123,6 @@ export const authorizeProjectAttributionExceptionAction = organizationAction(
 				case "authorized":
 					break;
 			}
-			yield* auditLater(
-				() =>
-					logAudit({
-						action: AuditAction.TRAVEL_EXPENSE_PROJECT_EXCEPTION_AUTHORIZED,
-						actorId: actor.userId,
-						employeeId: input.employeeId,
-						targetId: result.exceptionId,
-						targetType: "project_assignment",
-						organizationId,
-						metadata: {
-							projectId: input.projectId,
-							validFrom: input.validFrom,
-							validTo: input.validTo,
-						},
-						timestamp: new Date(),
-					}),
-				"Failed to log project exception",
-			);
 			yield* revalidateExpenseSettings();
 			return {
 				status: "authorized",

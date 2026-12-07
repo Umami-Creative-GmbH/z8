@@ -5,10 +5,10 @@ import { Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { customer, project } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
+import { AuditAction } from "@/lib/audit-logger";
 import { AuthorizationError, ValidationError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
-import { logger } from "@/lib/logger";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import {
@@ -112,12 +112,10 @@ export const getCustomers = organizationAction(
 				}),
 			);
 
-			return visibleCustomers.map(
-				(customerRecord): CustomerData => ({
-					...(customerRecord as CustomerData),
-					missingRequiredCustomFields: missingRequired.has(customerRecord.id),
-				}),
-			);
+			return visibleCustomers.map((customerRecord): CustomerData => ({
+				...(customerRecord as CustomerData),
+				missingRequiredCustomFields: missingRequired.has(customerRecord.id),
+			}));
 		}),
 );
 
@@ -177,7 +175,7 @@ export const createCustomer = organizationAction(
 
 			const created = yield* dbService
 				.query("customer.create", async () => {
-					return await dbService.db.transaction(async (tx) => {
+					return await auditedTransaction(dbService.db, async (tx, audit) => {
 						const [newCustomer] = await tx
 							.insert(customer)
 							.values({
@@ -211,22 +209,20 @@ export const createCustomer = organizationAction(
 							recordId: newCustomer.id,
 							values: input.customFieldValues,
 						});
+						await audit.record(tx, {
+							action: AuditAction.CUSTOMER_CREATED,
+							actorUserId: actor.userId,
+							targetId: newCustomer.id,
+							targetType: "customer",
+							organizationId,
+							changes: { name: input.name },
+							metadata: { customerName: input.name },
+						});
 
 						return newCustomer;
 					});
 				})
 				.pipe(keepCustomFieldRefusal);
-
-			logAudit({
-				action: AuditAction.CUSTOMER_CREATED,
-				actorId: actor.userId,
-				targetId: created.id,
-				targetType: "customer",
-				organizationId,
-				changes: { name: input.name },
-				metadata: { customerName: input.name },
-				timestamp: new Date(),
-			}).catch((err) => logger.error({ err }, "Failed to log audit"));
 
 			revalidatePath("/settings/customers");
 			return { id: created.id };
@@ -289,7 +285,7 @@ export const updateCustomer = organizationAction(
 			// Update the customer, with the dialog's custom field values (#818) in the same transaction.
 			yield* dbService
 				.query("customer.update", async () => {
-					await dbService.db.transaction(async (tx) => {
+					await auditedTransaction(dbService.db, async (tx, audit) => {
 						await tx
 							.update(customer)
 							.set(updateData)
@@ -301,20 +297,18 @@ export const updateCustomer = organizationAction(
 							recordId: customerId,
 							values: customFieldValues,
 						});
+						await audit.record(tx, {
+							action: AuditAction.CUSTOMER_UPDATED,
+							actorUserId: actor.userId,
+							targetId: customerId,
+							targetType: "customer",
+							organizationId,
+							changes: customerChanges as Record<string, unknown>,
+							metadata: { previousName: existingCustomer.name },
+						});
 					});
 				})
 				.pipe(keepCustomFieldRefusal);
-
-			logAudit({
-				action: AuditAction.CUSTOMER_UPDATED,
-				actorId: actor.userId,
-				targetId: customerId,
-				targetType: "customer",
-				organizationId,
-				changes: customerChanges as Record<string, unknown>,
-				metadata: { previousName: existingCustomer.name },
-				timestamp: new Date(),
-			}).catch((err) => logger.error({ err }, "Failed to log audit"));
 
 			revalidatePath("/settings/customers");
 		}),
@@ -346,7 +340,7 @@ export const deleteCustomer = organizationAction(
 			// Soft delete. Its projects are now without customer (Billable Time, #768),
 			// so their billable default switches off with it; existing work is unchanged.
 			yield* dbService.query("customer.delete", async () => {
-				await dbService.db.transaction(async (tx) => {
+				await auditedTransaction(dbService.db, async (tx, audit) => {
 					await tx
 						.update(customer)
 						.set({ isActive: false, updatedBy: actor.userId })
@@ -361,19 +355,17 @@ export const deleteCustomer = organizationAction(
 								eq(project.billableDefault, true),
 							),
 						);
+					await audit.record(tx, {
+						action: AuditAction.CUSTOMER_DELETED,
+						actorUserId: actor.userId,
+						targetId: customerId,
+						targetType: "customer",
+						organizationId,
+						changes: { isActive: false },
+						metadata: { customerName: existingCustomer.name },
+					});
 				});
 			});
-
-			logAudit({
-				action: AuditAction.CUSTOMER_DELETED,
-				actorId: actor.userId,
-				targetId: customerId,
-				targetType: "customer",
-				organizationId,
-				changes: { isActive: false },
-				metadata: { customerName: existingCustomer.name },
-				timestamp: new Date(),
-			}).catch((err) => logger.error({ err }, "Failed to log audit"));
 
 			revalidatePath("/settings/customers");
 		}),

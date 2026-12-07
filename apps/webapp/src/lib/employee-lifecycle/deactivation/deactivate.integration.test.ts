@@ -9,17 +9,13 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AuditLogEntry } from "@/lib/audit-logger";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import { type Instant, parseInstant } from "@/lib/datetime/temporal-core";
 
-const { createNotification, forwardAudit } = vi.hoisted(() => ({
-	createNotification: vi.fn(),
-	forwardAudit: vi.fn<(entry: AuditLogEntry) => void>(),
-}));
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	forwardAuditToExternalService: forwardAudit,
-}));
+const { createNotification } = vi.hoisted(() => ({ createNotification: vi.fn() }));
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
 vi.mock("@/lib/notifications/notification-service", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/lib/notifications/notification-service")>()),
 	createNotification,
@@ -87,7 +83,7 @@ describe("deactivate (#1638)", () => {
 
 	beforeEach(() => {
 		events = [];
-		forwardAudit.mockClear();
+		audit.entries.length = 0;
 		createNotification.mockReset();
 		createNotification.mockImplementation(async (notification: { type: string }) => {
 			if (notification.type === "employee_deactivation_shifts_opened") {
@@ -187,9 +183,7 @@ describe("deactivate (#1638)", () => {
 	}
 
 	function forwardedDeactivations() {
-		return forwardAudit.mock.calls
-			.map(([entry]) => entry)
-			.filter((entry) => entry.action === AuditAction.EMPLOYEE_DEACTIVATED);
+		return audit.entries.filter((entry) => entry.action === AuditAction.EMPLOYEE_DEACTIVATED);
 	}
 
 	it("rolls back the employee, ledger and shift when the deactivation audit fails, allowing a retry", async () => {
@@ -202,7 +196,7 @@ describe("deactivate (#1638)", () => {
 		);
 		try {
 			await expect(deactivate(db, request, { clock, effects: effects() })).rejects.toMatchObject({
-				cause: { constraint: "reject_deactivation_audit" },
+				constraint: "reject_deactivation_audit",
 			});
 		} finally {
 			await fixture.pool.query("alter table audit_log drop constraint reject_deactivation_audit");
@@ -214,7 +208,7 @@ describe("deactivate (#1638)", () => {
 			[fixture.organizationId, person.employeeId],
 		);
 		expect(shifts.rows).toEqual([{ status: "published" }]);
-		expect(forwardAudit).not.toHaveBeenCalled();
+		expect(audit.entries).toEqual([]);
 		expect(events).toEqual([]);
 		expect((await deactivate(db, request, { clock, effects: effects() })).kind).toBe("deactivated");
 	});
@@ -293,7 +287,7 @@ describe("deactivate (#1638)", () => {
 			await deactivate(db, request, { clock, effects: effects() });
 			const before = await ledger(person);
 			events = [];
-			forwardAudit.mockClear();
+			audit.entries.length = 0;
 
 			const outcome = await deactivate(db, request, { clock, effects: effects() });
 

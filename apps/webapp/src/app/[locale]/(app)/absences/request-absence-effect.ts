@@ -31,7 +31,7 @@ import {
 	assertHistoricalVacationNotOverlapping,
 	historicalVacationRefusalOf,
 } from "@/lib/absences/historical-vacation";
-import { AuditTrail } from "@/lib/audit-trail";
+import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import {
 	type NormalizedAbsenceDurationInput,
 	normalizeAbsenceDurationInput,
@@ -379,11 +379,11 @@ export function createRequestedAbsenceRecordsInTransaction(params: {
 			createDefaultAbsenceSubmissionApprovalLifecycle(dbService, currentEmployee))
 		: undefined;
 	const deputyEmployeeId = params.deputyEmployeeId ?? null;
-	const audit = new AuditTrail();
 
 	return dbService
 		.query("createRequestedAbsenceRecords", async () => {
 			const createRecords = async (
+				audit: AuditTrail,
 				tx: ApprovalDbService["db"],
 				approvalContext?: ApprovalWorkflowTransactionContext,
 			) => {
@@ -819,16 +819,19 @@ export function createRequestedAbsenceRecordsInTransaction(params: {
 
 			if (params.approvalWorkflow) {
 				if (!approvalLifecycle) throw new Error("Approval lifecycle is unavailable");
-				return await approvalLifecycle.withApprovalTransaction((context) =>
-					createRecords(context.dbService.db as ApprovalDbService["db"], context),
+				// The deputy's audit entry leaves for the external service only once committed.
+				return await withAuditTrail((audit) =>
+					approvalLifecycle.withApprovalTransaction((context) =>
+						createRecords(audit, context.dbService.db as ApprovalDbService["db"], context),
+					),
 				);
 			}
 
-			return await dbService.db.transaction((tx) => createRecords(tx));
+			return await withAuditTrail((audit) =>
+				dbService.db.transaction((tx) => createRecords(audit, tx)),
+			);
 		})
 		.pipe(
-			// The deputy's audit entry leaves for the external service only once committed.
-			Effect.tap(() => Effect.sync(() => audit.forwardCommitted())),
 			Effect.mapError((error) => {
 				const historical = historicalVacationRefusalOf(error);
 				if (historical)

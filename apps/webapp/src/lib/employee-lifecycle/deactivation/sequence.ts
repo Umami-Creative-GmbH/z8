@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import type { db as appDb } from "@/db";
 import { employee } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
-import { AuditTrail } from "@/lib/audit-trail";
+import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { withAuthorizationMutation } from "@/lib/authorization/authorization-mutation";
 import {
 	type Clock,
@@ -53,6 +53,8 @@ type Database = typeof appDb;
  *
  * An organization that does not exist returns `organizationMissing()` when
  * given, and throws otherwise.
+ *
+ * What `body` records into `audit` is forwarded to the external audit service after the commit.
  */
 export function inDeactivationLocks<T>(
 	database: Database,
@@ -62,33 +64,35 @@ export function inDeactivationLocks<T>(
 		/** The replacement managers an admin picked; their user guards are taken too. */
 		replacementManagerIds?: readonly string[];
 	},
-	body: (tx: DeactivationWriter) => Promise<T>,
+	body: (tx: DeactivationWriter, audit: AuditTrail) => Promise<T>,
 	organizationMissing?: () => T,
 ): Promise<T> {
 	const { organizationId, employeeId } = scope;
-	return withAuthorizationMutation(
-		{
-			organizationId,
-			organizationWide: true,
-			employeeIds: [employeeId, ...(scope.replacementManagerIds ?? [])],
-			route: async (tx) => ({
-				employeeIds: await managerLinkAuthorizationEmployeeIds(tx, {
-					organizationId,
-					employeeId,
+	return withAuditTrail((audit) =>
+		withAuthorizationMutation(
+			{
+				organizationId,
+				organizationWide: true,
+				employeeIds: [employeeId, ...(scope.replacementManagerIds ?? [])],
+				route: async (tx) => ({
+					employeeIds: await managerLinkAuthorizationEmployeeIds(tx, {
+						organizationId,
+						employeeId,
+					}),
 				}),
+				beforeProtection: (tx) => acquireAbsenceCancellationGuards(tx, organizationId),
+			},
+			audit.attempt(async (tx) => {
+				await holdGuard(tx, employeeCoordinationGuard(employeeId));
+				// All lifecycle mutations for an organization take this row lock, serializing owner safety checks.
+				if (!(await tryLockLifecycleOrganization(tx, organizationId))) {
+					if (organizationMissing) return organizationMissing();
+					throw new Error("organization_not_found");
+				}
+				return body(tx, audit);
 			}),
-			beforeProtection: (tx) => acquireAbsenceCancellationGuards(tx, organizationId),
-		},
-		async (tx) => {
-			await holdGuard(tx, employeeCoordinationGuard(employeeId));
-			// All lifecycle mutations for an organization take this row lock, serializing owner safety checks.
-			if (!(await tryLockLifecycleOrganization(tx, organizationId))) {
-				if (organizationMissing) return organizationMissing();
-				throw new Error("organization_not_found");
-			}
-			return body(tx);
-		},
-		database,
+			database,
+		),
 	);
 }
 
@@ -149,8 +153,6 @@ export type AppliedDeactivation = {
 	applied: DeactivationApplied;
 	/** Reports who kept their link to the person because no current manager is left. */
 	reportsWithoutManager: NamedEmployee[];
-	/** Forwarded to the external audit service after the commit. */
-	audit: AuditTrail;
 	afterCommit: DeactivationAfterCommit[];
 };
 
@@ -165,6 +167,7 @@ export async function applyRecordedDeactivation(
 	tx: DeactivationWriter,
 	database: Database,
 	input: {
+		audit: AuditTrail;
 		context: DeactivationPlanContext;
 		plan: DeactivationPlan;
 		deactivationId: string;
@@ -178,14 +181,13 @@ export async function applyRecordedDeactivation(
 		mode: DeactivationMode;
 	},
 ): Promise<AppliedDeactivation> {
-	const { context, plan, deactivationId, mode } = input;
+	const { audit, context, plan, deactivationId, mode } = input;
 	const { organizationId, employeeId } = context;
 	const scope = { organizationId, employeeId };
 	const auditMetadata = mode.kind === "non_interactive" ? mode.metadata : undefined;
 
 	// The row lock keeps a concurrent registration (a kiosk fob) from slipping in.
 	await lockEmployeeRow(tx, scope);
-	const audit = new AuditTrail();
 	if (mode.kind === "non_interactive" && mode.leftAt) {
 		await recordLeftAt(tx, audit, {
 			...scope,
@@ -278,7 +280,6 @@ export async function applyRecordedDeactivation(
 		plan,
 		applied,
 		reportsWithoutManager,
-		audit,
 		afterCommit,
 	};
 }

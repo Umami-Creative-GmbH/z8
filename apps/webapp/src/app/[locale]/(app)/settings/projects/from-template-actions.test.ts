@@ -33,11 +33,6 @@ vi.mock("@/lib/projects/project-from-template", async (importOriginal) => ({
 	createProjectFromTemplateRows: mocks.createProjectFromTemplateRows,
 }));
 
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: vi.fn(async () => undefined),
-}));
-
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const fromTemplate = await import("./from-template-actions");

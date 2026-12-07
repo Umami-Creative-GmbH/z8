@@ -13,6 +13,8 @@ import {
 	travelExpenseReport,
 	travelExpenseSettings,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
+import { withAuditTrail } from "@/lib/audit-trail";
 import { hasOrganizationRole } from "@/lib/auth/organization-role";
 import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { failureOfCause as failureOf } from "@/lib/effect/cause-failure";
@@ -22,6 +24,7 @@ import {
 	type SubmittedAdjustmentRefusal,
 } from "@/lib/travel-expenses/adjustment-store";
 import { recordReportApprovalTeams } from "@/lib/travel-expenses/approval-teams";
+import { expenseAuditEntry } from "@/lib/travel-expenses/expense-audit";
 import { stampMileagePolicies } from "@/lib/travel-expenses/mileage-item-store";
 import {
 	OWNER_SELF_APPROVAL_REASON,
@@ -267,308 +270,168 @@ export async function submitTravelExpenseReport(
 	const submittedAt = dateFromInstant(now);
 	let deliveryIntent = false;
 	try {
-		const result = await database.transaction(async (tx) => {
-			const dbService: ApprovalDbService = {
-				db: tx,
-				query: <T>(_name: string, fn: () => Promise<T>) => Effect.promise(fn),
-			};
-			// Rollout gate first, so the authority read holds until commit.
-			const gate = await acquireApprovalWriteGate(dbService, {
-				organizationId: owner.organizationId,
-				workflowType: "travel_expense",
-			});
-			if (gate.authority !== "legacy") refuse({ kind: "authority_unsupported" });
+		const result = await withAuditTrail((audit) =>
+			database.transaction(async (tx) => {
+				const dbService: ApprovalDbService = {
+					db: tx,
+					query: <T>(_name: string, fn: () => Promise<T>) => Effect.promise(fn),
+				};
+				// Rollout gate first, so the authority read holds until commit.
+				const gate = await acquireApprovalWriteGate(dbService, {
+					organizationId: owner.organizationId,
+					workflowType: "travel_expense",
+				});
+				if (gate.authority !== "legacy") refuse({ kind: "authority_unsupported" });
 
-			const [locked] = await tx
-				.select({
-					status: travelExpenseReport.status,
-					submissionCount: travelExpenseReport.submissionCount,
-					detailsVersion: travelExpenseReport.detailsVersion,
-					reimbursementCurrency: travelExpenseReport.reimbursementCurrency,
-				})
-				.from(travelExpenseReport)
-				.where(
-					and(
-						eq(travelExpenseReport.id, input.reportId),
-						eq(travelExpenseReport.organizationId, owner.organizationId),
-						eq(travelExpenseReport.employeeId, owner.employeeId),
-					),
-				)
-				.for("update");
-			if (!locked) refuse({ kind: "not_found" });
-			// A returned report (#603) is resubmitted as the next cycle.
-			if (!isEditableReportStatus(locked.status)) refuse({ kind: "not_draft" });
-			// #608: store the reference conversions this cycle freezes, so they are read below.
-			await storeSubmittedReferenceConversions(
-				tx,
-				{ ...owner, reportId: input.reportId, ...locked },
-				now,
-			);
-
-			const live = await loadTravelExpenseReportFactsInput(tx, {
-				organizationId: owner.organizationId,
-				reportId: input.reportId,
-			});
-			if (!live) refuse({ kind: "not_found" });
-			const report = live.report;
-			// Prices mileage with the policy effective today and stamps it for the frozen facts (#606).
-			const mileage = await stampMileagePolicies(tx, {
-				organizationId: owner.organizationId,
-				reimbursementCurrency: report.reimbursementCurrency,
-				items: live.items,
-			});
-			// Calculates the trip's per diem and stamps its rule edition and versions (#609).
-			// Ordered writes in the submission transaction, after the mileage stamps.
-			// react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-			const perDiem = await stampPerDiemPolicies(tx, { report, items: live.items });
-			// Read under a shared lock: a concurrent change of the setting waits (#604).
-			const receiptExceptionsAllowed = await loadReceiptExceptionsAllowed(
-				tx,
-				owner.organizationId,
-				{
-					lock: "share",
-				},
-			);
-			const check = checkReportSubmission(
-				{
-					kind: report.kind,
-					reimbursementCurrency: report.reimbursementCurrency,
-					detailsVersion: locked.detailsVersion,
-					details:
-						report.kind === "trip" && report.tripTimeZone
-							? {
-									purpose: report.tripPurpose,
-									startDate: report.tripStartDate,
-									endDate: report.tripEndDate,
-									timeZone: report.tripTimeZone,
-									destinations: report.tripDestinations,
-								}
-							: null,
-					items: live.items
-						.toSorted((left, right) => left.position - right.position)
-						.map((item) => ({
-							id: item.id,
-							version: item.version,
-							type: item.type,
-							mileage: mileage.get(item.id) ?? null,
-							perDiem: perDiem.get(item.id) ?? null,
-							receiptIds: live.receipts
-								.filter((receipt) => receipt.itemId === item.id)
-								.map((receipt) => receipt.id),
-							conversion: live.conversions?.find((row) => row.itemId === item.id)?.conversion,
-							draft: {
-								expenseDate: item.expenseDate,
-								category: item.category,
-								description: item.description,
-								amount: item.originalAmount,
-								currency: item.originalCurrency,
-								paidBy: item.paidBy,
-								accountingReference: item.accountingReference,
-							},
-							receiptException: receiptExceptionContext(
-								item.receiptExceptionReason,
-								receiptExceptionsAllowed,
-							),
-							receiptExceptionVersion: item.receiptExceptionVersion,
-						})),
-				},
-				input.reviewed,
-				// The instant `submittedAt` records: nothing dated after it is submitted (#685).
-				now,
-			);
-			if (!check.ok) {
-				refuse(
-					check.reason === "incomplete"
-						? { kind: "incomplete", missing: check.missing }
-						: { kind: "changed_since_review" },
+				const [locked] = await tx
+					.select({
+						status: travelExpenseReport.status,
+						submissionCount: travelExpenseReport.submissionCount,
+						detailsVersion: travelExpenseReport.detailsVersion,
+						reimbursementCurrency: travelExpenseReport.reimbursementCurrency,
+					})
+					.from(travelExpenseReport)
+					.where(
+						and(
+							eq(travelExpenseReport.id, input.reportId),
+							eq(travelExpenseReport.organizationId, owner.organizationId),
+							eq(travelExpenseReport.employeeId, owner.employeeId),
+						),
+					)
+					.for("update");
+				if (!locked) refuse({ kind: "not_found" });
+				// A returned report (#603) is resubmitted as the next cycle.
+				if (!isEditableReportStatus(locked.status)) refuse({ kind: "not_draft" });
+				// #608: store the reference conversions this cycle freezes, so they are read below.
+				await storeSubmittedReferenceConversions(
+					tx,
+					{ ...owner, reportId: input.reportId, ...locked },
+					now,
 				);
-			}
-			const projects = await resolveReportProjectAttribution(tx, owner, live);
-			if (!projects.ok) refuse({ kind: "project_ineligible", itemIds: projects.itemIds });
-			// An adjustment report (#615) freezes its delta against the baseline in force now.
-			const adjustment = await resolveSubmittedAdjustmentBaseline(tx, {
-				organizationId: owner.organizationId,
-				reportId: input.reportId,
-				reimbursementCurrency: report.reimbursementCurrency,
-			});
-			if (adjustment.status === "refused") {
-				refuse({ kind: "adjustment_unavailable", reason: adjustment.reason });
-			}
 
-			const directory = await loadRoutingDirectory(tx, {
-				organizationId: owner.organizationId,
-				requesterEmployeeId: owner.employeeId,
-				requesterUserId: owner.userId,
-			});
-			const reviewer = resolveReportReviewer({
-				organizationId: owner.organizationId,
-				requesterEmployeeId: owner.employeeId,
-				...directory,
-			});
-			if (!reviewer.ok && reviewer.reason === "requester_inactive") {
-				refuse({ kind: "no_reviewer", reason: reviewer.reason });
-			}
-			// The organization owner alone in review (#679); a matching policy's
-			// own stages still route the report.
-			const ownerAlone = reviewer.ok && reviewer.source === "owner_self_approval";
-			// Thresholds are denominated in one known currency: an amount in another
-			// currency is never compared as an unlabeled number where one could route.
-			if (
-				check.totals.currency !== APPROVAL_AMOUNT_THRESHOLD_CURRENCY &&
-				(await hasAmountThresholdPolicy(tx, owner.organizationId))
-			) {
-				refuse({ kind: "threshold_currency_unsupported", currency: check.totals.currency });
-			}
-
-			const submissionCycle = locked.submissionCount + 1;
-			const [submitted] = await tx
-				.update(travelExpenseReport)
-				.set({
-					status: "submitted",
-					submissionCount: sql`${travelExpenseReport.submissionCount} + 1`,
-					submittedAt,
-					decidedAt: null,
-					updatedAt: submittedAt,
-					updatedBy: owner.userId,
-				})
-				.where(
-					and(
-						eq(travelExpenseReport.id, input.reportId),
-						eq(travelExpenseReport.organizationId, owner.organizationId),
-						inArray(travelExpenseReport.status, [...EDITABLE_REPORT_STATUSES]),
-					),
-				)
-				.returning({ submissionCount: travelExpenseReport.submissionCount });
-			if (submitted?.submissionCount !== submissionCycle) refuse({ kind: "not_draft" });
-
-			const requester = directory.employees.find((candidate) => candidate.id === owner.employeeId);
-			const routingExit = await Effect.runPromiseExit(
-				resolvePolicyAndCreateApproval(dbService, {
-					context: policyContext({
-						organizationId: owner.organizationId,
-						reportId: input.reportId,
-						requesterEmployeeId: owner.employeeId,
-						teamId: requester?.teamId ?? null,
-						totals: check.totals,
-					}),
-					// Used only when no approval policy matches the report. The owner
-					// alone is their own default reviewer, which completes the request.
-					defaultApproverId: reviewer.ok ? reviewer.reviewerId : null,
-					...(ownerAlone
-						? {
-								metadataForResultKind: (kind) =>
-									kind === "auto_completed"
-										? { ownerSelfApproval: { reason: OWNER_SELF_APPROVAL_REASON } }
-										: undefined,
-							}
-						: {}),
-					transactionBehavior: "existing",
-				}),
-			);
-			if (Exit.isFailure(routingExit)) {
-				const failure = failureOf(routingExit.cause);
-				if (failure instanceof ValidationError) {
-					// Only the unmatched-policy path needs the default reviewer ("managerId").
+				const live = await loadTravelExpenseReportFactsInput(tx, {
+					organizationId: owner.organizationId,
+					reportId: input.reportId,
+				});
+				if (!live) refuse({ kind: "not_found" });
+				const report = live.report;
+				// Prices mileage with the policy effective today and stamps it for the frozen facts (#606).
+				const mileage = await stampMileagePolicies(tx, {
+					organizationId: owner.organizationId,
+					reimbursementCurrency: report.reimbursementCurrency,
+					items: live.items,
+				});
+				// Calculates the trip's per diem and stamps its rule edition and versions (#609).
+				// Ordered writes in the submission transaction, after the mileage stamps.
+				// react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+				const perDiem = await stampPerDiemPolicies(tx, { report, items: live.items });
+				// Read under a shared lock: a concurrent change of the setting waits (#604).
+				const receiptExceptionsAllowed = await loadReceiptExceptionsAllowed(
+					tx,
+					owner.organizationId,
+					{
+						lock: "share",
+					},
+				);
+				const check = checkReportSubmission(
+					{
+						kind: report.kind,
+						reimbursementCurrency: report.reimbursementCurrency,
+						detailsVersion: locked.detailsVersion,
+						details:
+							report.kind === "trip" && report.tripTimeZone
+								? {
+										purpose: report.tripPurpose,
+										startDate: report.tripStartDate,
+										endDate: report.tripEndDate,
+										timeZone: report.tripTimeZone,
+										destinations: report.tripDestinations,
+									}
+								: null,
+						items: live.items
+							.toSorted((left, right) => left.position - right.position)
+							.map((item) => ({
+								id: item.id,
+								version: item.version,
+								type: item.type,
+								mileage: mileage.get(item.id) ?? null,
+								perDiem: perDiem.get(item.id) ?? null,
+								receiptIds: live.receipts
+									.filter((receipt) => receipt.itemId === item.id)
+									.map((receipt) => receipt.id),
+								conversion: live.conversions?.find((row) => row.itemId === item.id)?.conversion,
+								draft: {
+									expenseDate: item.expenseDate,
+									category: item.category,
+									description: item.description,
+									amount: item.originalAmount,
+									currency: item.originalCurrency,
+									paidBy: item.paidBy,
+									accountingReference: item.accountingReference,
+								},
+								receiptException: receiptExceptionContext(
+									item.receiptExceptionReason,
+									receiptExceptionsAllowed,
+								),
+								receiptExceptionVersion: item.receiptExceptionVersion,
+							})),
+					},
+					input.reviewed,
+					// The instant `submittedAt` records: nothing dated after it is submitted (#685).
+					now,
+				);
+				if (!check.ok) {
 					refuse(
-						!reviewer.ok && failure.field === "managerId"
-							? { kind: "no_reviewer", reason: reviewer.reason }
-							: { kind: "routing_failed", message: failure.message },
+						check.reason === "incomplete"
+							? { kind: "incomplete", missing: check.missing }
+							: { kind: "changed_since_review" },
 					);
 				}
-				throw failure;
-			}
-			const routing = routingExit.value;
-			// A policy chain's stages, each resolved to an approver.
-			const chainApproverIds =
-				routing.kind === "chain_created"
-					? (
-							await tx
-								.select({
-									approverEmployeeId: approvalChainStageInstance.resolvedApproverEmployeeId,
-								})
-								.from(approvalChainStageInstance)
-								.where(
-									and(
-										eq(approvalChainStageInstance.organizationId, owner.organizationId),
-										eq(approvalChainStageInstance.chainInstanceId, routing.chainInstanceId),
-									),
-								)
-								.orderBy(asc(approvalChainStageInstance.stepOrder))
-						).flatMap((stage) => (stage.approverEmployeeId ? [stage.approverEmployeeId] : []))
-					: [];
-			// The owner alone may approve their own report (#679); any other route that
-			// completes, or reaches the requester, is refused. The approval route
-			// preview applies the same rule (#1603).
-			const selfApprovalOf = (stageApproverIds: readonly string[]) =>
-				expenseSelfApprovalRule({
-					requesterEmployeeId: owner.employeeId,
-					autoCompleted: routing.kind === "auto_completed",
-					stageApproverIds,
-					ownerAlone,
+				const projects = await resolveReportProjectAttribution(tx, owner, live);
+				if (!projects.ok) refuse({ kind: "project_ineligible", itemIds: projects.itemIds });
+				// An adjustment report (#615) freezes its delta against the baseline in force now.
+				const adjustment = await resolveSubmittedAdjustmentBaseline(tx, {
+					organizationId: owner.organizationId,
+					reportId: input.reportId,
+					reimbursementCurrency: report.reimbursementCurrency,
 				});
-			// Refused before the lifecycle check, so a lifecycle failure can't hide the refusal.
-			const selfApproval = selfApprovalOf(chainApproverIds);
-			if (selfApproval === "refused") refuse({ kind: "self_approval_route" });
-			const selfApproved = selfApproval === "owner_self_approval";
-			const lifecycle = await verifyTravelExpenseReportLifecycle(tx, {
-				organizationId: owner.organizationId,
-				reportId: input.reportId,
-				routing,
-			});
-			// The request's own approver: a default request has no chain stages.
-			if (selfApprovalOf([lifecycle.approverEmployeeId]) === "refused") {
-				refuse({ kind: "self_approval_route" });
-			}
+				if (adjustment.status === "refused") {
+					refuse({ kind: "adjustment_unavailable", reason: adjustment.reason });
+				}
 
-			const frozen = await loadTravelExpenseReportFactsInput(tx, {
-				organizationId: owner.organizationId,
-				reportId: input.reportId,
-			});
-			if (!frozen) refuse({ kind: "not_found" });
-			const facts = buildTravelExpenseReportSubmittedFacts({
-				...frozen,
-				submittedAt: now,
-				receiptExceptionsAllowed,
-				projectAttribution: projects.attribution,
-				...(adjustment.status === "ok" ? { adjustmentBaseline: adjustment.baseline } : {}),
-			});
-			if (selfApproved) {
-				const blockers = ownerSelfApprovalBlockers(facts.items);
-				if (blockers.length > 0) refuse({ kind: "self_approval_blocked", blockers });
-			}
-			// One after another: `tx` is one connection, and pg@9 refuses a query while another is executing.
-			const subject = await loadEmployeeLabel(tx, owner.organizationId, {
-				employeeId: owner.employeeId,
-			});
-			const submitter = await loadEmployeeLabel(tx, owner.organizationId, {
-				userId: owner.userId,
-			});
-			if (!subject || submitter?.employeeId !== owner.employeeId) {
-				throw new Error("The submitting employee could not be identified");
-			}
-			const revision = await captureTravelExpenseReportSubmittedRevision(tx, {
-				organizationId: owner.organizationId,
-				submittedAt: now,
-				facts,
-				labels: {
-					subjectName: subject.name,
-					submitterName: submitter.name,
-					receiptFileNames: frozen.fileNames,
-				},
-				submitter: { employeeId: owner.employeeId, userId: owner.userId },
-				legacy: {
-					approvalRequestId: routing.approvalRequestId,
-					chainInstanceId: lifecycle.chainInstanceId,
-					observedWorkflowId: null,
-				},
-			});
-			if (selfApproved) {
-				// Decided with the submission: the report's decision time is its submission time.
-				const [decided] = await tx
+				const directory = await loadRoutingDirectory(tx, {
+					organizationId: owner.organizationId,
+					requesterEmployeeId: owner.employeeId,
+					requesterUserId: owner.userId,
+				});
+				const reviewer = resolveReportReviewer({
+					organizationId: owner.organizationId,
+					requesterEmployeeId: owner.employeeId,
+					...directory,
+				});
+				if (!reviewer.ok && reviewer.reason === "requester_inactive") {
+					refuse({ kind: "no_reviewer", reason: reviewer.reason });
+				}
+				// The organization owner alone in review (#679); a matching policy's
+				// own stages still route the report.
+				const ownerAlone = reviewer.ok && reviewer.source === "owner_self_approval";
+				// Thresholds are denominated in one known currency: an amount in another
+				// currency is never compared as an unlabeled number where one could route.
+				if (
+					check.totals.currency !== APPROVAL_AMOUNT_THRESHOLD_CURRENCY &&
+					(await hasAmountThresholdPolicy(tx, owner.organizationId))
+				) {
+					refuse({ kind: "threshold_currency_unsupported", currency: check.totals.currency });
+				}
+
+				const submissionCycle = locked.submissionCount + 1;
+				const [submitted] = await tx
 					.update(travelExpenseReport)
 					.set({
-						status: "approved",
-						decidedAt: submittedAt,
+						status: "submitted",
+						submissionCount: sql`${travelExpenseReport.submissionCount} + 1`,
+						submittedAt,
+						decidedAt: null,
 						updatedAt: submittedAt,
 						updatedBy: owner.userId,
 					})
@@ -576,68 +439,227 @@ export async function submitTravelExpenseReport(
 						and(
 							eq(travelExpenseReport.id, input.reportId),
 							eq(travelExpenseReport.organizationId, owner.organizationId),
-							eq(travelExpenseReport.status, "submitted"),
+							inArray(travelExpenseReport.status, [...EDITABLE_REPORT_STATUSES]),
 						),
 					)
-					.returning({ id: travelExpenseReport.id });
-				if (!decided) refuse({ kind: "not_draft" });
-				await recordReportApprovalTeams(tx, {
+					.returning({ submissionCount: travelExpenseReport.submissionCount });
+				if (submitted?.submissionCount !== submissionCycle) refuse({ kind: "not_draft" });
+
+				const requester = directory.employees.find(
+					(candidate) => candidate.id === owner.employeeId,
+				);
+				const routingExit = await Effect.runPromiseExit(
+					resolvePolicyAndCreateApproval(dbService, {
+						context: policyContext({
+							organizationId: owner.organizationId,
+							reportId: input.reportId,
+							requesterEmployeeId: owner.employeeId,
+							teamId: requester?.teamId ?? null,
+							totals: check.totals,
+						}),
+						// Used only when no approval policy matches the report. The owner
+						// alone is their own default reviewer, which completes the request.
+						defaultApproverId: reviewer.ok ? reviewer.reviewerId : null,
+						...(ownerAlone
+							? {
+									metadataForResultKind: (kind) =>
+										kind === "auto_completed"
+											? { ownerSelfApproval: { reason: OWNER_SELF_APPROVAL_REASON } }
+											: undefined,
+								}
+							: {}),
+						transactionBehavior: "existing",
+					}),
+				);
+				if (Exit.isFailure(routingExit)) {
+					const failure = failureOf(routingExit.cause);
+					if (failure instanceof ValidationError) {
+						// Only the unmatched-policy path needs the default reviewer ("managerId").
+						refuse(
+							!reviewer.ok && failure.field === "managerId"
+								? { kind: "no_reviewer", reason: reviewer.reason }
+								: { kind: "routing_failed", message: failure.message },
+						);
+					}
+					throw failure;
+				}
+				const routing = routingExit.value;
+				// A policy chain's stages, each resolved to an approver.
+				const chainApproverIds =
+					routing.kind === "chain_created"
+						? (
+								await tx
+									.select({
+										approverEmployeeId: approvalChainStageInstance.resolvedApproverEmployeeId,
+									})
+									.from(approvalChainStageInstance)
+									.where(
+										and(
+											eq(approvalChainStageInstance.organizationId, owner.organizationId),
+											eq(approvalChainStageInstance.chainInstanceId, routing.chainInstanceId),
+										),
+									)
+									.orderBy(asc(approvalChainStageInstance.stepOrder))
+							).flatMap((stage) => (stage.approverEmployeeId ? [stage.approverEmployeeId] : []))
+						: [];
+				// The owner alone may approve their own report (#679); any other route that
+				// completes, or reaches the requester, is refused. The approval route
+				// preview applies the same rule (#1603).
+				const selfApprovalOf = (stageApproverIds: readonly string[]) =>
+					expenseSelfApprovalRule({
+						requesterEmployeeId: owner.employeeId,
+						autoCompleted: routing.kind === "auto_completed",
+						stageApproverIds,
+						ownerAlone,
+					});
+				// Refused before the lifecycle check, so a lifecycle failure can't hide the refusal.
+				const selfApproval = selfApprovalOf(chainApproverIds);
+				if (selfApproval === "refused") refuse({ kind: "self_approval_route" });
+				const selfApproved = selfApproval === "owner_self_approval";
+				const lifecycle = await verifyTravelExpenseReportLifecycle(tx, {
+					organizationId: owner.organizationId,
+					reportId: input.reportId,
+					routing,
+				});
+				// The request's own approver: a default request has no chain stages.
+				if (selfApprovalOf([lifecycle.approverEmployeeId]) === "refused") {
+					refuse({ kind: "self_approval_route" });
+				}
+
+				const frozen = await loadTravelExpenseReportFactsInput(tx, {
 					organizationId: owner.organizationId,
 					reportId: input.reportId,
 				});
-				await recordTravelExpenseReportOwnerSelfApproval(tx, {
-					organizationId: owner.organizationId,
-					revision,
-					approvalRequestId: routing.approvalRequestId,
-					chainStageId: lifecycle.chainStageId,
+				if (!frozen) refuse({ kind: "not_found" });
+				const facts = buildTravelExpenseReportSubmittedFacts({
+					...frozen,
+					submittedAt: now,
+					receiptExceptionsAllowed,
+					projectAttribution: projects.attribution,
+					...(adjustment.status === "ok" ? { adjustmentBaseline: adjustment.baseline } : {}),
 				});
-				// The decision log entry a reviewer's approval writes, naming the basis.
-				await Effect.runPromise(
-					createApprovalAuditLogger(dbService).log({
+				if (selfApproved) {
+					const blockers = ownerSelfApprovalBlockers(facts.items);
+					if (blockers.length > 0) refuse({ kind: "self_approval_blocked", blockers });
+				}
+				// One after another: `tx` is one connection, and pg@9 refuses a query while another is executing.
+				const subject = await loadEmployeeLabel(tx, owner.organizationId, {
+					employeeId: owner.employeeId,
+				});
+				const submitter = await loadEmployeeLabel(tx, owner.organizationId, {
+					userId: owner.userId,
+				});
+				if (!subject || submitter?.employeeId !== owner.employeeId) {
+					throw new Error("The submitting employee could not be identified");
+				}
+				const revision = await captureTravelExpenseReportSubmittedRevision(tx, {
+					organizationId: owner.organizationId,
+					submittedAt: now,
+					facts,
+					labels: {
+						subjectName: subject.name,
+						submitterName: submitter.name,
+						receiptFileNames: frozen.fileNames,
+					},
+					submitter: { employeeId: owner.employeeId, userId: owner.userId },
+					legacy: {
+						approvalRequestId: routing.approvalRequestId,
+						chainInstanceId: lifecycle.chainInstanceId,
+						observedWorkflowId: null,
+					},
+				});
+				const auditSubmission = (approver: Record<string, unknown>) =>
+					audit.record(
+						tx,
+						expenseAuditEntry(owner, AuditAction.TRAVEL_EXPENSE_SUBMITTED, input.reportId, {
+							model: "report",
+							...approver,
+							submissionCycle,
+							submittedRevisionId: revision.id,
+						}),
+					);
+				if (selfApproved) {
+					// Decided with the submission: the report's decision time is its submission time.
+					const [decided] = await tx
+						.update(travelExpenseReport)
+						.set({
+							status: "approved",
+							decidedAt: submittedAt,
+							updatedAt: submittedAt,
+							updatedBy: owner.userId,
+						})
+						.where(
+							and(
+								eq(travelExpenseReport.id, input.reportId),
+								eq(travelExpenseReport.organizationId, owner.organizationId),
+								eq(travelExpenseReport.status, "submitted"),
+							),
+						)
+						.returning({ id: travelExpenseReport.id });
+					if (!decided) refuse({ kind: "not_draft" });
+					await recordReportApprovalTeams(tx, {
 						organizationId: owner.organizationId,
-						approvalId: routing.approvalRequestId,
-						approvalType: "travel_expense_report",
-						entityId: input.reportId,
-						action: "approve",
-						performedBy: owner.userId,
-						previousStatus: "pending",
-						newStatus: "approved",
-						metadata: { selfApproval: OWNER_SELF_APPROVAL_REASON },
-					}),
-				);
-				// The cycle's `decided` intent (#623): no request waits, so no card is planned.
+						reportId: input.reportId,
+					});
+					await recordTravelExpenseReportOwnerSelfApproval(tx, {
+						organizationId: owner.organizationId,
+						revision,
+						approvalRequestId: routing.approvalRequestId,
+						chainStageId: lifecycle.chainStageId,
+					});
+					// The decision log entry a reviewer's approval writes, naming the basis.
+					await Effect.runPromise(
+						createApprovalAuditLogger(dbService).log({
+							organizationId: owner.organizationId,
+							approvalId: routing.approvalRequestId,
+							approvalType: "travel_expense_report",
+							entityId: input.reportId,
+							action: "approve",
+							performedBy: owner.userId,
+							previousStatus: "pending",
+							newStatus: "approved",
+							metadata: { selfApproval: OWNER_SELF_APPROVAL_REASON },
+						}),
+					);
+					// The cycle's `decided` intent (#623): no request waits, so no card is planned.
+					deliveryIntent = await recordTravelExpenseReportDeliveryIntent(tx, {
+						organizationId: owner.organizationId,
+						reportId: input.reportId,
+						approvalRequestId: routing.approvalRequestId,
+						revision: revision.legacy,
+						event: "decided",
+					});
+					await auditSubmission({
+						approverId: owner.employeeId,
+						selfApproval: OWNER_SELF_APPROVAL_REASON,
+					});
+					return {
+						kind: "self_approved",
+						approvalRequestId: routing.approvalRequestId,
+						submittedRevisionId: revision.id,
+						submissionCycle,
+						totals: check.totals,
+					} as const;
+				}
+				// The cycle's first lifecycle intent, only while a delivery control exists (#623).
 				deliveryIntent = await recordTravelExpenseReportDeliveryIntent(tx, {
 					organizationId: owner.organizationId,
 					reportId: input.reportId,
 					approvalRequestId: routing.approvalRequestId,
 					revision: revision.legacy,
-					event: "decided",
+					event: "submitted",
 				});
+				await auditSubmission({ approverId: lifecycle.approverEmployeeId });
 				return {
-					kind: "self_approved",
+					kind: "submitted",
 					approvalRequestId: routing.approvalRequestId,
+					reviewerEmployeeId: lifecycle.approverEmployeeId,
 					submittedRevisionId: revision.id,
 					submissionCycle,
 					totals: check.totals,
 				} as const;
-			}
-			// The cycle's first lifecycle intent, only while a delivery control exists (#623).
-			deliveryIntent = await recordTravelExpenseReportDeliveryIntent(tx, {
-				organizationId: owner.organizationId,
-				reportId: input.reportId,
-				approvalRequestId: routing.approvalRequestId,
-				revision: revision.legacy,
-				event: "submitted",
-			});
-			return {
-				kind: "submitted",
-				approvalRequestId: routing.approvalRequestId,
-				reviewerEmployeeId: lifecycle.approverEmployeeId,
-				submittedRevisionId: revision.id,
-				submissionCycle,
-				totals: check.totals,
-			} as const;
-		});
+			}),
+		);
 		if (deliveryIntent) kickApprovalDelivery({ organizationId: owner.organizationId });
 		if (result.kind === "self_approved") {
 			// After commit, like a reviewer's approval (#756).

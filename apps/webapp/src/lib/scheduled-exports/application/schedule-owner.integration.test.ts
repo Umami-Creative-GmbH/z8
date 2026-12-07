@@ -4,6 +4,7 @@
  * attributed to the owner, and every org admin of its organization is told.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import {
 	createLifecycleDatabaseFixture,
@@ -228,6 +229,39 @@ describe("scheduled export owners", () => {
 		expect(notices.every((notice) => notice.action_url === "/settings/scheduled-exports")).toBe(
 			true,
 		);
+	});
+
+	it("forwards the audit entry of each pause that committed, not of one that failed (#2209)", async () => {
+		const org = await organization();
+		const schedule = { organizationId: org.organizationId, ownerId: org.admin.userId };
+		const failing = await seedSchedule(schedule);
+		const paused = await seedSchedule(schedule);
+		await demote(org.admin);
+		const sink = recordingAuditSink();
+		const restoreSink = setExternalAuditSink(sink);
+		// Deferred: the pause fails at its COMMIT, after its audit row was written.
+		await fixture.pool.query(
+			"create function t2209_refuse_pause() returns trigger language plpgsql as $$ begin raise exception 'refused at commit'; end $$",
+		);
+		await fixture.pool.query(
+			`create constraint trigger t2209_refuse_pause after update on scheduled_export
+			 deferrable initially deferred for each row when (new.id = '${failing}')
+			 execute function t2209_refuse_pause()`,
+		);
+		try {
+			const reported = await pauseSchedulesWithIneligibleOwners(fixture.db, {
+				organizationId: org.organizationId,
+				now: NOW,
+			});
+			expect(reported.map((each) => each.id)).toEqual([paused]);
+		} finally {
+			restoreSink();
+			await fixture.pool.query("drop function t2209_refuse_pause cascade");
+		}
+		expect([await isActive(failing), await isActive(paused)]).toEqual([true, false]);
+		expect(sink.entries.map((entry) => entry.targetId)).toEqual([paused]);
+		expect(await pausedNotices(failing)).toEqual([]);
+		expect(await pausedNotices(paused)).not.toEqual([]);
 	});
 
 	it("leaves other organizations' schedules and admins alone", async () => {

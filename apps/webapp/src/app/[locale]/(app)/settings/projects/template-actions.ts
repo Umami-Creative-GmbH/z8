@@ -3,8 +3,10 @@
 import { Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
 import { DatabaseService } from "@/lib/effect/services/database.service";
+import { shareLifecycleOrganization } from "@/lib/employee-lifecycle/locks";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import type { NormalizedProjectTemplateInput } from "@/lib/projects/project-template-model";
 import {
@@ -78,18 +80,22 @@ export const createProjectTemplate = organizationAction(
 			const dbService = yield* DatabaseService;
 			const created = yield* dbService
 				.query("projectTemplate.create", () =>
-					dbService.db.transaction((tx) =>
-						writeProjectTemplate(tx, { organizationId, userId: actor.userId }, values),
-					),
+					auditedTransaction(dbService.db, async (tx, audit) => {
+						const scope = { organizationId, userId: actor.userId };
+						const template = await writeProjectTemplate(tx, scope, values);
+						await auditTemplate(
+							tx,
+							audit,
+							scope,
+							AuditAction.PROJECT_TEMPLATE_CREATED,
+							{ id: template.id, name: values.name },
+							auditedContents(values),
+						);
+						return template;
+					}),
 				)
 				.pipe(Effect.mapError(keepTypedTemplateError));
 
-			auditTemplate(
-				{ userId: actor.userId, organizationId },
-				AuditAction.PROJECT_TEMPLATE_CREATED,
-				{ id: created.id, name: values.name },
-				auditedContents(values),
-			);
 			revalidatePath("/settings/projects");
 			return created;
 		}),
@@ -117,22 +123,22 @@ export const updateProjectTemplate = organizationAction(
 			const dbService = yield* DatabaseService;
 			yield* dbService
 				.query("projectTemplate.update", () =>
-					dbService.db.transaction((tx) =>
-						writeProjectTemplate(
+					auditedTransaction(dbService.db, async (tx, audit) => {
+						const scope = { organizationId, userId: actor.userId };
+						await shareLifecycleOrganization(tx, organizationId);
+						await writeProjectTemplate(tx, { ...scope, templateId: existing.id }, values);
+						await auditTemplate(
 							tx,
-							{ organizationId, userId: actor.userId, templateId: existing.id },
-							values,
-						),
-					),
+							audit,
+							scope,
+							AuditAction.PROJECT_TEMPLATE_UPDATED,
+							{ id: existing.id, name: values.name },
+							auditedContents(values),
+						);
+					}),
 				)
 				.pipe(Effect.mapError(keepTypedTemplateError));
 
-			auditTemplate(
-				{ userId: actor.userId, organizationId },
-				AuditAction.PROJECT_TEMPLATE_UPDATED,
-				{ id: existing.id, name: values.name },
-				auditedContents(values),
-			);
 			revalidatePath("/settings/projects");
 		}),
 );
@@ -145,15 +151,25 @@ export const deleteProjectTemplate = organizationAction(
 			const existing = yield* readTemplate(organizationId, input, "projectTemplate.delete:read");
 			const dbService = yield* DatabaseService;
 			const deleted = yield* dbService.query("projectTemplate.delete", () =>
-				deleteProjectTemplateRow(dbService.db, { organizationId, templateId: existing.id }),
+				auditedTransaction(dbService.db, async (tx, audit) => {
+					const found = await deleteProjectTemplateRow(tx, {
+						organizationId,
+						templateId: existing.id,
+					});
+					if (found) {
+						await auditTemplate(
+							tx,
+							audit,
+							{ userId: actor.userId, organizationId },
+							AuditAction.PROJECT_TEMPLATE_DELETED,
+							existing,
+						);
+					}
+					return found;
+				}),
 			);
 			if (!deleted) return yield* Effect.fail(templateNotFound(input));
 
-			auditTemplate(
-				{ userId: actor.userId, organizationId },
-				AuditAction.PROJECT_TEMPLATE_DELETED,
-				existing,
-			);
 			revalidatePath("/settings/projects");
 		}),
 );

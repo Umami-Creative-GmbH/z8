@@ -171,7 +171,7 @@ type RecordAudit = (
 	action: AuditAction,
 	changes: Record<string, unknown>,
 	metadata?: Record<string, unknown>,
-) => Promise<void>;
+) => Promise<unknown>;
 
 function recorder(
 	tx: Transaction,

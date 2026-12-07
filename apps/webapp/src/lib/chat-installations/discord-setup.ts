@@ -38,13 +38,8 @@ import {
 	rotateChatInstallationCredentials,
 	type VerifyRotationIdentityResult,
 } from "./recovery-lifecycle";
-import {
-	computeExpiryIso,
-	defaultRecordAudit,
-	generateRouteId,
-	isFreshTimestamp,
-	resolveAppUrl,
-} from "./setup-utils";
+import { auditedChatChange, reportChatEvent } from "./installation-audit";
+import { computeExpiryIso, generateRouteId, isFreshTimestamp, resolveAppUrl } from "./setup-utils";
 import type { ChatInstallationsDb } from "./types";
 
 const logger = createLogger("DiscordCandidateSetup");
@@ -702,26 +697,31 @@ export async function prepareDiscordCandidateInstallation(
 	deps?: DiscordSetupRuntimeDeps,
 ): Promise<DiscordCandidateSetupView> {
 	const repository = resolveDiscordSetupRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 
 	let candidate = await repository.findCandidateByOrg(input.organizationId);
 	if (!candidate) {
-		candidate = await repository.insertCandidate({
-			organizationId: input.organizationId,
-			routeId: generateRouteId(),
-			createdByUserId: input.actorUserId,
-		});
-
-		await recordAudit({
-			action: AuditAction.CHAT_INSTALLATION_CANDIDATE_PREPARED,
-			actorId: input.actorUserId,
-			organizationId: input.organizationId,
-			targetId: candidate.id,
-			metadata: {
-				provider: "discord",
-				routeId: candidate.routeId,
+		candidate = await auditedChatChange(
+			deps,
+			createDrizzleDiscordSetupRepository,
+			async (txRepository, recordAudit) => {
+				const inserted = await txRepository.insertCandidate({
+					organizationId: input.organizationId,
+					routeId: generateRouteId(),
+					createdByUserId: input.actorUserId,
+				});
+				await recordAudit({
+					action: AuditAction.CHAT_INSTALLATION_CANDIDATE_PREPARED,
+					actorId: input.actorUserId,
+					organizationId: input.organizationId,
+					targetId: inserted.id,
+					metadata: {
+						provider: "discord",
+						routeId: inserted.routeId,
+					},
+				});
+				return inserted;
 			},
-		});
+		);
 	}
 
 	return buildDiscordCandidateSetupView(candidate, deps);
@@ -766,7 +766,6 @@ export async function configureDiscordCandidateCredentials(
 	const repository = resolveDiscordSetupRepository(deps);
 	const verifyApp = deps?.verifyBotApplication ?? verifyBotApplication;
 	const registerCommands = deps?.registerSlashCommands ?? registerDiscordSlashCommands;
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = deps?.now ? deps.now() : new Date();
 
 	const botToken = input.botToken.trim();
@@ -821,7 +820,7 @@ export async function configureDiscordCandidateCredentials(
 			verificationState: "failed",
 			verificationEvidence: failedEvidence,
 		});
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -886,7 +885,7 @@ export async function configureDiscordCandidateCredentials(
 		verifiedAt: now,
 	});
 	if (botClaim.kind === "conflict") {
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -933,7 +932,7 @@ export async function configureDiscordCandidateCredentials(
 	} catch (error) {
 		const isUnavailable = isSecretStoreUnavailableError(error);
 		const failureCode = isUnavailable ? "secret_store_unavailable" : "credential_write_failed";
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -995,31 +994,38 @@ export async function configureDiscordCandidateCredentials(
 		lastFailureAt: null,
 	};
 
-	const updated = await repository.updateInstallation(input.organizationId, candidate.id, {
-		externalAppId: verification.application.id,
-		externalBotId: verification.application.id,
-		externalDisplayName: verification.application.name || verification.application.id,
-		receiverScope: `discord-app:${verification.application.id}`,
-		botClaimId: botClaim.claimId,
-		activeCredentialRevisionId: revision.id,
-		verificationState: "pending",
-		verificationEvidence: evidence,
-	});
+	const updated = await auditedChatChange(
+		deps,
+		createDrizzleDiscordSetupRepository,
+		async (txRepository, recordAudit) => {
+			const changed = await txRepository.updateInstallation(input.organizationId, candidate.id, {
+				externalAppId: verification.application.id,
+				externalBotId: verification.application.id,
+				externalDisplayName: verification.application.name || verification.application.id,
+				receiverScope: `discord-app:${verification.application.id}`,
+				botClaimId: botClaim.claimId,
+				activeCredentialRevisionId: revision.id,
+				verificationState: "pending",
+				verificationEvidence: evidence,
+			});
 
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_STORED,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: candidate.id,
-		metadata: {
-			provider: "discord",
-			revisionId: revision.id,
-			revisionNumber: revision.revisionNumber,
-			secretStoreProvider: revision.secretStoreProvider,
-			externalAppId: verification.application.id,
-			commandsRegistered,
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_STORED,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: candidate.id,
+				metadata: {
+					provider: "discord",
+					revisionId: revision.id,
+					revisionNumber: revision.revisionNumber,
+					secretStoreProvider: revision.secretStoreProvider,
+					externalAppId: verification.application.id,
+					commandsRegistered,
+				},
+			});
+			return changed;
 		},
-	});
+	);
 
 	const view = await buildDiscordCandidateSetupView(updated, deps);
 	return { kind: "ok", view, commandsRegistered };
@@ -1053,7 +1059,6 @@ export async function retryDiscordCandidateCommandRegistration(
 ): Promise<RetryDiscordCommandRegistrationResult> {
 	const repository = resolveDiscordSetupRepository(deps);
 	const registerCommands = deps?.registerSlashCommands ?? registerDiscordSlashCommands;
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = deps?.now ? deps.now() : new Date();
 
 	const installation = await repository.findInstallationById(
@@ -1139,7 +1144,7 @@ export async function retryDiscordCandidateCommandRegistration(
 	});
 
 	if (!registered) {
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1199,7 +1204,6 @@ export async function sendDiscordCandidatePrivateTestMessage(
 ): Promise<SendDiscordCandidatePrivateTestResult> {
 	const repository = resolveDiscordSetupRepository(deps);
 	const sendPrivateDm = deps?.sendPrivateDm ?? defaultSendDiscordPrivateDm;
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = deps?.now ? deps.now() : new Date();
 	const ttlMs = deps?.verificationTtlMs ?? DISCORD_VERIFICATION_FRESHNESS_MS;
 
@@ -1298,7 +1302,7 @@ export async function sendDiscordCandidatePrivateTestMessage(
 			verificationEvidence: failedEvidence,
 		});
 
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1320,18 +1324,6 @@ export async function sendDiscordCandidatePrivateTestMessage(
 			view,
 		};
 	}
-
-	// Store segregated candidate private DM conversation (never touches legacy discord_conversation)
-	await repository.upsertCandidateConversation({
-		organizationId: input.organizationId,
-		installationId: candidate.id,
-		userId: input.actorUserId,
-		externalUserId: discordUserId,
-		externalConversationId: deliveryResult.channelId,
-		reachabilityStatus: "reachable",
-		reachabilityReason: null,
-		verifiedAt: now,
-	});
 
 	const nextEvidence: ChatVerificationEvidence = {
 		...(candidate.verificationEvidence ?? { source: "verified_setup" }),
@@ -1357,24 +1349,42 @@ export async function sendDiscordCandidatePrivateTestMessage(
 		ttlMs,
 	);
 
-	const updated = await repository.updateInstallation(input.organizationId, candidate.id, {
-		verificationEvidence: nextEvidence,
-		verificationState: nextStatus.effectiveVerificationState,
-		lastVerifiedAt: nextStatus.readyForSwitch ? now : candidate.lastVerifiedAt,
-	});
+	const updated = await auditedChatChange(
+		deps,
+		createDrizzleDiscordSetupRepository,
+		async (txRepository, recordAudit) => {
+			// Segregated candidate private DM conversation (never touches legacy discord_conversation)
+			await txRepository.upsertCandidateConversation({
+				organizationId: input.organizationId,
+				installationId: candidate.id,
+				userId: input.actorUserId,
+				externalUserId: discordUserId,
+				externalConversationId: deliveryResult.channelId,
+				reachabilityStatus: "reachable",
+				reachabilityReason: null,
+				verifiedAt: now,
+			});
+			const changed = await txRepository.updateInstallation(input.organizationId, candidate.id, {
+				verificationEvidence: nextEvidence,
+				verificationState: nextStatus.effectiveVerificationState,
+				lastVerifiedAt: nextStatus.readyForSwitch ? now : candidate.lastVerifiedAt,
+			});
 
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_TEST_MESSAGE_SENT,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: candidate.id,
-		metadata: {
-			provider: "discord",
-			revisionId: candidate.activeCredentialRevisionId,
-			targetDiscordUserId: discordUserId,
-			readyForSwitch: nextStatus.readyForSwitch,
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_TEST_MESSAGE_SENT,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: candidate.id,
+				metadata: {
+					provider: "discord",
+					revisionId: candidate.activeCredentialRevisionId,
+					targetDiscordUserId: discordUserId,
+					readyForSwitch: nextStatus.readyForSwitch,
+				},
+			});
+			return changed;
 		},
-	});
+	);
 
 	const view = await buildDiscordCandidateSetupView(updated, deps);
 	return {

@@ -2,7 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import type { db as applicationDatabase } from "@/db";
-import { AuditTrail, withAuditTrail } from "@/lib/audit-trail";
+import { type AuditTrail, unforwardedAuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { type PersonalDetailsRequestPart, PersonalDetailsRefusal } from "./types";
 
 /**
@@ -170,5 +170,5 @@ const auditTrails = new WeakMap<object, AuditTrail>();
  * transaction but not forwarded.
  */
 export function auditTrailOf(client: object): AuditTrail {
-	return auditTrails.get(client) ?? new AuditTrail();
+	return auditTrails.get(client) ?? unforwardedAuditTrail();
 }

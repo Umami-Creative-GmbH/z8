@@ -5,8 +5,10 @@ import {
 	travelExpenseAllowancePolicyVersion,
 	travelExpenseMileageRate,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import type { AllowancePolicyKind, AllowancePolicySourceKind } from "./allowance-policy";
+import { auditedTransaction } from "./expense-audit";
 import type { MileagePolicyVersion, MileageVehicle } from "./mileage";
 import type { MileagePolicyVersionInput } from "./mileage-policy-input";
 
@@ -25,6 +27,8 @@ type Reader = Database | Transaction;
 export interface PolicyActor {
 	organizationId: string;
 	userId: string;
+	/** The administrator's employee profile, if any; audit entries name it. */
+	employeeId?: string | null;
 }
 
 /** A version as administrators review it. */
@@ -157,6 +161,7 @@ export async function activateMileagePolicyVersion(
 		actor,
 		"mileage",
 		input,
+		{ ratesPerKm: input.ratesPerKm },
 		async (tx, versionId) => {
 			await tx.insert(travelExpenseMileageRate).values(
 				Object.entries(input.ratesPerKm).map(([vehicle, ratePerKm]) => ({
@@ -188,18 +193,20 @@ export interface AllowancePolicyVersionInput {
 /**
  * Activates a version of the organization's `kind` policy (#606; per diem
  * #609 shares it) and writes its kind-specific rates with `writeRates` in the
- * same transaction, holding the policy row lock.
+ * same transaction, holding the policy row lock. The audit entry names
+ * `auditedRates`.
  */
 export async function activateAllowancePolicyVersion(
 	database: Database,
 	actor: PolicyActor,
 	kind: AllowancePolicyKind,
 	input: AllowancePolicyVersionInput,
+	auditedRates: Record<string, unknown>,
 	writeRates: (tx: Transaction, versionId: string) => Promise<void>,
 	now: Instant = systemClock.nowInstant(),
 ): Promise<ActivateMileagePolicyResult> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const policyId = await lockPolicy(tx, actor, kind, at);
 		const [sameStart] = await tx
 			.select({ id: travelExpenseAllowancePolicyVersion.id })
@@ -248,6 +255,22 @@ export async function activateAllowancePolicyVersion(
 			.returning({ id: travelExpenseAllowancePolicyVersion.id });
 		if (!version) throw new Error(`Failed to create the ${kind} policy version`);
 		await writeRates(tx, version.id);
+		await audit.record(tx, {
+			action: AuditAction.TRAVEL_EXPENSE_POLICY_VERSION_ACTIVATED,
+			organizationId: actor.organizationId,
+			actorUserId: actor.userId,
+			employeeId: actor.employeeId,
+			targetType: "travel_expense_policy_version",
+			targetId: version.id,
+			metadata: {
+				kind,
+				effectiveFrom: input.effectiveFrom,
+				currency: input.currency,
+				...auditedRates,
+				source: input.source,
+				replacesVersionId: input.replacesVersionId,
+			},
+		});
 		return { kind: "activated", versionId: version.id };
 	});
 }
@@ -276,7 +299,7 @@ export async function withdrawAllowancePolicyVersion(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<WithdrawPolicyVersionResult> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const policyId = await lockPolicy(tx, actor, kind, at);
 		const withdrawn = await tx
 			.update(travelExpenseAllowancePolicyVersion)
@@ -290,6 +313,16 @@ export async function withdrawAllowancePolicyVersion(
 				),
 			)
 			.returning({ id: travelExpenseAllowancePolicyVersion.id });
-		return withdrawn.length === 1 ? { kind: "withdrawn" } : { kind: "not_found" };
+		if (withdrawn.length !== 1) return { kind: "not_found" };
+		await audit.record(tx, {
+			action: AuditAction.TRAVEL_EXPENSE_POLICY_VERSION_WITHDRAWN,
+			organizationId: actor.organizationId,
+			actorUserId: actor.userId,
+			employeeId: actor.employeeId,
+			targetType: "travel_expense_policy_version",
+			targetId: input.versionId,
+			metadata: { kind },
+		});
+		return { kind: "withdrawn" };
 	});
 }

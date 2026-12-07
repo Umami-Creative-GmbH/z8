@@ -5,7 +5,9 @@ import { Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { projectTask } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
+import { AuditAction } from "@/lib/audit-logger";
+import { type AuditInsertClient, type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import {
 	ConflictError,
 	type DatabaseError,
@@ -13,7 +15,6 @@ import {
 	ValidationError,
 } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
-import { logger } from "@/lib/logger";
 import {
 	noInput,
 	type OrganizationActor,
@@ -172,22 +173,24 @@ function manageableTask(manager: ProjectTaskManager, taskId: string, action: str
 	});
 }
 
+/** Records a task change in the transaction that makes it. */
 function auditTask(
+	tx: AuditInsertClient,
+	audit: AuditTrail,
 	manager: ProjectTaskManager,
 	action: AuditAction,
 	task: Pick<ProjectTask, "id" | "projectId" | "name">,
 	changes?: Record<string, unknown>,
 ) {
-	logAudit({
+	return audit.record(tx, {
 		action,
-		actorId: manager.userId,
+		actorUserId: manager.userId,
 		targetId: task.id,
 		targetType: "project_task",
 		organizationId: manager.organizationId,
 		changes,
 		metadata: { projectId: task.projectId, taskName: task.name },
-		timestamp: new Date(),
-	}).catch((err) => logger.error({ err }, "Failed to log audit"));
+	});
 }
 
 /** The tasks of one project, for the project settings task list. */
@@ -228,29 +231,34 @@ export const createProjectTask = organizationAction(
 			const estimateHours = yield* validated(normalizeProjectTaskEstimate(input.estimateHours));
 
 			const dbService = yield* DatabaseService;
-			const [created] = yield* dbService
+			const created = yield* dbService
 				.query("projectTask.create", () =>
-					dbService.db
-						.insert(projectTask)
-						.values({
-							organizationId,
-							projectId: input.projectId,
-							name,
-							description,
-							estimateHours,
-							createdBy: actor.userId,
-							updatedAt: new Date(),
-						})
-						.returning({ id: projectTask.id }),
+					auditedTransaction(dbService.db, async (tx, audit) => {
+						const [task] = await tx
+							.insert(projectTask)
+							.values({
+								organizationId,
+								projectId: input.projectId,
+								name,
+								description,
+								estimateHours,
+								createdBy: actor.userId,
+								updatedAt: new Date(),
+							})
+							.returning({ id: projectTask.id });
+						await auditTask(
+							tx,
+							audit,
+							manager,
+							AuditAction.PROJECT_TASK_CREATED,
+							{ id: task.id, projectId: input.projectId, name },
+							{ name, description, estimateHours },
+						);
+						return task;
+					}),
 				)
 				.pipe(Effect.mapError(keepTypedTaskError));
 
-			auditTask(
-				manager,
-				AuditAction.PROJECT_TASK_CREATED,
-				{ id: created.id, projectId: input.projectId, name },
-				{ name, description, estimateHours },
-			);
 			revalidatePath("/settings/projects");
 			return { id: created.id };
 		}),
@@ -278,16 +286,18 @@ export const updateProjectTask = organizationAction(
 			const dbService = yield* DatabaseService;
 			yield* dbService
 				.query("projectTask.update", () =>
-					dbService.db
-						.update(projectTask)
-						.set({ ...changes, updatedBy: actor.userId })
-						.where(
-							and(eq(projectTask.id, task.id), eq(projectTask.organizationId, organizationId)),
-						),
+					auditedTransaction(dbService.db, async (tx, audit) => {
+						await tx
+							.update(projectTask)
+							.set({ ...changes, updatedBy: actor.userId })
+							.where(
+								and(eq(projectTask.id, task.id), eq(projectTask.organizationId, organizationId)),
+							);
+						await auditTask(tx, audit, manager, AuditAction.PROJECT_TASK_UPDATED, task, changes);
+					}),
 				)
 				.pipe(Effect.mapError(keepTypedTaskError));
 
-			auditTask(manager, AuditAction.PROJECT_TASK_UPDATED, task, changes);
 			revalidatePath("/settings/projects");
 		}),
 );
@@ -303,31 +313,37 @@ function setProjectTaskState(manager: ProjectTaskManager, taskId: string, state:
 		// booking preparation like other bookability changes (#315). A task already
 		// in the state is left alone, keeping who finished it first and when.
 		const changed = yield* dbService.query(`projectTask.${action}`, () =>
-			withOrganizationConfigurationMutation(dbService.db, organizationId, (tx) =>
-				tx
-					.update(projectTask)
-					.set(
-						state === "done"
-							? { state, doneAt: now, doneBy: manager.userId }
-							: { state, doneAt: null, doneBy: null },
-					)
-					.where(
-						and(
-							eq(projectTask.id, task.id),
-							eq(projectTask.organizationId, organizationId),
-							eq(projectTask.state, state === "done" ? "open" : "done"),
-						),
-					)
-					.returning({ id: projectTask.id }),
+			withAuditTrail((audit) =>
+				withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+					const updated = await tx
+						.update(projectTask)
+						.set(
+							state === "done"
+								? { state, doneAt: now, doneBy: manager.userId }
+								: { state, doneAt: null, doneBy: null },
+						)
+						.where(
+							and(
+								eq(projectTask.id, task.id),
+								eq(projectTask.organizationId, organizationId),
+								eq(projectTask.state, state === "done" ? "open" : "done"),
+							),
+						)
+						.returning({ id: projectTask.id });
+					if (updated.length === 0) return false;
+					await auditTask(
+						tx,
+						audit,
+						manager,
+						state === "done" ? AuditAction.PROJECT_TASK_DONE : AuditAction.PROJECT_TASK_REOPENED,
+						task,
+						{ state: { from: task.state, to: state } },
+					);
+					return true;
+				}),
 			),
 		);
-		if (changed.length === 0) return;
-		auditTask(
-			manager,
-			state === "done" ? AuditAction.PROJECT_TASK_DONE : AuditAction.PROJECT_TASK_REOPENED,
-			task,
-			{ state: { from: task.state, to: state } },
-		);
+		if (!changed) return;
 		revalidatePath("/settings/projects");
 	});
 }
@@ -356,27 +372,29 @@ export const deleteProjectTask = organizationAction(
 			const dbService = yield* DatabaseService;
 			yield* dbService
 				.query("projectTask.delete", () =>
-					withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
-						// The row lock waits for any booking that holds the task, so the
-						// check below sees it once that booking commits.
-						await tx
-							.select({ id: projectTask.id })
-							.from(projectTask)
-							.where(
-								and(eq(projectTask.id, task.id), eq(projectTask.organizationId, organizationId)),
-							)
-							.for("update");
-						if (await isProjectTaskBooked(task, tx)) throw taskBooked();
-						await tx
-							.delete(projectTask)
-							.where(
-								and(eq(projectTask.id, task.id), eq(projectTask.organizationId, organizationId)),
-							);
-					}),
+					withAuditTrail((audit) =>
+						withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+							// The row lock waits for any booking that holds the task, so the
+							// check below sees it once that booking commits.
+							await tx
+								.select({ id: projectTask.id })
+								.from(projectTask)
+								.where(
+									and(eq(projectTask.id, task.id), eq(projectTask.organizationId, organizationId)),
+								)
+								.for("update");
+							if (await isProjectTaskBooked(task, tx)) throw taskBooked();
+							await tx
+								.delete(projectTask)
+								.where(
+									and(eq(projectTask.id, task.id), eq(projectTask.organizationId, organizationId)),
+								);
+							await auditTask(tx, audit, manager, AuditAction.PROJECT_TASK_DELETED, task);
+						}),
+					),
 				)
 				.pipe(Effect.mapError(keepTypedTaskError));
 
-			auditTask(manager, AuditAction.PROJECT_TASK_DELETED, task);
 			revalidatePath("/settings/projects");
 		}),
 );

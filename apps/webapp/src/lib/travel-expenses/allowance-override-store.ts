@@ -7,6 +7,7 @@ import {
 	travelExpenseReport,
 	travelExpenseReportItem,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import {
 	type AllowanceOverride,
@@ -25,6 +26,7 @@ import {
 	perDiemSituation,
 } from "./allowance-override";
 import { allowanceOverrideFromRow, loadActiveAllowanceOverrides } from "./allowance-override-read";
+import { auditedTransaction, expenseAuditEntry } from "./expense-audit";
 import type { MileageCalculation, MileageVehicle } from "./mileage";
 import { loadMileagePricer } from "./mileage-pricing";
 import { type PerDiemCalculation, type PerDiemItinerary, tripDays } from "./per-diem";
@@ -267,7 +269,7 @@ export async function authorizeAllowanceOverride(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<AuthorizeAllowanceOverrideResult> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const locked = await lockItem(tx, actor.organizationId, input);
 		if (locked.kind !== "ok") return locked;
 		const { report, item } = locked;
@@ -322,7 +324,25 @@ export async function authorizeAllowanceOverride(
 			.returning();
 		if (!row) throw new Error("Failed to record the allowance override");
 		const itemVersion = await bumpItem(tx, actor, item, at);
-		return { kind: "authorized", itemVersion, override: allowanceOverrideFromRow(row) };
+		const override = allowanceOverrideFromRow(row);
+		await audit.record(
+			tx,
+			expenseAuditEntry(
+				actor,
+				AuditAction.TRAVEL_EXPENSE_ALLOWANCE_OVERRIDE_AUTHORIZED,
+				input.reportId,
+				{
+					itemId: input.itemId,
+					overrideId: override.id,
+					kind: override.kind,
+					amount: override.amount,
+					currency: override.currency,
+					situation: override.situation.kind,
+					replacesOverrideId: replaces,
+				},
+			),
+		);
+		return { kind: "authorized", itemVersion, override };
 	});
 }
 
@@ -341,7 +361,7 @@ export async function revokeAllowanceOverride(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<RevokeAllowanceOverrideResult> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const locked = await lockItem(tx, actor.organizationId, input);
 		if (locked.kind !== "ok") return locked;
 		if (locked.report.employeeId === actor.employeeId) return { kind: "self_authorization" };
@@ -349,7 +369,17 @@ export async function revokeAllowanceOverride(
 		if (!name) return { kind: "not_found" };
 		const revoked = await revokeActive(tx, { ...actor, name }, input, at);
 		if (!revoked) return { kind: "not_found" };
-		return { kind: "revoked", itemVersion: await bumpItem(tx, actor, locked.item, at) };
+		const itemVersion = await bumpItem(tx, actor, locked.item, at);
+		await audit.record(
+			tx,
+			expenseAuditEntry(
+				actor,
+				AuditAction.TRAVEL_EXPENSE_ALLOWANCE_OVERRIDE_REVOKED,
+				input.reportId,
+				{ itemId: input.itemId, overrideId: input.overrideId },
+			),
+		);
+		return { kind: "revoked", itemVersion };
 	});
 }
 

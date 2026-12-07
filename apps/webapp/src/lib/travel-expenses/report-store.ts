@@ -9,10 +9,12 @@ import {
 	travelExpenseReportItem,
 	travelExpenseReportReceipt,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { type AllowanceOverride, overriddenMileageView } from "./allowance-override";
 import { loadOrganizationReimbursementCurrency } from "./conversion-read";
 import type { ItemConversion } from "./currency-conversion";
+import { auditedTransaction, expenseAuditEntry } from "./expense-audit";
 import { type MileageCalculation, type MileageItemView, mileageItemView } from "./mileage";
 import { loadMileageOverrides, loadMileagePricer } from "./mileage-pricing";
 import type { PerDiemItemView } from "./per-diem";
@@ -23,7 +25,11 @@ import {
 	type ReceiptExceptionView,
 	receiptExceptionItemView,
 } from "./receipt-exception-read";
-import { type ReceiptItemDraft, type ReceiptReportTotals, receiptReportTotals } from "./receipt-report";
+import {
+	type ReceiptItemDraft,
+	type ReceiptReportTotals,
+	receiptReportTotals,
+} from "./receipt-report";
 import type { ReferenceRateProvider } from "./reference-rate";
 import type { ReferenceRateItemStatus } from "./reference-rate-conversion";
 import { loadReferenceRatePolicy, resolveReportConversions } from "./reference-rate-read";
@@ -141,7 +147,7 @@ export async function createStandaloneReceiptReport(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<{ reportId: string; itemId: string }> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const currency = await loadOrganizationReimbursementCurrency(tx, owner.organizationId);
 		const [report] = await tx
 			.insert(travelExpenseReport)
@@ -173,6 +179,13 @@ export async function createStandaloneReceiptReport(
 			})
 			.returning({ id: travelExpenseReportItem.id });
 		if (!item) throw new Error("Failed to create travel expense report item");
+		await audit.record(
+			tx,
+			expenseAuditEntry(owner, AuditAction.TRAVEL_EXPENSE_DRAFT_CREATED, report.id, {
+				model: "report",
+				kind: "standalone",
+			}),
+		);
 		return { reportId: report.id, itemId: item.id };
 	});
 }
@@ -188,24 +201,33 @@ export async function createTripReport(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<{ reportId: string }> {
 	const at = dateFromInstant(now);
-	const currency = await loadOrganizationReimbursementCurrency(database, owner.organizationId);
-	const [report] = await database
-		.insert(travelExpenseReport)
-		.values({
-			organizationId: owner.organizationId,
-			employeeId: owner.employeeId,
-			kind: "trip",
-			status: "draft",
-			reimbursementCurrency: currency,
-			tripTimeZone: input.timeZone,
-			createdAt: at,
-			createdBy: owner.userId,
-			updatedAt: at,
-			updatedBy: owner.userId,
-		})
-		.returning({ id: travelExpenseReport.id });
-	if (!report) throw new Error("Failed to create travel expense report");
-	return { reportId: report.id };
+	return auditedTransaction(database, async (tx, audit) => {
+		const currency = await loadOrganizationReimbursementCurrency(tx, owner.organizationId);
+		const [report] = await tx
+			.insert(travelExpenseReport)
+			.values({
+				organizationId: owner.organizationId,
+				employeeId: owner.employeeId,
+				kind: "trip",
+				status: "draft",
+				reimbursementCurrency: currency,
+				tripTimeZone: input.timeZone,
+				createdAt: at,
+				createdBy: owner.userId,
+				updatedAt: at,
+				updatedBy: owner.userId,
+			})
+			.returning({ id: travelExpenseReport.id });
+		if (!report) throw new Error("Failed to create travel expense report");
+		await audit.record(
+			tx,
+			expenseAuditEntry(owner, AuditAction.TRAVEL_EXPENSE_DRAFT_CREATED, report.id, {
+				model: "report",
+				kind: "trip",
+			}),
+		);
+		return { reportId: report.id };
+	});
 }
 
 type ReportScope = Pick<ReportOwner, "organizationId" | "employeeId">;

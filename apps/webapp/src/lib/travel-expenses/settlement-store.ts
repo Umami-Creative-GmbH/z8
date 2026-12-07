@@ -15,6 +15,7 @@ import {
 	loadTravelExpenseReportSubmittedRevisions,
 	type TravelExpenseReportSubmittedRevisionRecord,
 } from "@/lib/approvals/evidence/travel-expense-report-store";
+import { AuditAction } from "@/lib/audit-logger";
 import {
 	dateFromInstant,
 	type Instant,
@@ -23,6 +24,7 @@ import {
 	systemClock,
 } from "@/lib/datetime/temporal-core";
 import { loadAdjustmentOriginals, loadApprovedAdjustments } from "./adjustment-read";
+import { auditedTransaction, expenseAuditEntry } from "./expense-audit";
 import type { OfficerScope } from "./officer-scope";
 import { isSourceInOfficerScope } from "./officer-scope-read";
 import { OWNER_SELF_APPROVAL_REASON } from "./owner-self-approval";
@@ -756,17 +758,41 @@ export interface RecordSettlementInput {
  * one; `expectedBalance` refuses a command based on a balance that changed in
  * between (a concurrent reimbursement, an adjustment). Nothing is transferred.
  *
- * After commit, a newly recorded entry notifies the employee (#752); a replay
- * does not, so every path recording money through here notifies exactly once.
+ * A newly recorded entry is audited in the same transaction and, after commit,
+ * notifies the employee (#752); a replay does neither, so every path recording
+ * money through here audits and notifies exactly once.
  */
 export async function recordSettlementEntry(
 	database: Database,
 	input: RecordSettlementInput,
 	now: Instant = systemClock.nowInstant(),
 ): Promise<RecordSettlementResult> {
-	const result = await database.transaction((tx) =>
-		recordSettlementEntryInTransaction(tx, input, now),
-	);
+	const result = await auditedTransaction(database, async (tx, audit) => {
+		const recorded = await recordSettlementEntryInTransaction(tx, input, now);
+		if (recorded.status === "recorded" && !recorded.replayed) {
+			const { account, entry } = recorded;
+			await audit.record(tx, {
+				...expenseAuditEntry(
+					{ ...input.actor, employeeId: account.employeeId },
+					input.command.kind === "recovery"
+						? AuditAction.TRAVEL_EXPENSE_RECOVERY_RECORDED
+						: AuditAction.TRAVEL_EXPENSE_REIMBURSEMENT_RECORDED,
+					input.source.id,
+					{
+						sourceType: input.source.type,
+						entryId: entry.id,
+						amount: entry.amount,
+						currency: entry.currency,
+						occurredOn: entry.occurredOn,
+						...(input.inFull ? { bulk: true } : {}),
+						...(input.exportBatchId ? { exportBatchId: input.exportBatchId } : {}),
+					},
+				),
+				timestamp: dateFromInstant(now),
+			});
+		}
+		return recorded;
+	});
 	if (result.status === "recorded" && !result.replayed) {
 		await notifySettlementRecorded(database, {
 			account: result.account,
@@ -780,7 +806,7 @@ export async function recordSettlementEntry(
 /**
  * `recordSettlementEntry` inside the caller's transaction, for a caller that
  * writes more in the same transaction (#853 confirms the payroll run's
- * inclusion). The caller notifies after commit (`notifySettlementRecorded`)
+ * inclusion). The caller audits it, and notifies after commit (`notifySettlementRecorded`)
  * when an entry was recorded and not replayed.
  */
 export async function recordSettlementEntryInTransaction(

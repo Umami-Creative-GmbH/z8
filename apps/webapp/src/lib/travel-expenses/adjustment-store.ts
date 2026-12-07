@@ -12,6 +12,7 @@ import {
 } from "@/db/schema";
 import type { TravelExpenseReportSubmittedAdjustment } from "@/lib/approvals/evidence/travel-expense-report-adjustment";
 import { loadTravelExpenseReportSubmittedRevision } from "@/lib/approvals/evidence/travel-expense-report-store";
+import { AuditAction } from "@/lib/audit-logger";
 import {
 	dateFromInstant,
 	type Instant,
@@ -33,6 +34,7 @@ import {
 	loadAdjustmentSource,
 } from "./adjustment-read";
 import { copyAllowanceOverrides } from "./allowance-override-copy";
+import { auditedTransaction, expenseAuditEntry } from "./expense-audit";
 import { loadTravelExpenseReportExportState } from "./export-store";
 import { isCarriedByPayrollRun } from "./payroll-run-inclusion-read";
 import type { ReportOwner } from "./report-store";
@@ -255,7 +257,7 @@ export async function createTravelExpenseAdjustment(
 	const { owner } = input;
 	const reason = parseAdjustmentReason(input.reason);
 	if (!reason.ok) return { status: "invalid", code: reason.code };
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const [original] = await tx
 			.select({ id: travelExpenseReport.id, employeeId: travelExpenseReport.employeeId })
 			.from(travelExpenseReport)
@@ -341,6 +343,13 @@ export async function createTravelExpenseAdjustment(
 			createdByUserId: owner.userId,
 			createdAt: at,
 		});
+		await audit.record(
+			tx,
+			expenseAuditEntry(owner, AuditAction.TRAVEL_EXPENSE_ADJUSTMENT_CREATED, reportId, {
+				model: "report",
+				originalReportId: input.originalReportId,
+			}),
+		);
 		return { status: "created", reportId, replayed: false } as const;
 	});
 }

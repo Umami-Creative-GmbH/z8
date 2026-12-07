@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import * as z from "zod";
-import { type AuditAction, logAudit } from "@/lib/audit-logger";
+import type { AuditAction } from "@/lib/audit-logger";
+import type { AuditInsertClient, AuditTrail } from "@/lib/audit-trail";
 import { type DatabaseError, NotFoundError, ValidationError } from "@/lib/effect/errors";
-import { logger } from "@/lib/logger";
 import {
 	normalizeProjectTemplateInput,
 	type ProjectTemplateInput,
@@ -120,24 +120,25 @@ export function templateInputProblem(problem: ProjectTemplateInputProblem) {
 	return new ValidationError(INPUT_PROBLEM_MESSAGES[problem]);
 }
 
-/** Records a template change in the audit log; a failed write is logged, never thrown. */
+/** Records a template change in the transaction that makes it. */
 export function auditTemplate(
+	tx: AuditInsertClient,
+	audit: AuditTrail,
 	actor: TemplateActor,
 	action: AuditAction,
 	template: { id: string; name: string },
 	changes?: Record<string, unknown>,
 	metadata: Record<string, unknown> = {},
 ) {
-	logAudit({
+	return audit.record(tx, {
 		action,
-		actorId: actor.userId,
+		actorUserId: actor.userId,
 		targetId: template.id,
 		targetType: "project_template",
 		organizationId: actor.organizationId,
 		changes,
 		metadata: { templateName: template.name, ...metadata },
-		timestamp: new Date(),
-	}).catch((err) => logger.error({ err }, "Failed to log audit"));
+	});
 }
 
 export function templateNotFound(templateId: string) {
@@ -150,5 +151,7 @@ export function templateNotFound(templateId: string) {
 
 export function normalizedTemplateInput(input: ProjectTemplateInput) {
 	const result = normalizeProjectTemplateInput(input);
-	return result.ok ? Effect.succeed(result.value) : Effect.fail(templateInputProblem(result.problem));
+	return result.ok
+		? Effect.succeed(result.value)
+		: Effect.fail(templateInputProblem(result.problem));
 }

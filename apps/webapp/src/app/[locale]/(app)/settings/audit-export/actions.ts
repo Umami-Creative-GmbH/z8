@@ -6,7 +6,9 @@ import { z } from "zod";
 import { auditExportPackage } from "@/db";
 import type { AuditPackAppendAssurance } from "@/db/schema/audit-pack";
 import { configurationService, verificationService } from "@/lib/audit-export";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
+import { AuditAction } from "@/lib/audit-logger";
+import { recordStandalone } from "@/lib/audit-trail";
 import { addAuditPackJob } from "@/lib/audit-pack/application/audit-pack-service";
 import { auditPackRequestRepository } from "@/lib/audit-pack/application/request-repository";
 import {
@@ -15,10 +17,11 @@ import {
 	type PlainDate,
 	parsePlainDate,
 } from "@/lib/datetime/temporal-core";
-import { NotFoundError, ValidationError } from "@/lib/effect/errors";
+import { NotFoundError, QueueError, ValidationError } from "@/lib/effect/errors";
 import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
+import { storeStep } from "@/lib/organization-action/store-step";
 import { getPresignedUrl } from "@/lib/storage/export-s3-client";
 
 const idSchema = (label: string) => z.string().min(1, `${label} is required`);
@@ -131,23 +134,21 @@ export const getAuditPackagesAction = organizationAction(
 				}),
 			);
 
-			return results.map(
-				(pkg): AuditPackageInfo => ({
-					id: pkg.id,
-					exportType: pkg.exportType as "data" | "payroll" | "audit_pack",
-					status: pkg.status,
-					fileCount: pkg.fileCount,
-					fileSizeBytes: pkg.fileSizeBytes,
-					merkleRoot: pkg.merkleRoot,
-					objectLockEnabled: pkg.objectLockEnabled ?? false,
-					retentionYears: pkg.retentionYears ?? 10,
-					retentionUntil: pkg.retentionUntil,
-					signedAt: pkg.signedAt,
-					timestampedAt: pkg.timestampedAt,
-					completedAt: pkg.completedAt,
-					createdAt: pkg.createdAt,
-				}),
-			);
+			return results.map((pkg): AuditPackageInfo => ({
+				id: pkg.id,
+				exportType: pkg.exportType as "data" | "payroll" | "audit_pack",
+				status: pkg.status,
+				fileCount: pkg.fileCount,
+				fileSizeBytes: pkg.fileSizeBytes,
+				merkleRoot: pkg.merkleRoot,
+				objectLockEnabled: pkg.objectLockEnabled ?? false,
+				retentionYears: pkg.retentionYears ?? 10,
+				retentionUntil: pkg.retentionUntil,
+				signedAt: pkg.signedAt,
+				timestampedAt: pkg.timestampedAt,
+				completedAt: pkg.completedAt,
+				createdAt: pkg.createdAt,
+			}));
 		}),
 );
 
@@ -223,18 +224,46 @@ export const createAuditPackAction = organizationAction(
 				);
 			}
 
-			const request = yield* Effect.promise(() =>
-				auditPackRequestRepository.createRequest({
-					organizationId,
-					requestedById: actor.userId,
-					startDate: range.start,
-					endDate: range.end,
+			const email = yield* actorEmail;
+			// The entry names the job, which is queued only once both rows are committed.
+			const { request, queuedAs } = yield* storeStep("auditExport.createAuditPack", (db) =>
+				auditedTransaction(db, async (tx, audit) => {
+					const request = await auditPackRequestRepository.createRequest(
+						{
+							organizationId,
+							requestedById: actor.userId,
+							startDate: range.start,
+							endDate: range.end,
+						},
+						tx,
+					);
+					const queuedAs = `audit-pack-${request.id}`;
+					await audit.record(tx, {
+						action: AuditAction.AUDIT_PACK_CREATED,
+						actorUserId: actor.userId,
+						actorEmail: email,
+						targetId: request.id,
+						targetType: "audit_pack_request",
+						organizationId,
+						metadata: {
+							startDateIso: range.first.toString(),
+							endDateIso: range.last.toString(),
+							jobId: queuedAs,
+						},
+					});
+					return { request, queuedAs };
 				}),
 			);
 
-			const job = yield* Effect.promise(() =>
-				addAuditPackJob({ requestId: request.id, organizationId }),
-			);
+			const job = yield* Effect.tryPromise({
+				try: () => addAuditPackJob({ requestId: request.id, organizationId, jobId: queuedAs }),
+				catch: (cause) =>
+					new QueueError({
+						message: "Audit pack job could not be queued",
+						operation: "auditExport.enqueueAuditPack",
+						cause,
+					}),
+			});
 
 			const jobId = typeof job.id === "string" ? job.id : String(job.id ?? "");
 			if (!jobId) {
@@ -246,24 +275,6 @@ export const createAuditPackAction = organizationAction(
 					}),
 				);
 			}
-
-			const email = yield* actorEmail;
-			yield* Effect.promise(() =>
-				logAudit({
-					action: AuditAction.AUDIT_PACK_CREATED,
-					actorId: actor.userId,
-					actorEmail: email,
-					targetId: request.id,
-					targetType: "audit_pack_request",
-					organizationId,
-					metadata: {
-						startDateIso: range.first.toString(),
-						endDateIso: range.last.toString(),
-						jobId,
-					},
-					timestamp: new Date(),
-				}),
-			);
 
 			return { requestId: request.id, jobId } satisfies CreateAuditPackResult;
 		}),
@@ -282,32 +293,30 @@ export const getAuditPackRequestsAction = organizationAction(
 				auditPackRequestRepository.listRequests({ organizationId, limit: sanitizedLimit }),
 			);
 
-			return requests.map(
-				(request): AuditPackRequestInfo => ({
-					id: request.id,
-					status: request.status,
-					startDate: request.startDate,
-					endDate: request.endDate,
-					errorCode: request.errorCode,
-					errorMessage: request.errorMessage,
-					createdAt: request.createdAt,
-					completedAt: request.completedAt,
-					artifact: request.artifact
-						? {
-								id: request.artifact.id,
-								auditExportPackageId: request.artifact.auditExportPackageId,
-								s3Key: request.artifact.s3Key,
-								entryCount: request.artifact.entryCount,
-								correctionNodeCount: request.artifact.correctionNodeCount,
-								approvalEventCount: request.artifact.approvalEventCount,
-								timelineEventCount: request.artifact.timelineEventCount,
-								expandedNodeCount: request.artifact.expandedNodeCount,
-								appendAssurance: request.artifact.appendAssurance,
-								createdAt: request.artifact.createdAt,
-							}
-						: null,
-				}),
-			);
+			return requests.map((request): AuditPackRequestInfo => ({
+				id: request.id,
+				status: request.status,
+				startDate: request.startDate,
+				endDate: request.endDate,
+				errorCode: request.errorCode,
+				errorMessage: request.errorMessage,
+				createdAt: request.createdAt,
+				completedAt: request.completedAt,
+				artifact: request.artifact
+					? {
+							id: request.artifact.id,
+							auditExportPackageId: request.artifact.auditExportPackageId,
+							s3Key: request.artifact.s3Key,
+							entryCount: request.artifact.entryCount,
+							correctionNodeCount: request.artifact.correctionNodeCount,
+							approvalEventCount: request.artifact.approvalEventCount,
+							timelineEventCount: request.artifact.timelineEventCount,
+							expandedNodeCount: request.artifact.expandedNodeCount,
+							appendAssurance: request.artifact.appendAssurance,
+							createdAt: request.artifact.createdAt,
+						}
+					: null,
+			}));
 		}),
 );
 
@@ -338,20 +347,24 @@ export const getAuditPackDownloadUrlAction = organizationAction(
 			const url = yield* Effect.promise(() => getPresignedUrl(organizationId, s3Key));
 
 			const email = yield* actorEmail;
-			yield* Effect.promise(() =>
-				logAudit({
-					action: AuditAction.AUDIT_PACK_DOWNLOADED,
-					actorId: actor.userId,
-					actorEmail: email,
-					targetId: input.requestId,
-					targetType: "audit_pack_request",
-					organizationId,
-					metadata: {
-						auditExportPackageId: artifact.auditExportPackageId,
-						s3Key,
+			// Evidence of who took the pack: without it, no link is handed out.
+			yield* storeStep("auditExport.recordDownload", (db) =>
+				recordStandalone(
+					db,
+					{
+						action: AuditAction.AUDIT_PACK_DOWNLOADED,
+						actorUserId: actor.userId,
+						actorEmail: email,
+						targetId: input.requestId,
+						targetType: "audit_pack_request",
+						organizationId,
+						metadata: {
+							auditExportPackageId: artifact.auditExportPackageId,
+							s3Key,
+						},
 					},
-					timestamp: new Date(),
-				}),
+					{ onFailure: "throw" },
+				),
 			);
 
 			return { url };
@@ -389,8 +402,7 @@ export interface VerificationHistoryEntry {
 export const getVerificationHistoryAction = organizationAction(
 	{ name: "auditExport.getVerificationHistory", requires: "orgAdmin", schema: packageInputSchema },
 	({ organizationId, input }) =>
-		Effect.promise(
-			(): Promise<VerificationHistoryEntry[]> =>
-				verificationService.getVerificationHistory(input.packageId, organizationId),
+		Effect.promise((): Promise<VerificationHistoryEntry[]> =>
+			verificationService.getVerificationHistory(input.packageId, organizationId),
 		),
 );

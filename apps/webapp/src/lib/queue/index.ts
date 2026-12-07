@@ -329,8 +329,9 @@ export async function addOrganizationDeletionNotificationJob(
  */
 export async function addAuditPackJob(
 	data: Omit<AuditPackJobData, "type">,
+	jobId: string,
 ): Promise<Job<JobData, JobResult>> {
-	return addJob("process-audit-pack", { ...data, type: "audit-pack" }, { priority: 4 });
+	return addJob("process-audit-pack", { ...data, type: "audit-pack" }, { jobId, priority: 4 });
 }
 
 /**

@@ -1,7 +1,6 @@
 import { Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import { ValidationError } from "@/lib/effect/errors";
-import { logger } from "@/lib/logger";
 import type { OrganizationActor } from "@/lib/organization-action/organization-action";
 
 /**
@@ -35,12 +34,5 @@ export function expenseAdministrator(
 export function revalidateExpenseSettings(...paths: string[]): Effect.Effect<void> {
 	return Effect.sync(() => {
 		for (const path of ["/settings/travel-expenses", ...paths]) revalidatePath(path);
-	});
-}
-
-/** Fires an audit write without waiting for it; a failed write is only logged. */
-export function auditLater(write: () => Promise<unknown>, failure: string): Effect.Effect<void> {
-	return Effect.sync(() => {
-		write().catch((error) => logger.error({ error }, failure));
 	});
 }

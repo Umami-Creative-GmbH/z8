@@ -30,11 +30,6 @@ vi.mock("@/db/schema", async (importOriginal) => ({
 	auditLog: AUDIT_LOG,
 }));
 
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	forwardAuditToExternalService: vi.fn(),
-}));
-
 // Eligibility itself is SQL, covered by the PostgreSQL suite (schedule-owner.integration.test.ts).
 vi.mock("@/lib/scheduled-exports/application/schedule-owner", () => ({
 	describeScheduleOwner: vi.fn(

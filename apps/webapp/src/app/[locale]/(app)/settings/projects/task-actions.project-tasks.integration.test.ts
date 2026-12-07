@@ -12,6 +12,7 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import { integrationAdminPool } from "@/test/integration-database";
 
 const bookedTaskError = "Time is booked to this task, so it cannot be deleted";
@@ -26,7 +27,9 @@ const { sessions } = await vi.hoisted(async () => {
 	};
 });
 
-const audit = vi.hoisted(() => ({ logAudit: vi.fn(async () => undefined) }));
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
 
 vi.mock("next/server", async (importOriginal) =>
 	(await import("@/test/integration-harness")).nextServer(importOriginal),
@@ -69,11 +72,6 @@ vi.mock(
 		canAccessOrganization: async () => true,
 	}),
 );
-
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: audit.logAudit,
-}));
 
 vi.mock("@/lib/logger", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/lib/logger")>();
@@ -253,7 +251,7 @@ describe("project tasks on PostgreSQL", () => {
 
 	beforeEach(async () => {
 		await seed();
-		audit.logAudit.mockClear();
+		audit.entries.length = 0;
 	});
 
 	afterAll(async () => {
@@ -348,7 +346,7 @@ describe("project tasks on PostgreSQL", () => {
 			const id = await createTask(ids.ownerUser, "Design");
 			await actAs(ids.ownerUser, () => tasks.markProjectTaskDone(id));
 			const [first] = await taskRows();
-			audit.logAudit.mockClear();
+			audit.entries.length = 0;
 
 			const again = await actAs(ids.projectManagerUser, () =>
 				tasks.markProjectTaskDone(id),
@@ -357,7 +355,7 @@ describe("project tasks on PostgreSQL", () => {
 			expect(again).toEqual({ success: true, data: undefined });
 			expect(await taskRows()).toEqual([first]);
 			expect(first).toMatchObject({ state: "done", done_by: ids.ownerUser });
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 
 		it("deletes an unbooked task", async () => {
@@ -677,7 +675,7 @@ describe("project tasks on PostgreSQL", () => {
 			expect(await taskRows()).toMatchObject([
 				{ id, name: "Design", state: "open" },
 			]);
-			expect(audit.logAudit).toHaveBeenCalledTimes(1);
+			expect(audit.entries).toHaveLength(1);
 		});
 	});
 
@@ -730,7 +728,7 @@ describe("project tasks on PostgreSQL", () => {
 			expect(await taskRows(ids.otherProject)).toMatchObject([
 				{ id: ids.otherTask, name: "Foreign task", state: "open" },
 			]);
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 
 		it("the task read never returns another organization's tasks", async () => {

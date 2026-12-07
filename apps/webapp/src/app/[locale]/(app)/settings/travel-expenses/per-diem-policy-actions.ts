@@ -2,7 +2,6 @@
 
 import { Effect } from "effect";
 import { z } from "zod";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { NotFoundError } from "@/lib/effect/errors";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
@@ -24,7 +23,7 @@ import {
 	STATUTORY_PER_DIEM_DEFAULTS,
 	type StatutoryPerDiemDefault,
 } from "@/lib/travel-expenses/statutory-per-diem-defaults";
-import { auditLater, revalidateExpenseSettings } from "./expense-settings-effects";
+import { revalidateExpenseSettings } from "./expense-settings-effects";
 
 /**
  * Dated per diem policy of the organization (#609), managed by org admins.
@@ -107,7 +106,7 @@ export const activatePerDiemPolicyVersionAction = organizationAction(
 				(database) =>
 					activatePerDiemPolicyVersion(
 						database,
-						{ organizationId, userId: actor.userId },
+						{ organizationId, userId: actor.userId, employeeId: actor.employee?.id },
 						parsed.input,
 					),
 				{ failure: "Failed to save the per diem policy" },
@@ -119,27 +118,6 @@ export const activatePerDiemPolicyVersionAction = organizationAction(
 						: { status: "stale_replacement" }
 				) satisfies ActivatePerDiemPolicyOutcome;
 			}
-			yield* auditLater(
-				() =>
-					logAudit({
-						action: AuditAction.TRAVEL_EXPENSE_POLICY_VERSION_ACTIVATED,
-						actorId: actor.userId,
-						employeeId: actor.employee?.id,
-						targetId: result.versionId,
-						targetType: "travel_expense_policy_version",
-						organizationId,
-						metadata: {
-							kind: "per_diem",
-							effectiveFrom: parsed.input.effectiveFrom,
-							currency: parsed.input.currency,
-							rates: parsed.input.rates,
-							source: parsed.input.source,
-							replacesVersionId: parsed.input.replacesVersionId,
-						},
-						timestamp: new Date(),
-					}),
-				"Failed to log per diem policy activation",
-			);
 			yield* revalidateExpenseSettings();
 			return {
 				status: "activated",
@@ -161,7 +139,7 @@ export const withdrawPerDiemPolicyVersionAction = organizationAction(
 				(database) =>
 					withdrawPerDiemPolicyVersion(
 						database,
-						{ organizationId, userId: actor.userId },
+						{ organizationId, userId: actor.userId, employeeId: actor.employee?.id },
 						{ versionId: input.versionId },
 					),
 				{ failure: "Failed to withdraw the per diem policy version" },
@@ -175,20 +153,6 @@ export const withdrawPerDiemPolicyVersionAction = organizationAction(
 					}),
 				);
 			}
-			yield* auditLater(
-				() =>
-					logAudit({
-						action: AuditAction.TRAVEL_EXPENSE_POLICY_VERSION_WITHDRAWN,
-						actorId: actor.userId,
-						employeeId: actor.employee?.id,
-						targetId: input.versionId,
-						targetType: "travel_expense_policy_version",
-						organizationId,
-						metadata: { kind: "per_diem" },
-						timestamp: new Date(),
-					}),
-				"Failed to log per diem policy withdrawal",
-			);
 			yield* revalidateExpenseSettings();
 			return { versionId: input.versionId };
 		}),

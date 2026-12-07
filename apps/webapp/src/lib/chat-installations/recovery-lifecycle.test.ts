@@ -188,6 +188,8 @@ function createInMemoryRecoveryHarness() {
 	};
 
 	const repository: ChatRecoveryRepository = {
+		// The harness passes `recordAudit` itself.
+		async recordAudit() {},
 		async withEndpointLock(stableBotKey, fn) {
 			acquiredEndpointLocks.push(stableBotKey);
 			return fn(repository);

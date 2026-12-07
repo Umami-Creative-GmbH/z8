@@ -614,21 +614,54 @@ describe("chat installation rotation, revocation, generation-fenced cleanup & re
 		);
 		expect(freshPreview.candidateReady).toBe(true);
 
-		const restoredConfirm = await confirmChatInstallationRestore(
-			{
-				organizationId: ids.orgA,
-				provider: "slack",
-				actorUserId: ids.adminA,
-				candidateInstallationId: orgOwnedInstA.id,
-				reviewedCurrentInstallationId: freshPreview.primaryCurrentInstallationId,
-				reviewedCurrentCredentialRevisionId: freshPreview.primaryCurrentCredentialRevisionId,
-				reviewedCandidateCredentialRevisionId: verifiedCreds.activeCredentialRevisionId,
-				reviewedImpactDigest: freshPreview.impactDigest,
-				acknowledgeUnreadyEmployees: true,
-			},
-			{ now: () => T0 },
-		);
+		const confirmRestore = () =>
+			confirmChatInstallationRestore(
+				{
+					organizationId: ids.orgA,
+					provider: "slack",
+					actorUserId: ids.adminA,
+					candidateInstallationId: orgOwnedInstA.id,
+					reviewedCurrentInstallationId: freshPreview.primaryCurrentInstallationId,
+					reviewedCurrentCredentialRevisionId: freshPreview.primaryCurrentCredentialRevisionId,
+					reviewedCandidateCredentialRevisionId: verifiedCreds.activeCredentialRevisionId,
+					reviewedImpactDigest: freshPreview.impactDigest,
+					acknowledgeUnreadyEmployees: true,
+				},
+				{ now: () => T0 },
+			);
+		const restoreEntries = async () => {
+			const { rows } = await admin.query<{ action: string }>(
+				`select action from audit_log where organization_id = $1 and entity_id = $2
+				 and action in ('chat_installation.switch_confirmed', 'chat_installation.restored')
+				 order by timestamp, action desc`,
+				[ids.orgA, orgOwnedInstA.id],
+			);
+			return rows.map((row) => row.action);
+		};
+		const entriesBefore = await restoreEntries();
+
+		// The switch and both of its audit entries commit together (#2211).
+		await admin.query(`
+			create function t2046_refuse() returns trigger language plpgsql as $$
+			begin raise exception 'refused'; end $$;
+			create trigger t2046_refuse before insert on audit_log for each row
+			when (new.organization_id = '${ids.orgA}' and new.action = 'chat_installation.restored')
+			execute function t2046_refuse();
+		`);
+		try {
+			await expect(confirmRestore()).rejects.toThrow("Could not store an audit entry");
+		} finally {
+			await admin.query("drop trigger t2046_refuse on audit_log; drop function t2046_refuse()");
+		}
+		expect(await restoreEntries()).toEqual(entriesBefore);
+
+		const restoredConfirm = await confirmRestore();
 		expect(restoredConfirm.kind).toBe("switched");
+		expect(await restoreEntries()).toEqual([
+			...entriesBefore,
+			"chat_installation.switch_confirmed",
+			"chat_installation.restored",
+		]);
 
 		const [restoredRow] = await db
 			.select()

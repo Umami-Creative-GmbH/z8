@@ -14,6 +14,7 @@ import {
 	sessionMfaProof,
 	userMfaRevision,
 } from "@/db/schema";
+import type { AuditAction } from "@/lib/audit-logger";
 import {
 	type AuthTransaction,
 	currentAuthTransaction,
@@ -44,7 +45,7 @@ export async function auditMfa(
 	input: {
 		organizationId: string;
 		userId: string;
-		action: string;
+		action: Extract<`${AuditAction}`, `mfa.${string}`>;
 		entityId?: string;
 		details?: Record<string, unknown>;
 	},

@@ -44,7 +44,7 @@ export type {
 
 export type ChatInstallationsDb = Pick<
 	typeof appDb,
-	"select" | "selectDistinct" | "insert" | "update" | "delete" | "query"
+	"select" | "selectDistinct" | "insert" | "update" | "delete" | "query" | "transaction"
 >;
 
 export interface ChatInstallationsDeploymentConfig {

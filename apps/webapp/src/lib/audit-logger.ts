@@ -1,16 +1,7 @@
 /**
- * Audit Logger
- *
- * Centralized audit logging for tracking important actions in the system.
- * Logs are structured, persisted to database, and can be sent to external logging services.
+ * The audit vocabulary: every action and entity type an `audit_log` row may name. Entries are
+ * written through `lib/audit/trail.ts`; each action declares its export rule in `lib/audit/rules`.
  */
-
-import { db } from "@/db";
-import { auditLog } from "@/db/schema";
-import { env } from "@/env";
-import { createLogger } from "@/lib/logger";
-
-const logger = createLogger("AuditLog");
 
 export enum AuditAction {
 	// Manager Operations
@@ -75,6 +66,14 @@ export enum AuditAction {
 	/** An absence's deputy was named, changed or removed (#1011). */
 	ABSENCE_DEPUTY_CHANGED = "absence.deputy_changed",
 
+	// Requests to change or cancel an approved absence (#1190)
+	ABSENCE_CHANGE_SUBMITTED = "absence_change.submitted",
+	ABSENCE_CHANGE_APPROVED = "absence_change.approved",
+	ABSENCE_CHANGE_REJECTED = "absence_change.rejected",
+	ABSENCE_CHANGE_WITHDRAWN = "absence_change.withdrawn",
+	ABSENCE_CHANGE_OBSOLETE = "absence_change.obsolete",
+	ABSENCE_CHANGE_EXPIRED = "absence_change.expired",
+
 	// Balance adjustments (#993): opening balances and overtime payouts
 	BALANCE_ADJUSTMENT_RECORDED = "balance_adjustment.recorded",
 	BALANCE_ADJUSTMENT_CANCELLED = "balance_adjustment.cancelled",
@@ -83,6 +82,19 @@ export enum AuditAction {
 	APPROVAL_SUBMITTED = "approval.submitted",
 	APPROVAL_APPROVED = "approval.approved",
 	APPROVAL_REJECTED = "approval.rejected",
+
+	// Approval chain events. Their rows store the actor in employee_id: a closed set, never add one.
+	APPROVAL_POLICY_MATCHED = "approval_policy.matched",
+	APPROVAL_POLICY_NO_MATCH_FALLBACK = "approval_policy.no_match_fallback",
+	APPROVAL_CHAIN_CREATED = "approval_chain.created",
+	APPROVAL_CHAIN_APPROVED = "approval_chain.approved",
+	APPROVAL_CHAIN_REJECTED = "approval_chain.rejected",
+	APPROVAL_CHAIN_STAGE_REQUEST_CREATED = "approval_chain.stage_request_created",
+	APPROVAL_CHAIN_STAGE_APPROVED = "approval_chain.stage_approved",
+	APPROVAL_CHAIN_STAGE_AUTO_APPROVED = "approval_chain.stage_auto_approved",
+	APPROVAL_CHAIN_STAGE_REJECTED = "approval_chain.stage_rejected",
+	/** Written by `scripts/approval-workflow-rollout.ts`. */
+	APPROVAL_WORKFLOW_ROLLOUT_MODE_CHANGED = "approval_workflow.rollout_mode_changed",
 	TRAVEL_EXPENSE_DRAFT_CREATED = "travel_expense.draft_created",
 	TRAVEL_EXPENSE_DRAFT_DELETED = "travel_expense.draft_deleted",
 	TRAVEL_EXPENSE_SUBMITTED = "travel_expense.submitted",
@@ -147,6 +159,8 @@ export enum AuditAction {
 	VACATION_LEAVE_LOSS_REVIEWED = "vacation.leave_loss_reviewed",
 	/** A leave notice's deadline was corrected and the days it expired restored (#2086). */
 	VACATION_CARRYOVER_EXPIRY_REVERSED = "vacation.carryover_expiry_reversed",
+	VACATION_HISTORICAL_USAGE_REVIEWED = "vacation.historical_usage_reviewed",
+	VACATION_HISTORICAL_USAGE_RECONCILED = "vacation.historical_usage_reconciled",
 
 	// Authentication Operations
 	LOGIN_SUCCESS = "auth.login_success",
@@ -155,6 +169,17 @@ export enum AuditAction {
 	PASSWORD_CHANGED = "auth.password_changed",
 	TWO_FACTOR_ENABLED = "auth.two_factor_enabled",
 	TWO_FACTOR_DISABLED = "auth.two_factor_disabled",
+
+	// Organization MFA policy
+	MFA_POLICY_CHANGED = "mfa.policy_changed",
+	MFA_ACTIVATION_ACKNOWLEDGED = "mfa.activation_acknowledged",
+	MFA_DEADLINE_ASSIGNED = "mfa.deadline_assigned",
+	MFA_ACCESS_ALLOWED = "mfa.access_allowed",
+	MFA_ACCESS_DENIED = "mfa.access_denied",
+	MFA_QUALIFYING_AUTHENTICATION = "mfa.qualifying_authentication",
+	MFA_BACKUP_CODE_RECOVERY = "mfa.backup_code_recovery",
+	// Written by the database triggers of migration 0258.
+	MFA_AUTHENTICATION_INVALIDATED = "mfa.authentication_invalidated",
 
 	// Payroll Access Grant Operations
 	PAYROLL_ACCESS_GRANT_CREATED = "payroll_access.grant_created",
@@ -168,6 +193,17 @@ export enum AuditAction {
 	// #1896: an employee's days were settled or unsettled (payroll-export ADR 0004)
 	PAYROLL_DAYS_SETTLED = "payroll_export.days_settled",
 	PAYROLL_DAYS_UNSETTLED = "payroll_export.days_unsettled",
+
+	// Payroll baselines and comparisons
+	PAYROLL_BASELINE_LIST = "payroll_baseline.list",
+	PAYROLL_BASELINE_INSPECT = "payroll_baseline.inspect",
+	PAYROLL_COMPARISON_PREPARE = "payroll_comparison.prepare",
+	PAYROLL_COMPARISON_VIEW = "payroll_comparison.view",
+	PAYROLL_COMPARISON_DOWNLOAD = "payroll_comparison.download",
+
+	WORK_POLICY_RETIRED = "work_policy.retired",
+	EMPLOYEE_ON_CALL_FRAME_CHANGED = "employee_on_call_frame.changed",
+	IMPORT_CSV_MAPPING_CHANGED = "import_csv_mapping_changed",
 
 	// Position Capture Operations (#825)
 	POSITION_CAPTURE_SETTINGS_CHANGED = "position_capture.settings_changed",
@@ -486,6 +522,20 @@ export enum AuditAction {
 	CHAT_INSTALLATION_LEGACY_DISCONNECTED = "chat_installation.legacy_disconnected",
 }
 
+/**
+ * Generic verbs older writers store as the action, each with its entity type (`entity_type:action`).
+ * Not in `AuditAction`, whose values are stored as they are.
+ */
+export type AuditActionPair =
+	| "approval_request:approve"
+	| "approval_request:cancel"
+	| "approval_request:escalate"
+	| "approval_request:reject"
+	| "approval_request:return"
+	| "membership:reject"
+	| "shift_request:cancel"
+	| "work_period:update";
+
 export interface AuditLogEntry {
 	action: AuditAction;
 	actorId: string; // User ID of who performed the action
@@ -566,151 +616,6 @@ export interface AuditLogEntry {
 	timestamp: Date;
 	ipAddress?: string;
 	userAgent?: string;
-}
-
-/**
- * Configuration for external audit services
- */
-export interface ExternalAuditConfig {
-	service: "datadog" | "splunk" | "webhook" | "none";
-	endpoint?: string;
-	apiKey?: string;
-}
-
-/**
- * Get external audit service configuration from environment
- */
-function getExternalAuditConfig(): ExternalAuditConfig {
-	const service = (env.AUDIT_SERVICE as ExternalAuditConfig["service"]) || "none";
-	return {
-		service,
-		endpoint: env.AUDIT_ENDPOINT,
-		apiKey: env.AUDIT_API_KEY,
-	};
-}
-
-/**
- * Send audit log to external service (DataDog, Splunk, or custom webhook)
- */
-async function sendToExternalService(entry: AuditLogEntry): Promise<void> {
-	const config = getExternalAuditConfig();
-
-	if (config.service === "none" || !config.endpoint) {
-		return;
-	}
-
-	try {
-		const payload = {
-			timestamp: entry.timestamp.toISOString(),
-			action: entry.action,
-			actor: {
-				userId: entry.actorId,
-				email: entry.actorEmail,
-			},
-			target: {
-				type: entry.targetType,
-				id: entry.targetId,
-			},
-			organizationId: entry.organizationId,
-			metadata: entry.metadata,
-			changes: entry.changes,
-			context: {
-				ipAddress: entry.ipAddress,
-				userAgent: entry.userAgent,
-			},
-		};
-
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-		};
-
-		// Add service-specific headers
-		if (config.service === "datadog" && config.apiKey) {
-			headers["DD-API-KEY"] = config.apiKey;
-		} else if (config.service === "splunk" && config.apiKey) {
-			headers.Authorization = `Splunk ${config.apiKey}`;
-		}
-
-		await fetch(config.endpoint, {
-			method: "POST",
-			headers,
-			body: JSON.stringify(payload),
-		});
-	} catch (error) {
-		// Log error but don't fail the operation
-		logger.error({ error, action: entry.action }, "Failed to send audit log to external service");
-	}
-}
-
-/**
- * Hands an audit entry whose row is already committed to the external audit
- * service, as `logAudit` does after persisting. Fire-and-forget; never throws.
- * Stores that write their audit row inside their own transaction call it only
- * after that transaction committed (`withAuditTrail`).
- */
-export function forwardAuditToExternalService(entry: AuditLogEntry): void {
-	try {
-		sendToExternalService(entry).catch(() => {
-			// Already logged in sendToExternalService
-		});
-	} catch (error) {
-		logger.error({ error, action: entry.action }, "Failed to forward audit log");
-	}
-}
-
-/**
- * Log an audit event
- *
- * Persists to database and optionally sends to external audit service.
- * Never throws - audit logging should not break the application.
- */
-export async function logAudit(entry: AuditLogEntry): Promise<void> {
-	const logEntry = {
-		...entry,
-		timestamp: entry.timestamp.toISOString(),
-	};
-
-	// Always log to console/structured logger
-	logger.info(logEntry, `Audit: ${entry.action}`);
-
-	// Persist to database
-	try {
-		await db.insert(auditLog).values({
-			organizationId: entry.organizationId, // Now stored in dedicated column for efficient org-scoped queries
-			entityType: entry.targetType || "unknown",
-			entityId: entry.targetId || "00000000-0000-0000-0000-000000000000", // Fallback UUID for non-entity actions
-			action: entry.action,
-			performedBy: entry.actorId,
-			employeeId: entry.employeeId,
-			changes: entry.changes ? JSON.stringify(entry.changes) : null,
-			metadata: JSON.stringify({
-				actorEmail: entry.actorEmail,
-				...entry.metadata,
-			}),
-			ipAddress: entry.ipAddress,
-			userAgent: entry.userAgent,
-			timestamp: entry.timestamp,
-		});
-	} catch (error) {
-		// Log error but don't fail the operation - audit logging should not break the app
-		logger.error({ error, action: entry.action }, "Failed to persist audit log to database");
-	}
-
-	// Send to external service (async, fire-and-forget)
-	sendToExternalService(entry).catch(() => {
-		// Already logged in sendToExternalService
-	});
-}
-
-/**
- * Synchronous version of logAudit for backwards compatibility
- * Deprecated: Use logAudit (async) instead
- */
-export function logAuditSync(entry: AuditLogEntry): void {
-	// Fire and forget - don't await
-	logAudit(entry).catch((error) => {
-		logger.error({ error }, "Failed to log audit entry");
-	});
 }
 
 /**
