@@ -240,7 +240,7 @@ async function writeAudit(
 	input: {
 		organizationId: string;
 		actorUserId: string;
-		entityType: string;
+		entityType: "accounting_contact_link" | "customer_tax_treatment";
 		customerId: string;
 		action: AuditAction;
 		changes: Record<string, unknown>;

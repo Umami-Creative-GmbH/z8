@@ -1,0 +1,246 @@
+import { join, posix, resolve } from "node:path";
+import * as ts from "typescript/unstable/ast";
+import { API, type Checker, type Type } from "typescript/unstable/sync";
+
+/**
+ * Finds every place that writes an `audit_log` row (#2208), for the guard tests in
+ * `audit-write-guards.test.ts`. It asks the type checker of the real program, so an action that
+ * comes from a constant, a ternary, a parameter or a helper's return value counts with every value
+ * its type allows, and one typed `string` counts as unknown.
+ */
+export interface AuditInsertSite {
+	/** Path below `apps/webapp`. */
+	file: string;
+	line: number;
+	kind: "orm" | "sql";
+	/** Every entity type and action the row can have; null when the type does not say. */
+	entityTypes: string[] | null;
+	actions: string[] | null;
+}
+
+export interface AuditWriteScan {
+	inserts: AuditInsertSite[];
+	/** Files that name `logAudit` or `logAuditSync`. */
+	logAuditFiles: string[];
+	/** `file:line` of each cast to `AuditAction`, which would hide an undeclared string. */
+	actionCasts: string[];
+}
+
+const SQL_INSERT = /\binsert\s+into\s+(?:"?public"?\s*\.\s*)?(?:"?audit_log"?(?![\w"])|\uFFFC)/i;
+/** Stands for a `${}` in SQL text. */
+const HOLE = "\uFFFC";
+const LOG_AUDIT = new Set(["logAudit", "logAuditSync"]);
+
+/**
+ * Scans `src` and `scripts` of the webapp at `root`, without tests. `extraFiles` (path below `root`
+ * to source) join the program without existing on disk.
+ */
+export function scanAuditWrites(
+	root: string,
+	extraFiles: Readonly<Record<string, string>> = {},
+): AuditWriteScan {
+	const rootPath = resolve(root).replaceAll("\\", "/");
+	const configFile = posix.join(rootPath, "tsconfig.audit-write-scan.json");
+	const virtual = new Map(
+		Object.entries(extraFiles).map(([name, source]) => [posix.join(rootPath, name), source]),
+	);
+	virtual.set(
+		configFile,
+		JSON.stringify({
+			extends: "./tsconfig.json",
+			compilerOptions: { incremental: false, plugins: [] },
+			files: Object.keys(extraFiles),
+			include: ["src", "scripts"],
+			exclude: ["node_modules", "**/*.test.*"],
+		}),
+	);
+	const api = new API({
+		cwd: join(rootPath),
+		fs: {
+			readFile: (name) => virtual.get(name),
+			fileExists: (name) => (virtual.has(name) ? true : undefined),
+		},
+	});
+	try {
+		const snapshot = api.updateSnapshot({ openProjects: [configFile] });
+		const project = snapshot.getProject(configFile);
+		if (!project) throw new Error("The audit write scan could not open its project");
+		const scan: AuditWriteScan = { inserts: [], logAuditFiles: [], actionCasts: [] };
+		const prefix = `${rootPath}/`.toLowerCase();
+		for (const name of project.program.getSourceFileNames()) {
+			if (!name.toLowerCase().startsWith(prefix) || name.includes("/node_modules/")) continue;
+			const sourceFile = project.program.getSourceFile(name);
+			if (!sourceFile || !/audit/i.test(sourceFile.text)) continue;
+			scanFile(scan, project.checker, sourceFile, name.slice(prefix.length));
+		}
+		return scan;
+	} finally {
+		api.close();
+	}
+}
+
+function scanFile(
+	scan: AuditWriteScan,
+	checker: Checker,
+	sourceFile: ts.SourceFile,
+	file: string,
+): void {
+	const lineOf = (node: ts.Node) =>
+		sourceFile.text.slice(0, node.getStart(sourceFile)).split("\n").length;
+	let namesLogAudit = false;
+	const visit = (node: ts.Node): void => {
+		if (ts.isIdentifier(node) && LOG_AUDIT.has(node.text)) namesLogAudit = true;
+		if (
+			(ts.isAsExpression(node) || ts.isTypeAssertion(node)) &&
+			/\bAuditAction\b/.test(node.type.getText(sourceFile))
+		) {
+			scan.actionCasts.push(`${file}:${lineOf(node)}`);
+		}
+		const [table] = ts.isCallExpression(node) ? node.arguments : [];
+		if (
+			table &&
+			ts.isCallExpression(node) &&
+			isMemberCall(node, "insert") &&
+			isAuditLogTable(checker, table)
+		) {
+			const row = insertedRows(node);
+			scan.inserts.push({
+				file,
+				line: lineOf(node),
+				kind: "orm",
+				entityTypes: row ? rowValues(checker, row, "entityType") : null,
+				actions: row ? rowValues(checker, row, "action") : null,
+			});
+		}
+		const statement = sqlText(checker, node);
+		if (statement && SQL_INSERT.test(statement.text)) {
+			scan.inserts.push({
+				file,
+				line: lineOf(node),
+				kind: "sql",
+				entityTypes: sqlValues(checker, statement, "entity_type"),
+				actions: sqlValues(checker, statement, "action"),
+			});
+		}
+		node.forEachChild(visit);
+	};
+	sourceFile.forEachChild(visit);
+	if (namesLogAudit) scan.logAuditFiles.push(file);
+}
+
+function isMemberCall(node: ts.CallExpression, name: string): boolean {
+	return ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === name;
+}
+
+/** By the table's type, so an alias or a namespace import counts too. */
+function isAuditLogTable(checker: Checker, node: ts.Expression): boolean {
+	const type = checker.getTypeAtLocation(node);
+	const config = type && propertyType(checker, type, "_", node);
+	const name = config && propertyType(checker, config, "name", node);
+	return name?.isStringLiteralType() === true && name.value === "audit_log";
+}
+
+function propertyType(
+	checker: Checker,
+	type: Type,
+	name: string,
+	location: ts.Node,
+): Type | undefined {
+	const property = checker.getPropertyOfType(type, name);
+	return property && checker.getTypeOfSymbolAtLocation(property, location);
+}
+
+/** The argument of `.insert(auditLog).values(...)`. */
+function insertedRows(insert: ts.CallExpression): ts.Expression | undefined {
+	const member = insert.parent;
+	const call = member?.parent;
+	return call && ts.isCallExpression(call) && isMemberCall(call, "values")
+		? call.arguments[0]
+		: undefined;
+}
+
+/** Every string a value of this type can be; null when it can be any. */
+function stringsOf(type: Type | undefined): string[] | null {
+	if (type?.isStringLiteralType()) return [type.value];
+	if (!type?.isUnionType()) return null;
+	const members = type.getTypes().map(stringsOf);
+	return members.includes(null) ? null : members.flatMap((member) => member ?? []);
+}
+
+/** A cast does not change what is stored, so the value below it counts. */
+function withoutCasts(node: ts.Expression): ts.Expression {
+	if (ts.isAsExpression(node) && node.type.getText() === "const") return node;
+	return ts.isAsExpression(node) || ts.isTypeAssertion(node) || ts.isParenthesizedExpression(node)
+		? withoutCasts(node.expression)
+		: node;
+}
+
+/** The values of a column in the inserted row, or in each row of an inserted array. */
+function rowValues(checker: Checker, rows: ts.Expression, column: string): string[] | null {
+	const node = withoutCasts(rows);
+	if (ts.isObjectLiteralExpression(node)) {
+		// The literal's own type widens strings, so read the property itself; a spread after it wins.
+		const last = node.properties.findLast(
+			(property) => ts.isSpreadAssignment(property) || propertyName(property) === column,
+		);
+		if (last && ts.isPropertyAssignment(last)) {
+			return stringsOf(checker.getTypeAtLocation(withoutCasts(last.initializer)));
+		}
+		if (last && ts.isShorthandPropertyAssignment(last)) {
+			const value = checker.getShorthandAssignmentValueSymbol(last);
+			return value ? stringsOf(checker.getTypeOfSymbolAtLocation(value, last.name)) : null;
+		}
+	}
+	if (ts.isCallExpression(node) && isMemberCall(node, "map")) {
+		const [callback] = node.arguments;
+		if (callback && ts.isArrowFunction(callback) && !ts.isBlock(callback.body)) {
+			return rowValues(checker, callback.body, column);
+		}
+	}
+	const type = checker.getTypeAtLocation(node);
+	const [element] =
+		type && checker.isArrayType(type) ? checker.getTypeArguments(type as never) : [];
+	const row = element ?? type;
+	return row ? stringsOf(propertyType(checker, row, column, node)) : null;
+}
+
+function propertyName(property: ts.ObjectLiteralElementLike): string | undefined {
+	const name = ts.isSpreadAssignment(property) ? undefined : property.name;
+	return name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : undefined;
+}
+
+/** SQL text with `HOLE` for each `${}`, and what stands there. */
+interface SqlText {
+	text: string;
+	values: ts.Expression[];
+}
+
+function sqlText(checker: Checker, node: ts.Node): SqlText | undefined {
+	if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+		return { text: node.text, values: [] };
+	}
+	if (!ts.isTemplateExpression(node)) return undefined;
+	const values = node.templateSpans.map((span) => span.expression);
+	const text = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(HOLE);
+	// `insert into ${table}` counts only for this table.
+	const named = /\binsert\s+into\s+$/i.exec(text.split(HOLE, 1)[0] ?? "");
+	const [table] = values;
+	return named && table && !isAuditLogTable(checker, table) ? undefined : { text, values };
+}
+
+/** The value of a column in `insert into audit_log (columns) values (values)`. */
+function sqlValues(checker: Checker, { text, values }: SqlText, column: string): string[] | null {
+	const start = SQL_INSERT.exec(text)?.index ?? 0;
+	const statement = /\(([^)]*)\)\s*values\s*\(([^)]*)\)/i.exec(text.slice(start));
+	const [, columns = "", row = ""] = statement ?? [];
+	const index = columns.split(",").findIndex((name) => name.trim().replaceAll('"', "") === column);
+	const value = row.split(",")[index]?.trim();
+	if (!statement || value === undefined) return null;
+	const literal = /^'([^']*)'$/.exec(value);
+	if (literal?.[1] !== undefined) return [literal[1]];
+	if (value !== HOLE) return null;
+	const before = text.slice(0, start + statement.index + statement[0].lastIndexOf(row));
+	const position = (part: string) => part.split(HOLE).length - 1;
+	const expression = values[position(before) + position(row.split(",").slice(0, index).join(","))];
+	return expression ? stringsOf(checker.getTypeAtLocation(withoutCasts(expression))) : null;
+}

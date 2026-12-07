@@ -1,4 +1,6 @@
 import { auditLog } from "@/db/schema";
+import { auditEntityRules } from "@/lib/audit/rules/entities";
+import type { AuditEntityRule } from "@/lib/audit/rules/types";
 import {
 	type AuditAction,
 	type AuditLogEntry,
@@ -41,7 +43,12 @@ export type AuditRecord = {
 export class AuditTrail {
 	readonly #committedLater: AuditLogEntry[] = [];
 
+	/** Throws, so the change rolls back, when the entity type forbids the employee id it is given (#2122). */
 	async record(tx: AuditInsertClient, record: AuditRecord): Promise<void> {
+		const entityRule: AuditEntityRule | undefined = auditEntityRules[record.targetType];
+		if (entityRule?.employeeIdForbidden && record.employeeId) {
+			throw new Error(`An audit entry on ${record.targetType} must not name the employee`);
+		}
 		const timestamp = new Date();
 		const metadata =
 			record.actorEmail === undefined

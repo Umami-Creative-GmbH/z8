@@ -38,6 +38,7 @@ export const auditEntityRules = {
 	approval_escalation_policy_revision: other,
 	approval_escalation_transfer: other,
 	approval_setting: other,
+	approval_workflow_rollout: other,
 	audit_pack_request: other,
 	balance_adjustment: other,
 	billable_rate: other,

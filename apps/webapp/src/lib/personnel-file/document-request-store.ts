@@ -135,7 +135,10 @@ interface DocumentRequestAuditInput {
 
 function documentRequestAuditValues(
 	input: DocumentRequestAuditInput,
-): typeof auditLog.$inferInsert {
+): typeof auditLog.$inferInsert & {
+	action: AuditAction;
+	entityType: typeof DOCUMENT_REQUEST_ENTITY_TYPE;
+} {
 	const { request } = input;
 	return {
 		organizationId: request.organizationId,

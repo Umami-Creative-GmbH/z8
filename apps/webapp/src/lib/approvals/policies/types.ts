@@ -42,7 +42,7 @@ export interface ApprovalPolicyEvaluationContext {
 	travelExpenseAmount: number | null;
 	overtimeRisk: ApprovalPolicyOvertimeRisk | null;
 	employeeGroupIds: string[];
-	entityType: string;
+	entityType: ApprovalType;
 	entityId: string;
 }
 

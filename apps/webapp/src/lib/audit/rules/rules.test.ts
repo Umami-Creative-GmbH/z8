@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { db } from "@/db";
+import { AuditAction } from "@/lib/audit-logger";
 import { ownedRecordSources } from "@/lib/personal-data-export/collectors/audit-log";
 import { renderDisclosureInventory } from "./disclosure-inventory";
 import { auditDeclarations, auditRuleOf, entityIdNames, personEntityTypes } from "./index";
@@ -12,7 +13,10 @@ describe("audit rules (#2207)", () => {
 	it("looks up a generic verb only with its entity type", () => {
 		expect(auditRuleOf({ entityType: "work_period", action: "update" })?.entries).toBe("shown");
 		expect(auditRuleOf({ entityType: "shift_request", action: "cancel" })?.entries).toBe("shown");
-		expect(auditRuleOf({ entityType: "approval_request", action: "cancel" })).toBeUndefined();
+		expect(auditRuleOf({ entityType: "approval_request", action: "cancel" })?.entries).toBe(
+			"withheld",
+		);
+		expect(auditRuleOf({ entityType: "approval_request", action: "update" })).toBeUndefined();
 	});
 
 	it("has no rule for an undeclared action, not even one named like an object member", () => {
@@ -62,6 +66,22 @@ describe("audit rules (#2207)", () => {
 			"travel_expense.reimbursement_currency_updated",
 			"travel_expense.reopened",
 			"travel_expense.returned",
+		]);
+		// The two prefixes cover stored rows; of the actions still written, only these are under them.
+		const underPrefix = Object.values(AuditAction).filter(
+			(action) =>
+				auditRuleOf({ entityType: "any", action })?.employeeIdIsActor && !actions.has(action),
+		);
+		expect(underPrefix.toSorted()).toEqual([
+			"approval_chain.approved",
+			"approval_chain.created",
+			"approval_chain.rejected",
+			"approval_chain.stage_approved",
+			"approval_chain.stage_auto_approved",
+			"approval_chain.stage_rejected",
+			"approval_chain.stage_request_created",
+			"approval_policy.matched",
+			"approval_policy.no_match_fallback",
 		]);
 	});
 });

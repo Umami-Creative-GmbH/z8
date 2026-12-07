@@ -9,6 +9,7 @@ import {
 	payrollExportBaseline,
 	payrollExportJob,
 } from "@/db/schema";
+import type { AuditAction } from "@/lib/audit-logger";
 import { getAuthContext } from "@/lib/auth-helpers";
 import { parsePlainDate, systemClock } from "@/lib/datetime/temporal-core";
 import {
@@ -155,7 +156,7 @@ async function audit(
 		performedBy: actor.userId,
 		entityType: "payroll_baseline",
 		entityId: action === "inspect" ? ids[0] : actor.organizationId,
-		action: `payroll_baseline.${action}`,
+		action: `payroll_baseline.${action}` satisfies `${AuditAction}`,
 		metadata: JSON.stringify({ baselineIds: ids }),
 	});
 }

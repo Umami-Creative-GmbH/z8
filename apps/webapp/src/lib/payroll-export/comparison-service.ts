@@ -16,6 +16,7 @@ import {
 	timeRecordAbsence,
 } from "@/db/schema";
 import { CONTRACTOR_UNAVAILABILITY_TYPE } from "@/lib/absences/category-rules";
+import type { AuditAction } from "@/lib/audit-logger";
 import {
 	dateFromInstant,
 	instantFromDate,
@@ -527,7 +528,7 @@ async function readReviewedPayrollComparison(
 		performedBy: actor.userId,
 		entityType: "payroll_comparison",
 		entityId: id,
-		action: `payroll_comparison.${action}`,
+		action: `payroll_comparison.${action}` satisfies `${AuditAction}`,
 	});
 	return row.result;
 }

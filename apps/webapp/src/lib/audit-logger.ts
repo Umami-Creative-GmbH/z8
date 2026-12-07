@@ -75,6 +75,14 @@ export enum AuditAction {
 	/** An absence's deputy was named, changed or removed (#1011). */
 	ABSENCE_DEPUTY_CHANGED = "absence.deputy_changed",
 
+	// Requests to change or cancel an approved absence (#1190)
+	ABSENCE_CHANGE_SUBMITTED = "absence_change.submitted",
+	ABSENCE_CHANGE_APPROVED = "absence_change.approved",
+	ABSENCE_CHANGE_REJECTED = "absence_change.rejected",
+	ABSENCE_CHANGE_WITHDRAWN = "absence_change.withdrawn",
+	ABSENCE_CHANGE_OBSOLETE = "absence_change.obsolete",
+	ABSENCE_CHANGE_EXPIRED = "absence_change.expired",
+
 	// Balance adjustments (#993): opening balances and overtime payouts
 	BALANCE_ADJUSTMENT_RECORDED = "balance_adjustment.recorded",
 	BALANCE_ADJUSTMENT_CANCELLED = "balance_adjustment.cancelled",
@@ -83,6 +91,19 @@ export enum AuditAction {
 	APPROVAL_SUBMITTED = "approval.submitted",
 	APPROVAL_APPROVED = "approval.approved",
 	APPROVAL_REJECTED = "approval.rejected",
+
+	// Approval chain events. Their rows store the actor in employee_id: a closed set, never add one.
+	APPROVAL_POLICY_MATCHED = "approval_policy.matched",
+	APPROVAL_POLICY_NO_MATCH_FALLBACK = "approval_policy.no_match_fallback",
+	APPROVAL_CHAIN_CREATED = "approval_chain.created",
+	APPROVAL_CHAIN_APPROVED = "approval_chain.approved",
+	APPROVAL_CHAIN_REJECTED = "approval_chain.rejected",
+	APPROVAL_CHAIN_STAGE_REQUEST_CREATED = "approval_chain.stage_request_created",
+	APPROVAL_CHAIN_STAGE_APPROVED = "approval_chain.stage_approved",
+	APPROVAL_CHAIN_STAGE_AUTO_APPROVED = "approval_chain.stage_auto_approved",
+	APPROVAL_CHAIN_STAGE_REJECTED = "approval_chain.stage_rejected",
+	/** Written by `scripts/approval-workflow-rollout.ts`. */
+	APPROVAL_WORKFLOW_ROLLOUT_MODE_CHANGED = "approval_workflow.rollout_mode_changed",
 	TRAVEL_EXPENSE_DRAFT_CREATED = "travel_expense.draft_created",
 	TRAVEL_EXPENSE_DRAFT_DELETED = "travel_expense.draft_deleted",
 	TRAVEL_EXPENSE_SUBMITTED = "travel_expense.submitted",
@@ -147,6 +168,8 @@ export enum AuditAction {
 	VACATION_LEAVE_LOSS_REVIEWED = "vacation.leave_loss_reviewed",
 	/** A leave notice's deadline was corrected and the days it expired restored (#2086). */
 	VACATION_CARRYOVER_EXPIRY_REVERSED = "vacation.carryover_expiry_reversed",
+	VACATION_HISTORICAL_USAGE_REVIEWED = "vacation.historical_usage_reviewed",
+	VACATION_HISTORICAL_USAGE_RECONCILED = "vacation.historical_usage_reconciled",
 
 	// Authentication Operations
 	LOGIN_SUCCESS = "auth.login_success",
@@ -155,6 +178,15 @@ export enum AuditAction {
 	PASSWORD_CHANGED = "auth.password_changed",
 	TWO_FACTOR_ENABLED = "auth.two_factor_enabled",
 	TWO_FACTOR_DISABLED = "auth.two_factor_disabled",
+
+	// Organization MFA policy
+	MFA_POLICY_CHANGED = "mfa.policy_changed",
+	MFA_ACTIVATION_ACKNOWLEDGED = "mfa.activation_acknowledged",
+	MFA_DEADLINE_ASSIGNED = "mfa.deadline_assigned",
+	MFA_ACCESS_ALLOWED = "mfa.access_allowed",
+	MFA_ACCESS_DENIED = "mfa.access_denied",
+	MFA_QUALIFYING_AUTHENTICATION = "mfa.qualifying_authentication",
+	MFA_BACKUP_CODE_RECOVERY = "mfa.backup_code_recovery",
 
 	// Payroll Access Grant Operations
 	PAYROLL_ACCESS_GRANT_CREATED = "payroll_access.grant_created",
@@ -168,6 +200,17 @@ export enum AuditAction {
 	// #1896: an employee's days were settled or unsettled (payroll-export ADR 0004)
 	PAYROLL_DAYS_SETTLED = "payroll_export.days_settled",
 	PAYROLL_DAYS_UNSETTLED = "payroll_export.days_unsettled",
+
+	// Payroll baselines and comparisons
+	PAYROLL_BASELINE_LIST = "payroll_baseline.list",
+	PAYROLL_BASELINE_INSPECT = "payroll_baseline.inspect",
+	PAYROLL_COMPARISON_PREPARE = "payroll_comparison.prepare",
+	PAYROLL_COMPARISON_VIEW = "payroll_comparison.view",
+	PAYROLL_COMPARISON_DOWNLOAD = "payroll_comparison.download",
+
+	WORK_POLICY_RETIRED = "work_policy.retired",
+	EMPLOYEE_ON_CALL_FRAME_CHANGED = "employee_on_call_frame.changed",
+	IMPORT_CSV_MAPPING_CHANGED = "import_csv_mapping_changed",
 
 	// Position Capture Operations (#825)
 	POSITION_CAPTURE_SETTINGS_CHANGED = "position_capture.settings_changed",
@@ -486,6 +529,20 @@ export enum AuditAction {
 	CHAT_INSTALLATION_LEGACY_DISCONNECTED = "chat_installation.legacy_disconnected",
 }
 
+/**
+ * Generic verbs older writers store as the action, each with its entity type (`entity_type:action`).
+ * Not in `AuditAction`, whose values are stored as they are.
+ */
+export type AuditActionPair =
+	| "approval_request:approve"
+	| "approval_request:cancel"
+	| "approval_request:escalate"
+	| "approval_request:reject"
+	| "approval_request:return"
+	| "membership:reject"
+	| "shift_request:cancel"
+	| "work_period:update";
+
 export interface AuditLogEntry {
 	action: AuditAction;
 	actorId: string; // User ID of who performed the action
@@ -567,6 +624,11 @@ export interface AuditLogEntry {
 	ipAddress?: string;
 	userAgent?: string;
 }
+
+/** `statutory_context` is written only through `AuditTrail.record`, which refuses an employee id. */
+export type LoggedAuditEntry = Omit<AuditLogEntry, "targetType"> & {
+	targetType?: Exclude<AuditLogEntry["targetType"], "statutory_context">;
+};
 
 /**
  * Configuration for external audit services
@@ -664,7 +726,7 @@ export function forwardAuditToExternalService(entry: AuditLogEntry): void {
  * Persists to database and optionally sends to external audit service.
  * Never throws - audit logging should not break the application.
  */
-export async function logAudit(entry: AuditLogEntry): Promise<void> {
+export async function logAudit(entry: LoggedAuditEntry): Promise<void> {
 	const logEntry = {
 		...entry,
 		timestamp: entry.timestamp.toISOString(),
@@ -706,7 +768,7 @@ export async function logAudit(entry: AuditLogEntry): Promise<void> {
  * Synchronous version of logAudit for backwards compatibility
  * Deprecated: Use logAudit (async) instead
  */
-export function logAuditSync(entry: AuditLogEntry): void {
+export function logAuditSync(entry: LoggedAuditEntry): void {
 	// Fire and forget - don't await
 	logAudit(entry).catch((error) => {
 		logger.error({ error }, "Failed to log audit entry");
