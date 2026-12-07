@@ -802,9 +802,10 @@ it("requests, builds and downloads retained equipment with original/corrected ev
 	expect(equipment.assignments).toHaveLength(1);
 	harness.userId = "t1548-owner";
 	const assisted = await build("admin");
-	const { _metadata: _employeeMetadata, ...employeeRecords } = equipment;
-	const { _metadata: _adminMetadata, ...adminRecords } = assisted.equipment;
-	expect(adminRecords).toEqual(employeeRecords);
+	expect({ ...assisted.equipment, _metadata: undefined }).toEqual({
+		...equipment,
+		_metadata: undefined,
+	});
 });
 
 it("does not reconstruct erased holder exports from a later anonymous custody receipt", async () => {

@@ -176,7 +176,7 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 					carryoverDays: value.customCarryoverDays || undefined,
 				};
 			if (value.adjustmentDays && value.adjustmentReason) {
-				adjustmentId.current ??= crypto.randomUUID();
+				if (adjustmentId.current === null) adjustmentId.current = crypto.randomUUID();
 				save.adjustment = {
 					id: adjustmentId.current,
 					days: value.adjustmentDays,
@@ -496,38 +496,11 @@ function EmployeeAllowanceEditor({
 						)}
 					</CardHeader>
 					<CardContent>
-						{balance && isTotalsOnly(balance) ? (
-							// Totals only for a viewer who neither is the employee nor holds the
-							// severe disability permission (#2139).
-							<TotalsOnlyBalanceSummary totalDays={balance.totalDays} />
-						) : balance ? (
-							<>
-								<AllowanceBalanceSummary
-									balance={balance}
-									accrualPolicy={balanceView?.accrualPolicy ?? false}
-									accrued={adjustmentSummary && (adjustmentSummary.accrual ?? 0)}
-									adjustments={adjustmentSummary?.manual ?? null}
-								/>
-								<CarryoverExpiryNotice
-									balance={balance}
-									timezone={balanceView?.timezone ?? "UTC"}
-								/>
-								<div className="-mt-4 mb-6 flex flex-wrap items-center gap-2">
-									<VacationAllowanceExplanation
-										allowance={balance.allowance}
-										year={currentYear}
-										hrNotes
-									/>
-									<OverdrawnVacationBadge
-										overdrawnDays={balance.overdrawnDays}
-									/>
-								</div>
-							</>
-						) : (
-							<VacationPostingConfigurationNotice
-								configuration={balanceView?.configuration ?? null}
-							/>
-						)}
+						<EmployeeAllowanceBalance
+							balanceView={balanceView}
+							adjustmentSummary={adjustmentSummary}
+							year={currentYear}
+						/>
 
 						<PreviouslyTakenVacationExplanation
 							days={balance?.previouslyTakenDays}
@@ -630,6 +603,46 @@ function EmployeeAllowanceEditor({
 			</div>
 			</div>
 		</div>
+	);
+}
+
+function EmployeeAllowanceBalance({
+	balanceView,
+	adjustmentSummary,
+	year,
+}: {
+	balanceView: EmployeeVacationBalanceView | null;
+	adjustmentSummary: EmployeeAdjustmentSummary | null;
+	year: number;
+}) {
+	const balance = balanceView?.balance;
+	if (!balance) {
+		return <VacationPostingConfigurationNotice configuration={balanceView?.configuration ?? null} />;
+	}
+	if (isTotalsOnly(balance)) return <TotalsOnlyBalanceSummary totalDays={balance.totalDays} />;
+	return (
+		<>
+			<AllowanceBalanceSummary
+				balance={balance}
+				accrualPolicy={balanceView?.accrualPolicy ?? false}
+				accrued={adjustmentSummary && (adjustmentSummary.accrual ?? 0)}
+				adjustments={adjustmentSummary?.manual ?? null}
+			/>
+			<CarryoverExpiryNotice
+				balance={balance}
+				timezone={balanceView?.timezone ?? "UTC"}
+			/>
+			<div className="-mt-4 mb-6 flex flex-wrap items-center gap-2">
+				<VacationAllowanceExplanation
+					allowance={balance.allowance}
+					year={year}
+					hrNotes
+				/>
+				<OverdrawnVacationBadge
+					overdrawnDays={balance.overdrawnDays}
+				/>
+			</div>
+		</>
 	);
 }
 

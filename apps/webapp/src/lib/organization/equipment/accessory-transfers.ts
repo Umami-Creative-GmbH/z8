@@ -79,8 +79,9 @@ export async function transferAccessoryMismatch(
 				eq(equipmentAssignmentAccessory.assignmentId, transfer.destinationId),
 			),
 		);
-	const handedBack = await handedBackAccessories(tx, organizationId, transfer.receiptId);
 	// A line corrected to zero holds nothing, whether or not anything came back for it.
 	const held = passedOn.filter((line) => line.quantity > 0);
+	if (held.length === 0) return false;
+	const handedBack = await handedBackAccessories(tx, organizationId, transfer.receiptId);
 	return !passedOnAccessories(handedBack, held).ok;
 }
