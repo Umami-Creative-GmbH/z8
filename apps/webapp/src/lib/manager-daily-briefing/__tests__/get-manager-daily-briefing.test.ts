@@ -201,6 +201,7 @@ describe("getManagerDailyBriefingFromSources", () => {
 				title: "Ada Lovelace: ArbZG exception: Rest Period",
 				summary: "Customer go-live",
 				requesterName: "Ada Lovelace",
+				person: expect.objectContaining({ employeeId: "emp-1", name: "Ada Lovelace" }),
 				href: "/approvals/inbox?types=compliance_exception",
 			}),
 			expect.objectContaining({

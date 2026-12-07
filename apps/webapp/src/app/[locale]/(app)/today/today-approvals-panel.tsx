@@ -31,6 +31,7 @@ import type { ApprovalInboxType } from "@/lib/approvals/inbox/types";
 import type { BriefingApprovalActionItem } from "@/lib/manager-daily-briefing/types";
 import { Link } from "@/navigation";
 import { useTodayDecisionReservation } from "./today-decision-reservations";
+import { TodayPersonAvatar } from "./today-person-avatar";
 
 type TodayApprovalsPanelProps = {
 	items: BriefingApprovalActionItem[];
@@ -175,10 +176,7 @@ function usePartialFailureText(
 	const { t } = useTranslate();
 	const typeLabels: Record<string, string> = getApprovalTypeLabels(t);
 	// "A, B and C" in the viewer's language, not English punctuation.
-	const listFormat = useMemo(
-		() => new Intl.ListFormat(locale, { type: "conjunction" }),
-		[locale],
-	);
+	const listFormat = useMemo(() => new Intl.ListFormat(locale, { type: "conjunction" }), [locale]);
 	const typeList = (types: ApprovalInboxType[]) =>
 		listFormat.format(types.map((type) => typeLabels[type] ?? type));
 	return [
@@ -459,18 +457,21 @@ function TodayApprovalRow({
 	const { t } = useTranslate();
 	return (
 		<li className="flex min-w-0 flex-col gap-3 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-start sm:justify-between">
-			<div className="min-w-0 space-y-1">
-				<Link
-					href={item.href}
-					className="break-words font-medium text-sm underline underline-offset-4"
-				>
-					{item.title}
-				</Link>
-				<p className="break-words text-muted-foreground text-sm">{item.summary}</p>
-				<p className="break-words text-muted-foreground text-xs">
-					{/* The title already names the requester. */}
-					{item.description}
-				</p>
+			<div className="flex min-w-0 items-start gap-3">
+				<TodayPersonAvatar person={item.person} />
+				<div className="min-w-0 space-y-1">
+					<Link
+						href={item.href}
+						className="break-words font-medium text-sm underline underline-offset-4"
+					>
+						{item.title}
+					</Link>
+					<p className="break-words text-muted-foreground text-sm">{item.summary}</p>
+					<p className="break-words text-muted-foreground text-xs">
+						{/* The title already names the requester. */}
+						{item.description}
+					</p>
+				</div>
 			</div>
 			{decided ? (
 				<p role="status" className="text-sm text-muted-foreground">
@@ -668,7 +669,9 @@ function RejectApprovalPanel({
 				}}
 			>
 				<ActionPanelHeader>
-					<ActionPanelTitle>{t("today.approvals.rejectPanel.title", "Reject request")}</ActionPanelTitle>
+					<ActionPanelTitle>
+						{t("today.approvals.rejectPanel.title", "Reject request")}
+					</ActionPanelTitle>
 					<ActionPanelDescription>
 						{t(
 							"today.approvals.rejectPanel.description",
@@ -707,9 +710,12 @@ function RejectApprovalPanelBody({
 	const { decisionError, decisionsOff, decided } = decisions;
 	return (
 		<>
-			<div className="min-w-0 space-y-1 rounded-lg border bg-muted/20 p-3">
-				<p className="break-words font-medium text-sm">{panelItem.title}</p>
-				<p className="break-words text-muted-foreground text-sm">{panelItem.summary}</p>
+			<div className="flex min-w-0 items-start gap-3 rounded-lg border bg-muted/20 p-3">
+				<TodayPersonAvatar person={panelItem.person} />
+				<div className="min-w-0 space-y-1">
+					<p className="break-words font-medium text-sm">{panelItem.title}</p>
+					<p className="break-words text-muted-foreground text-sm">{panelItem.summary}</p>
+				</div>
 			</div>
 			{decisionError ? <SectionError message={decisionError} /> : null}
 			{listed && !stillRejectable && !pending ? (

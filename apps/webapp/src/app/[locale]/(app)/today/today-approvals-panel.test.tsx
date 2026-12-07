@@ -140,6 +140,17 @@ describe("TodayApprovalsPanel", () => {
 		expect(refreshMock).toHaveBeenCalledTimes(1);
 	});
 
+	it("shows the requester's avatar in the list and in the reject panel", () => {
+		const person = { employeeId: "emp-1", name: "Ada Lovelace" };
+		render(<TodayApprovalsPanel items={[approvalItem({ person })]} />);
+		expect(screen.getByRole("listitem").querySelector('[data-slot="avatar"]')).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: /reject vacation request/i }));
+
+		const panel = screen.getByRole("dialog", { name: "Reject request" });
+		expect(panel.querySelector('[data-slot="avatar"]')).toBeTruthy();
+	});
+
 	it("asks for a rejection reason in an action panel before sending anything", () => {
 		render(<TodayApprovalsPanel items={[approvalItem()]} />);
 
