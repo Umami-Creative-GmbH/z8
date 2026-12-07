@@ -264,6 +264,14 @@ const ROWS: SeededRow[] = [
 		employeeId: ids.bobElsewhere,
 		organizationId: OTHER,
 	},
+	// A document action on another entity type names no document to check.
+	{
+		at: at(25),
+		by: ADA,
+		type: "employee",
+		id: ids.bob,
+		action: "personnel_file.document_uploaded",
+	},
 ];
 
 async function seed() {
@@ -405,6 +413,7 @@ describe("personal data export: what the audit log discloses (#2207)", () => {
 			}),
 			entry(16, "update", "work_period", ids.workPeriod, "Ada Actor", false),
 			entry(17, "cancel", "shift_request", ids.shiftRequest, "Bob Builder", true),
+			entry(25, "personnel_file.document_uploaded", "employee", ids.bob, "Ada Actor", false),
 		]);
 		expect(actionsOnOthers).toEqual([
 			action(9, "statutory_context", "statutory.protection_declaration_recorded", null),
@@ -466,6 +475,7 @@ describe("personal data export: what the audit log discloses (#2207)", () => {
 			entry(17, "cancel", "shift_request", ids.shiftRequest, "Bob Builder", true),
 			entry(18, "cancel", "approval_request", ids.approvalRequest, "Ada Actor", false),
 			entry(22, "employee.t2207_undeclared", "employee", ids.bob, "Ada Actor", false),
+			entry(25, "personnel_file.document_uploaded", "employee", ids.bob, "Ada Actor", false),
 		]);
 		expect(actionsOnOthers).toEqual([
 			action(9, "statutory_context", "statutory.protection_declaration_recorded", null),
@@ -489,6 +499,7 @@ describe("personal data export: what the audit log discloses (#2207)", () => {
 		action(20, "time_entry", "approval_chain.t2207_undeclared", null),
 		action(21, "time_entry", "approval_policy.t2207_undeclared", null),
 		action(22, "employee", "employee.t2207_undeclared", bob),
+		action(25, "employee", "personnel_file.document_uploaded", bob),
 	];
 
 	it("lists the actor's actions without the colleague's fob or severe disability, in the employee export", async () => {

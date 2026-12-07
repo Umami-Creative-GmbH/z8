@@ -4,7 +4,7 @@ import { auditDeclarations } from "./index";
 import type { AuditRule } from "./types";
 
 const CHECKS = {
-	"personnel-file-document": "the employee sees the document",
+	"personnel-file-document": "the employee sees the `employee_document` it names, if any",
 	"custom-field": "the employee sees the custom field",
 	"kiosk-fob-end": "the fob did not end because a colleague registered the card",
 } as const;
@@ -77,7 +77,8 @@ Generated from the declarations in this directory; do not edit. To update it, ru
   export holds every entry about the employee.
 - **Actions on others**: where the action's name appears when the exported employee performed it on
   someone else, whose identity stays protected.
-- **Forward**: whether the entry may go to the external audit service.
+- **Forward**: whether the entry may go to the external audit service. Entries written by a raw insert
+  never do, whatever is listed here.
 - **\`employee_id\`**: \`actor\` where the row stores who acted, not whom it is about.
 - An action not listed here is withheld from the employee export's entries and included in actions
   on others. Entity type rules apply before any action rule, to unlisted actions too.

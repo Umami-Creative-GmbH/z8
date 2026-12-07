@@ -7,7 +7,11 @@ export type EntriesCheck =
 	/** The fob did not end because a colleague registered the card (decision O7). */
 	| "kiosk-fob-end";
 
-/** Whether a committed entry may be handed to the external audit service. */
+/**
+ * Whether a committed entry may be handed to the external audit service. Raw inserts never are, even
+ * of an `"allow"` action (`employee.updated` has both kinds of writer). Before such an insert moves to
+ * `AuditTrail.record`, give it an action of its own declared `"never"`.
+ */
 export type AuditForwarding = "allow" | "never";
 
 /** How the personal data export and the external audit service treat one audit action (ADR 0018). */

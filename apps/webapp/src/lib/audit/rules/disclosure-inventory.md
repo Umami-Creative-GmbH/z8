@@ -7,7 +7,8 @@ Generated from the declarations in this directory; do not edit. To update it, ru
   export holds every entry about the employee.
 - **Actions on others**: where the action's name appears when the exported employee performed it on
   someone else, whose identity stays protected.
-- **Forward**: whether the entry may go to the external audit service.
+- **Forward**: whether the entry may go to the external audit service. Entries written by a raw insert
+  never do, whatever is listed here.
 - **`employee_id`**: `actor` where the row stores who acted, not whom it is about.
 - An action not listed here is withheld from the employee export's entries and included in actions
   on others. Entity type rules apply before any action rule, to unlisted actions too.
@@ -46,7 +47,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | `employee` | employee |  |
 | `employee_assigned_location` | other |  |
 | `employee_contractor_profile` | other |  |
-| `employee_document` | other | entries only if the employee sees the document |
+| `employee_document` | other | entries only if the employee sees the `employee_document` it names, if any |
 | `employee_document_request` | other |  |
 | `employee_invitation_draft` | other |  |
 | `employee_manager` | other |  |
@@ -258,14 +259,14 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `custom_field_value.history_deleted` | checked | only if the employee sees the custom field | both exports | never |  |
 | any | `custom_field_value.set` | checked | only if the employee sees the custom field | both exports | never |  |
 | any | `kiosk_fob.ended` | checked | only if the fob did not end because a colleague registered the card | admin export; employee export only if the fob did not end because a colleague registered the card | allow |  |
-| any | `personnel_file.document_deleted` | checked | only if the employee sees the document | both exports | never |  |
-| any | `personnel_file.document_downloaded` | checked | only if the employee sees the document | both exports | never |  |
-| any | `personnel_file.document_purged` | checked | only if the employee sees the document | both exports | never |  |
-| any | `personnel_file.document_updated` | checked | only if the employee sees the document | both exports | never |  |
-| any | `personnel_file.document_uploaded` | checked | only if the employee sees the document | both exports | never |  |
-| any | `personnel_file.document_viewed` | checked | only if the employee sees the document | both exports | never |  |
-| any | `personnel_file.sick_note_linked` | checked | only if the employee sees the document | both exports | never |  |
-| any | `personnel_file.sick_note_unlinked` | checked | only if the employee sees the document | both exports | never |  |
+| any | `personnel_file.document_deleted` | checked | only if the employee sees the `employee_document` it names, if any | both exports | never |  |
+| any | `personnel_file.document_downloaded` | checked | only if the employee sees the `employee_document` it names, if any | both exports | never |  |
+| any | `personnel_file.document_purged` | checked | only if the employee sees the `employee_document` it names, if any | both exports | never |  |
+| any | `personnel_file.document_updated` | checked | only if the employee sees the `employee_document` it names, if any | both exports | never |  |
+| any | `personnel_file.document_uploaded` | checked | only if the employee sees the `employee_document` it names, if any | both exports | never |  |
+| any | `personnel_file.document_viewed` | checked | only if the employee sees the `employee_document` it names, if any | both exports | never |  |
+| any | `personnel_file.sick_note_linked` | checked | only if the employee sees the `employee_document` it names, if any | both exports | never |  |
+| any | `personnel_file.sick_note_unlinked` | checked | only if the employee sees the `employee_document` it names, if any | both exports | never |  |
 
 ## Withheld
 

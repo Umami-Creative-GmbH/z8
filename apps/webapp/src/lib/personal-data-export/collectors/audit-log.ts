@@ -127,7 +127,11 @@ function isEmployeeVisible(row: AuditRow, visibility: EmployeeVisibility): boole
 function passesCheck(check: EntriesCheck, row: AuditRow, visibility: EmployeeVisibility): boolean {
 	switch (check) {
 		case "personnel-file-document":
-			return visibility.sharedDocumentIds.has(row.entityId);
+			// Only such a row's entity id names a document.
+			return (
+				row.entityType !== PERSONNEL_FILE_AUDIT_ENTITY_TYPE ||
+				visibility.sharedDocumentIds.has(row.entityId)
+			);
 		case "custom-field": {
 			const fieldId = jsonObject(row.metadata)?.fieldId;
 			return typeof fieldId === "string" && visibility.visibleFieldIds.has(fieldId);
