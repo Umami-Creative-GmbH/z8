@@ -97,7 +97,5 @@ export const youthApprenticeReviewList: StatutoryReviewList = {
 
 /** An engagement whose start was not recorded comes first: it may be the earliest. */
 function firstDayOf({ detail, periodStart }: StatutoryReviewInboxItem): string {
-	return detail?.type === "jarbschg_minor_contractor"
-		? (detail.engagementStart ?? "")
-		: periodStart;
+	return detail.type === "jarbschg_minor_contractor" ? (detail.engagementStart ?? "") : periodStart;
 }

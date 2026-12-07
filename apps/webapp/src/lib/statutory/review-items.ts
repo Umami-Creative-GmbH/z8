@@ -14,6 +14,6 @@ export function reviewItemsWith<Type extends StatutoryReviewDetail["type"]>(
 	...types: readonly Type[]
 ): StatutoryReviewItemWith<Type>[] {
 	return items.filter((item): item is StatutoryReviewItemWith<Type> & StatutoryReviewInboxItem =>
-		(types as readonly (string | undefined)[]).includes(item.detail?.type),
+		(types as readonly string[]).includes(item.detail.type),
 	);
 }

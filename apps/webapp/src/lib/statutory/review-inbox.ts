@@ -92,8 +92,8 @@ export interface StatutoryReviewInboxItem {
 	readonly listed: JudgedReviewSubject["listed"];
 	/** What an org admin documents: passed back as the acknowledgement's precondition. */
 	readonly inputFingerprint: string;
-	/** Null while the domain's sections still load their own lists (no `StatutoryReviewList.present`). */
-	readonly detail: StatutoryReviewDetail | null;
+	/** What its review list presents of it. */
+	readonly detail: StatutoryReviewDetail;
 	/** True while the finding rests on days no published roster covers yet (ArbZG § 11). */
 	readonly provisional?: boolean;
 	/** The plain dates `[start, endExclusive)` the finding's decision rests on. */
@@ -191,6 +191,11 @@ interface DomainSubject {
 	readonly subject: JudgedReviewSubject;
 }
 
+/** A subject with the detail its review list presents: only these become items. */
+interface PresentedSubject extends DomainSubject {
+	readonly detail: StatutoryReviewDetail;
+}
+
 /** Subjects listed once each: the first domain to judge a finding keeps it. */
 function uniqueSubjects(subjects: Iterable<DomainSubject>): DomainSubject[] {
 	const seen = new Set<string>();
@@ -217,8 +222,8 @@ function countedOf({ reviewDomain, subject }: DomainSubject) {
 }
 
 function itemOf(
-	{ reviewDomain, subject }: DomainSubject,
-	input: { readonly employeeName: string; readonly detail: StatutoryReviewDetail | null },
+	{ reviewDomain, subject, detail }: PresentedSubject,
+	employeeName: string,
 ): StatutoryReviewInboxItem {
 	const { finding } = subject.evaluation;
 	return {
@@ -226,7 +231,7 @@ function itemOf(
 		reviewDomain,
 		domain: finding.domain,
 		employeeId: finding.employeeId,
-		employeeName: input.employeeName,
+		employeeName,
 		kind: finding.kind,
 		severity: finding.severity,
 		subjectKey: finding.subjectKey,
@@ -238,7 +243,7 @@ function itemOf(
 		acknowledgeable: subject.acknowledgeability.status === "acknowledgeable",
 		listed: subject.listed,
 		inputFingerprint: finding.inputFingerprint,
-		detail: input.detail,
+		detail,
 		...(finding.provisional !== undefined ? { provisional: finding.provisional } : {}),
 		...(finding.evidence ? { evidence: finding.evidence } : {}),
 	};
@@ -273,37 +278,40 @@ async function judgeDomains(
 }
 
 /**
- * The detail of the shown subjects, by finding id, from each domain's review list. A domain whose
- * `present` fails or misses one of them is unpresented, logged by domain only.
+ * The shown subjects with their detail, by domain, from each domain's review list. A domain whose
+ * `present` fails or misses one of them is unpresented as a whole, logged by domain only.
  */
 async function presentDomains(
 	ctx: StatutoryReviewListContext,
 	shown: readonly DomainSubject[],
 ): Promise<{
-	readonly details: ReadonlyMap<string, StatutoryReviewDetail>;
+	readonly presented: ReadonlyMap<StatutoryReviewDomain, readonly PresentedSubject[]>;
 	readonly unpresented: ReadonlySet<StatutoryReviewDomain>;
 }> {
-	const details = new Map<string, StatutoryReviewDetail>();
+	const presented = new Map<StatutoryReviewDomain, readonly PresentedSubject[]>();
 	const unpresented = new Set<StatutoryReviewDomain>();
 	await Promise.all(
 		[...Map.groupBy(shown, (entry) => entry.reviewDomain)].map(async ([domain, entries]) => {
-			const list = statutoryReviewLists[domain];
-			if (!list.present) return;
-			const subjects = entries.map((entry) => entry.subject);
 			try {
-				const presented = await list.present(ctx, subjects);
-				for (const { evaluation } of subjects) {
-					const detail = presented.get(evaluation.finding.id);
-					if (!detail) throw new Error("A judged subject was not presented");
-					details.set(evaluation.finding.id, detail);
-				}
+				const details = await statutoryReviewLists[domain].present(
+					ctx,
+					entries.map((entry) => entry.subject),
+				);
+				presented.set(
+					domain,
+					entries.map((entry) => {
+						const detail = details.get(entry.subject.evaluation.finding.id);
+						if (!detail) throw new Error("A judged subject was not presented");
+						return { ...entry, detail };
+					}),
+				);
 			} catch {
 				console.error("[statutory-review-inbox] A review list failed to present", { domain });
 				unpresented.add(domain);
 			}
 		}),
 	);
-	return { details, unpresented };
+	return { presented, unpresented };
 }
 
 /** The employees' display names, the id where none can be read. */
@@ -368,7 +376,7 @@ export async function loadStatutoryReviewInbox(
 			!isCountedStatutoryReview(counted)
 		);
 	});
-	const [{ details, unpresented }, nameOf] = await Promise.all([
+	const [{ presented, unpresented }, nameOf] = await Promise.all([
 		presentDomains(ctx, shown),
 		namesOf(reader, {
 			organizationId: input.organizationId,
@@ -380,15 +388,8 @@ export async function loadStatutoryReviewInbox(
 		}),
 	]);
 	const itemsOf = (domain: StatutoryReviewDomain) =>
-		shown
-			.filter((entry) => entry.reviewDomain === domain)
-			.map((entry) => {
-				const { finding } = entry.subject.evaluation;
-				return itemOf(entry, {
-					employeeName: nameOf(finding.employeeId),
-					detail: details.get(finding.id) ?? null,
-				});
-			})
+		(presented.get(domain) ?? [])
+			.map((entry) => itemOf(entry, nameOf(entry.subject.evaluation.finding.employeeId)))
 			.sort(statutoryReviewLists[domain].compare ?? compareReviewItems);
 	const noticesOf = (domain: StatutoryReviewDomain) =>
 		notices
@@ -400,7 +401,7 @@ export async function loadStatutoryReviewInbox(
 			);
 	return {
 		...base,
-		items: selected.filter((domain) => !unpresented.has(domain)).flatMap(itemsOf),
+		items: selected.flatMap(itemsOf),
 		unpresentedDomains: selected.filter((domain) => unpresented.has(domain)),
 		notices: selected.flatMap(noticesOf),
 	};

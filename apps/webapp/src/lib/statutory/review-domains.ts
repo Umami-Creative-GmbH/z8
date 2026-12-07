@@ -19,28 +19,13 @@ export const statutoryReviewDomains = [
 ] as const;
 export type StatutoryReviewDomain = (typeof statutoryReviewDomains)[number];
 
-/**
- * The domains Reviews & Conflicts reads through the inbox's page action: all of them.
- */
-export const statutoryReviewPageDomains = [
-	"minijob",
-	"short_term",
-	"working_student",
-	"on_call",
-	"youth_apprentice",
-	"maternity_protection",
-	"sunday_holiday_rest",
-	"arbzg_working_time",
-] as const satisfies readonly StatutoryReviewDomain[];
-export type StatutoryReviewPageDomain = (typeof statutoryReviewPageDomains)[number];
-
 /** The domains with limits to act on: findings only the monitor reports (`listed: "monitor"`). */
 export const statutoryLimitDomains = [
 	"minijob",
 	"short_term",
 	"youth_apprentice",
 	"maternity_protection",
-] as const satisfies readonly StatutoryReviewPageDomain[];
+] as const satisfies readonly StatutoryReviewDomain[];
 
 export function isStatutoryReviewDomain(value: string): value is StatutoryReviewDomain {
 	return (statutoryReviewDomains as readonly string[]).includes(value);

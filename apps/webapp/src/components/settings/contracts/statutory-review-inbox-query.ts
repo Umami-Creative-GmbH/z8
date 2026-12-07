@@ -4,7 +4,7 @@ import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstac
 import { useTranslate } from "@tolgee/react";
 import { listStatutoryReviewsAction } from "@/app/[locale]/(app)/settings/contracts/statutory-review-actions";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import type { StatutoryReviewPageDomain } from "@/lib/statutory/review-domains";
+import type { StatutoryReviewDomain } from "@/lib/statutory/review-domains";
 import type {
 	StatutoryReviewInbox,
 	StatutoryReviewInboxItem,
@@ -27,7 +27,7 @@ interface ReviewReadScope {
 }
 
 interface Batch {
-	readonly domains: Set<StatutoryReviewPageDomain>;
+	readonly domains: Set<StatutoryReviewDomain>;
 	readonly result: Promise<PageResult>;
 }
 
@@ -47,11 +47,11 @@ const batches = new Map<string, Batch>();
  * Reads `domain` together with every other domain of the same scope asked for by now. It waits for a
  * timer, not a microtask: the domains of a failed read retry on timers of their own.
  */
-function readDomain(scope: ReviewReadScope, domain: StatutoryReviewPageDomain) {
+function readDomain(scope: ReviewReadScope, domain: StatutoryReviewDomain) {
 	const key = `${scope.organizationId}:${scope.includeResolved}`;
 	let batch = batches.get(key);
 	if (!batch) {
-		const domains = new Set<StatutoryReviewPageDomain>();
+		const domains = new Set<StatutoryReviewDomain>();
 		const result = new Promise((resolve) => setTimeout(resolve)).then(() => {
 			batches.delete(key);
 			return listStatutoryReviewsAction({
@@ -69,7 +69,7 @@ function readDomain(scope: ReviewReadScope, domain: StatutoryReviewPageDomain) {
 /** The domain's items and notices; throws when the inbox could not judge or present the domain. */
 function domainReadOf(
 	inbox: StatutoryReviewInbox,
-	domain: StatutoryReviewPageDomain,
+	domain: StatutoryReviewDomain,
 	t: Translate,
 ): DomainRead {
 	const summary = inbox.domains.find((candidate) => candidate.domain === domain);
@@ -92,7 +92,7 @@ function domainQuery(
 	queryClient: QueryClient,
 	t: Translate,
 	scope: ReviewReadScope,
-	domain: StatutoryReviewPageDomain,
+	domain: StatutoryReviewDomain,
 ) {
 	const keyOf = (includeResolved: boolean) =>
 		statutoryReviewInboxQueryKeys.read(scope.organizationId, domain, includeResolved);
@@ -112,7 +112,7 @@ function domainQuery(
 /** One review domain's items, for the sections of that domain. */
 export function useStatutoryReviewDomain(
 	input: ReviewReadScope & {
-		readonly domain: StatutoryReviewPageDomain;
+		readonly domain: StatutoryReviewDomain;
 		/** `"always"`: read again whenever the section mounts, however fresh the cache. */
 		readonly refetchOnMount?: "always";
 	},
@@ -127,7 +127,7 @@ export function useStatutoryReviewDomain(
 
 /** The same entry with the domain's notices, for a section that shows them. */
 export function useStatutoryReviewDomainWithNotices(
-	input: ReviewReadScope & { readonly domain: StatutoryReviewPageDomain },
+	input: ReviewReadScope & { readonly domain: StatutoryReviewDomain },
 ) {
 	const { t } = useTranslate();
 	return useQuery(domainQuery(useQueryClient(), t, input, input.domain));
@@ -138,7 +138,7 @@ export function useStatutoryReviewDomainWithNotices(
  * "Show resolved" changes none of them, but they follow it to share the sections' read.
  */
 export function useStatutoryLimitsToActOn(
-	input: ReviewReadScope & { readonly domains: readonly StatutoryReviewPageDomain[] },
+	input: ReviewReadScope & { readonly domains: readonly StatutoryReviewDomain[] },
 ) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();

@@ -6,6 +6,8 @@
  * - The agreement test: every acknowledgeable subject a review list judges is judged alike by its
  *   review projection's `rejudge` of the subject's target (same finding id, input fingerprint and
  *   acknowledgeability), so what the inbox offers to acknowledge is what documenting it accepts.
+ * - Presentation: every subject a review list judges, `review` and `monitor` alike, is an item with
+ *   detail: no domain is unpresented.
  * - The horizon: every `planning_horizon` list lists and counts a finding in the subject holding the
  *   horizon's first day and its last day, and none in the first subject past its window.
  * - Completed work only: the working-time average lists and counts the current week and the seven
@@ -39,7 +41,6 @@ import {
 	type StatutoryReviewDomain,
 	statutoryLimitDomains,
 	statutoryReviewDomains,
-	statutoryReviewPageDomains,
 } from "./review-domains";
 import {
 	loadStatutoryReviewInbox,
@@ -101,13 +102,7 @@ describe("every review list (PostgreSQL)", () => {
 		).toEqual(["arbzg_working_time"]);
 	});
 
-	it("presents the domains Reviews & Conflicts reads, and only those", () => {
-		expect(statutoryReviewDomains.filter((domain) => statutoryReviewLists[domain].present)).toEqual(
-			[...statutoryReviewPageDomains],
-		);
-	});
-
-	it("judges every acknowledgeable subject as its review projection's rejudge does", async () => {
+	it("judges every acknowledgeable subject as its review projection's rejudge does, and presents every subject", async () => {
 		const seed = await domains.seed("a");
 		const org = seed.org;
 		// Maternity protection: evening work of a protected employee in a limits period (#2119).
@@ -166,6 +161,29 @@ describe("every review list (PostgreSQL)", () => {
 			await domains.onCall.work(org, nights, { date, startTime: "21:00", endTime: "07:00" });
 		}
 
+		// Limits to act on. Minijob: 38 h of December shifts at 15 EUR/h, 570 EUR of the 603 EUR limit.
+		for (const [date, endTime] of [
+			["2026-12-01", "16:00"],
+			["2026-12-02", "16:00"],
+			["2026-12-03", "16:00"],
+			["2026-12-04", "16:00"],
+			["2026-12-07", "14:00"],
+		] as const) {
+			await domains.shift(org, {
+				employeeId: seed.mini.employeeId,
+				date,
+				startTime: "08:00",
+				endTime,
+			});
+		}
+		// … and short-term: 70 work days for a prior employer this year, the whole allowance.
+		await admin.query(
+			`INSERT INTO employee_statutory_offset (organization_id, employee_id, offset_kind,
+				valid_from_date, valid_until_date, count_value, note, created_by)
+			 VALUES ($1, $2, 'prior_short_term_work_days', '2026-01-01', '2027-01-01', 70, 'Prior employer', $3)`,
+			[org.id, seed.seasonal.employeeId, seed.owner.userId],
+		);
+
 		const ctx = statutoryReviewListContext(db, { organizationId: org.id, timezone, now });
 		const rejudgeContext: StatutoryReviewReadContext = {
 			db,
@@ -175,9 +193,13 @@ describe("every review list (PostgreSQL)", () => {
 		};
 		const agreedKinds = new Set<string>();
 		const limitDomains: StatutoryReviewDomain[] = [];
+		const judged: string[] = [];
 		for (const domain of statutoryReviewDomains) {
 			const { subjects } = await statutoryReviewLists[domain].judge(ctx);
 			if (subjects.some((subject) => subject.listed === "monitor")) limitDomains.push(domain);
+			judged.push(
+				...subjects.map(({ listed, evaluation }) => `${listed} ${evaluation.finding.id}`),
+			);
 			const acknowledgeable = subjects.filter(
 				(subject) => subject.acknowledgeability.status === "acknowledgeable",
 			);
@@ -206,9 +228,16 @@ describe("every review list (PostgreSQL)", () => {
 				});
 			}
 		}
-		// What only a monitor reports is shown with the limits to act on: no such domain is missing there.
-		expect(statutoryLimitDomains).toEqual(expect.arrayContaining(limitDomains));
-		expect(limitDomains.length).toBeGreaterThan(0);
+		// What only a monitor reports is shown with the limits to act on: exactly these domains have any.
+		expect(limitDomains).toEqual([...statutoryLimitDomains]);
+		// Every subject judged above is presented, whichever way it is listed.
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			read: { includeResolved: true },
+		});
+		expect(inbox.unpresentedDomains).toEqual([]);
+		expect(inbox.items.map((item) => `${item.listed} ${item.id}`).sort()).toEqual(judged.sort());
 		// Every review projection is exercised, not only one per domain.
 		expect([...agreedKinds].sort()).toEqual(
 			expect.arrayContaining([
@@ -343,7 +372,6 @@ describe("every review list (PostgreSQL)", () => {
 
 		it.each([
 			{ read: "maternity protection alone", selected: ["maternity_protection"] as const },
-			{ read: "the page's domains", selected: statutoryReviewPageDomains },
 			{ read: "every domain", selected: statutoryReviewDomains },
 		])("names no protected employee when a lookup fails, reading $read", async ({ selected }) => {
 			const seed = await domains.seed("a");
