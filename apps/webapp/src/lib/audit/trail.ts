@@ -216,6 +216,9 @@ export async function recordStandalone(
 ): Promise<string | null> {
 	const id = randomUUID();
 	// Outside the try: an entry that must not exist is a bug, not a failed insert.
+	if (auditEntityRuleOf(record.targetType)?.employeeIdForbidden) {
+		throw new Error(`An audit entry on ${record.targetType} is recorded only with its change`);
+	}
 	const { row, entry } = auditRowOf(id, record);
 	try {
 		// In a transaction, because the pool logs a failed query of its own with the row in it.
@@ -292,7 +295,8 @@ function auditRowOf(
 		userAgent: record.userAgent ?? null,
 		timestamp,
 	};
-	if (rule?.forward !== "allow") return { row, entry: null };
+	const forwarded = rule?.forward === "allow" && auditEntityRuleOf(entityType)?.forward !== "never";
+	if (!forwarded) return { row, entry: null };
 	return {
 		row,
 		entry: {

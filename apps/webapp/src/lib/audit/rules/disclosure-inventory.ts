@@ -63,6 +63,7 @@ export function renderDisclosureInventory(): string {
 				rule.actionsOnOthers && "never among actions on others, in either export",
 				rule.entries && `entries only if ${CHECKS[rule.entries.check]}`,
 				rule.employeeIdForbidden && "never carries an `employee_id`",
+				rule.forward && "never forwarded",
 			]
 				.filter(Boolean)
 				.join("; "),

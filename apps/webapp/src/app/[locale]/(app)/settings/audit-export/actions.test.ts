@@ -198,6 +198,20 @@ describe("audit export actions", () => {
 		]);
 	});
 
+	it("reports an audit pack that could not be queued without the queue's message", async () => {
+		mocks.addAuditPackJob.mockRejectedValue(new Error("redis://secret refused"));
+		expect(
+			await actions.createAuditPackAction({
+				startDateIso: "2026-01-01",
+				endDateIso: "2026-01-31",
+			}),
+		).toMatchObject({
+			success: false,
+			code: "QueueError",
+			error: "Audit pack job could not be queued",
+		});
+	});
+
 	it("refuses an audit pack whose range ends before it starts", async () => {
 		const result = await actions.createAuditPackAction({
 			startDateIso: "2026-02-01",

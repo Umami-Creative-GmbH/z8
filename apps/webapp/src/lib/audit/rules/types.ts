@@ -29,8 +29,10 @@ export interface AuditRule {
 export interface AuditEntityRule {
 	/** An employee, a record whose owner the export looks up, or anything else. */
 	entityIdNames: "employee" | "owned-record" | "other";
-	/** The row must never carry an `employee_id` (#2122). */
+	/** The row must never carry an `employee_id`, nor be written apart from its change (#2122). */
 	employeeIdForbidden?: true;
+	/** Never handed to the external audit service, whatever the action (#2138, #2115). */
+	forward?: "never";
 	/** Never among the actions on others, in either export, not even for an undeclared action (#2138). */
 	actionsOnOthers?: "omit-when-not-subject";
 	/** An entry its action rule does not withhold must pass this check, whatever the action. */

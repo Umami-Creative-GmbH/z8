@@ -227,9 +227,13 @@ describe("audit trail (#2209)", () => {
 					action: AuditAction.STATUTORY_PROTECTION_RECORD_CREATED,
 					targetType: "statutory_context",
 				});
+				// The entity type decides, also for an action that may be forwarded.
+				for (const targetType of ["severe_disability_period", "statutory_context"] as const) {
+					await audit.record(tx, { ...entry(`any-${targetType}`), targetType });
+				}
 			}),
 		);
-		expect(await stored()).toHaveLength(2);
+		expect(await stored()).toHaveLength(4);
 		expect(forwarded()).toEqual([]);
 	});
 

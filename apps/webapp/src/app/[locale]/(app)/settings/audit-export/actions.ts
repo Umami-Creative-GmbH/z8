@@ -17,7 +17,7 @@ import {
 	type PlainDate,
 	parsePlainDate,
 } from "@/lib/datetime/temporal-core";
-import { NotFoundError, ValidationError } from "@/lib/effect/errors";
+import { NotFoundError, QueueError, ValidationError } from "@/lib/effect/errors";
 import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
@@ -255,9 +255,15 @@ export const createAuditPackAction = organizationAction(
 				}),
 			);
 
-			const job = yield* Effect.promise(() =>
-				addAuditPackJob({ requestId: request.id, organizationId, jobId: queuedAs }),
-			);
+			const job = yield* Effect.tryPromise({
+				try: () => addAuditPackJob({ requestId: request.id, organizationId, jobId: queuedAs }),
+				catch: (cause) =>
+					new QueueError({
+						message: "Audit pack job could not be queued",
+						operation: "auditExport.enqueueAuditPack",
+						cause,
+					}),
+			});
 
 			const jobId = typeof job.id === "string" ? job.id : String(job.id ?? "");
 			if (!jobId) {

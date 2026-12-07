@@ -86,11 +86,10 @@ describe("audit trail failures (#2209)", () => {
 			...record,
 			action: AuditAction.STATUTORY_PROTECTION_RECORD_CREATED,
 			targetType: "statutory_context" as const,
-			employeeId: "employee-1",
 		};
 		await expect(
 			recordStandalone(database(stores), forbidden, { onFailure: "report" }),
-		).rejects.toThrow("must not name the employee");
+		).rejects.toThrow("recorded only with its change");
 	});
 
 	it.each([

@@ -94,10 +94,10 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | `report_share_link` | other |  |
 | `schedule` | employee |  |
 | `scheduled_export` | other |  |
-| `severe_disability_period` | other | never among actions on others, in either export |
+| `severe_disability_period` | other | never among actions on others, in either export; never forwarded |
 | `shift` | other |  |
 | `shift_request` | other |  |
-| `statutory_context` | owned-record | never carries an `employee_id` |
+| `statutory_context` | owned-record | never carries an `employee_id`; never forwarded |
 | `subarea` | other |  |
 | `subarea_employee` | other |  |
 | `surcharge_assignment` | other |  |

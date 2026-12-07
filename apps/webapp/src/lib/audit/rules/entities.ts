@@ -23,10 +23,18 @@ export const auditEntityRules = {
 	travel_expense_report: ownedRecord,
 	work_period: ownedRecord,
 	// Only the record says whose it is, so erasing it ends the attribution (#2122).
-	statutory_context: { entityIdNames: "owned-record", employeeIdForbidden: true },
+	statutory_context: {
+		entityIdNames: "owned-record",
+		employeeIdForbidden: true,
+		forward: "never",
+	},
 
 	// A colleague's severe disability record stays out, even as an opaque action (#2138).
-	severe_disability_period: { entityIdNames: "other", actionsOnOthers: "omit-when-not-subject" },
+	severe_disability_period: {
+		entityIdNames: "other",
+		actionsOnOthers: "omit-when-not-subject",
+		forward: "never",
+	},
 	// No action on a document the employee cannot see shows that the document exists.
 	employee_document: { entityIdNames: "other", entries: { check: "personnel-file-document" } },
 
