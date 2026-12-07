@@ -19,6 +19,7 @@ import {
 	acknowledgeMinijobShortTermAndYouth,
 	invalidateMinijobShortTermAndYouth,
 } from "./__tests__/statutory-domains-acknowledgements";
+import { minijobExceedanceItems } from "./__tests__/monthly-review-items";
 import { loadStatutoryAcknowledgementHistory } from "./acknowledgement-history";
 import { ARBZG_WORKING_TIME_UNJUDGED_NOTICE } from "./arbzg-working-time/review-list";
 import {
@@ -27,7 +28,6 @@ import {
 } from "./maternity/protection-records";
 import { MaternityProtectionFailure } from "./maternity/value-free-failure";
 import { acknowledgeMinijobExceedance } from "./minijob/acknowledge-minijob-exceedance";
-import { loadMinijobExceedanceReviews } from "./minijob/minijob-reviews";
 import { acknowledgeOnCallShortNotice } from "./on-call/acknowledge";
 import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./on-call/views";
 import { statutoryReviewDomains } from "./review-domains";
@@ -214,6 +214,83 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		expect((await read()).items[0].employeeName).toBe(seed.minor.employeeId);
 	});
 
+	it("presents Minijob exceedances and Berufsmäßigkeit prompts with the figures judged, newest month first", async () => {
+		const seed = await domains.seed("a");
+		// 45 h at 15 EUR/h in March as in November, with 100 EUR from another Minijob since November.
+		await domains.monthWork(seed.org, seed.mini, "2026-03", 2700);
+		// Six 8-hour shifts at 15 EUR/h planned in December.
+		for (const date of ["01", "02", "03", "04", "07", "08"]) {
+			await domains.shift(seed.org, {
+				employeeId: seed.seasonal.employeeId,
+				date: `2026-12-${date}`,
+				startTime: "08:00",
+				endTime: "16:00",
+			});
+		}
+		await admin.query(
+			`INSERT INTO employee_statutory_offset (organization_id, employee_id, offset_kind,
+				valid_from_date, amount_cents, currency, note, created_by)
+			 VALUES ($1, $2, 'external_minijob_monthly_earnings', '2026-11-01', 10000, 'EUR', 'Other Minijob', $3)`,
+			[seed.org.id, seed.mini.employeeId, seed.owner.userId],
+		);
+
+		const { items } = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: { domains: ["minijob", "short_term"] },
+		});
+
+		expect(
+			items
+				.filter((item) => item.listed === "review")
+				.map((item) => [item.employeeId, item.subjectKey, item.detail]),
+		).toEqual([
+			[
+				seed.mini.employeeId,
+				"2026-11",
+				{
+					type: "minijob_exceedance",
+					exceedance: "unacknowledged",
+					totalCents: 77_500,
+					capCents: 60_300,
+					doubleCapCents: 120_600,
+					externalCents: 10_000,
+					priorExceedanceMonths: ["2026-03"],
+					documentedReason: null,
+				},
+			],
+			[
+				seed.mini.employeeId,
+				"2026-03",
+				expect.objectContaining({ totalCents: 67_500, priorExceedanceMonths: [] }),
+			],
+			[
+				seed.seasonal.employeeId,
+				"2026-12",
+				expect.objectContaining({ totalCents: 72_000, earnedCents: 0, plannedCents: 72_000 }),
+			],
+			[
+				seed.seasonal.employeeId,
+				"2026-11",
+				{
+					type: "short_term_berufsmaessigkeit",
+					currency: "EUR",
+					totalCents: 67_500,
+					earnedCents: 67_500,
+					plannedCents: 0,
+					capCents: 60_300,
+					// 15 minutes at 15 EUR/h.
+					materialRiseCents: 375,
+					documentedReason: null,
+				},
+			],
+		]);
+		// What is to document comes before the limits to act on.
+		const listed = items
+			.filter((item) => item.reviewDomain === "minijob")
+			.map((item) => item.listed);
+		expect(listed).toEqual([...listed].sort().reverse());
+	});
 	it("reports a domain whose detail cannot be presented, its counts unaffected and no row dropped alone", async () => {
 		const seed = await domains.seed("a");
 		const read = { domains: ["minijob", "youth_apprentice"] } as const;
@@ -716,12 +793,16 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		}
 
 		const [november] = (
-			await loadMinijobExceedanceReviews(db, { organizationId, now, includeAcknowledged: true })
-		).filter((review) => review.employeeId === employeeId && review.month === "2026-11");
+			await minijobExceedanceItems({ organizationId, now, includeResolved: true })
+		).filter((review) => review.employeeId === employeeId && review.subjectKey === "2026-11");
 		expect(november).toMatchObject({
-			status: "over_double_cap",
 			acknowledgeable: false,
-			acknowledgement: { status: "no_longer_applies", reason: "Covered a sick colleague" },
+			acknowledgementStatus: "no_longer_applies",
+			detail: {
+				exceedance: "over_double_cap",
+				totalCents: 127_500,
+				documentedReason: "Covered a sick colleague",
+			},
 		});
 		const inbox = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		expect(inbox.items).toContainEqual(
@@ -752,7 +833,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				subjectKey: "2026-11",
 			},
 			currentInputFingerprint: november.inputFingerprint,
-			currentStatus: november.acknowledgement.status,
+			currentStatus: november.acknowledgementStatus ?? "none",
 		});
 		expect(history).toEqual([
 			expect.objectContaining({ reason: "Covered a sick colleague", state: "no_longer_applies" }),
@@ -846,9 +927,9 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		// 45 h at 15 EUR/h: March 2026 is the first exceedance, so it can be acknowledged.
 		await domains.monthWork(seed.org, seed.mini, "2026-03", 2700);
 		const marchOf = async () =>
-			(
-				await loadMinijobExceedanceReviews(db, { organizationId, now, includeAcknowledged: true })
-			).find((review) => review.employeeId === employeeId && review.month === "2026-03");
+			(await minijobExceedanceItems({ organizationId, now, includeResolved: true })).find(
+				(review) => review.employeeId === employeeId && review.subjectKey === "2026-03",
+			);
 		const shown = await marchOf();
 		await acknowledgeMinijobExceedance(db, {
 			organizationId,
@@ -856,7 +937,10 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			now,
 			target: { employeeId, month: "2026-03" },
 			expectedFingerprint: shown?.inputFingerprint ?? "",
-			evidence: { reason: "Covered a sick colleague", shownTotalCents: shown?.totalCents ?? 0 },
+			evidence: {
+				reason: "Covered a sick colleague",
+				shownTotalCents: shown?.detail.totalCents ?? 0,
+			},
 		});
 		const documented = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		expect(documented.items.map((item) => item.subjectKey)).not.toContain("2026-03");
@@ -866,9 +950,12 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		await domains.monthWork(seed.org, seed.mini, "2026-02", 2700);
 
 		const march = await marchOf();
-		expect(march).toMatchObject({ status: "too_many_exceedances", severity: "critical" });
+		expect(march).toMatchObject({
+			severity: "critical",
+			detail: { exceedance: "too_many_exceedances" },
+		});
 		// The acknowledgement still matches March's own figures, but it no longer documents it.
-		expect(march?.acknowledgement.status).toBe("no_longer_applies");
+		expect(march?.acknowledgementStatus).toBe("no_longer_applies");
 		const inbox = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		expect(inbox.items).toContainEqual(
 			expect.objectContaining({
@@ -899,7 +986,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				subjectKey: "2026-03",
 			},
 			currentInputFingerprint: march?.inputFingerprint ?? "",
-			currentStatus: march?.acknowledgement.status ?? "none",
+			currentStatus: march?.acknowledgementStatus ?? "none",
 		});
 		expect(history).toEqual([
 			expect.objectContaining({ reason: "Covered a sick colleague", state: "no_longer_applies" }),
@@ -934,14 +1021,6 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		);
 		expect(inbox.domains).toContainEqual(
 			expect.objectContaining({ domain: "minijob", critical: 2, pendingAcknowledgements: 2 }),
-		);
-		// Reviews & Conflicts' Minijob list shows it with its acknowledgement form.
-		expect(await loadMinijobExceedanceReviews(db, { organizationId, now })).toContainEqual(
-			expect.objectContaining({
-				month: "2027-01",
-				acknowledgeable: true,
-				status: "unacknowledged",
-			}),
 		);
 	});
 

@@ -7,6 +7,7 @@
  */
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import {
+	compareMonthlyReviewItems,
 	isMonitorOnlyFinding,
 	monitorSubject,
 	presentEach,
@@ -19,6 +20,7 @@ import {
 import {
 	BERUFSMAESSIGKEIT_FINDING_KIND,
 	evaluateShortTermReviewYears,
+	shortTermBerufsmaessigkeitDetail,
 	shortTermBerufsmaessigkeitReviewProjection,
 } from "./monitor";
 
@@ -62,7 +64,11 @@ export const shortTermReviewList: StatutoryReviewList = {
 		});
 		return { subjects, notices: [] };
 	},
-	// Until #2230 the Berufsmäßigkeit section loads its own list.
-	presents: ["monitor"],
-	present: async (_ctx, subjects) => presentEach(subjects, schedulingLimitDetail),
+	present: async (_ctx, subjects) =>
+		presentEach(subjects, (subject) =>
+			subject.listed === "monitor"
+				? schedulingLimitDetail(subject)
+				: shortTermBerufsmaessigkeitDetail(subject.evaluation.finding),
+		),
+	compare: compareMonthlyReviewItems,
 };

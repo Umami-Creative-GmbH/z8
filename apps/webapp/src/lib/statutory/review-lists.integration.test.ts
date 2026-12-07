@@ -85,10 +85,11 @@ describe("every review list (PostgreSQL)", () => {
 		expect(statutoryReviewDomains.filter((domain) => statutoryReviewLists[domain].present)).toEqual(
 			[...statutoryReviewPageDomains],
 		);
-		// Youth & Apprentice presents all its subjects; the others' review sections move later.
+		// Each presents all its subjects, but for maternity protection, whose review sections move
+		// later (#2228).
 		expect(
-			statutoryReviewPageDomains.map((domain) => statutoryReviewLists[domain].presents),
-		).toEqual([["monitor"], ["monitor"], undefined, ["monitor"]]);
+			statutoryReviewPageDomains.filter((domain) => statutoryReviewLists[domain].presents),
+		).toEqual(["maternity_protection"]);
 	});
 
 	it("judges every acknowledgeable subject as its review projection's rejudge does", async () => {

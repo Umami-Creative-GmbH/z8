@@ -6,29 +6,24 @@
 import type { Pool } from "pg";
 import { db } from "@/db";
 import { acknowledgeMinijobExceedance } from "../minijob/acknowledge-minijob-exceedance";
-import { loadMinijobExceedanceReviews } from "../minijob/minijob-reviews";
 import { loadStatutoryReviewInbox } from "../review-inbox";
 import { reviewItemsWith } from "../review-items";
-import {
-	acknowledgeShortTermBerufsmaessigkeit,
-	listShortTermBerufsmaessigkeitReviews,
-} from "../short-term/monitor";
+import { acknowledgeShortTermBerufsmaessigkeit } from "../short-term/monitor";
 import { acknowledgeYouthSectorException } from "../youth/sector-exception-review";
+import { berufsmaessigkeitItems, minijobExceedanceItems } from "./monthly-review-items";
 import {
 	STATUTORY_DOMAINS_NOW as now,
 	type StatutoryDomainsSeed,
 	type statutoryDomainsFixture,
 } from "./statutory-domains-fixture";
 
-const timezone = "Europe/Berlin";
-
 /** Documents November's Minijob exceedance and Berufsmäßigkeit prompt and the Saturday shift. */
 export async function acknowledgeMinijobShortTermAndYouth(seed: StatutoryDomainsSeed) {
 	const organizationId = seed.org.id;
 	const actorUserId = seed.owner.userId;
 
-	const november = (await loadMinijobExceedanceReviews(db, { organizationId, now })).find(
-		(review) => review.employeeId === seed.mini.employeeId && review.month === "2026-11",
+	const november = (await minijobExceedanceItems({ organizationId, now })).find(
+		(review) => review.employeeId === seed.mini.employeeId && review.subjectKey === "2026-11",
 	);
 	if (!november) throw new Error("no Minijob exceedance in November");
 	await acknowledgeMinijobExceedance(db, {
@@ -37,22 +32,22 @@ export async function acknowledgeMinijobShortTermAndYouth(seed: StatutoryDomains
 		now,
 		target: { employeeId: seed.mini.employeeId, month: "2026-11" },
 		expectedFingerprint: november.inputFingerprint,
-		evidence: { reason: "Covered a sick colleague", shownTotalCents: november.totalCents },
+		evidence: { reason: "Covered a sick colleague", shownTotalCents: november.detail.totalCents },
 	});
 
-	const prompt = (
-		await listShortTermBerufsmaessigkeitReviews(db, { organizationId, timezone, now })
-	).find((review) => review.employeeId === seed.seasonal.employeeId && review.month === "2026-11");
+	const prompt = (await berufsmaessigkeitItems({ organizationId, now })).find(
+		(review) => review.employeeId === seed.seasonal.employeeId && review.subjectKey === "2026-11",
+	);
 	if (!prompt) throw new Error("no Berufsmäßigkeit prompt in November");
 	await acknowledgeShortTermBerufsmaessigkeit(db, {
 		organizationId,
 		actorUserId,
 		now,
 		target: { employeeId: seed.seasonal.employeeId, month: "2026-11" },
-		expectedFingerprint: prompt.finding.inputFingerprint,
+		expectedFingerprint: prompt.inputFingerprint,
 		evidence: {
 			reason: "Seasonal work between semesters, not professional",
-			shownTotalCents: prompt.finding.adminDetail?.amountsCents?.total ?? 0,
+			shownTotalCents: prompt.detail.totalCents,
 		},
 	});
 

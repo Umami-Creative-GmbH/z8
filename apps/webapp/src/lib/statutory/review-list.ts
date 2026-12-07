@@ -17,6 +17,7 @@ import { acknowledgeabilityOf, type JudgedFinding } from "./documenting/define-d
 import type { StatutoryFinding, StatutorySeverity } from "./finding";
 import type { MaternityLimitDetail } from "./maternity/monitor-limits";
 import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
+import type { MinijobExceedanceDetail } from "./minijob/minijob-reviews";
 import type { StatutoryPreferences } from "./preferences";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryReviewDomain } from "./review-domains";
@@ -27,6 +28,7 @@ import type {
 	StatutoryReviewReadContext,
 } from "./review-projection";
 import { toStatutoryComplianceFinding } from "./scheduling/evaluate";
+import type { ShortTermBerufsmaessigkeitDetail } from "./short-term/monitor";
 import type { MinorContractorReviewDetail } from "./youth/minor-contractor-review";
 import type { YouthSectorExceptionDetail } from "./youth/sector-exception-review";
 
@@ -95,6 +97,8 @@ export interface SchedulingLimitDetail {
 export type StatutoryReviewDetail =
 	| SchedulingLimitDetail
 	| MaternityLimitDetail
+	| MinijobExceedanceDetail
+	| ShortTermBerufsmaessigkeitDetail
 	| YouthSectorExceptionDetail
 	| MinorContractorReviewDetail;
 
@@ -134,7 +138,7 @@ export interface StatutoryReviewList {
 	): Promise<ReadonlyMap<string, StatutoryReviewDetail>>;
 	/**
 	 * The subjects `present` covers; all when left out. `monitor` alone while the domain's review
-	 * sections still load their own lists (until #2228 and #2230).
+	 * sections still load their own lists (until #2228).
 	 */
 	readonly presents?: readonly JudgedReviewSubject["listed"][];
 	/** The page's order within the domain; `compareReviewItems` when left out. */
@@ -151,6 +155,23 @@ export function compareReviewItems(
 	return (
 		severityRank[a.severity] - severityRank[b.severity] ||
 		a.periodStart.localeCompare(b.periodStart) ||
+		a.employeeName.localeCompare(b.employeeName) ||
+		a.id.localeCompare(b.id)
+	);
+}
+
+/**
+ * The order of a domain that documents calendar months (Minijob, short-term): what to document first,
+ * newest month first; then the limits to act on, most severe first.
+ */
+export function compareMonthlyReviewItems(
+	a: StatutoryReviewInboxItem,
+	b: StatutoryReviewInboxItem,
+): number {
+	if (a.listed !== b.listed) return a.listed === "review" ? -1 : 1;
+	if (a.listed === "monitor") return compareReviewItems(a, b);
+	return (
+		b.subjectKey.localeCompare(a.subjectKey) ||
 		a.employeeName.localeCompare(b.employeeName) ||
 		a.id.localeCompare(b.id)
 	);

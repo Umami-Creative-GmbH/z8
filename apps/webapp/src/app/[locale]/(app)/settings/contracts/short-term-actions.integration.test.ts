@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
+import { reviewItemsWith } from "@/lib/statutory/review-items";
 import { shortTermFixture } from "@/lib/statutory/short-term/__tests__/short-term-fixture";
 import { integrationAdminPool } from "@/test/integration-database";
 import { statutoryFixture } from "@/test/statutory-fixtures";
@@ -37,10 +38,17 @@ const {
 	recordAgriculturalDeclarationAction,
 	acknowledgeShortTermBerufsmaessigkeitAction,
 	getShortTermMonitorAction,
-	listShortTermBerufsmaessigkeitReviewsAction,
 	recordShortTermPriorEmploymentAction,
 	voidShortTermPriorEmploymentAction,
 } = await import("./short-term-actions");
+const { listStatutoryReviewsAction } = await import("./statutory-review-actions");
+
+/** The Berufsmäßigkeit prompts as Reviews & Conflicts reads them. */
+async function listPrompts(includeResolved = false) {
+	const result = await listStatutoryReviewsAction({ domains: ["short_term"], includeResolved });
+	if (!result.success) throw new Error(result.error);
+	return reviewItemsWith(result.data.items, "short_term_berufsmaessigkeit");
+}
 
 describe("short-term employment actions (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -94,13 +102,11 @@ describe("short-term employment actions (PostgreSQL)", () => {
 		expectedFingerprint: string;
 		expectedTotalCents: number;
 	}> {
-		const result = await listShortTermBerufsmaessigkeitReviewsAction({ includeResolved: true });
-		if (!result.success) throw new Error(result.error);
-		const finding = result.data.find((review) => review.month === JANUARY)?.finding;
-		if (!finding) throw new Error("No January prompt shown");
+		const prompt = (await listPrompts(true)).find((review) => review.subjectKey === JANUARY);
+		if (!prompt) throw new Error("No January prompt shown");
 		return {
-			expectedFingerprint: finding.inputFingerprint,
-			expectedTotalCents: finding.adminDetail?.amountsCents?.total ?? 0,
+			expectedFingerprint: prompt.inputFingerprint,
+			expectedTotalCents: prompt.detail.totalCents,
 		};
 	}
 
@@ -308,11 +314,8 @@ describe("short-term employment actions (PostgreSQL)", () => {
 	it("resolves a Berufsmäßigkeit prompt in Reviews and reopens it when the month changes", async () => {
 		const { org, owner, worker } = await seed();
 		signInAsOwner(org, owner);
-		const open = async () => {
-			const result = await listShortTermBerufsmaessigkeitReviewsAction({});
-			if (!result.success) throw new Error(result.error);
-			return result.data.map((review) => [review.employeeName, review.month]);
-		};
+		const open = async () =>
+			(await listPrompts()).map((review) => [review.employeeName, review.subjectKey]);
 		expect(await open()).toEqual([["worker", JANUARY]]);
 
 		expect(
@@ -324,11 +327,9 @@ describe("short-term employment actions (PostgreSQL)", () => {
 			}),
 		).toMatchObject({ success: true });
 		expect(await open()).toEqual([]);
-		const resolved = await listShortTermBerufsmaessigkeitReviewsAction({ includeResolved: true });
-		expect(resolved).toMatchObject({
-			success: true,
-			data: [{ month: JANUARY, finding: { acknowledgement: { status: "current" } } }],
-		});
+		expect(await listPrompts(true)).toMatchObject([
+			{ subjectKey: JANUARY, acknowledgementStatus: "current" },
+		]);
 
 		await st.work(org, worker, `${JANUARY}-20`);
 		expect(await open()).toEqual([["worker", JANUARY]]);
@@ -372,10 +373,10 @@ describe("short-term employment actions (PostgreSQL)", () => {
 				expectedTotalCents: 0,
 			}),
 		];
-		const reviews = await listShortTermBerufsmaessigkeitReviewsAction({ includeResolved: true });
+		const reviews = await listPrompts(true);
 
 		expect(attempts.map((attempt) => attempt.success)).toEqual([false, false, false, false]);
-		expect(reviews).toMatchObject({ success: true, data: [] });
+		expect(reviews).toEqual([]);
 		signInAsOwner(org, owner);
 		expect(
 			await getShortTermMonitorAction({ employeeId: worker.employeeId, year: YEAR }),
@@ -423,11 +424,7 @@ describe("short-term employment actions (PostgreSQL)", () => {
 				...seen,
 			}),
 		).toMatchObject({ success: false, refusal: "statutory_finding_changed" });
-		const resolved = await listShortTermBerufsmaessigkeitReviewsAction({ includeResolved: true });
-		expect(resolved).toMatchObject({
-			success: true,
-			data: [{ finding: { acknowledgement: { status: "none" } } }],
-		});
+		expect(await listPrompts(true)).toMatchObject([{ acknowledgementStatus: "none" }]);
 
 		expect(
 			await acknowledgeShortTermBerufsmaessigkeitAction({

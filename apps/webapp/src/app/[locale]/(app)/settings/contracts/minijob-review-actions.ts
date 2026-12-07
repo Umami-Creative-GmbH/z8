@@ -10,26 +10,9 @@ import {
 } from "@/lib/statutory/documenting/free-text-schema";
 import { acknowledgeMinijobExceedance } from "@/lib/statutory/minijob/acknowledge-minijob-exceedance";
 import { MONTH_KEY_PATTERN } from "@/lib/statutory/minijob/minijob-months";
-import { loadMinijobExceedanceReviews } from "@/lib/statutory/minijob/minijob-reviews";
 
-// Minijob exceedance months in Settings → Contracts → Reviews & Conflicts (#1989). Org admins
-// only: the queue shows EUR earnings against the cap.
-
-export const listMinijobExceedanceReviewsAction = organizationAction(
-	{
-		name: "contracts.listMinijobExceedanceReviews",
-		requires: "orgAdmin",
-		schema: z.strictObject({ includeAcknowledged: z.boolean() }),
-	},
-	({ organizationId, input }) =>
-		storeStep("contracts.listMinijobExceedanceReviews", (db) =>
-			loadMinijobExceedanceReviews(db, {
-				organizationId,
-				now: systemClock.nowInstant(),
-				includeAcknowledged: input.includeAcknowledged,
-			}),
-		),
-);
+// Documents Minijob exceedance months in Settings → Contracts → Reviews & Conflicts (#1989), which
+// lists them through the review inbox (`listStatutoryReviewsAction`). Org admins only.
 
 export const acknowledgeMinijobExceedanceAction = organizationAction(
 	{

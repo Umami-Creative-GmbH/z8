@@ -65,7 +65,6 @@ vi.mock("@/app/[locale]/(app)/settings/contracts/bulk-actions", () => ({
 }));
 
 vi.mock("@/app/[locale]/(app)/settings/contracts/minijob-review-actions", () => ({
-	listMinijobExceedanceReviewsAction: vi.fn(async () => ({ success: true, data: [] })),
 	acknowledgeMinijobExceedanceAction: vi.fn(),
 }));
 

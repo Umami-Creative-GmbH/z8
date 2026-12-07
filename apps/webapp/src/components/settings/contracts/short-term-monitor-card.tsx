@@ -689,7 +689,7 @@ function VerificationSection({ monitor, t }: { monitor: ShortTermMonitor; t: Tra
 									cap: formatCents(amounts?.cap, currency, locale),
 								})}
 							</span>
-							<VerificationStatusBadge acknowledgement={finding.acknowledgement} t={t} />
+							<VerificationStatusBadge status={finding.acknowledgement?.status} t={t} />
 						</li>
 					);
 				})}

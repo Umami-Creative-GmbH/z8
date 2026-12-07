@@ -7,6 +7,7 @@
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { StatutoryFinding } from "../finding";
 import {
+	compareMonthlyReviewItems,
 	isMonitorOnlyFinding,
 	monitorSubject,
 	presentEach,
@@ -20,6 +21,7 @@ import {
 	evaluateMinijobReviewMonths,
 	isMinijobExceedanceReviewFinding,
 	minijobAcknowledgementReviewStatus,
+	minijobExceedanceDetail,
 } from "./minijob-reviews";
 
 /** Whether a Minijob finding judges a month the horizon touches (`subjectKey` is `YYYY-MM`). */
@@ -57,12 +59,13 @@ export const minijobReviewList: StatutoryReviewList = {
 					.get(finding.employeeId)
 					?.find((judged) => judged.month === finding.subjectKey);
 				if (!month) throw new Error("A Minijob exceedance finding without its judged month");
+				const evaluation = { finding, month };
 				return [
 					reviewSubject({
 						projection: minijobExceedanceReviewProjection,
-						evaluation: { finding, month },
+						evaluation,
 						target: { employeeId: finding.employeeId, month: finding.subjectKey },
-						acknowledgementStatus: minijobAcknowledgementReviewStatus(finding),
+						acknowledgementStatus: minijobAcknowledgementReviewStatus(evaluation),
 					}),
 				];
 			}
@@ -72,7 +75,11 @@ export const minijobReviewList: StatutoryReviewList = {
 		});
 		return { subjects, notices: [] };
 	},
-	// Until #2230 the exceedance section loads its own list.
-	presents: ["monitor"],
-	present: async (_ctx, subjects) => presentEach(subjects, schedulingLimitDetail),
+	present: async (_ctx, subjects) =>
+		presentEach(subjects, (subject) =>
+			subject.listed === "monitor"
+				? schedulingLimitDetail(subject)
+				: minijobExceedanceDetail(subject.evaluation),
+		),
+	compare: compareMonthlyReviewItems,
 };

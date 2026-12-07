@@ -8,6 +8,10 @@ import { db } from "@/db";
 import { integrationAdminPool } from "@/test/integration-database";
 import { statutoryFixture } from "@/test/statutory-fixtures";
 import {
+	type BerufsmaessigkeitItem,
+	berufsmaessigkeitItems,
+} from "../__tests__/monthly-review-items";
+import {
 	attachAcknowledgementStates,
 	recordStatutoryAcknowledgement,
 	type StatutoryAcknowledgementSubject,
@@ -15,10 +19,7 @@ import {
 } from "../acknowledgements";
 import type { StatutoryFinding } from "../finding";
 import { evaluateShortTermEmployment } from "./evaluate";
-import {
-	acknowledgeShortTermBerufsmaessigkeit,
-	listShortTermBerufsmaessigkeitReviews,
-} from "./monitor";
+import { acknowledgeShortTermBerufsmaessigkeit } from "./monitor";
 import { shortTermFixture } from "./__tests__/short-term-fixture";
 
 describe("short-term employment evaluator (PostgreSQL)", () => {
@@ -1578,14 +1579,13 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					/** The May prompt in Reviews & Conflicts at `at`. */
 					const shownAt = async (at: string) =>
 						(
-							await listShortTermBerufsmaessigkeitReviews(db, {
+							await berufsmaessigkeitItems({
 								organizationId: org.id,
-								timezone: org.timezone,
 								now: Temporal.Instant.from(at),
 								includeResolved: true,
 							})
-						).find((review) => review.month === "2026-05")?.finding;
-					const acknowledgeAt = (at: string, shown: StatutoryFinding | undefined) =>
+						).find((review) => review.subjectKey === "2026-05");
+					const acknowledgeAt = (at: string, shown: BerufsmaessigkeitItem | undefined) =>
 						acknowledgeShortTermBerufsmaessigkeit(db, {
 							organizationId: org.id,
 							actorUserId: owner.userId,
@@ -1594,7 +1594,7 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 							expectedFingerprint: shown?.inputFingerprint ?? "",
 							evidence: {
 								reason: "Student, no other employment this year",
-								shownTotalCents: shown?.adminDetail?.amountsCents?.total ?? 0,
+								shownTotalCents: shown?.detail.totalCents ?? 0,
 							},
 						});
 					return { org, worker, shownAt, acknowledgeAt };
@@ -1618,20 +1618,20 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					const { shownAt, acknowledgeAt } = await unplannedClockIn();
 					// 10:00 in Berlin: 640 EUR + 2 hours at 20 EUR.
 					const shown = await shownAt("2026-05-20T08:00:00Z");
-					expect(shown?.adminDetail?.amountsCents?.total).toBe(68_000);
+					expect(shown?.detail.totalCents).toBe(68_000);
 
 					// Submitted at 10:10, with 3.33 EUR more on the clock.
 					const record = await acknowledgeAt("2026-05-20T08:10:00Z", shown);
 
 					expect(record.metadata).toMatchObject({ documentedTotalCents: 68_000 });
-					expect((await shownAt("2026-05-20T08:10:00Z"))?.acknowledgement?.status).toBe("current");
+					expect((await shownAt("2026-05-20T08:10:00Z"))?.acknowledgementStatus).toBe("current");
 				});
 
 				it("accepts at 10:16 the figures shown at 10:14", async () => {
 					const { shownAt, acknowledgeAt } = await unplannedClockIn();
 					// 10:14 in Berlin: 640 EUR + 2 h 14 min at 20 EUR.
 					const shown = await shownAt("2026-05-20T08:14:00Z");
-					expect(shown?.adminDetail?.amountsCents?.total).toBe(68_467);
+					expect(shown?.detail.totalCents).toBe(68_467);
 
 					const record = await acknowledgeAt("2026-05-20T08:16:00Z", shown);
 
@@ -1646,7 +1646,7 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 						const finding = await shownAt(at);
 						return {
 							sameFingerprint: finding?.inputFingerprint === shown?.inputFingerprint,
-							status: finding?.acknowledgement?.status,
+							status: finding?.acknowledgementStatus,
 						};
 					};
 
@@ -1680,8 +1680,8 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					const { shownAt, acknowledgeAt } = await unplannedClockIn();
 					await acknowledgeAt("2026-05-20T08:00:00Z", await shownAt("2026-05-20T08:00:00Z"));
 
-					expect((await shownAt("2026-05-20T08:14:00Z"))?.acknowledgement?.status).toBe("current");
-					expect((await shownAt("2026-05-20T08:16:00Z"))?.acknowledgement?.status).toBe("stale");
+					expect((await shownAt("2026-05-20T08:14:00Z"))?.acknowledgementStatus).toBe("current");
+					expect((await shownAt("2026-05-20T08:16:00Z"))?.acknowledgementStatus).toBe("stale");
 				});
 
 				it("keeps the fingerprint steady minute by minute and the total within each minute", async () => {
@@ -1718,9 +1718,9 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					// Open work outside any shift is documented by its id; the clock-out that fixes its
 					// minutes is a change to the work (accepted: the work is final then).
 					const after = await shownAt("2026-05-20T12:00:00Z");
-					expect(after?.adminDetail?.amountsCents?.total).toBe(68_167);
+					expect(after?.detail.totalCents).toBe(68_167);
 					expect(after?.inputFingerprint).not.toBe(shown?.inputFingerprint);
-					expect(after?.acknowledgement?.status).toBe("stale");
+					expect(after?.acknowledgementStatus).toBe("stale");
 				});
 			});
 
@@ -1738,13 +1738,12 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					}
 					const shownAt = async (at: string) =>
 						(
-							await listShortTermBerufsmaessigkeitReviews(db, {
+							await berufsmaessigkeitItems({
 								organizationId: org.id,
-								timezone: org.timezone,
 								now: Temporal.Instant.from(at),
 								includeResolved: true,
 							})
-						).find((review) => review.month === "2026-05")?.finding;
+						).find((review) => review.subjectKey === "2026-05");
 					const documentedAt = "2026-05-19T10:00:00Z";
 					const shown = await shownAt(documentedAt);
 					await acknowledgeShortTermBerufsmaessigkeit(db, {
@@ -1755,16 +1754,16 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 						expectedFingerprint: shown?.inputFingerprint ?? "",
 						evidence: {
 							reason: "Student, no other employment this year",
-							shownTotalCents: shown?.adminDetail?.amountsCents?.total ?? 0,
+							shownTotalCents: shown?.detail.totalCents ?? 0,
 						},
 					});
-					const statusAt = async (at: string) => (await shownAt(at))?.acknowledgement?.status;
+					const statusAt = async (at: string) => (await shownAt(at))?.acknowledgementStatus;
 					return { org, worker, shown, shownAt, statusAt };
 				}
 
 				it("stays current after a clock-in two minutes early", async () => {
 					const { org, worker, shown, statusAt } = await documentedShift();
-					expect(shown?.adminDetail?.amountsCents?.total).toBe(72_000);
+					expect(shown?.detail.totalCents).toBe(72_000);
 					const clockIn = await st.openWork(org, worker, "2026-05-20", "08:58");
 
 					// 08:59 and 12:00 in Berlin, then after clocking out on time.
@@ -1794,9 +1793,9 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					]) {
 						const finding = await shownAt(at);
 						seen.push({
-							total: finding?.adminDetail?.amountsCents?.total,
+							total: finding?.detail.totalCents,
 							fingerprint: finding?.inputFingerprint,
-							status: finding?.acknowledgement?.status,
+							status: finding?.acknowledgementStatus,
 						});
 					}
 
@@ -1827,7 +1826,7 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					const clockIn = await st.openWork(org, worker, "2026-05-20", "09:00");
 
 					// 17:14, 17:16 and 17:44 in Berlin: the shift is over, its clock-in still open.
-					expect((await shownAt("2026-05-20T15:14:00Z"))?.acknowledgement?.status).toBe("current");
+					expect((await shownAt("2026-05-20T15:14:00Z"))?.acknowledgementStatus).toBe("current");
 					for (const at of [
 						"2026-05-20T15:14:00Z",
 						"2026-05-20T15:16:00Z",
@@ -1840,7 +1839,7 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					await st.clockOut(org, clockIn, "2026-05-20", "17:40");
 					const after = await shownAt("2026-05-20T18:00:00Z");
 					expect(after?.inputFingerprint).not.toBe(shown?.inputFingerprint);
-					expect(after?.acknowledgement?.status).toBe("stale");
+					expect(after?.acknowledgementStatus).toBe("stale");
 				});
 
 				it("goes stale on a material overrun of a shift that is over", async () => {
@@ -1850,7 +1849,7 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					const after = await shownAt("2026-05-20T18:00:00Z");
 
 					expect(after?.inputFingerprint).not.toBe(shown?.inputFingerprint);
-					expect(after?.acknowledgement?.status).toBe("stale");
+					expect(after?.acknowledgementStatus).toBe("stale");
 				});
 
 				it("goes stale when overtime fills the gap of a shift missed after documentation", async () => {
@@ -1858,15 +1857,15 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 						["2026-05-21", "09:00", "13:00"],
 					]);
 					// 560 EUR + 160 EUR + 80 EUR.
-					expect(shown?.adminDetail?.amountsCents?.total).toBe(80_000);
+					expect(shown?.detail.totalCents).toBe(80_000);
 					// Four hours over the 20 May shift; the 21 May shift is missed.
 					await st.work(org, worker, "2026-05-20", "09:00", "21:00");
 
 					const after = await shownAt("2026-05-22T10:00:00Z");
 
 					// The same total, earned off the plan the admin documented.
-					expect(after?.adminDetail?.amountsCents?.total).toBe(80_000);
-					expect(after?.acknowledgement?.status).toBe("stale");
+					expect(after?.detail.totalCents).toBe(80_000);
+					expect(after?.acknowledgementStatus).toBe("stale");
 				});
 			});
 
@@ -1879,13 +1878,12 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 						await st.shift(org, worker, "2026-05-20", from, until);
 					const shownAt = async (at: string, month = "2026-05") =>
 						(
-							await listShortTermBerufsmaessigkeitReviews(db, {
+							await berufsmaessigkeitItems({
 								organizationId: org.id,
-								timezone: org.timezone,
 								now: Temporal.Instant.from(at),
 								includeResolved: true,
 							})
-						).find((review) => review.month === month)?.finding;
+						).find((review) => review.subjectKey === month);
 					/** Documents May as shown at `at`; returns what was shown. */
 					const documentAt = async (at: string) => {
 						const shown = await shownAt(at);
@@ -1897,16 +1895,16 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 							expectedFingerprint: shown?.inputFingerprint ?? "",
 							evidence: {
 								reason: "Student, no other employment this year",
-								shownTotalCents: shown?.adminDetail?.amountsCents?.total ?? 0,
+								shownTotalCents: shown?.detail.totalCents ?? 0,
 							},
 						});
 						return shown;
 					};
-					const stateAt = async (at: string, shown: StatutoryFinding | undefined) => {
+					const stateAt = async (at: string, shown: BerufsmaessigkeitItem | undefined) => {
 						const finding = await shownAt(at);
 						return {
 							sameFingerprint: finding?.inputFingerprint === shown?.inputFingerprint,
-							status: finding?.acknowledgement?.status,
+							status: finding?.acknowledgementStatus,
 						};
 					};
 					return { org, worker, documentAt, stateAt };
@@ -2078,12 +2076,11 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 				await st.shift(org, worker, "2027-01-01", "00:00", "06:00");
 				await st.work(org, worker, "2026-12-31", "18:00", "06:00");
 
-				const reviews = await listShortTermBerufsmaessigkeitReviews(db, {
+				const reviews = await berufsmaessigkeitItems({
 					organizationId: org.id,
-					timezone: org.timezone,
 					now: JANUARY_NOW,
 				});
-				const shown = reviews.find((review) => review.month === "2027-01");
+				const shown = reviews.find((review) => review.subjectKey === "2027-01");
 				expect(shown).toBeDefined();
 
 				await expect(
@@ -2092,13 +2089,13 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 						actorUserId: owner.userId,
 						now: JANUARY_NOW,
 						target: { employeeId: worker.employeeId, month: "2027-01" },
-						expectedFingerprint: shown?.finding.inputFingerprint ?? "",
+						expectedFingerprint: shown?.inputFingerprint ?? "",
 						evidence: {
 							reason: "Student, no other employment this year",
-							shownTotalCents: shown?.finding.adminDetail?.amountsCents?.total ?? 0,
+							shownTotalCents: shown?.detail.totalCents ?? 0,
 						},
 					}),
-				).resolves.toMatchObject({ inputFingerprint: shown?.finding.inputFingerprint });
+				).resolves.toMatchObject({ inputFingerprint: shown?.inputFingerprint });
 			});
 		});
 
@@ -2188,12 +2185,11 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 				await st.work(org, worker, "2026-12-31", "22:00", "23:30");
 				await st.work(org, worker, "2027-01-01", "00:30", "04:00");
 
-				const reviews = await listShortTermBerufsmaessigkeitReviews(db, {
+				const reviews = await berufsmaessigkeitItems({
 					organizationId: org.id,
-					timezone: org.timezone,
 					now: JANUARY_NOW,
 				});
-				const shown = reviews.find((review) => review.month === "2026-12");
+				const shown = reviews.find((review) => review.subjectKey === "2026-12");
 				expect(shown).toBeDefined();
 
 				await expect(
@@ -2202,13 +2198,13 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 						actorUserId: owner.userId,
 						now: JANUARY_NOW,
 						target: { employeeId: worker.employeeId, month: "2026-12" },
-						expectedFingerprint: shown?.finding.inputFingerprint ?? "",
+						expectedFingerprint: shown?.inputFingerprint ?? "",
 						evidence: {
 							reason: "Student, no other employment this year",
-							shownTotalCents: shown?.finding.adminDetail?.amountsCents?.total ?? 0,
+							shownTotalCents: shown?.detail.totalCents ?? 0,
 						},
 					}),
-				).resolves.toMatchObject({ inputFingerprint: shown?.finding.inputFingerprint });
+				).resolves.toMatchObject({ inputFingerprint: shown?.inputFingerprint });
 			});
 		});
 
@@ -2224,17 +2220,16 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 			}
 			const now = Temporal.Instant.from("2026-11-23T12:00:00Z");
 
-			const reviews = await listShortTermBerufsmaessigkeitReviews(db, {
+			const reviews = await berufsmaessigkeitItems({
 				organizationId: org.id,
-				timezone: org.timezone,
 				now,
 			});
-			const shown = reviews.find((review) => review.month === "2027-01");
+			const shown = reviews.find((review) => review.subjectKey === "2027-01");
 
-			expect(shown?.finding.adminDetail?.amountsCents).toMatchObject({
-				earned: 0,
-				planned: 72_000,
-				total: 72_000,
+			expect(shown?.detail).toMatchObject({
+				earnedCents: 0,
+				plannedCents: 72_000,
+				totalCents: 72_000,
 			});
 			await expect(
 				acknowledgeShortTermBerufsmaessigkeit(db, {
@@ -2242,10 +2237,10 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					actorUserId: owner.userId,
 					now,
 					target: { employeeId: worker.employeeId, month: "2027-01" },
-					expectedFingerprint: shown?.finding.inputFingerprint ?? "",
+					expectedFingerprint: shown?.inputFingerprint ?? "",
 					evidence: {
 						reason: "Student, no other employment next year",
-						shownTotalCents: shown?.finding.adminDetail?.amountsCents?.total ?? 0,
+						shownTotalCents: shown?.detail.totalCents ?? 0,
 					},
 				}),
 			).resolves.toMatchObject({ subjectKey: "2027-01" });

@@ -22,7 +22,6 @@ import { MONTH_KEY_PATTERN } from "@/lib/statutory/minijob/minijob-months";
 import { statutoryAudienceOf } from "@/lib/statutory/redaction";
 import {
 	acknowledgeShortTermBerufsmaessigkeit,
-	listShortTermBerufsmaessigkeitReviews,
 	loadShortTermMonitor,
 } from "@/lib/statutory/short-term/monitor";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
@@ -149,23 +148,6 @@ export const acknowledgeShortTermBerufsmaessigkeitAction = organizationAction(
 			});
 			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
 		}),
-);
-
-export const listShortTermBerufsmaessigkeitReviewsAction = organizationAction(
-	{
-		name: "contracts.listShortTermBerufsmaessigkeitReviews",
-		requires: "orgAdmin",
-		schema: z.strictObject({ includeResolved: z.boolean().optional() }),
-	},
-	({ organizationId, input }) =>
-		storeStep("contracts.listShortTermBerufsmaessigkeitReviews", async (db) =>
-			listShortTermBerufsmaessigkeitReviews(db, {
-				organizationId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
-				now: systemClock.nowInstant(),
-				includeResolved: input.includeResolved ?? false,
-			}),
-		),
 );
 
 export const recordAgriculturalDeclarationAction = organizationAction(

@@ -4,21 +4,14 @@
  * inbox's planning horizon touches (`review-window.ts`), so planned shifts that would exceed the
  * cap appear before they are worked, and the inbox never leaves a month to a list that skips it.
  */
-import { and, eq, inArray } from "drizzle-orm";
-import { user } from "@/db/auth-schema";
-import { employee } from "@/db/schema";
-import {
-	type Instant,
-	type PlainDate,
-	parsePlainDate,
-	plainDateAt,
-} from "@/lib/datetime/temporal-core";
+import { type Instant, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { StatutoryAcknowledgementReviewStatus } from "../acknowledgement-history";
-import type { StatutoryFinding, StatutorySeverity } from "../finding";
-import { loadOrganizationStatutoryPreferences, type StatutoryPreferences } from "../preferences";
+import type { JudgedFinding } from "../documenting/define-documentation";
+import type { StatutoryFinding } from "../finding";
+import type { StatutoryPreferences } from "../preferences";
 import { statutoryReviewWindow } from "../review-window";
+import type { MinijobMonthEvaluation } from "./acknowledge-minijob-exceedance";
 import { evaluateMinijobEarnings, type MinijobEvaluation } from "./evaluate-minijob";
 import {
 	addMonths,
@@ -29,47 +22,6 @@ import {
 import { loadMinijobCandidates } from "./minijob-terms";
 
 type Reader = Pick<DatabaseClient, "select">;
-
-export interface MinijobExceedanceReview {
-	/** `StatutoryFinding.id`. */
-	readonly id: string;
-	readonly employeeId: string;
-	readonly employeeName: string;
-	readonly month: string;
-	readonly severity: StatutorySeverity;
-	readonly status: MinijobExceedanceStatus;
-	readonly acknowledgeable: boolean;
-	readonly totalCents: number;
-	readonly capCents: number;
-	readonly doubleCapCents: number | null;
-	readonly externalCents: number;
-	readonly plannedCents: number;
-	readonly priorExceedanceMonths: readonly string[];
-	/** What these figures are: sent back as the acknowledgement's precondition. Org admins only. */
-	readonly inputFingerprint: string;
-	readonly acknowledgement: {
-		/**
-		 * Whether the month's acknowledgement documents it. `no_longer_applies`: the month turned
-		 * into a third exceedance or went above twice the cap, which no acknowledgement documents,
-		 * whether or not its figures changed since (never `stale`: it cannot be acknowledged again).
-		 */
-		readonly status: StatutoryAcknowledgementReviewStatus;
-		readonly acknowledgedAt: Date | null;
-		readonly acknowledgedBy: string | null;
-		readonly reason: string | null;
-	};
-}
-
-function personName(row: {
-	firstName: string | null;
-	lastName: string | null;
-	userName: string | null;
-	email: string | null;
-	employeeId: string;
-}): string {
-	const full = [row.firstName, row.lastName].filter(Boolean).join(" ").trim();
-	return full || row.userName || row.email || row.employeeId;
-}
 
 /**
  * The months the review list covers around `today`, `[from, until)` as `YYYY-MM`: the last 12
@@ -125,119 +77,50 @@ export function isMinijobExceedanceReviewFinding(finding: StatutoryFinding): boo
 	return finding.kind === MINIJOB_MONTHLY_FINDING && finding.acknowledgementKind !== null;
 }
 
-/** Whether a current acknowledgement documents the exceedance month (it qualifies for one). */
-function isDocumented(finding: StatutoryFinding): boolean {
-	return finding.adminDetail?.facts?.exceedanceStatus === "acknowledged";
-}
-
 /**
- * Whether the month's acknowledgement documents it: the evaluation judges each month's
- * acknowledgement by fingerprint and total, and only a month that still qualifies is documented.
- * A month that can no longer be acknowledged (a third exceedance, or above twice the cap) reports
- * any earlier acknowledgement as `no_longer_applies`, never `stale`: acknowledging it again is not
- * possible, so it is not an acknowledgement to renew.
+ * Whether the month's acknowledgement documents it, as the evaluation judged it by fingerprint and
+ * total. A month that can no longer be acknowledged (a third exceedance, or above twice the cap)
+ * reports any earlier acknowledgement as `no_longer_applies`, whether or not its figures changed
+ * since, never `stale`: acknowledging it again is not possible, so it is not one to renew.
  */
-export function minijobAcknowledgementReviewStatus(
-	finding: StatutoryFinding,
-): StatutoryAcknowledgementReviewStatus {
+export function minijobAcknowledgementReviewStatus({
+	finding,
+	month,
+}: MinijobMonthEvaluation): StatutoryAcknowledgementReviewStatus {
 	const status = finding.acknowledgement?.status ?? "none";
-	if (status === "none") return status;
-	if (finding.adminDetail?.facts?.acknowledgeable !== true) return "no_longer_applies";
-	return status === "current" && !isDocumented(finding) ? "no_longer_applies" : status;
+	return status === "none" || month.exceedance?.acknowledgeable ? status : "no_longer_applies";
 }
 
-/**
- * The exceedance months of evaluated Minijob findings, newest month first. `names` gives each
- * employee's display name (the employee id stands in for a missing one).
- */
-export function minijobExceedanceReviewsOf(
-	findings: readonly StatutoryFinding[],
-	input: {
-		readonly includeAcknowledged?: boolean;
-		readonly names: ReadonlyMap<string, string>;
-	},
-): MinijobExceedanceReview[] {
-	return findings
-		.filter(isMinijobExceedanceReviewFinding)
-		.filter((finding) => input.includeAcknowledged || !isDocumented(finding))
-		.map((finding): MinijobExceedanceReview => {
-			const amounts = finding.adminDetail?.amountsCents ?? {};
-			const facts = finding.adminDetail?.facts ?? {};
-			const prior =
-				typeof facts.priorExceedanceMonths === "string" ? facts.priorExceedanceMonths : "";
-			return {
-				id: finding.id,
-				employeeId: finding.employeeId,
-				employeeName: input.names.get(finding.employeeId) ?? finding.employeeId,
-				month: finding.subjectKey,
-				severity: finding.severity,
-				status: facts.exceedanceStatus as MinijobExceedanceStatus,
-				acknowledgeable: facts.acknowledgeable === true,
-				totalCents: amounts.total ?? 0,
-				capCents: amounts.cap ?? 0,
-				doubleCapCents: amounts.doubleCap ?? null,
-				externalCents: amounts.external ?? 0,
-				plannedCents: amounts.planned ?? 0,
-				priorExceedanceMonths: prior ? prior.split(",") : [],
-				inputFingerprint: finding.inputFingerprint,
-				acknowledgement: {
-					status: minijobAcknowledgementReviewStatus(finding),
-					acknowledgedAt: finding.acknowledgement?.acknowledgedAt ?? null,
-					acknowledgedBy: finding.acknowledgement?.acknowledgedBy ?? null,
-					reason: finding.acknowledgement?.reason ?? null,
-				},
-			};
-		})
-		.sort((a, b) =>
-			a.month === b.month
-				? a.employeeName.localeCompare(b.employeeName)
-				: a.month < b.month
-					? 1
-					: -1,
-		);
+/** An exceedance month as Reviews & Conflicts shows it, with the figures the monitor judged. */
+export interface MinijobExceedanceDetail {
+	readonly type: "minijob_exceedance";
+	readonly exceedance: MinijobExceedanceStatus;
+	/** The judged total: documenting the month sends it back, and the write compares it again. */
+	readonly totalCents: number;
+	readonly capCents: number;
+	readonly doubleCapCents: number | null;
+	readonly externalCents: number;
+	/** Exceeded months among the 11 before this one, `YYYY-MM`. */
+	readonly priorExceedanceMonths: readonly string[];
+	/** The latest acknowledgement's reason, whether or not it still documents the month. */
+	readonly documentedReason: string | null;
 }
 
-export async function loadMinijobExceedanceReviews(
-	db: Reader,
-	input: {
-		readonly organizationId: string;
-		readonly now: Instant;
-		/** Include months already documented by a current acknowledgement. */
-		readonly includeAcknowledged?: boolean;
-	},
-): Promise<MinijobExceedanceReview[]> {
-	const timezone = await loadOrganizationTimezone(db, input.organizationId);
-	const { findings } = await evaluateMinijobReviewMonths(db, {
-		organizationId: input.organizationId,
-		timezone,
-		today: plainDateAt(input.now, timezone),
-		now: input.now,
-		preferences: await loadOrganizationStatutoryPreferences(db, input.organizationId),
-	});
-	const shown = minijobExceedanceReviewsOf(findings, {
-		includeAcknowledged: input.includeAcknowledged,
-		names: new Map(),
-	});
-	if (shown.length === 0) return [];
-
-	const names = await db
-		.select({
-			employeeId: employee.id,
-			firstName: user.firstName,
-			lastName: user.lastName,
-			userName: user.name,
-			email: user.email,
-		})
-		.from(employee)
-		.innerJoin(user, eq(user.id, employee.userId))
-		.where(
-			and(
-				eq(employee.organizationId, input.organizationId),
-				inArray(employee.id, [...new Set(shown.map((review) => review.employeeId))]),
-			),
-		);
-	return minijobExceedanceReviewsOf(findings, {
-		includeAcknowledged: input.includeAcknowledged,
-		names: new Map(names.map((row) => [row.employeeId, personName(row)])),
-	});
+/** Null when the evaluation carries no judged exceedance month. */
+export function minijobExceedanceDetail(
+	evaluation: JudgedFinding | MinijobMonthEvaluation,
+): MinijobExceedanceDetail | null {
+	if (!("month" in evaluation)) return null;
+	const { finding, month } = evaluation;
+	if (!month.exceedance || month.capCents === null) return null;
+	return {
+		type: "minijob_exceedance",
+		exceedance: month.exceedance.status,
+		totalCents: month.totalCents,
+		capCents: month.capCents,
+		doubleCapCents: month.doubleCapCents,
+		externalCents: month.externalCents,
+		priorExceedanceMonths: month.priorExceedanceMonths,
+		documentedReason: finding.acknowledgement?.reason ?? null,
+	};
 }

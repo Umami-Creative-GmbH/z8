@@ -43,11 +43,8 @@ import type {
 import { formatEuroCents, formatMinijobMonth, minijobExceedanceLabel } from "./minijob-format";
 import { MinijobTierBadge } from "./minijob-labels";
 import { StatutoryNoteInputField } from "./statutory-note-input-field";
-import {
-	MINIJOB_REVIEWS_QUERY_KEY,
-	minijobMonitorQueryKey,
-	minijobMonitorQueryPrefix,
-} from "./minijob-query-keys";
+import { minijobMonitorQueryKey, minijobMonitorQueryPrefix } from "./minijob-query-keys";
+import { statutoryReviewInboxQueryKeys } from "./statutory-review-query-keys";
 
 // Minijob earnings monitor on Employee Detail (#1989). Org admins see EUR amounts and edit the
 // employee's external Minijob earnings; scoped managers see the warning tier of each month only.
@@ -78,9 +75,15 @@ const OFFSET_REFUSALS = {
 } satisfies RefusalMessages<EmployeeContextRefusal>;
 
 /** External earnings change the monitor and the exceedances in Reviews & Conflicts. */
-function refreshAfterOffsetChange(queryClient: QueryClient, employeeId: string) {
+function refreshAfterOffsetChange(
+	queryClient: QueryClient,
+	organizationId: string,
+	employeeId: string,
+) {
 	void queryClient.invalidateQueries({ queryKey: minijobMonitorQueryPrefix(employeeId) });
-	void queryClient.invalidateQueries({ queryKey: MINIJOB_REVIEWS_QUERY_KEY });
+	void queryClient.invalidateQueries({
+		queryKey: statutoryReviewInboxQueryKeys.domain(organizationId, "minijob"),
+	});
 }
 
 function MonthsTable({
@@ -194,7 +197,15 @@ interface OffsetFormValues {
 	note: string;
 }
 
-function AddOffsetForm({ employeeId, onDone }: { employeeId: string; onDone: () => void }) {
+function AddOffsetForm({
+	organizationId,
+	employeeId,
+	onDone,
+}: {
+	organizationId: string;
+	employeeId: string;
+	onDone: () => void;
+}) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const mutation = useMutation({
@@ -214,7 +225,7 @@ function AddOffsetForm({ employeeId, onDone }: { employeeId: string; onDone: () 
 			toast.success(
 				t("settings.contracts.minijob.offsets.saved", "External Minijob earnings saved"),
 			);
-			refreshAfterOffsetChange(queryClient, employeeId);
+			refreshAfterOffsetChange(queryClient, organizationId, employeeId);
 			onDone();
 		},
 		onError: (error) => toast.error(error.message),
@@ -404,10 +415,12 @@ function AddOffsetForm({ employeeId, onDone }: { employeeId: string; onDone: () 
 }
 
 function VoidOffsetForm({
+	organizationId,
 	employeeId,
 	offset,
 	onDone,
 }: {
+	organizationId: string;
 	employeeId: string;
 	offset: MinijobExternalOffsetView;
 	onDone: () => void;
@@ -428,7 +441,7 @@ function VoidOffsetForm({
 			toast.success(
 				t("settings.contracts.minijob.offsets.voided", "External Minijob earnings voided"),
 			);
-			refreshAfterOffsetChange(queryClient, employeeId);
+			refreshAfterOffsetChange(queryClient, organizationId, employeeId);
 			onDone();
 		},
 		onError: (error) => toast.error(error.message),
@@ -491,10 +504,12 @@ function VoidOffsetForm({
 }
 
 function ExternalOffsets({
+	organizationId,
 	employeeId,
 	offsets,
 	locale,
 }: {
+	organizationId: string;
 	employeeId: string;
 	offsets: readonly MinijobExternalOffsetView[];
 	locale: string;
@@ -516,7 +531,13 @@ function ExternalOffsets({
 					</Button>
 				)}
 			</div>
-			{adding && <AddOffsetForm employeeId={employeeId} onDone={() => setAdding(false)} />}
+			{adding && (
+				<AddOffsetForm
+					organizationId={organizationId}
+					employeeId={employeeId}
+					onDone={() => setAdding(false)}
+				/>
+			)}
 			{offsets.length === 0 ? (
 				<p className="text-muted-foreground text-sm">
 					{t("settings.contracts.minijob.offsets.empty", "No other Minijob recorded.")}
@@ -559,6 +580,7 @@ function ExternalOffsets({
 							</div>
 							{voiding === offset.id && (
 								<VoidOffsetForm
+									organizationId={organizationId}
 									employeeId={employeeId}
 									offset={offset}
 									onDone={() => setVoiding(null)}
@@ -603,13 +625,17 @@ export function EmployeeMinijobMonitorCard({
 	});
 	const view = query.data;
 	if (!view || !view.applies) return null;
-	return <MinijobMonitorContent employeeId={employeeId} view={view} />;
+	return (
+		<MinijobMonitorContent organizationId={organizationId} employeeId={employeeId} view={view} />
+	);
 }
 
 function MinijobMonitorContent({
+	organizationId,
 	employeeId,
 	view,
 }: {
+	organizationId: string;
 	employeeId: string;
 	view: MinijobMonitorView;
 }) {
@@ -638,7 +664,12 @@ function MinijobMonitorContent({
 			<CardContent className="space-y-6">
 				<MonthsTable view={view} locale={locale} t={t} />
 				{view.audience === "full" && (
-					<ExternalOffsets employeeId={employeeId} offsets={view.externalOffsets} locale={locale} />
+					<ExternalOffsets
+						organizationId={organizationId}
+						employeeId={employeeId}
+						offsets={view.externalOffsets}
+						locale={locale}
+					/>
 				)}
 			</CardContent>
 		</Card>

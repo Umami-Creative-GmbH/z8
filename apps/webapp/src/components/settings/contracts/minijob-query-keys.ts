@@ -14,6 +14,3 @@ export const minijobMonitorQueryKey = (
 	organizationId: string,
 	employeeId: string,
 ) => [...minijobMonitorQueryPrefix(employeeId), userId, organizationId] as const;
-
-/** Prefix of the Minijob exceedances in Reviews & Conflicts; the query adds the organization. */
-export const MINIJOB_REVIEWS_QUERY_KEY = ["contracts", "minijob-exceedances"] as const;
