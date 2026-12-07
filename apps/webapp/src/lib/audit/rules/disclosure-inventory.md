@@ -386,6 +386,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `mfa.access_allowed` | withheld |  | both exports | never |  |
 | any | `mfa.access_denied` | withheld |  | both exports | never |  |
 | any | `mfa.activation_acknowledged` | withheld |  | both exports | never |  |
+| any | `mfa.authentication_invalidated` | withheld |  | both exports | never |  |
 | any | `mfa.backup_code_recovery` | withheld |  | both exports | never |  |
 | any | `mfa.deadline_assigned` | withheld |  | both exports | never |  |
 | any | `mfa.policy_changed` | withheld |  | both exports | never |  |

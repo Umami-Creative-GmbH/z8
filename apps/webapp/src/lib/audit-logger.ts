@@ -187,6 +187,8 @@ export enum AuditAction {
 	MFA_ACCESS_DENIED = "mfa.access_denied",
 	MFA_QUALIFYING_AUTHENTICATION = "mfa.qualifying_authentication",
 	MFA_BACKUP_CODE_RECOVERY = "mfa.backup_code_recovery",
+	// Written by the database triggers of migration 0258.
+	MFA_AUTHENTICATION_INVALIDATED = "mfa.authentication_invalidated",
 
 	// Payroll Access Grant Operations
 	PAYROLL_ACCESS_GRANT_CREATED = "payroll_access.grant_created",

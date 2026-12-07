@@ -70,7 +70,8 @@ export function scanAuditWrites(
 		for (const name of project.program.getSourceFileNames()) {
 			if (!name.toLowerCase().startsWith(prefix) || name.includes("/node_modules/")) continue;
 			const sourceFile = project.program.getSourceFile(name);
-			if (!sourceFile || !/audit/i.test(sourceFile.text)) continue;
+			// A re-exported table may have any name, so every insert is looked at.
+			if (!sourceFile || !/audit|\binsert\b/i.test(sourceFile.text)) continue;
 			scanFile(scan, project.checker, sourceFile, name.slice(prefix.length));
 		}
 		return scan;
@@ -228,7 +229,7 @@ function sqlText(checker: Checker, node: ts.Node): SqlText | undefined {
 	return named && table && !isAuditLogTable(checker, table) ? undefined : { text, values };
 }
 
-/** The value of a column in `insert into audit_log (columns) values (values)`. */
+/** The value of a column in `insert into audit_log (columns) values (values)`; null for several rows. */
 function sqlValues(checker: Checker, { text, values }: SqlText, column: string): string[] | null {
 	const start = SQL_INSERT.exec(text)?.index ?? 0;
 	const statement = /\(([^)]*)\)\s*values\s*\(([^)]*)\)/i.exec(text.slice(start));
@@ -236,6 +237,7 @@ function sqlValues(checker: Checker, { text, values }: SqlText, column: string):
 	const index = columns.split(",").findIndex((name) => name.trim().replaceAll('"', "") === column);
 	const value = row.split(",")[index]?.trim();
 	if (!statement || value === undefined) return null;
+	if (/^\s*,/.test(text.slice(start + statement.index + statement[0].length))) return null;
 	const literal = /^'([^']*)'$/.exec(value);
 	if (literal?.[1] !== undefined) return [literal[1]];
 	if (value !== HOLE) return null;

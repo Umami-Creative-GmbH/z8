@@ -1,6 +1,7 @@
 // @vitest-environment node
 
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { AuditAction } from "@/lib/audit-logger";
 import { type AuditInsertSite, type AuditWriteScan, scanAuditWrites } from "./audit-write-scan";
@@ -110,10 +111,30 @@ const WRITERS_OUTSIDE_AUDIT: readonly string[] = [
 	"src/lib/work-policy/versioned-policy-writer.ts",
 ];
 
+/** Migrations that write `audit_log`, once or through a trigger, with every action they write. */
+const MIGRATION_ACTIONS: Readonly<Record<string, AuditAction[]>> = {
+	"0139_retire_travel_expense_finance_custom_role.sql": [
+		AuditAction.EXPENSE_OFFICER_GRANT_CREATED,
+		AuditAction.EXPENSE_OFFICER_GRANT_CHANGED,
+	],
+	"0258_organization_local_mfa.sql": [AuditAction.MFA_AUTHENTICATION_INVALIDATED],
+};
+
 /** The one place that may write a `statutory_context` row: `AuditTrail.record`. */
 const RECORD = "src/lib/audit-trail.ts";
 
 const FIXTURE = "src/lib/__audit-write-fixture__.ts";
+const TABLES = "src/lib/__write-fixture-tables__.ts";
+const ALIAS = "src/lib/__write-fixture-alias__.ts";
+/** Writes through a re-export, so the writer never names the table. */
+const ALIAS_SOURCES = {
+	[TABLES]: `export { auditLog as events } from "@/db/schema";`,
+	[ALIAS]: `
+import { db } from "@/db";
+import { events } from "./__write-fixture-tables__";
+export const write = () => db.insert(events).values({ organizationId: "o", entityId: "e", performedBy: "u", entityType: "employee", action: "fixture.alias" });
+`,
+};
 const FIXTURE_SOURCE = `
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -130,6 +151,7 @@ export async function write(flag: boolean, open: string, verb: "one" | "two") {
 	await db.insert(renamed).values({ entityType: "employee", action: "fixture.c", ...({} as typeof renamed.$inferInsert) });
 	await db.execute(sql\`insert into public.audit_log (organization_id, entity_type, action) values (\${open}, 'employee', \${"fixture.sql"})\`);
 	await db.execute(sql\`insert into \${renamed} (entity_type, action) values ('employee', 'fixture.table')\`);
+	await db.execute(sql\`insert into audit_log (entity_type, action) values ('employee', 'fixture.first'), ('statutory_context', 'fixture.second')\`);
 	await db.execute(sql\`insert into \${schema.employee} (entity_type, action) values ('employee', 'not.audit')\`);
 	await db.execute(sql\`insert into audit_log_archive (entity_type, action) values ('employee', 'not.audit')\`);
 	await db.insert(schema.platformAdminAuditLog).values({} as never);
@@ -138,18 +160,21 @@ export const log = logAudit;
 `;
 
 let scan: AuditWriteScan;
-const isFixture = ({ file }: { file: string }) => file === FIXTURE;
+const isFixture = ({ file }: { file: string }) => file === FIXTURE || file === ALIAS;
 const inserts = () => scan.inserts.filter((site) => !isFixture(site));
 const place = ({ file, line }: AuditInsertSite) => `${file}:${line}`;
 
 describe("audit write guards (#2208)", () => {
 	beforeAll(() => {
-		scan = scanAuditWrites(resolve(import.meta.dirname, "../../.."), { [FIXTURE]: FIXTURE_SOURCE });
+		scan = scanAuditWrites(resolve(import.meta.dirname, "../../.."), {
+			[FIXTURE]: FIXTURE_SOURCE,
+			...ALIAS_SOURCES,
+		});
 	}, 180_000);
 
 	it("finds every way to write audit_log, with each value the type allows", () => {
 		const found = scan.inserts
-			.filter(isFixture)
+			.filter(({ file }) => file === FIXTURE)
 			.map(({ kind, entityTypes, actions }) => [kind, entityTypes, actions?.toSorted() ?? null]);
 		expect(found).toEqual([
 			["orm", ["statutory_context"], ["fixture.a", "fixture.b"]],
@@ -159,6 +184,11 @@ describe("audit write guards (#2208)", () => {
 			["orm", null, null],
 			["sql", ["employee"], ["fixture.sql"]],
 			["sql", ["employee"], ["fixture.table"]],
+			// Several rows in one statement: not read, so not trusted.
+			["sql", null, null],
+		]);
+		expect(scan.inserts.filter(({ file }) => file === ALIAS)).toMatchObject([
+			{ kind: "orm", entityTypes: ["employee"], actions: ["fixture.alias"] },
 		]);
 		expect(scan.logAuditFiles).toContain(FIXTURE);
 		expect(scan.actionCasts.filter((cast) => cast.startsWith(FIXTURE))).toHaveLength(1);
@@ -185,6 +215,19 @@ describe("audit write guards (#2208)", () => {
 		expect([...writers].filter((file) => !file.startsWith("src/lib/audit/")).toSorted()).toEqual(
 			WRITERS_OUTSIDE_AUDIT.toSorted(),
 		);
+	});
+
+	it("writes audit_log in no migration but the listed ones, whose actions are declared", () => {
+		const directory = resolve(import.meta.dirname, "../../../drizzle");
+		const writers = readdirSync(directory)
+			.filter((name) => name.endsWith(".sql"))
+			.map((name) => ({ name, text: readFileSync(join(directory, name), "utf8") }))
+			.filter(({ text }) => /\binsert\s+into\s+(?:"?public"?\s*\.\s*)?"?audit_log\b/i.test(text));
+		expect(writers.map(({ name }) => name).toSorted()).toEqual(Object.keys(MIGRATION_ACTIONS));
+		for (const { name, text } of writers) {
+			for (const action of MIGRATION_ACTIONS[name] ?? [])
+				expect(text, name).toContain(`'${action}'`);
+		}
 	});
 
 	it("writes statutory_context only through AuditTrail.record", () => {

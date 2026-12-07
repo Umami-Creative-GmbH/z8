@@ -167,6 +167,7 @@ export const legacyActionRules = {
 	[AuditAction.MFA_ACCESS_DENIED]: withheld("never"),
 	[AuditAction.MFA_QUALIFYING_AUTHENTICATION]: withheld("never"),
 	[AuditAction.MFA_BACKUP_CODE_RECOVERY]: withheld("never"),
+	[AuditAction.MFA_AUTHENTICATION_INVALIDATED]: withheld("never"),
 
 	[AuditAction.PAYROLL_ACCESS_GRANT_CREATED]: withheld("never"),
 	[AuditAction.PAYROLL_ACCESS_GRANT_CHANGED]: withheld("never"),
