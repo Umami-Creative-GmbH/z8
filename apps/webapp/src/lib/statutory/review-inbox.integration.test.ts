@@ -399,6 +399,31 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		});
 	});
 
+	it("offers no agreement for a call deleted after it was judged: on-call is unavailable until read again", async () => {
+		const seed = await domains.seed("a");
+		const load = () =>
+			loadStatutoryReviewInbox(db, {
+				organizationId: seed.org.id,
+				now,
+				read: { domains: ["on_call"] },
+			});
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const list = statutoryReviewLists.on_call;
+		const { present } = list;
+		if (!present) throw new Error("on-call presents its subjects");
+		vi.spyOn(list, "present").mockImplementationOnce(async (ctx, subjects) => {
+			await admin.query("DELETE FROM shift WHERE id = $1", [seed.onCallShiftId]);
+			return present.call(list, ctx, subjects);
+		});
+
+		expect(await load()).toMatchObject({ unpresentedDomains: ["on_call"], items: [] });
+
+		const again = await load();
+		expect(again.unpresentedDomains).toEqual([]);
+		expect(again.items.length).toBeGreaterThan(0);
+		expect(again.items.map((item) => item.kind)).not.toContain("on_call_short_notice");
+	});
+
 	it("lists working-student weeks most severe first, then the latest week", async () => {
 		const seed = await domains.seed("a");
 		// Recorded work above 20 hours is critical, as the seeded week of 9 November; planned work warns.

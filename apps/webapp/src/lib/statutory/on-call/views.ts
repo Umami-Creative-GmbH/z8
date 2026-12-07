@@ -221,7 +221,10 @@ function statusWindow(now: Instant, timezone: string) {
 	};
 }
 
-/** The on-call review list's findings as Reviews & Conflicts shows them, by finding id. */
+/**
+ * The on-call review list's findings as Reviews & Conflicts shows them, by finding id; none for a
+ * finding whose shift or terms no longer exist.
+ */
 export async function presentOnCallReviewFindings(
 	db: Reader,
 	input: { readonly organizationId: string; readonly timezone: string },
@@ -235,28 +238,29 @@ export async function presentOnCallReviewFindings(
 			findings.filter((finding) => isOnCallAgreementFindingKind(finding.kind)),
 		),
 	]);
-	return new Map(
-		findings.map((finding) => {
-			const { id, kind, subjectKey } = finding;
-			const { tier, used, limit } = finding.summary;
-			const shiftId = shiftIdOfSubject(subjectKey);
-			const agreement =
-				isOnCallAgreementFindingKind(kind) && shiftId
-					? { findingKind: kind, target: { shiftId } }
-					: null;
-			return [
-				id,
-				{
-					type: "on_call_finding",
-					agreement,
-					figures: { tier, used, limit },
-					terms: terms.get(subjectKey) ?? null,
-					call: agreement ? (calls.get(subjectKey) ?? null) : null,
-					documentedReason: documentedReasonOf(finding),
-				},
-			] as const;
-		}),
-	);
+	const details = new Map<string, OnCallReviewDetail>();
+	for (const finding of findings) {
+		const { id, kind, subjectKey } = finding;
+		const { tier, used, limit } = finding.summary;
+		const shiftId = shiftIdOfSubject(subjectKey);
+		const agreement =
+			isOnCallAgreementFindingKind(kind) && shiftId
+				? { findingKind: kind, target: { shiftId } }
+				: null;
+		const call = agreement ? (calls.get(subjectKey) ?? null) : null;
+		const termsPeriod = terms.get(subjectKey) ?? null;
+		// The shift or the terms are gone since they were judged: nothing to show or agree to.
+		if ((agreement && !call) || (termsIdOfSubject(subjectKey) && !termsPeriod)) continue;
+		details.set(id, {
+			type: "on_call_finding",
+			agreement,
+			figures: { tier, used, limit },
+			terms: termsPeriod,
+			call,
+			documentedReason: documentedReasonOf(finding),
+		});
+	}
+	return details;
 }
 
 export interface OnCallEmployeeStatus {
