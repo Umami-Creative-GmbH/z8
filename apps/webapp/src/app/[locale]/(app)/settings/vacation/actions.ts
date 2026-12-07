@@ -6,7 +6,6 @@ import { revalidateTag } from "next/cache";
 import { Temporal } from "temporal-polyfill";
 import { z } from "zod";
 import type { db } from "@/db";
-import { user } from "@/db/auth-schema";
 import {
 	absenceCategory,
 	absenceEntry,
@@ -15,11 +14,11 @@ import {
 	employeeVacationAllowance,
 	payrollWageTypeMapping,
 	timeRecordAbsence,
-	vacationAdjustment,
 	vacationAllowance,
 } from "@/db/schema";
 import type { LocaleTranslationMap } from "@/db/schema/absence";
 import { type AbsenceType, absenceTypes } from "@/lib/absences/absence-types";
+import { canonicalVacationAllowanceOrder } from "@/lib/absences/canonical-vacation-allowance";
 import {
 	CONTRACTOR_UNAVAILABILITY_RULES,
 	findAbsenceCategoryRuleConflict,
@@ -50,9 +49,6 @@ import {
 	defaultStatutoryMinimumDays,
 	isAccrualPolicy,
 } from "@/lib/absences/vacation-policy-settings";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
-import { withAuditTrail } from "@/lib/audit-trail";
-import { createLogger } from "@/lib/logger";
 import { CACHE_TAGS } from "@/lib/cache/tags";
 import { calendarYearAt, systemClock } from "@/lib/datetime/temporal-core";
 import { ConflictError, DatabaseError, NotFoundError, ValidationError } from "@/lib/effect/errors";
@@ -130,8 +126,6 @@ const employeeYearSchema = z.object({
 });
 
 const idSchema = z.string().min(1);
-
-const logger = createLogger("VacationSettingsActions");
 
 function normalizeOptionalText(value: string | null | undefined) {
 	const trimmed = value?.trim();
@@ -588,7 +582,7 @@ export const getEmployeesWithAllowances = organizationAction(
 );
 
 /**
- * An employee's vacation allowance for a year
+ * An employee with their canonical vacation allowance for a year, if they have one
  */
 export const getEmployeeAllowance = organizationAction(
 	{ name: "vacation.employeeAllowance", requires: "scopedManager", schema: employeeYearSchema },
@@ -599,11 +593,14 @@ export const getEmployeeAllowance = organizationAction(
 			const emp = yield* dbService.query("getEmployee", () =>
 				dbService.db.query.employee.findFirst({
 					where: and(eq(employee.id, employeeId), eq(employee.organizationId, organizationId)),
+					// One statement, so the employee and the allowance come from the same snapshot.
 					with: {
 						user: true,
 						team: true,
 						vacationAllowances: {
 							where: eq(employeeVacationAllowance.year, year),
+							orderBy: canonicalVacationAllowanceOrder(),
+							limit: 1,
 						},
 					},
 				}),
@@ -618,211 +615,6 @@ export const getEmployeeAllowance = organizationAction(
 				);
 			}
 			return emp;
-		}),
-);
-
-/**
- * Update an employee's vacation allowance for a year
- */
-export const updateEmployeeAllowance = organizationAction(
-	{
-		name: "vacation.updateEmployeeAllowance",
-		requires: "scopedManager",
-		schema: employeeYearSchema.extend({
-			data: z.object({
-				customAnnualDays: z.string().optional(),
-				customCarryoverDays: z.string().optional(),
-			}),
-		}),
-	},
-	({ actor, organizationId, input: { employeeId, year, data } }) =>
-		Effect.gen(function* () {
-			yield* findManagedEmployee(actor, organizationId, employeeId, "employee_allowance", "update");
-			const dbService = yield* DatabaseService;
-
-			const existing = yield* dbService.query("checkExistingAllowance", () =>
-				dbService.db.query.employeeVacationAllowance.findFirst({
-					where: and(
-						eq(employeeVacationAllowance.employeeId, employeeId),
-						eq(employeeVacationAllowance.year, year),
-					),
-				}),
-			);
-			// Resolved before the write, so a failed lookup never leaves a write without its audit.
-			const [actorUser] = yield* dbService.query("vacation.allowanceActorEmail", () =>
-				dbService.db
-					.select({ email: user.email })
-					.from(user)
-					.where(eq(user.id, actor.userId))
-					.limit(1),
-			);
-
-			// Every save is audited with what was written, never the floor (#2137): the one-bit
-			// "below the minimum" answer is accepted only because each attempt leaves a trace. The
-			// audit row commits or rolls back with the allowance; a failure of either fails the save.
-			const saved = yield* dbService
-				.query("upsertEmployeeAllowance", () =>
-					withAuditTrail((audit) =>
-						dbService.db.transaction(async (tx) => {
-							const [row] = existing
-								? await tx
-										.update(employeeVacationAllowance)
-										.set({
-											customAnnualDays: data.customAnnualDays,
-											customCarryoverDays: data.customCarryoverDays,
-										})
-										.where(eq(employeeVacationAllowance.id, existing.id))
-										.returning()
-								: await tx
-										.insert(employeeVacationAllowance)
-										.values({
-											employeeId,
-											year,
-											customAnnualDays: data.customAnnualDays,
-											customCarryoverDays: data.customCarryoverDays,
-										})
-										.returning();
-							await audit.record(tx, {
-								organizationId,
-								action: AuditAction.VACATION_ALLOWANCE_UPDATED,
-								actorUserId: actor.userId,
-								actorEmail: actorUser?.email,
-								targetType: "vacation",
-								targetId: employeeId,
-								employeeId,
-								changes: {
-									customAnnualDays: row?.customAnnualDays ?? null,
-									customCarryoverDays: row?.customCarryoverDays ?? null,
-								},
-								metadata: { year, employeeId },
-							});
-							return row;
-						}),
-					),
-				)
-				.pipe(
-					Effect.mapError(
-						dbError(
-							"Failed to update employee allowance",
-							existing ? "update" : "insert",
-							"employee_vacation_allowance",
-						),
-					),
-				);
-			// Whether the saved custom allowance is below the statutory floor as it stands after the
-			// write (#2137). Only this answer leaves the server: the floor itself would reveal the age
-			// band or, against the totals, additional leave to an editor with a totals-only view. The
-			// write has committed, so a failed lookup still reports the save, as unknown (null).
-			const belowStatutoryMinimum = yield* dbService
-				.query("checkCustomAllowanceFloor", async (): Promise<boolean | null> => {
-					const customDays = Number.parseFloat(saved?.customAnnualDays ?? "");
-					if (!Number.isFinite(customDays)) return false;
-					const { balances } = await loadVacationBalances(dbService.db, {
-						organizationId,
-						employeeIds: [employeeId],
-						year,
-						timezone: await loadOrganizationTimezone(dbService.db, organizationId),
-					});
-					const floor = balances.get(employeeId)?.allowance?.statutoryFloor;
-					return floor !== undefined && customDays < floor.days;
-				})
-				.pipe(
-					Effect.catch((error) =>
-						Effect.sync(() => {
-							logger.warn(
-								{ error, organizationId, employeeId, year },
-								"Custom allowance saved; its statutory floor could not be checked",
-							);
-							return null;
-						}),
-					),
-				);
-			return { belowStatutoryMinimum };
-		}),
-);
-
-/**
- * Record a manual vacation adjustment for an employee; it names the acting
- * employee, so the actor needs an employee record.
- */
-export const createVacationAdjustmentAction = organizationAction(
-	{
-		name: "vacation.createAdjustment",
-		requires: "scopedManager",
-		schema: employeeYearSchema.extend({
-			data: z.object({ days: z.string().min(1), reason: z.string() }),
-		}),
-	},
-	({ actor, organizationId, input: { employeeId, year, data } }) =>
-		Effect.gen(function* () {
-			const adjustedBy = actor.employee?.id;
-			if (!adjustedBy) {
-				return yield* Effect.fail(
-					new NotFoundError({
-						message: "Employee profile not found for vacation adjustment",
-						entityType: "employee",
-						entityId: actor.userId,
-					}),
-				);
-			}
-			yield* findManagedEmployee(
-				actor,
-				organizationId,
-				employeeId,
-				"vacation_adjustment",
-				"create",
-			);
-			const dbService = yield* DatabaseService;
-
-			const adjustment = yield* dbService
-				.query("createVacationAdjustment", async () => {
-					const [created] = await dbService.db
-						.insert(vacationAdjustment)
-						.values({
-							employeeId,
-							year,
-							days: data.days,
-							reason: data.reason,
-							kind: "manual",
-							adjustedBy,
-						})
-						.returning();
-					return created;
-				})
-				.pipe(
-					Effect.mapError(
-						dbError("Failed to create vacation adjustment", "insert", "vacation_adjustment"),
-					),
-				);
-
-			const [actorUser] = yield* dbService.query("vacation.adjustmentActorEmail", () =>
-				dbService.db
-					.select({ email: user.email })
-					.from(user)
-					.where(eq(user.id, actor.userId))
-					.limit(1),
-			);
-			yield* Effect.promise(() =>
-				logAudit({
-					action: AuditAction.VACATION_ALLOWANCE_UPDATED,
-					actorId: actor.userId,
-					actorEmail: actorUser?.email,
-					targetId: employeeId,
-					targetType: "vacation",
-					organizationId,
-					employeeId,
-					timestamp: new Date(),
-					changes: { adjustmentDays: data.days },
-					metadata: {
-						year,
-						reason: data.reason,
-						employeeId,
-						adjustmentId: adjustment.id,
-					},
-				}),
-			);
-
-			return adjustment;
 		}),
 );
 

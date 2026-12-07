@@ -24,6 +24,7 @@ import {
 	mondayToFriday,
 } from "@/lib/absences/absence-days";
 import { getAbsenceDaysByAbsenceId, loadWorkingDays } from "@/lib/absences/absence-days-resolver";
+import { loadCanonicalVacationAllowance } from "@/lib/absences/canonical-vacation-allowance";
 import { calculateCarryoverExpiryDate } from "@/lib/absences/date-utils";
 import type { DayPeriod } from "@/lib/absences/types";
 import { establishedExpiry } from "@/lib/absences/earning-year-leave";
@@ -313,42 +314,58 @@ export async function getAllEmployeeVacationAllowances(
 }
 
 /**
- * Create or update employee vacation allowance record
+ * Writes the given amounts to the employee's canonical allowance row for the year, or inserts one.
+ *
+ * Serialises with every other allowance writer on the organization-scoped `employee` row lock,
+ * then re-reads the canonical row under it. Only the given fields change, so a concurrent editor's
+ * amount is never copied back from an earlier read. Given no amount, it writes nothing and returns
+ * the canonical row as stored, or null without one.
  */
 export async function upsertEmployeeVacationAllowance(input: {
+	organizationId: string;
 	employeeId: string;
 	year: number;
 	customAnnualDays?: number | null;
 	customCarryoverDays?: number | null;
-}): Promise<EmployeeVacationAllowanceRecord> {
-	const existing = await getEmployeeVacationAllowance(input.employeeId, input.year);
+}): Promise<EmployeeVacationAllowanceRecord | null> {
+	return db.transaction(async (tx) => {
+		const [locked] = await tx
+			.select({ id: employee.id })
+			.from(employee)
+			.where(
+				and(eq(employee.id, input.employeeId), eq(employee.organizationId, input.organizationId)),
+			)
+			.for("update");
+		if (!locked) throw new Error("Employee not found");
 
-	if (existing) {
-		// Update existing record
-		const [updated] = await db
-			.update(employeeVacationAllowance)
-			.set({
-				customAnnualDays: input.customAnnualDays?.toString() ?? existing.customAnnualDays,
-				customCarryoverDays: input.customCarryoverDays?.toString() ?? existing.customCarryoverDays,
-			})
-			.where(eq(employeeVacationAllowance.id, existing.id))
+		const existing = await loadCanonicalVacationAllowance(tx, input);
+
+		const given = {
+			...(input.customAnnualDays != null && {
+				customAnnualDays: input.customAnnualDays.toString(),
+			}),
+			...(input.customCarryoverDays != null && {
+				customCarryoverDays: input.customCarryoverDays.toString(),
+			}),
+		};
+		// An empty update would still bump `updated_at` and so reorder the canonical row.
+		if (Object.keys(given).length === 0) return existing ?? null;
+
+		if (existing) {
+			const [updated] = await tx
+				.update(employeeVacationAllowance)
+				.set(given)
+				.where(eq(employeeVacationAllowance.id, existing.id))
+				.returning();
+			return updated as EmployeeVacationAllowanceRecord;
+		}
+
+		const [created] = await tx
+			.insert(employeeVacationAllowance)
+			.values({ employeeId: input.employeeId, year: input.year, ...given })
 			.returning();
-
-		return updated as EmployeeVacationAllowanceRecord;
-	}
-
-	// Create new record
-	const [created] = await db
-		.insert(employeeVacationAllowance)
-		.values({
-			employeeId: input.employeeId,
-			year: input.year,
-			customAnnualDays: input.customAnnualDays?.toString() ?? null,
-			customCarryoverDays: input.customCarryoverDays?.toString() ?? null,
-		})
-		.returning();
-
-	return created as EmployeeVacationAllowanceRecord;
+		return created as EmployeeVacationAllowanceRecord;
+	});
 }
 
 /**
