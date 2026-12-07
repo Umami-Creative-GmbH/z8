@@ -111,7 +111,10 @@ const WRITERS_OUTSIDE_AUDIT: readonly string[] = [
 	"src/lib/work-policy/versioned-policy-writer.ts",
 ];
 
-/** Migrations that write `audit_log`, once or through a trigger, with every action they write. */
+/**
+ * Migrations that write `audit_log`, once or through a trigger, with every action they write. Each has
+ * one insert. Applied migrations never change, so a new writer is a new file.
+ */
 const MIGRATION_ACTIONS: Readonly<Record<string, AuditAction[]>> = {
 	"0139_retire_travel_expense_finance_custom_role.sql": [
 		AuditAction.EXPENSE_OFFICER_GRANT_CREATED,
@@ -152,6 +155,7 @@ export async function write(flag: boolean, open: string, verb: "one" | "two") {
 	await db.execute(sql\`insert into public.audit_log (organization_id, entity_type, action) values (\${open}, 'employee', \${"fixture.sql"})\`);
 	await db.execute(sql\`insert into \${renamed} (entity_type, action) values ('employee', 'fixture.table')\`);
 	await db.execute(sql\`insert into audit_log (entity_type, action) values ('employee', 'fixture.first'), ('statutory_context', 'fixture.second')\`);
+	await db.execute(sql\`insert into audit_log (entity_type, action, timestamp) values ('employee', 'fixture.first', now()), ('statutory_context', 'fixture.second', now())\`);
 	await db.execute(sql\`insert into \${schema.employee} (entity_type, action) values ('employee', 'not.audit')\`);
 	await db.execute(sql\`insert into audit_log_archive (entity_type, action) values ('employee', 'not.audit')\`);
 	await db.insert(schema.platformAdminAuditLog).values({} as never);
@@ -185,6 +189,7 @@ describe("audit write guards (#2208)", () => {
 			["sql", ["employee"], ["fixture.sql"]],
 			["sql", ["employee"], ["fixture.table"]],
 			// Several rows in one statement: not read, so not trusted.
+			["sql", null, null],
 			["sql", null, null],
 		]);
 		expect(scan.inserts.filter(({ file }) => file === ALIAS)).toMatchObject([
@@ -225,6 +230,7 @@ describe("audit write guards (#2208)", () => {
 			.filter(({ text }) => /\binsert\s+into\s+(?:"?public"?\s*\.\s*)?"?audit_log\b/i.test(text));
 		expect(writers.map(({ name }) => name).toSorted()).toEqual(Object.keys(MIGRATION_ACTIONS));
 		for (const { name, text } of writers) {
+			expect(text.match(/\binto\s+(?:"?public"?\s*\.\s*)?"?audit_log\b/gi), name).toHaveLength(1);
 			for (const action of MIGRATION_ACTIONS[name] ?? [])
 				expect(text, name).toContain(`'${action}'`);
 		}
