@@ -18,12 +18,10 @@ import { listEveningExceptions } from "./maternity/evening-exception-review";
 import { maternityScheduleContributor } from "./maternity/maternity-contributor";
 import { listSundayHolidayExceptions } from "./maternity/sunday-holiday-exception-review";
 import { evaluateMinijobEarnings } from "./minijob/evaluate-minijob";
-import { loadMinijobExceedanceReviews } from "./minijob/minijob-reviews";
 import { evaluateOnCallFindings } from "./on-call/monitor";
 import { type StatutoryReviewDomain, statutoryReviewPageDomains } from "./review-domains";
 import { loadStatutoryReviewInbox } from "./review-inbox";
 import { evaluateShortTermEmployment } from "./short-term/evaluate";
-import { listShortTermBerufsmaessigkeitReviews } from "./short-term/monitor";
 import { evaluateJudgedSundayRestFindings } from "./sunday-rest/monitor";
 import { evaluateWorkingStudents } from "./working-student/monitor";
 import { jarbschgScheduleContributor } from "./youth/jarbschg-contributor";
@@ -158,7 +156,7 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 		const seed = await domains.seed("a");
 		const organizationId = seed.org.id;
 
-		const { result: inbox, statements } = await statementsOf(() =>
+		const { statements } = await statementsOf(() =>
 			loadStatutoryReviewInbox(db, { organizationId, now, read: { includeResolved: true } }),
 		);
 
@@ -167,25 +165,6 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 			(statement, index) => statements.indexOf(statement) !== index,
 		);
 		expect(repeated).toEqual([]);
-
-		// The same items the domains' own review lists show.
-		const minijob = await loadMinijobExceedanceReviews(db, {
-			organizationId,
-			now,
-			includeAcknowledged: true,
-		});
-		expect(
-			inbox.items
-				.filter((item) => item.listed === "review" && item.reviewDomain === "minijob")
-				.map((item) => [item.id, item.employeeName, item.severity, item.acknowledgementStatus]),
-		).toEqual(
-			minijob.map((review) => [
-				review.id,
-				review.employeeName,
-				review.severity,
-				review.acknowledgement.status,
-			]),
-		);
 	});
 
 	it("evaluates no monitor more often per page load than before its sections moved", async () => {
@@ -194,18 +173,15 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 
 		// Reviews & Conflicts: the page read, and the lists its other sections of these domains load.
 		await loadStatutoryReviewInbox(db, { ...input, read: { domains: statutoryReviewPageDomains } });
-		await loadMinijobExceedanceReviews(db, input);
-		await listShortTermBerufsmaessigkeitReviews(db, { ...input, timezone });
 		await listEveningExceptions(db, { ...input, timezone });
 		await listSundayHolidayExceptions(db, { ...input, timezone });
 
 		expect(evaluations()).toMatchObject({
-			// 2 until #2230, then 1.
-			minijob: [2],
-			short_term: [2],
 			// 3 until #2228, then 1.
 			maternity_protection: [3],
-			// Every section moved: JArbSchG, apprentice release and minor contractors once each.
+			// Every section moved: each monitor once.
+			minijob: [1],
+			short_term: [1],
 			youth_apprentice: [1, 1, 1],
 		});
 	});

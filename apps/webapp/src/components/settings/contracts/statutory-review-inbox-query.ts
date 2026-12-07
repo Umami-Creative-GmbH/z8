@@ -96,16 +96,23 @@ function domainQuery(
 
 /** One review domain's items, for the sections of that domain. */
 export function useStatutoryReviewDomain(
-	input: ReviewReadScope & { readonly domain: StatutoryReviewPageDomain },
+	input: ReviewReadScope & {
+		readonly domain: StatutoryReviewPageDomain;
+		/** `"always"`: read again whenever the section mounts, however fresh the cache. */
+		readonly refetchOnMount?: "always";
+	},
 ) {
 	const { t } = useTranslate();
-	return useQuery(domainQuery(useQueryClient(), t, input, input.domain));
+	return useQuery({
+		...domainQuery(useQueryClient(), t, input, input.domain),
+		refetchOnMount: input.refetchOnMount,
+	});
 }
 
 /**
  * The same entries for several domains, for the limits to act on. These are never resolved, so
- * "Show resolved" reads only the domains again whose own sections read it here: Youth & Apprentice,
- * the others as their sections move (#2228, #2230).
+ * "Show resolved" reads only the domains again whose own sections read it here: all but maternity
+ * protection, until #2228.
  */
 export function useStatutoryLimitsToActOn(
 	input: ReviewReadScope & { readonly domains: readonly StatutoryReviewPageDomain[] },
@@ -119,7 +126,7 @@ export function useStatutoryLimitsToActOn(
 				t,
 				{
 					organizationId: input.organizationId,
-					includeResolved: input.includeResolved && domain === "youth_apprentice",
+					includeResolved: input.includeResolved && domain !== "maternity_protection",
 				},
 				domain,
 			),

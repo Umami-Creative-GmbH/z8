@@ -8,13 +8,10 @@ import {
 	IconUserSearch,
 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { toast } from "sonner";
-import {
-	acknowledgeShortTermBerufsmaessigkeitAction,
-	listShortTermBerufsmaessigkeitReviewsAction,
-} from "@/app/[locale]/(app)/settings/contracts/short-term-actions";
+import { acknowledgeShortTermBerufsmaessigkeitAction } from "@/app/[locale]/(app)/settings/contracts/short-term-actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,11 +19,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import type { ShortTermBerufsmaessigkeitReview } from "@/lib/statutory/short-term/monitor";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { Link } from "@/navigation";
 import { cn } from "@/lib/utils";
-import { shortTermMonitorQueryKey, shortTermReviewsQueryKey } from "./short-term-query-keys";
+import { shortTermMonitorQueryKey } from "./short-term-query-keys";
 import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
+import { useStatutoryReviewDomain } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
@@ -36,18 +34,19 @@ import {
 import { formatCents, formatMonth, SHORT_TERM_REFUSALS } from "./short-term-format";
 import { type Translate, useFormattingLocale, VerificationStatusBadge } from "./short-term-shared";
 
+type BerufsmaessigkeitItem = StatutoryReviewItemWith<"short_term_berufsmaessigkeit">;
+
 function AcknowledgeForm({
 	organizationId,
 	review,
 	t,
 }: {
 	organizationId: string;
-	review: ShortTermBerufsmaessigkeitReview;
+	review: BerufsmaessigkeitItem;
 	t: Translate;
 }) {
 	const queryClient = useQueryClient();
 	const refresh = () => {
-		void queryClient.invalidateQueries({ queryKey: shortTermReviewsQueryKey(organizationId) });
 		void queryClient.invalidateQueries({
 			queryKey: shortTermMonitorQueryKey(organizationId, review.employeeId),
 		});
@@ -57,12 +56,12 @@ function AcknowledgeForm({
 		mutationFn: async (value: { reason: string; legalNote: string }) => {
 			const result = await acknowledgeShortTermBerufsmaessigkeitAction({
 				employeeId: review.employeeId,
-				month: review.month,
+				month: review.subjectKey,
 				reason: value.reason,
 				legalNote: value.legalNote.trim() || null,
 				// The figures on screen: the server refuses if they have changed since.
-				expectedFingerprint: review.finding.inputFingerprint,
-				expectedTotalCents: review.finding.adminDetail?.amountsCents?.total ?? 0,
+				expectedFingerprint: review.inputFingerprint,
+				expectedTotalCents: review.detail.totalCents,
 			});
 			if (!result.success) throw new Error(actionErrorMessage(t, result, SHORT_TERM_REFUSALS));
 		},
@@ -172,13 +171,11 @@ function ReviewItem({
 	t,
 }: {
 	organizationId: string;
-	review: ShortTermBerufsmaessigkeitReview;
+	review: BerufsmaessigkeitItem;
 	t: Translate;
 }) {
 	const locale = useFormattingLocale();
-	const detail = review.finding.adminDetail;
-	const currency = detail?.currency ?? "EUR";
-	const acknowledgementStatus = review.finding.acknowledgement?.status;
+	const { acknowledgementStatus, detail } = review;
 	return (
 		<li
 			className={cn(
@@ -194,8 +191,8 @@ function ReviewItem({
 					>
 						{review.employeeName}
 					</Link>
-					<span className="tabular-nums">{formatMonth(review.month, locale)}</span>
-					<VerificationStatusBadge acknowledgement={review.finding.acknowledgement} t={t} />
+					<span className="tabular-nums">{formatMonth(review.subjectKey, locale)}</span>
+					<VerificationStatusBadge status={acknowledgementStatus} t={t} />
 				</div>
 				<Button asChild variant="ghost" size="sm">
 					<Link href={`/settings/employees/${review.employeeId}#contract`}>
@@ -209,35 +206,35 @@ function ReviewItem({
 					"settings.contracts.shortTerm.reviews.earnings",
 					"Earnings {total} (worked {earned}, planned {planned}) against the Minijob limit of {cap}",
 					{
-						total: formatCents(detail?.amountsCents?.total, currency, locale),
-						earned: formatCents(detail?.amountsCents?.earned, currency, locale),
-						planned: formatCents(detail?.amountsCents?.planned, currency, locale),
-						cap: formatCents(detail?.amountsCents?.cap, currency, locale),
+						total: formatCents(detail.totalCents, detail.currency, locale),
+						earned: formatCents(detail.earnedCents, detail.currency, locale),
+						planned: formatCents(detail.plannedCents, detail.currency, locale),
+						cap: formatCents(detail.capCents, detail.currency, locale),
 					},
 				)}
 			</p>
-			{review.finding.acknowledgement?.reason && (
+			{detail.documentedReason && (
 				<p className="text-muted-foreground text-xs">
 					{t("settings.contracts.shortTerm.reviews.lastReason", "Last verification: {reason}", {
-						reason: review.finding.acknowledgement.reason,
+						reason: detail.documentedReason,
 					})}
 				</p>
 			)}
 			{acknowledgementStatus === "stale" ? <InvalidatedAcknowledgementNotice /> : null}
-			{review.finding.acknowledgementKind ? (
+			{review.acknowledgementKind ? (
 				<StatutoryAcknowledgementHistory
 					organizationId={organizationId}
 					subject={{
 						employeeId: review.employeeId,
-						acknowledgementKind: review.finding.acknowledgementKind,
-						findingKind: review.finding.kind,
-						subjectKey: review.finding.subjectKey,
+						acknowledgementKind: review.acknowledgementKind,
+						findingKind: review.kind,
+						subjectKey: review.subjectKey,
 					}}
-					currentInputFingerprint={review.finding.inputFingerprint}
+					currentInputFingerprint={review.inputFingerprint}
 					currentStatus={acknowledgementStatus}
 				/>
 			) : null}
-			{acknowledgementStatus !== "current" && (
+			{review.acknowledgeable && acknowledgementStatus !== "current" && (
 				<AcknowledgeForm organizationId={organizationId} review={review} t={t} />
 			)}
 		</li>
@@ -260,15 +257,12 @@ export function ShortTermBerufsmaessigkeitReviews({
 	showWhenEmpty?: boolean;
 }) {
 	const { t } = useTranslate();
-	const query = useQuery({
-		queryKey: shortTermReviewsQueryKey(organizationId, includeResolved),
-		queryFn: async () => {
-			const result = await listShortTermBerufsmaessigkeitReviewsAction({ includeResolved });
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
+	const query = useStatutoryReviewDomain({
+		organizationId,
+		domain: "short_term",
+		includeResolved,
 	});
-	const reviews = query.data ?? [];
+	const reviews = reviewItemsWith(query.data ?? [], "short_term_berufsmaessigkeit");
 	if (query.isLoading || (query.isSuccess && reviews.length === 0 && !showWhenEmpty)) return null;
 
 	return (
@@ -308,12 +302,7 @@ export function ShortTermBerufsmaessigkeitReviews({
 				) : (
 					<ul className="space-y-3">
 						{reviews.map((review) => (
-							<ReviewItem
-								key={review.finding.id}
-								organizationId={organizationId}
-								review={review}
-								t={t}
-							/>
+							<ReviewItem key={review.id} organizationId={organizationId} review={review} t={t} />
 						))}
 					</ul>
 				)}

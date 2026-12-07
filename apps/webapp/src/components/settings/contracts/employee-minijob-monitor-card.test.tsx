@@ -34,7 +34,8 @@ vi.mock("@/app/[locale]/(app)/settings/employees/minijob-actions", () => ({
 }));
 
 const { EmployeeMinijobMonitorCard } = await import("./employee-minijob-monitor-card");
-const { MINIJOB_REVIEWS_QUERY_KEY, minijobMonitorQueryKey } = await import("./minijob-query-keys");
+const { minijobMonitorQueryKey } = await import("./minijob-query-keys");
+const { statutoryReviewInboxQueryKeys } = await import("./statutory-review-query-keys");
 
 const EMPLOYEE_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -54,7 +55,7 @@ function renderCard(viewer = { userId: "user-1", organizationId: "org-1" }) {
 const OTHER_VIEWER_KEY = () => minijobMonitorQueryKey("manager-1", "org-1", EMPLOYEE_ID);
 
 /** Reviews & Conflicts' cached exceedances, as that tab keys them. */
-const REVIEWS_KEY = [...MINIJOB_REVIEWS_QUERY_KEY, "org-1", false];
+const REVIEWS_KEY = statutoryReviewInboxQueryKeys.read("org-1", "minijob", false);
 
 const fullMonth = {
 	month: "2026-11",

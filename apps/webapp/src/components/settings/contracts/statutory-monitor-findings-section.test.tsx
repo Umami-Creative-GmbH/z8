@@ -185,7 +185,7 @@ describe("StatutoryMonitorFindingsSection (#2226)", () => {
 		expect(requests()).toHaveLength(2);
 	});
 
-	it("reads only Youth & Apprentice again for Show resolved, keeping the limits on screen", async () => {
+	it("reads every domain but maternity protection again for Show resolved, keeping the limits on screen", async () => {
 		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([minijob]));
 		const { show } = renderPage();
 		await screen.findByText("Mia Minijob");
@@ -194,7 +194,10 @@ describe("StatutoryMonitorFindingsSection (#2226)", () => {
 
 		expect(screen.getByText("Mia Minijob")).toBeTruthy();
 		await waitFor(() => expect(requests()).toHaveLength(2));
-		expect(requests()[1]).toEqual({ domains: ["youth_apprentice"], includeResolved: true });
+		expect(requests()[1]).toEqual({
+			domains: ["minijob", "short_term", "youth_apprentice"],
+			includeResolved: true,
+		});
 	});
 
 	it("names a domain that could not be judged or presented, beside the others' limits", async () => {

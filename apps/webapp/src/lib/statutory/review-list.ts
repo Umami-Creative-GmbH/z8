@@ -17,6 +17,7 @@ import { acknowledgeabilityOf, type JudgedFinding } from "./documenting/define-d
 import type { StatutoryFinding, StatutorySeverity } from "./finding";
 import type { MaternityLimitDetail } from "./maternity/monitor-limits";
 import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
+import type { MinijobExceedanceDetail } from "./minijob/minijob-reviews";
 import type { StatutoryPreferences } from "./preferences";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryReviewDomain } from "./review-domains";
@@ -27,6 +28,7 @@ import type {
 	StatutoryReviewReadContext,
 } from "./review-projection";
 import { toStatutoryComplianceFinding } from "./scheduling/evaluate";
+import type { ShortTermBerufsmaessigkeitDetail } from "./short-term/monitor";
 import type { MinorContractorReviewDetail } from "./youth/minor-contractor-review";
 import type { YouthSectorExceptionDetail } from "./youth/sector-exception-review";
 
@@ -95,6 +97,8 @@ export interface SchedulingLimitDetail {
 export type StatutoryReviewDetail =
 	| SchedulingLimitDetail
 	| MaternityLimitDetail
+	| MinijobExceedanceDetail
+	| ShortTermBerufsmaessigkeitDetail
 	| YouthSectorExceptionDetail
 	| MinorContractorReviewDetail;
 
@@ -134,7 +138,7 @@ export interface StatutoryReviewList {
 	): Promise<ReadonlyMap<string, StatutoryReviewDetail>>;
 	/**
 	 * The subjects `present` covers; all when left out. `monitor` alone while the domain's review
-	 * sections still load their own lists (until #2228 and #2230).
+	 * sections still load their own lists (until #2228).
 	 */
 	readonly presents?: readonly JudgedReviewSubject["listed"][];
 	/** The page's order within the domain; `compareReviewItems` when left out. */
@@ -154,6 +158,32 @@ export function compareReviewItems(
 		a.employeeName.localeCompare(b.employeeName) ||
 		a.id.localeCompare(b.id)
 	);
+}
+
+/**
+ * What to document first, by `compareSubjects`, then by name and id; then the limits to act on, most
+ * severe first.
+ */
+export function reviewsBeforeLimits(
+	compareSubjects: (a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem) => number,
+): (a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem) => number {
+	return (a, b) => {
+		if (a.listed !== b.listed) return a.listed === "review" ? -1 : 1;
+		if (a.listed === "monitor") return compareReviewItems(a, b);
+		return (
+			compareSubjects(a, b) ||
+			a.employeeName.localeCompare(b.employeeName) ||
+			a.id.localeCompare(b.id)
+		);
+	};
+}
+
+/** Newest first, for subjects that are calendar months (`subjectKey` is `YYYY-MM`). */
+export function compareNewestMonth(
+	a: StatutoryReviewInboxItem,
+	b: StatutoryReviewInboxItem,
+): number {
+	return b.subjectKey.localeCompare(a.subjectKey);
 }
 
 /** The details `detailOf` gives, by finding id; none for a subject it cannot present. */

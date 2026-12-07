@@ -7,7 +7,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { acknowledgeMinijobExceedance } from "@/lib/statutory/minijob/acknowledge-minijob-exceedance";
-import { loadMinijobExceedanceReviews } from "@/lib/statutory/minijob/minijob-reviews";
+import { minijobExceedanceItems } from "@/lib/statutory/__tests__/monthly-review-items";
 import {
 	STATUTORY_DOMAINS_NOW as now,
 	statutoryDomainsFixture,
@@ -150,8 +150,8 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 		const seed = await domains.seed("a");
 		const organizationId = seed.org.id;
 		await domains.monthWork(seed.org, seed.mini, "2026-03", 2700);
-		const [march] = (await loadMinijobExceedanceReviews(db, { organizationId, now })).filter(
-			(review) => review.month === "2026-03",
+		const [march] = (await minijobExceedanceItems({ organizationId, now })).filter(
+			(review) => review.subjectKey === "2026-03",
 		);
 		await acknowledgeMinijobExceedance(db, {
 			organizationId,
@@ -159,7 +159,7 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 			now,
 			target: { employeeId: seed.mini.employeeId, month: "2026-03" },
 			expectedFingerprint: march.inputFingerprint,
-			evidence: { reason: "Covered a sick colleague", shownTotalCents: march.totalCents },
+			evidence: { reason: "Covered a sick colleague", shownTotalCents: march.detail.totalCents },
 		});
 		await domains.monthWork(seed.org, seed.mini, "2026-01", 2700);
 		await domains.monthWork(seed.org, seed.mini, "2026-02", 2700);

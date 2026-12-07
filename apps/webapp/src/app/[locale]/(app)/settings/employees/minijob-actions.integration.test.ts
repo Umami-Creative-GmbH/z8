@@ -6,6 +6,7 @@
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { minijobFixture } from "@/lib/statutory/minijob/__tests__/minijob-database-fixture";
+import { reviewItemsWith } from "@/lib/statutory/review-items";
 import { integrationAdminPool } from "@/test/integration-database";
 import type { StubCaller } from "@/test/organization-action";
 import { statutoryFixture } from "@/test/statutory-fixtures";
@@ -22,6 +23,14 @@ vi.mock("@/lib/effect/runtime", async () => {
 
 const employeeActions = await import("./minijob-actions");
 const reviewActions = await import("../contracts/minijob-review-actions");
+const { listStatutoryReviewsAction } = await import("../contracts/statutory-review-actions");
+
+/** The exceedance months as Reviews & Conflicts reads them. */
+async function listExceedances(includeResolved = false) {
+	const result = await listStatutoryReviewsAction({ domains: ["minijob"], includeResolved });
+	if (!result.success) throw new Error(result.error);
+	return reviewItemsWith(result.data.items, "minijob_exceedance");
+}
 
 describe("Minijob monitor actions (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -198,9 +207,10 @@ describe("Minijob monitor actions (PostgreSQL)", () => {
 		const { org, worker, asOwner, asManager } = await setup();
 
 		harness.caller = asManager;
-		expect(
-			await reviewActions.listMinijobExceedanceReviewsAction({ includeAcknowledged: false }),
-		).toMatchObject({ success: false, code: "AuthorizationError" });
+		expect(await listStatutoryReviewsAction({ domains: ["minijob"] })).toMatchObject({
+			success: false,
+			code: "AuthorizationError",
+		});
 		expect(
 			await reviewActions.acknowledgeMinijobExceedanceAction({
 				employeeId: worker.employeeId,
@@ -213,27 +223,20 @@ describe("Minijob monitor actions (PostgreSQL)", () => {
 		).toMatchObject({ success: false, code: "AuthorizationError" });
 
 		harness.caller = asOwner;
-		const open = await reviewActions.listMinijobExceedanceReviewsAction({
-			includeAcknowledged: false,
-		});
-		expect(open).toMatchObject({
-			success: true,
-			data: [
-				{
-					employeeId: worker.employeeId,
-					employeeName: "worker",
-					month: currentMonth,
-					severity: "critical",
-					status: "unacknowledged",
-					acknowledgeable: true,
-					totalCents: 70_338,
-					acknowledgement: { status: "none" },
-				},
-			],
-		});
+		const open = await listExceedances();
+		expect(open).toMatchObject([
+			{
+				employeeId: worker.employeeId,
+				employeeName: "worker",
+				subjectKey: currentMonth,
+				severity: "critical",
+				acknowledgeable: true,
+				acknowledgementStatus: "none",
+				detail: { exceedance: "unacknowledged", totalCents: 70_338 },
+			},
+		]);
 
-		if (!open.success) throw new Error(open.error);
-		const [shown] = open.data;
+		const [shown] = open;
 		expect(shown.inputFingerprint).toEqual(expect.any(String));
 		const acknowledgement = {
 			employeeId: worker.employeeId,
@@ -248,41 +251,30 @@ describe("Minijob monitor actions (PostgreSQL)", () => {
 			await reviewActions.acknowledgeMinijobExceedanceAction({
 				...acknowledgement,
 				expectedFingerprint: shown.inputFingerprint,
-				expectedTotalCents: shown.totalCents,
+				expectedTotalCents: shown.detail.totalCents,
 			}),
 		).toMatchObject({ success: false, refusal: "statutory_finding_changed" });
 
-		const reloaded = await reviewActions.listMinijobExceedanceReviewsAction({
-			includeAcknowledged: false,
-		});
-		if (!reloaded.success) throw new Error(reloaded.error);
+		const [reloaded] = await listExceedances();
 		expect(
 			await reviewActions.acknowledgeMinijobExceedanceAction({
 				...acknowledgement,
-				expectedFingerprint: reloaded.data[0].inputFingerprint,
-				expectedTotalCents: reloaded.data[0].totalCents,
+				expectedFingerprint: reloaded.inputFingerprint,
+				expectedTotalCents: reloaded.detail.totalCents,
 			}),
 		).toMatchObject({ success: true });
 
-		expect(
-			await reviewActions.listMinijobExceedanceReviewsAction({ includeAcknowledged: false }),
-		).toMatchObject({ success: true, data: [] });
-		expect(
-			await reviewActions.listMinijobExceedanceReviewsAction({ includeAcknowledged: true }),
-		).toMatchObject({
-			success: true,
-			data: [
-				{
-					month: currentMonth,
-					severity: "info",
-					status: "acknowledged",
-					acknowledgement: {
-						status: "current",
-						acknowledgedBy: asOwner.userId,
-						reason: "Covered a colleague's unplanned sick leave",
-					},
+		expect(await listExceedances()).toEqual([]);
+		expect(await listExceedances(true)).toMatchObject([
+			{
+				subjectKey: currentMonth,
+				severity: "info",
+				acknowledgementStatus: "current",
+				detail: {
+					exceedance: "acknowledged",
+					documentedReason: "Covered a colleague's unplanned sick leave",
 				},
-			],
-		});
+			},
+		]);
 	});
 });
