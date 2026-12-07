@@ -14,6 +14,7 @@ import {
 } from "./__tests__/statutory-domains-fixture";
 import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
 import { evaluateArbzgWorkingTime } from "./arbzg-working-time/monitor";
+import { missingWeeklyHoursReviews } from "./maternity/contractual-hours";
 import { maternityScheduleContributor } from "./maternity/maternity-contributor";
 import { evaluateMinijobEarnings } from "./minijob/evaluate-minijob";
 import { evaluateOnCallFindings } from "./on-call/monitor";
@@ -49,6 +50,10 @@ vi.mock("./youth/minor-contractor-review", async (importOriginal) => {
 		evaluateMinorContractorReviewFindings: vi.fn(actual.evaluateMinorContractorReviewFindings),
 	};
 });
+vi.mock("./maternity/contractual-hours", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./maternity/contractual-hours")>();
+	return { ...actual, missingWeeklyHoursReviews: vi.fn(actual.missingWeeklyHoursReviews) };
+});
 vi.mock("./sunday-rest/monitor", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./sunday-rest/monitor")>();
 	return {
@@ -72,7 +77,10 @@ const evaluators: Record<StatutoryReviewDomain, readonly (() => number)[]> = {
 		() => vi.mocked(apprenticeReleaseScheduleContributor.evaluate).mock.calls.length,
 		() => vi.mocked(evaluateMinorContractorReviewFindings).mock.calls.length,
 	],
-	maternity_protection: [() => vi.mocked(maternityScheduleContributor.evaluate).mock.calls.length],
+	maternity_protection: [
+		() => vi.mocked(maternityScheduleContributor.evaluate).mock.calls.length,
+		() => vi.mocked(missingWeeklyHoursReviews).mock.calls.length,
+	],
 	sunday_holiday_rest: [() => vi.mocked(evaluateJudgedSundayRestFindings).mock.calls.length],
 	arbzg_working_time: [() => vi.mocked(evaluateArbzgWorkingTime).mock.calls.length],
 };

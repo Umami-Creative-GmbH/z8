@@ -1248,11 +1248,11 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			["on_call_outside_frame", `shift:${lastDay}`],
 		]);
 
-		for (const countsOnly of [false, true]) {
+		for (const read of [{}, "counts"] as const) {
 			const inbox = await loadStatutoryReviewInbox(db, {
 				organizationId: org.id,
 				now,
-				read: countsOnly ? "counts" : {},
+				read,
 			});
 			expect(inbox.domains).toContainEqual(
 				expect.objectContaining({
@@ -1261,7 +1261,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					pendingAcknowledgements: 3,
 				}),
 			);
-			if (!countsOnly) {
+			if (read !== "counts") {
 				expect(inbox.items.map((item) => item.subjectKey).toSorted()).toEqual(
 					[`shift:${fourWeeks}`, `shift:${pastFourWeeks}`, `shift:${lastDay}`].toSorted(),
 				);
