@@ -21,15 +21,15 @@
  *   records too, is an action here with no person, and what others did about
  *   her is in no export of hers.
  *
- * The employee export holds an entry only when its action is on an explicit
- * allowlist and passes its per-row check, so audit rows never leak withheld
+ * The employee export holds an entry only when its action is declared as shown
+ * (`lib/audit/rules`) and passes its declared check, so audit rows never leak withheld
  * data (HR-only documents, billable and cost rates, custom fields above
  * employee visibility, departure tasks and reviews, travel-expense project
  * exception reasons). The admin export holds every entry about the employee.
  *
  * `employee_id` is not always the subject: approval chain events, escalation
  * transfers, expense report returns and reopens, and organization settings
- * store the actor's employee id there (`ACTOR_IN_EMPLOYEE_ID_ACTIONS`). A row the
+ * store the actor's employee id there (`employeeIdIsActor`). A row the
  * employee performed is therefore attributed to the owner of the audited
  * record (where it has one) before it counts as being about them.
  */
@@ -56,8 +56,13 @@ import {
 	workPeriod,
 	workPolicyViolation,
 } from "@/db/schema";
-import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "@/lib/absences/severe-disability/audit-entity";
-import { AuditAction } from "@/lib/audit-logger";
+import {
+	auditEntityRuleOf,
+	auditRuleOf,
+	entityIdNames,
+	personEntityTypes,
+} from "@/lib/audit/rules";
+import type { EntriesCheck } from "@/lib/audit/rules/types";
 import { PERSONNEL_FILE_AUDIT_ENTITY_TYPE } from "@/lib/personnel-file/audit";
 import { withoutBoundValues } from "@/lib/statutory/maternity/value-free-failure";
 import { isUuid } from "@/lib/validations/uuid";
@@ -98,180 +103,6 @@ const ENTRY_COLUMNS = [
 	"metadata",
 ] as const;
 
-/** Entity types whose `entity_id` is an employee id (the person the row is about). */
-const PERSON_ENTITY_TYPES = new Set(["employee", "permission", "schedule", "vacation"]);
-
-/**
- * Actions an employee export may show in full when the row is about the
- * employee. Anything else (new actions included) stays in the admin export
- * until it is reviewed and added here.
- */
-const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
-	AuditAction.MANAGER_ASSIGNED,
-	AuditAction.MANAGER_REMOVED,
-	AuditAction.MANAGER_PRIMARY_CHANGED,
-	AuditAction.PERMISSION_GRANTED,
-	AuditAction.PERMISSION_REVOKED,
-	AuditAction.SCHEDULE_CREATED,
-	AuditAction.SCHEDULE_UPDATED,
-	AuditAction.TEAM_MEMBER_ADDED,
-	AuditAction.TEAM_MEMBER_REMOVED,
-	AuditAction.EMPLOYEE_CREATED,
-	AuditAction.EMPLOYEE_UPDATED,
-	AuditAction.EMPLOYEE_DEACTIVATED,
-	AuditAction.EMPLOYEE_REACTIVATED,
-	AuditAction.INVITATION_SENT,
-	AuditAction.INVITATION_ACCEPTED,
-	AuditAction.TIME_ENTRY_CREATED,
-	AuditAction.TIME_ENTRY_CORRECTED,
-	AuditAction.TIME_ENTRY_CHAIN_VERIFIED,
-	AuditAction.ABSENCE_REQUESTED,
-	AuditAction.ABSENCE_APPROVED,
-	AuditAction.ABSENCE_REJECTED,
-	AuditAction.ABSENCE_CANCELLED,
-	AuditAction.ABSENCE_SICK_DETAIL_CHANGED,
-	AuditAction.ABSENCE_DEPUTY_CHANGED,
-	AuditAction.BALANCE_ADJUSTMENT_RECORDED,
-	AuditAction.BALANCE_ADJUSTMENT_CANCELLED,
-	AuditAction.APPROVAL_SUBMITTED,
-	AuditAction.APPROVAL_APPROVED,
-	AuditAction.APPROVAL_REJECTED,
-	AuditAction.TRAVEL_EXPENSE_DRAFT_CREATED,
-	AuditAction.TRAVEL_EXPENSE_DRAFT_DELETED,
-	AuditAction.TRAVEL_EXPENSE_SUBMITTED,
-	AuditAction.TRAVEL_EXPENSE_CONVERSION_RECORDED,
-	AuditAction.TRAVEL_EXPENSE_CONVERSION_REMOVED,
-	AuditAction.TRAVEL_EXPENSE_REIMBURSEMENT_CURRENCY_UPDATED,
-	AuditAction.TRAVEL_EXPENSE_RETURNED,
-	AuditAction.TRAVEL_EXPENSE_WITHDRAWN,
-	AuditAction.TRAVEL_EXPENSE_REOPENED,
-	AuditAction.TRAVEL_EXPENSE_REIMBURSEMENT_RECORDED,
-	AuditAction.TRAVEL_EXPENSE_ADJUSTMENT_CREATED,
-	AuditAction.TRAVEL_EXPENSE_LEGACY_DRAFT_CONVERTED,
-	AuditAction.TRAVEL_EXPENSE_RECOVERY_RECORDED,
-	AuditAction.TRAVEL_EXPENSE_ALLOWANCE_OVERRIDE_AUTHORIZED,
-	AuditAction.TRAVEL_EXPENSE_ALLOWANCE_OVERRIDE_REVOKED,
-	AuditAction.TRAVEL_EXPENSE_PAYROLL_RUN_REPORT_REMOVED,
-	AuditAction.TRAVEL_EXPENSE_PAYROLL_RUN_REPORT_CONFIRMED,
-	AuditAction.VACATION_CARRYOVER_APPLIED,
-	AuditAction.VACATION_CARRYOVER_EXPIRED,
-	AuditAction.VACATION_ALLOWANCE_UPDATED,
-	// The employee's direct vacation policy (#2198): policy ids and the start date only.
-	AuditAction.VACATION_POLICY_ASSIGNMENT_UPDATED,
-	AuditAction.VACATION_LEAVE_LOSS_REVIEWED,
-	AuditAction.VACATION_CARRYOVER_EXPIRY_REVERSED,
-	AuditAction.LOGIN_SUCCESS,
-	AuditAction.LOGIN_FAILED,
-	AuditAction.LOGOUT,
-	AuditAction.PASSWORD_CHANGED,
-	AuditAction.TWO_FACTOR_ENABLED,
-	AuditAction.TWO_FACTOR_DISABLED,
-	AuditAction.POSITION_CAPTURE_ASSIGNMENT_SET,
-	AuditAction.POSITION_CAPTURE_ASSIGNMENT_REMOVED,
-	// Personnel file documents: only those the employee sees (see `isEmployeeVisible`).
-	AuditAction.PERSONNEL_FILE_DOCUMENT_UPLOADED,
-	AuditAction.PERSONNEL_FILE_DOCUMENT_UPDATED,
-	AuditAction.PERSONNEL_FILE_DOCUMENT_DELETED,
-	AuditAction.PERSONNEL_FILE_DOCUMENT_VIEWED,
-	AuditAction.PERSONNEL_FILE_DOCUMENT_DOWNLOADED,
-	AuditAction.PERSONNEL_FILE_DOCUMENT_PURGED,
-	AuditAction.PERSONNEL_FILE_SICK_NOTE_LINKED,
-	AuditAction.PERSONNEL_FILE_SICK_NOTE_UNLINKED,
-	AuditAction.CLOSED_MONTH_CLOSED,
-	AuditAction.CLOSED_MONTH_REOPENED,
-	AuditAction.PERIOD_SUBMISSION_SUBMITTED,
-	AuditAction.PERIOD_SUBMISSION_APPROVED,
-	AuditAction.PERIOD_SUBMISSION_STAGE_APPROVED,
-	AuditAction.PERIOD_SUBMISSION_REJECTED,
-	AuditAction.PERIOD_SUBMISSION_WITHDRAWN,
-	AuditAction.PERIOD_SUBMISSION_OUTDATED,
-	AuditAction.ICS_FEED_CREATED,
-	AuditAction.ICS_FEED_REGENERATED,
-	AuditAction.ICS_FEED_REVOKED,
-	AuditAction.PERSONAL_DATA_EXPORT_REQUESTED,
-	AuditAction.PERSONAL_DATA_EXPORT_DOWNLOADED,
-	AuditAction.APP_ACCESS_GRANTED,
-	AuditAction.APP_ACCESS_REVOKED,
-	AuditAction.APP_ACCESS_DENIED,
-	AuditAction.SURCHARGE_CALCULATION_CREATED,
-	AuditAction.SURCHARGE_CALCULATION_RECALCULATED,
-	AuditAction.WORK_PERIOD_PROJECT_ASSIGNED,
-	AuditAction.WORK_PERIOD_PROJECT_UNASSIGNED,
-	// Custom field values: only fields the employee sees (see `isEmployeeVisible`).
-	AuditAction.CUSTOM_FIELD_VALUE_SET,
-	AuditAction.CUSTOM_FIELD_VALUE_CHANGED,
-	AuditAction.CUSTOM_FIELD_VALUE_CLEARED,
-	AuditAction.CUSTOM_FIELD_VALUE_HISTORY_ADDED,
-	AuditAction.CUSTOM_FIELD_VALUE_HISTORY_CORRECTED,
-	AuditAction.CUSTOM_FIELD_VALUE_HISTORY_DELETED,
-	AuditAction.LOCATION_EMPLOYEE_ASSIGNED,
-	AuditAction.LOCATION_EMPLOYEE_REMOVED,
-	AuditAction.SUBAREA_EMPLOYEE_ASSIGNED,
-	AuditAction.SUBAREA_EMPLOYEE_REMOVED,
-	AuditAction.ASSIGNED_LOCATION_ADDED,
-	AuditAction.ASSIGNED_LOCATION_REMOVED,
-	AuditAction.KIOSK_PIN_ISSUED,
-	AuditAction.KIOSK_PIN_RESET,
-	AuditAction.KIOSK_PIN_UNLOCKED,
-	AuditAction.KIOSK_PIN_CHANGED,
-	AuditAction.KIOSK_ONLY_EMPLOYEE_CREATED,
-	AuditAction.KIOSK_ONLY_EMPLOYEE_EMAIL_ADDED,
-	AuditAction.KIOSK_BADGE_ISSUED,
-	AuditAction.KIOSK_BADGE_REPLACED,
-	AuditAction.KIOSK_BADGE_REVOKED,
-	AuditAction.KIOSK_FOB_REGISTERED,
-	AuditAction.KIOSK_FOB_ENDED,
-	// Personal details (#2074): value-free (part, valid-from, request id), and the
-	// employee sees the details and their requests in full anyway.
-	AuditAction.PERSONAL_DETAILS_CHANGED,
-	AuditAction.PERSONAL_DETAILS_ENDED,
-	// Children (#2109): the child's id, changed field names or a removal reason code, never a value.
-	AuditAction.PERSONAL_DETAILS_CHILD_ADDED,
-	AuditAction.PERSONAL_DETAILS_CHILD_CORRECTED,
-	AuditAction.PERSONAL_DETAILS_CHILD_REMOVED,
-	AuditAction.PERSONAL_DETAILS_REQUEST_SUBMITTED,
-	AuditAction.PERSONAL_DETAILS_REQUEST_WITHDRAWN,
-	AuditAction.PERSONAL_DETAILS_REQUEST_APPROVED,
-	AuditAction.PERSONAL_DETAILS_REQUEST_REJECTED,
-	AuditAction.PERSONAL_DETAILS_REQUEST_CANCELLED,
-	// Emergency contacts (#2110, #2111): counts or an outcome only, never a name or number.
-	AuditAction.EMERGENCY_CONTACTS_CHANGED,
-	AuditAction.PRIVATE_PHONE_NUMBER_CHANGED,
-	// Maternity protection (#2115, #2116): a record or event id only, and the employee reads both anyway.
-	AuditAction.STATUTORY_PROTECTION_RECORD_CREATED,
-	AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED,
-	AuditAction.STATUTORY_PROTECTION_DECLARATION_RECORDED,
-	AuditAction.STATUTORY_PROTECTION_REVOCATION_RECORDED,
-	// Evening, Sunday and holiday exceptions (#2119, #2120) and authorizations (#2121): an id only, and her export holds what it names.
-	AuditAction.STATUTORY_PROTECTION_EXCEPTION_RECORDED,
-	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDED,
-	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN,
-	AuditAction.STATUTORY_PROTECTION_EXCEPTION_VOIDED,
-	// Severe disability periods (#2138): dates only, of the employee's own record.
-	AuditAction.SEVERE_DISABILITY_PERIOD_RECORDED,
-	AuditAction.SEVERE_DISABILITY_PERIOD_CHANGED,
-	AuditAction.SEVERE_DISABILITY_PERIOD_REMOVED,
-	// HR's decision on a historical § 208 difference (#2141): years and day counts only.
-	AuditAction.SEVERE_DISABILITY_LEAVE_REVIEWED,
-	// Already granted § 208 days (#2140): the leave year and days only.
-	AuditAction.SEVERE_DISABILITY_ALREADY_GRANTED_SET,
-]);
-
-/** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */
-const EMPLOYEE_EXPORT_LEGACY_ACTIONS: ReadonlySet<string> = new Set([
-	"work_period:update",
-	"shift_request:cancel",
-]);
-
-const CUSTOM_FIELD_VALUE_ACTIONS: ReadonlySet<string> = new Set([
-	AuditAction.CUSTOM_FIELD_VALUE_SET,
-	AuditAction.CUSTOM_FIELD_VALUE_CHANGED,
-	AuditAction.CUSTOM_FIELD_VALUE_CLEARED,
-	AuditAction.CUSTOM_FIELD_VALUE_HISTORY_ADDED,
-	AuditAction.CUSTOM_FIELD_VALUE_HISTORY_CORRECTED,
-	AuditAction.CUSTOM_FIELD_VALUE_HISTORY_DELETED,
-]);
-
 type AuditRow = typeof auditLog.$inferSelect;
 
 /** What the employee export needs to know beyond the row itself. */
@@ -282,22 +113,33 @@ interface EmployeeVisibility {
 	sharedDocumentIds: ReadonlySet<string>;
 }
 
-/** Whether an entry about the employee may go into the employee export. */
+/**
+ * Whether an entry about the employee may go into the employee export. An
+ * undeclared action may not; the entity type's check comes before the action's.
+ */
 function isEmployeeVisible(row: AuditRow, visibility: EmployeeVisibility): boolean {
-	const allowed =
-		EMPLOYEE_EXPORT_ACTIONS.has(row.action) ||
-		EMPLOYEE_EXPORT_LEGACY_ACTIONS.has(`${row.entityType}:${row.action}`);
-	if (!allowed) return false;
-	if (row.entityType === PERSONNEL_FILE_AUDIT_ENTITY_TYPE) {
-		return visibility.sharedDocumentIds.has(row.entityId);
+	const entries = auditRuleOf(row)?.entries ?? "withheld";
+	if (entries === "withheld") return false;
+	const declared = auditEntityRuleOf(row.entityType)?.entries ?? entries;
+	return declared === "shown" || passesCheck(declared.check, row, visibility);
+}
+
+function passesCheck(check: EntriesCheck, row: AuditRow, visibility: EmployeeVisibility): boolean {
+	switch (check) {
+		case "personnel-file-document":
+			// Only such a row's entity id names a document.
+			return (
+				row.entityType !== PERSONNEL_FILE_AUDIT_ENTITY_TYPE ||
+				visibility.sharedDocumentIds.has(row.entityId)
+			);
+		case "custom-field": {
+			const fieldId = jsonObject(row.metadata)?.fieldId;
+			return typeof fieldId === "string" && visibility.visibleFieldIds.has(fieldId);
+		}
+		case "kiosk-fob-end":
+			// The colleague who registered the card is never named to its former holder.
+			return !endedAtColleaguesRegistration(row);
 	}
-	if (CUSTOM_FIELD_VALUE_ACTIONS.has(row.action)) {
-		const fieldId = jsonObject(row.metadata)?.fieldId;
-		return typeof fieldId === "string" && visibility.visibleFieldIds.has(fieldId);
-	}
-	// The colleague who registered the card is never named to its former holder.
-	if (endedAtColleaguesRegistration(row)) return false;
-	return true;
 }
 
 /**
@@ -306,10 +148,14 @@ function isEmployeeVisible(row: AuditRow, visibility: EmployeeVisibility): boole
  * the employee export of either one never shows it, only the admin export.
  */
 function endedAtColleaguesRegistration(row: AuditRow): boolean {
-	return (
-		row.action === AuditAction.KIOSK_FOB_ENDED &&
-		jsonObject(row.metadata)?.endedAtRegistrationOnKioskId !== undefined
-	);
+	return jsonObject(row.metadata)?.endedAtRegistrationOnKioskId !== undefined;
+}
+
+/** Whether an action the employee took on someone else is listed in this export. */
+function isListedActionOnOthers(row: AuditRow, kind: PersonalDataExportScope["kind"]): boolean {
+	const listed = auditRuleOf(row)?.actionsOnOthers ?? "include";
+	// Not even that the card they registered had another holder.
+	return listed === "include" || listed.exports !== kind || !endedAtColleaguesRegistration(row);
 }
 
 export const auditLogCollector: PersonalDataCollector = {
@@ -333,10 +179,7 @@ async function collectAuditLog(
 				or(
 					eq(auditLog.performedBy, userId),
 					eq(auditLog.employeeId, employeeId),
-					and(
-						inArray(auditLog.entityType, [...PERSON_ENTITY_TYPES]),
-						eq(auditLog.entityId, employeeId),
-					),
+					and(inArray(auditLog.entityType, personEntityTypes()), eq(auditLog.entityId, employeeId)),
 					// Rows on the employee's own records that do not name them in employee_id.
 					...ownedRecordSources(database, organizationId).map(({ types, ownedBy }) =>
 						and(
@@ -361,16 +204,14 @@ async function collectAuditLog(
 			continue;
 		}
 		// A colleague's severe disability record stays out, even as an opaque action (#2138).
-		if (row.entityType === SEVERE_DISABILITY_AUDIT_ENTITY_TYPE && row.employeeId !== employeeId) {
-			continue;
-		}
+		const omitted = auditEntityRuleOf(row.entityType)?.actionsOnOthers === "omit-when-not-subject";
+		if (omitted && row.employeeId !== employeeId) continue;
 		const subject = subjectOf(row, employeeId, owners);
 		if (subject.kind === "employee") {
 			about.push(row);
 			continue;
 		}
-		// Not even that the card they registered had another holder.
-		if (scope.kind !== "admin" && endedAtColleaguesRegistration(row)) continue;
+		if (!isListedActionOnOthers(row, scope.kind)) continue;
 		actions.push({
 			recordKind: row.entityType,
 			authority: "audit_log",
@@ -463,34 +304,6 @@ function exportedJson(
 	return JSON.stringify(withoutStorageReferences(value));
 }
 
-/**
- * Actions whose writers store the acting employee, not the subject, in
- * `employee_id`: reviewers acting on a colleague's expense report, and admins
- * changing organization-wide settings or sharing reports.
- */
-const ACTOR_IN_EMPLOYEE_ID_ACTIONS: ReadonlySet<string> = new Set<string>([
-	AuditAction.APPROVAL_ESCALATION_TRANSFERRED,
-	AuditAction.TRAVEL_EXPENSE_RETURNED,
-	AuditAction.TRAVEL_EXPENSE_REOPENED,
-	AuditAction.TRAVEL_EXPENSE_ALLOWANCE_OVERRIDE_AUTHORIZED,
-	AuditAction.TRAVEL_EXPENSE_ALLOWANCE_OVERRIDE_REVOKED,
-	AuditAction.TRAVEL_EXPENSE_REIMBURSEMENT_CURRENCY_UPDATED,
-	AuditAction.TRAVEL_EXPENSE_POLICY_VERSION_ACTIVATED,
-	AuditAction.TRAVEL_EXPENSE_POLICY_VERSION_WITHDRAWN,
-	AuditAction.TRAVEL_EXPENSE_REFERENCE_RATE_APPROVED,
-	AuditAction.TRAVEL_EXPENSE_REFERENCE_RATE_REVOKED,
-	AuditAction.REPORT_SHARE_LINK_CREATED,
-]);
-
-/** Writers that store the acting employee, not the subject, in `employee_id`. */
-function employeeIdIsActor(row: AuditRow): boolean {
-	return (
-		ACTOR_IN_EMPLOYEE_ID_ACTIONS.has(row.action) ||
-		row.action.startsWith("approval_chain.") ||
-		row.action.startsWith("approval_policy.")
-	);
-}
-
 type RowSubject =
 	| { kind: "employee" }
 	| { kind: "other"; employeeId: string }
@@ -508,8 +321,8 @@ function subjectOf(
 	// The audited record's owner decides first.
 	const owner = owners.get(recordKey(row.entityType, row.entityId));
 	if (owner !== undefined) return person(owner);
-	if (PERSON_ENTITY_TYPES.has(row.entityType)) return person(row.entityId);
-	if (row.employeeId && !employeeIdIsActor(row)) return person(row.employeeId);
+	if (entityIdNames(row.entityType) === "employee") return person(row.entityId);
+	if (row.employeeId && !auditRuleOf(row)?.employeeIdIsActor) return person(row.employeeId);
 	const named = jsonObject(row.metadata)?.employeeId;
 	if (typeof named === "string" && named !== employeeId) return person(named);
 	return { kind: "none" };
@@ -533,7 +346,7 @@ interface OwnedRecordSource {
  * is read within the organization; `absence_entry.organization_id` is
  * nullable, so absences are scoped through their employee.
  */
-function ownedRecordSources(
+export function ownedRecordSources(
 	database: PersonalDataExportDatabase,
 	organizationId: string,
 ): OwnedRecordSource[] {
