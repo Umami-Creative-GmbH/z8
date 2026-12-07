@@ -779,24 +779,27 @@ export const addProjectManager = organizationAction(
 				);
 			}
 
+			// Under the configuration guard, which a deactivation takes before the same rows.
 			yield* dbService.query("project.addManager", () =>
-				auditedTransaction(dbService.db, async (tx, audit) => {
-					await insertProjectManagers(tx, {
-						projectId: existingProject.id,
-						employeeIds: [input.employeeId],
-						assignedBy: actor.userId,
-					});
-					await audit.record(tx, {
-						action: AuditAction.PROJECT_MANAGER_ASSIGNED,
-						actorUserId: actor.userId,
-						targetId: existingProject.id,
-						targetType: "project",
-						organizationId,
-						employeeId: input.employeeId,
-						changes: { employeeId: input.employeeId },
-						metadata: {},
-					});
-				}),
+				withAuditTrail((audit) =>
+					withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+						await insertProjectManagers(tx, {
+							projectId: existingProject.id,
+							employeeIds: [input.employeeId],
+							assignedBy: actor.userId,
+						});
+						await audit.record(tx, {
+							action: AuditAction.PROJECT_MANAGER_ASSIGNED,
+							actorUserId: actor.userId,
+							targetId: existingProject.id,
+							targetType: "project",
+							organizationId,
+							employeeId: input.employeeId,
+							changes: { employeeId: input.employeeId },
+							metadata: {},
+						});
+					}),
+				),
 			);
 
 			revalidatePath("/settings/projects");
@@ -813,30 +816,33 @@ export const removeProjectManager = organizationAction(
 			const existingProject = yield* loadOrganizationProject(organizationId, input.projectId);
 			const dbService = yield* DatabaseService;
 
+			// Under the configuration guard, which a deactivation takes before the same rows.
 			const removed = yield* dbService.query("project.removeManager", () =>
-				auditedTransaction(dbService.db, async (tx, audit) => {
-					const deleted = await tx
-						.delete(projectManager)
-						.where(
-							and(
-								eq(projectManager.projectId, existingProject.id),
-								eq(projectManager.employeeId, input.employeeId),
-							),
-						)
-						.returning({ id: projectManager.id });
-					if (deleted.length === 0) return false;
-					await audit.record(tx, {
-						action: AuditAction.PROJECT_MANAGER_REMOVED,
-						actorUserId: actor.userId,
-						targetId: existingProject.id,
-						targetType: "project",
-						organizationId,
-						employeeId: input.employeeId,
-						changes: { employeeId: input.employeeId },
-						metadata: {},
-					});
-					return true;
-				}),
+				withAuditTrail((audit) =>
+					withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+						const deleted = await tx
+							.delete(projectManager)
+							.where(
+								and(
+									eq(projectManager.projectId, existingProject.id),
+									eq(projectManager.employeeId, input.employeeId),
+								),
+							)
+							.returning({ id: projectManager.id });
+						if (deleted.length === 0) return false;
+						await audit.record(tx, {
+							action: AuditAction.PROJECT_MANAGER_REMOVED,
+							actorUserId: actor.userId,
+							targetId: existingProject.id,
+							targetType: "project",
+							organizationId,
+							employeeId: input.employeeId,
+							changes: { employeeId: input.employeeId },
+							metadata: {},
+						});
+						return true;
+					}),
+				),
 			);
 			if (!removed) {
 				return yield* Effect.fail(

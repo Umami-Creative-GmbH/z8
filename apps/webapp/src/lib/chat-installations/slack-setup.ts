@@ -1269,8 +1269,6 @@ export async function sendSlackCandidateTestMessage(
 		};
 	}
 
-	// Store segregated candidate DM conversation (never mutates legacy slack_conversation / slack_user_mapping)
-
 	const nextEvidence: ChatVerificationEvidence = {
 		...(candidate.verificationEvidence ?? { source: "verified_setup" }),
 		source: "verified_setup",
@@ -1297,6 +1295,7 @@ export async function sendSlackCandidateTestMessage(
 		deps,
 		createDrizzleSlackSetupRepository,
 		async (txRepository, recordAudit) => {
+			// Segregated candidate DM conversation (never mutates legacy slack_conversation / slack_user_mapping)
 			await txRepository.upsertCandidateConversation({
 				organizationId: input.organizationId,
 				installationId: candidate.id,

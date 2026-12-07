@@ -10,6 +10,7 @@ import type { NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
+import { organizationConfigurationGuard } from "@/lib/time-tracking/work-transaction/ranks";
 import { integrationAdminPool } from "@/test/integration-database";
 
 const harness = vi.hoisted(() => ({
@@ -264,6 +265,44 @@ describe("settings audit entries (#2211)", () => {
 		expect(sink.entries).toEqual([]);
 		expect(revalidatePath).not.toHaveBeenCalled();
 		expect(inspect(harness.logged, { depth: null })).not.toContain(SECRET);
+	});
+
+	it("lets a deactivation finish before a project manager is added or removed", async () => {
+		const { id: projectId } = await ok(projects.createProject({ name: "Alpha" }));
+		const member = { projectId, employeeId: COLLEAGUE };
+		await ok(projects.addProjectManager(member));
+		const removed = { success: false, code: "NotFoundError" };
+		for (const [change, outcome] of [
+			[projects.removeProjectManager, removed],
+			[projects.addProjectManager, { success: true }],
+		] as const) {
+			const deactivation = await admin.connect();
+			try {
+				// The locks of a deactivation, in its order: guard, organization, employee, manager rows.
+				await deactivation.query("begin");
+				await deactivation.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [
+					organizationConfigurationGuard(ORG, "exclusive").key,
+				]);
+				await deactivation.query("select 1 from organization where id = $1 for update", [ORG]);
+				const changing = change(member);
+				await vi.waitFor(
+					async () => {
+						const { rows } = await admin.query(
+							"select 1 from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()",
+						);
+						expect(rows).not.toEqual([]);
+					},
+					{ timeout: 30_000 },
+				);
+				await deactivation.query("select 1 from employee where id = $1 for update", [COLLEAGUE]);
+				await deactivation.query("delete from project_manager where employee_id = $1", [COLLEAGUE]);
+				await deactivation.query("commit");
+				expect(await changing).toMatchObject(outcome);
+			} finally {
+				await deactivation.query("rollback");
+				deactivation.release();
+			}
+		}
 	});
 
 	it("names the same record, employee and facts as before for project settings", async () => {

@@ -13,6 +13,7 @@ import {
 	type ExpiryResult,
 	expireCarryoverDays,
 } from "@/lib/absences/vacation.service";
+import { VACATION_AUTOMATION_ACTOR } from "@/lib/absences/vacation-automation-actor";
 import {
 	accrueDueVacationPeriods,
 	accrueVacationPeriods,
@@ -21,9 +22,6 @@ import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 
 const logger = createLogger("carryover-automation");
-
-// System user ID for automated operations
-const SYSTEM_USER_ID = "system-automation";
 
 export interface CarryoverJobResult {
 	success: boolean;
@@ -103,7 +101,7 @@ export async function runAnnualCarryover(
 					const carryoverResult = await calculateAnnualCarryover(
 						org.id,
 						organizationFromYear,
-						SYSTEM_USER_ID,
+						VACATION_AUTOMATION_ACTOR,
 						timezone,
 					);
 
@@ -202,7 +200,7 @@ export async function runCarryoverExpiry(): Promise<CarryoverJobResult> {
 					const orgCurrentDate = currentDate;
 					const expiryResult = await expireCarryoverDays(
 						org.id,
-						SYSTEM_USER_ID,
+						VACATION_AUTOMATION_ACTOR,
 						orgCurrentDate,
 						timezone,
 					);

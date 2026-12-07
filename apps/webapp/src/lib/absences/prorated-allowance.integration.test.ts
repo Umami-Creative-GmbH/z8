@@ -285,6 +285,11 @@ describe("prorated allowance in every balance reader (#1110)", () => {
 		expect(applied).toContain(fixture.employeeId);
 		expect(await audited()).toEqual([]);
 
+		// Anyone else needs an entry: an unknown user applies nothing.
+		const refused = await calculateAnnualCarryover(fixture.organizationId, 2025, "no-such-user");
+		expect(refused.results.filter((result) => result.carryoverApplied > 0)).toEqual([]);
+		expect(refused.errors.map((error) => error.employeeId).toSorted()).toEqual(applied);
+
 		expect(await carryover(fixture.ownerUserId)).toEqual(applied);
 		expect(await audited()).toEqual(applied);
 	});

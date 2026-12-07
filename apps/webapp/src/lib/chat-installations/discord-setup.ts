@@ -1325,8 +1325,6 @@ export async function sendDiscordCandidatePrivateTestMessage(
 		};
 	}
 
-	// Store segregated candidate private DM conversation (never touches legacy discord_conversation)
-
 	const nextEvidence: ChatVerificationEvidence = {
 		...(candidate.verificationEvidence ?? { source: "verified_setup" }),
 		source: "verified_setup",
@@ -1355,6 +1353,7 @@ export async function sendDiscordCandidatePrivateTestMessage(
 		deps,
 		createDrizzleDiscordSetupRepository,
 		async (txRepository, recordAudit) => {
+			// Segregated candidate private DM conversation (never touches legacy discord_conversation)
 			await txRepository.upsertCandidateConversation({
 				organizationId: input.organizationId,
 				installationId: candidate.id,

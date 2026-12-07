@@ -8,7 +8,7 @@
 import { and, eq } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import { db } from "@/db";
-import { organization, user } from "@/db/auth-schema";
+import { organization } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
@@ -36,6 +36,7 @@ import {
 	type VacationAdjustmentSums,
 	vacationAdjustmentTotal,
 } from "./vacation-adjustments";
+import { VACATION_AUTOMATION_ACTOR } from "./vacation-automation-actor";
 import { loadVacationBalances } from "./vacation-balance-store";
 import { calculateCarryoverDays, startingAllowanceDays } from "./vacation-calculator";
 import {
@@ -258,8 +259,8 @@ export async function calculateAnnualCarryover(
 	// The fromYear allowance of each employee, prorated in a start or exit year (#1110), and
 	// their adjustments, manual and accrual (#1105, #1106)
 	const employeeIds = employees.map((emp) => emp.id);
-	// The scheduled job passes `system-automation`, which is no user an entry could name.
-	const [allowances, adjustmentSums, actor] = await Promise.all([
+	const byAutomation = performedBy === VACATION_AUTOMATION_ACTOR;
+	const [allowances, adjustmentSums] = await Promise.all([
 		loadProratedVacationAllowances(db, {
 			organizationId,
 			employeeIds,
@@ -271,7 +272,6 @@ export async function calculateAnnualCarryover(
 			employeeIds,
 			year: fromYear,
 		}),
-		db.query.user.findFirst({ where: eq(user.id, performedBy), columns: { id: true } }),
 	]);
 
 	for (const emp of employees) {
@@ -347,10 +347,10 @@ export async function calculateAnnualCarryover(
 						customCarryoverDays: carryoverApplied,
 						client: tx,
 					});
-					if (!actor) return;
+					if (byAutomation) return;
 					await audit.record(tx, {
 						action: AuditAction.VACATION_CARRYOVER_APPLIED,
-						actorUserId: actor.id,
+						actorUserId: performedBy,
 						targetId: emp.id,
 						targetType: "employee",
 						organizationId,
@@ -383,7 +383,7 @@ export async function calculateAnnualCarryover(
 	}
 
 	const appliedCount = results.filter((result) => result.carryoverApplied > 0).length;
-	if (!actor && appliedCount > 0) {
+	if (byAutomation && appliedCount > 0) {
 		logger.info(
 			{ organizationId, fromYear, toYear, performedBy, appliedCount },
 			"Vacation carryover applied by a job, without audit entries",
