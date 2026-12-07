@@ -8,10 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import type { MaternityLimit } from "@/lib/statutory/maternity/monitor-limits";
-import {
-	type StatutoryReviewDomain,
-	statutoryReviewPageDomains,
-} from "@/lib/statutory/review-domains";
+import { statutoryLimitDomains, type StatutoryReviewDomain } from "@/lib/statutory/review-domains";
 import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { Link } from "@/navigation";
 import { useStatutoryLimitsToActOn } from "./statutory-review-inbox-query";
@@ -88,7 +85,7 @@ export function StatutoryMonitorFindingsSection({
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
-	const domains = statutoryReviewPageDomains.filter((candidate) => !domain || candidate === domain);
+	const domains = statutoryLimitDomains.filter((candidate) => !domain || candidate === domain);
 	const queries = useStatutoryLimitsToActOn({ organizationId, domains, includeResolved });
 	// A failed refresh keeps the last data: show its error, not rows that may no longer hold.
 	const items = queries.flatMap((query) =>

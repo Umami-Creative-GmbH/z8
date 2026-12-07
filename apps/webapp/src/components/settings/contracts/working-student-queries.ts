@@ -7,7 +7,7 @@ import {
 /**
  * After a change to an employee's working-student findings (lecture-free period, prior-employer
  * weeks, acknowledgement): refetch every view that shows them, the employee's monitor card and the
- * organization's Reviews & Conflicts list.
+ * working-student domain of Reviews & Conflicts.
  */
 export function invalidateWorkingStudentFindings(
 	queryClient: QueryClient,
@@ -18,7 +18,6 @@ export function invalidateWorkingStudentFindings(
 		queryClient.invalidateQueries({
 			queryKey: workingStudentQueryKeys.monitor(organizationId, employeeId),
 		}),
-		queryClient.invalidateQueries({ queryKey: workingStudentQueryKeys.reviews(organizationId) }),
 		invalidateStatutoryReviewViews(queryClient, organizationId, "working_student"),
 	]);
 }

@@ -282,8 +282,6 @@ describe("statutory wage and EUR redaction on every restricted surface (PostgreS
 	it("refuses every org-admin-only statutory action to the scoped manager (API)", async () => {
 		asManager();
 		const refused = {
-			onCallReviews: await onCallActions.listOnCallReviewItemsAction(),
-			workingStudentReviews: await workingStudentActions.listWorkingStudentReviewsAction(),
 			reviewInbox: await reviewActions.listStatutoryReviewsAction({ includeResolved: true }),
 			acknowledgementHistory: await reviewActions.listStatutoryAcknowledgementHistoryAction({
 				employeeId: seed.mini.employeeId,

@@ -3,7 +3,7 @@
 import { Effect } from "effect";
 import { z } from "zod";
 import { systemClock } from "@/lib/datetime/temporal-core";
-import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
+import { organizationAction } from "@/lib/organization-action/organization-action";
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
@@ -19,7 +19,6 @@ import {
 import { statutoryAudienceOf } from "@/lib/statutory/redaction";
 import {
 	acknowledgeWorkingStudentFinding,
-	listWorkingStudentReviewItems,
 	loadWorkingStudentMonitor,
 } from "@/lib/statutory/working-student/views";
 import { workingStudentFindingKinds } from "@/lib/statutory/working-student/weeks";
@@ -57,14 +56,6 @@ export const getWorkingStudentMonitorAction = organizationAction(
 				}),
 			);
 		}),
-);
-
-export const listWorkingStudentReviewsAction = organizationAction(
-	{ name: "contracts.listWorkingStudentReviews", requires: "orgAdmin", schema: noInput },
-	({ organizationId }) =>
-		storeStep("contracts.listWorkingStudentReviews", (db) =>
-			listWorkingStudentReviewItems(db, { organizationId, now: systemClock.nowInstant() }),
-		),
 );
 
 export const acknowledgeWorkingStudentFindingAction = organizationAction(

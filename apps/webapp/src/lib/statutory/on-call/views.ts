@@ -1,8 +1,8 @@
 /**
- * Read models for the § 12 TzBfG on-call surfaces (#1992): the org-admin Reviews & Conflicts list,
- * the per-employee status (Employee Detail, the employee's own profile, Absences) and the payroll
- * preparation list. Everything here is minutes and days only; findings are redacted for the
- * restricted audience before they leave the server.
+ * Read models for the § 12 TzBfG on-call surfaces (#1992): the review list's findings and how
+ * Reviews & Conflicts shows them (org admins), the per-employee status (Employee Detail, the
+ * employee's own profile, Absences) and the payroll preparation list. Everything here is minutes and
+ * days only; findings are redacted for the restricted audience before they leave the server.
  */
 import { and, asc, eq, inArray, lt } from "drizzle-orm";
 import { employeeEmploymentHistory, shift } from "@/db/schema";
@@ -19,9 +19,10 @@ import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { shiftCalendarDate } from "@/lib/scheduling/shift-date";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
-import { attachAcknowledgementStates } from "../acknowledgements";
+import { attachAcknowledgementStates, documentedReasonOf } from "../acknowledgements";
 import { employeeDisplayNames } from "../employee-display-names";
 import { loadEmployeeInOrganization } from "../employee-scope";
+import type { StatutoryFinding, StatutoryFindingSummary } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import {
 	type RedactedStatutoryFinding,
@@ -31,6 +32,7 @@ import {
 import { statutoryReviewWindow } from "../review-window";
 import {
 	isOnCallAgreementFindingKind,
+	type OnCallAgreementFindingKind,
 	shiftIdOfSubject,
 	shiftSubjectKey,
 	termsIdOfSubject,
@@ -66,10 +68,22 @@ export interface OnCallTermsView {
 
 export type OnCallFindingView = OnCallFinding | RedactedStatutoryFinding<OnCallFindingKind>;
 
-export interface OnCallReviewItem {
-	readonly employeeId: string;
-	readonly employeeName: string;
-	readonly finding: OnCallFinding;
+/** An on-call finding as Reviews & Conflicts shows it. */
+export interface OnCallReviewDetail {
+	readonly type: "on_call_finding";
+	/**
+	 * The employee agreement a short-notice or outside-frame call needs, and what its form submits;
+	 * null for findings nobody agrees to. A draft call has one too, but is not acknowledgeable yet.
+	 */
+	readonly agreement: {
+		readonly findingKind: OnCallAgreementFindingKind;
+		readonly target: { readonly shiftId: string };
+	} | null;
+	/**
+	 * What was judged against what is allowed: full days of notice, minutes outside the frame, a
+	 * call's minutes or a week's minutes against the band. Empty for terms with no frame recorded.
+	 */
+	readonly figures: Pick<StatutoryFindingSummary, "tier" | "used" | "limit">;
 	/**
 	 * The terms period a `terms:<employment history id>` finding is about, `validUntil` exclusive
 	 * (null: open-ended); null for findings on a shift, call or week.
@@ -80,6 +94,8 @@ export interface OnCallReviewItem {
 	 * shown in the organization timezone), to tell calls of one day apart; null for other findings.
 	 */
 	readonly call: OnCallReviewCall | null;
+	/** Why the current acknowledgement documents the finding; null while none does. */
+	readonly documentedReason: string | null;
 }
 
 export interface OnCallReviewCall {
@@ -92,8 +108,8 @@ export interface OnCallReviewCall {
 async function termsPeriodsBySubject(
 	db: Reader,
 	organizationId: string,
-	findings: readonly OnCallFinding[],
-): Promise<ReadonlyMap<string, OnCallReviewItem["terms"]>> {
+	findings: readonly StatutoryFinding[],
+): Promise<ReadonlyMap<string, OnCallReviewDetail["terms"]>> {
 	const ids = findings
 		.map((finding) => termsIdOfSubject(finding.subjectKey))
 		.filter((id) => id !== null);
@@ -118,7 +134,7 @@ async function termsPeriodsBySubject(
 async function callsBySubject(
 	db: Reader,
 	input: { readonly organizationId: string; readonly timezone: string },
-	findings: readonly OnCallFinding[],
+	findings: readonly StatutoryFinding[],
 ): Promise<ReadonlyMap<string, OnCallReviewCall>> {
 	const ids = [
 		...new Set(
@@ -205,51 +221,43 @@ function statusWindow(now: Instant, timezone: string) {
 	};
 }
 
-/**
- * Open on-call findings of the organization for Settings → Contracts → Reviews & Conflicts (org
- * admins: full detail). Informational under-band weeks still running are left out, but the notice of
- * terms with no on-call frame recorded is listed (it cannot be acknowledged); short-notice and
- * outside-frame findings carry their acknowledgement state.
- */
-export async function listOnCallReviewItems(
+/** The on-call review list's findings as Reviews & Conflicts shows them, by finding id. */
+export async function presentOnCallReviewFindings(
 	db: Reader,
-	input: {
-		readonly organizationId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-	},
-): Promise<OnCallReviewItem[]> {
-	const findings = await judgeOnCallReviewFindings(db, {
-		...input,
-		today: plainDateAt(input.now, input.timezone),
-	});
-	const names = await employeeDisplayNames(db, input.organizationId, [
-		...new Set(findings.map((finding) => finding.employeeId)),
+	input: { readonly organizationId: string; readonly timezone: string },
+	findings: readonly StatutoryFinding[],
+): Promise<ReadonlyMap<string, OnCallReviewDetail>> {
+	const [terms, calls] = await Promise.all([
+		termsPeriodsBySubject(db, input.organizationId, findings),
+		callsBySubject(
+			db,
+			input,
+			findings.filter((finding) => isOnCallAgreementFindingKind(finding.kind)),
+		),
 	]);
-	const terms = await termsPeriodsBySubject(db, input.organizationId, findings);
-	const calls = await callsBySubject(
-		db,
-		input,
-		findings.filter((finding) => isOnCallAgreementFindingKind(finding.kind)),
+	return new Map(
+		findings.map((finding) => {
+			const { id, kind, subjectKey } = finding;
+			const { tier, used, limit } = finding.summary;
+			const shiftId = shiftIdOfSubject(subjectKey);
+			const agreement =
+				isOnCallAgreementFindingKind(kind) && shiftId
+					? { findingKind: kind, target: { shiftId } }
+					: null;
+			return [
+				id,
+				{
+					type: "on_call_finding",
+					agreement,
+					figures: { tier, used, limit },
+					terms: terms.get(subjectKey) ?? null,
+					call: agreement ? (calls.get(subjectKey) ?? null) : null,
+					documentedReason: documentedReasonOf(finding),
+				},
+			] as const;
+		}),
 	);
-	return findings
-		.map((finding) => ({
-			employeeId: finding.employeeId,
-			employeeName: names.get(finding.employeeId) || finding.employeeId,
-			finding,
-			terms: terms.get(finding.subjectKey) ?? null,
-			call: isOnCallAgreementFindingKind(finding.kind)
-				? (calls.get(finding.subjectKey) ?? null)
-				: null,
-		}))
-		.toSorted(
-			(a, b) =>
-				a.finding.periodStart.localeCompare(b.finding.periodStart) ||
-				a.employeeName.localeCompare(b.employeeName) ||
-				a.finding.id.localeCompare(b.finding.id),
-		);
 }
-
 export interface OnCallEmployeeStatus {
 	readonly audience: StatutoryAudience;
 	/** Today's on-call terms, or null when the employee is not on call today. */

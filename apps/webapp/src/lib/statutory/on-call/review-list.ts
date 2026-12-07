@@ -16,7 +16,7 @@ import {
 } from "./acknowledge";
 import { shiftIdOfSubject } from "./finding-subject";
 import type { OnCallFinding } from "./monitor";
-import { judgeOnCallReviewFindings } from "./views";
+import { judgeOnCallReviewFindings, presentOnCallReviewFindings } from "./views";
 
 const agreementProjections = {
 	on_call_short_notice: onCallShortNoticeReviewProjection,
@@ -60,4 +60,15 @@ export const onCallReviewList: StatutoryReviewList = {
 			notices: [],
 		};
 	},
+	present: async (ctx, subjects) =>
+		presentOnCallReviewFindings(
+			ctx.db,
+			{ organizationId: ctx.organizationId, timezone: await ctx.timezone() },
+			subjects.map((subject) => subject.evaluation.finding),
+		),
+	// By day, whatever the severity: a call's findings stay together.
+	compare: (a, b) =>
+		a.periodStart.localeCompare(b.periodStart) ||
+		a.employeeName.localeCompare(b.employeeName) ||
+		a.id.localeCompare(b.id),
 };

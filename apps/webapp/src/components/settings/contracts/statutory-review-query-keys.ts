@@ -21,14 +21,12 @@ export const statutoryReviewInboxQueryKeys = {
 export const sundayRestReviewQueryKey = (organizationId: string) =>
 	["contracts", "sunday-rest-reviews", organizationId] as const;
 
-/** Working-student data (#1991): the monitor cards on Employee Detail and the review list. */
+/** Working-student data (#1991): the monitor cards on Employee Detail. */
 export const workingStudentQueryKeys = {
 	/** Every working-student monitor card of the organization. */
 	monitorScope: (organizationId: string) => ["working-student-monitor", organizationId] as const,
 	monitor: (organizationId: string, employeeId: string) =>
 		[...workingStudentQueryKeys.monitorScope(organizationId), employeeId] as const,
-	reviews: (organizationId: string) =>
-		["contracts", "working-student-reviews", organizationId] as const,
 };
 
 /** The § 3 ArbZG working-time average review list (#2128). */
@@ -85,7 +83,6 @@ export function invalidateOrganizationStatutoryFindings(
 		queryClient.invalidateQueries({
 			queryKey: workingStudentQueryKeys.monitorScope(organizationId),
 		}),
-		queryClient.invalidateQueries({ queryKey: workingStudentQueryKeys.reviews(organizationId) }),
 		// #2022: judging minor contractors under JArbSchG changes Youth & Apprentice too.
 		invalidateStatutoryReviewViews(queryClient, organizationId, "all"),
 		queryClient.invalidateQueries({

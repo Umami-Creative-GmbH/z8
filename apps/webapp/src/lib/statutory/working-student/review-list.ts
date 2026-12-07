@@ -3,8 +3,13 @@
  * through the week of the planning horizon's last day, acknowledgeable as
  * `workingStudentReviewProjection` judges them.
  */
-import { reviewSubject, type StatutoryReviewList } from "../review-list";
-import { judgeWorkingStudentReviewWeeks, workingStudentReviewProjection } from "./views";
+import { presentEach, reviewSubject, severityRank, type StatutoryReviewList } from "../review-list";
+import {
+	judgeWorkingStudentReviewWeeks,
+	workingStudentReviewDetail,
+	workingStudentReviewProjection,
+	workingStudentTargetOf,
+} from "./views";
 
 export const workingStudentReviewList: StatutoryReviewList = {
 	reviewDomain: "working_student",
@@ -21,14 +26,18 @@ export const workingStudentReviewList: StatutoryReviewList = {
 				reviewSubject({
 					projection: workingStudentReviewProjection,
 					evaluation: { finding },
-					target: {
-						employeeId: finding.employeeId,
-						findingKind: finding.kind,
-						weekStart: finding.periodStart,
-					},
+					target: workingStudentTargetOf(finding),
 				}),
 			),
 			notices: [],
 		};
 	},
+	present: async (_ctx, subjects) =>
+		presentEach(subjects, ({ evaluation }) => workingStudentReviewDetail(evaluation.finding)),
+	// Most severe first, then the latest week.
+	compare: (a, b) =>
+		severityRank[a.severity] - severityRank[b.severity] ||
+		b.periodStart.localeCompare(a.periodStart) ||
+		a.employeeName.localeCompare(b.employeeName) ||
+		a.id.localeCompare(b.id),
 };
