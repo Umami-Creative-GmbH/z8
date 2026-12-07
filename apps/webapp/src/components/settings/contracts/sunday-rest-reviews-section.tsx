@@ -67,8 +67,10 @@ export function SundayRestReviewsSection({
 		"arbzg_replacement_day",
 		"arbzg_replacement_rest",
 	);
+	// "Show resolved" starts from the other list: none there says nothing about this one.
+	const loading = query.isPending || (query.isPlaceholderData && reviews.length === 0);
 	// Without the domain filter the card shows only with something to say; a retry keeps it.
-	const shown = showWhenEmpty || query.isError || (query.isPending && query.errorUpdateCount > 0);
+	const shown = showWhenEmpty || query.isError || (loading && query.errorUpdateCount > 0);
 	if (reviews.length === 0 && !shown) return null;
 
 	return (
@@ -105,7 +107,7 @@ export function SundayRestReviewsSection({
 						</Button>
 					</div>
 				) : null}
-				{query.isPending ? (
+				{loading ? (
 					<p className="text-muted-foreground text-sm" role="status">
 						{t("common.loading", "Loading…")}
 					</p>
@@ -334,15 +336,29 @@ function SundayRestFigures({ review, locale }: { review: SundayRestReview; local
 		const from = date(detail.window.start);
 		const until = date(parsePlainDate(detail.window.endExclusive).subtract({ days: 1 }).toString());
 		if (detail.type === "arbzg_replacement_rest") {
+			const sunday = parsePlainDate(review.subjectKey).dayOfWeek === 7;
+			// No day without rest is certain yet, so neither is the rest it would need.
+			if (detail.requiredRestMinutes === null) {
+				return sunday
+					? t(
+							"settings.contracts.reviews.sundayRest.sundayReplacementRestUnknown",
+							"Sunday {date} worked: no replacement rest day from {from} to {until} with the daily rest directly before or after it is planned yet.",
+							{ date: worked, from, until },
+						)
+					: t(
+							"settings.contracts.reviews.sundayRest.holidayReplacementRestUnknown",
+							"Public holiday {date} worked: no replacement rest day from {from} to {until} with the daily rest directly before or after it is planned yet.",
+							{ date: worked, from, until },
+						);
+			}
 			const values = {
 				date: worked,
 				from,
 				until,
 				hours: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-					(detail.requiredRestMinutes ?? 0) / 60,
+					detail.requiredRestMinutes / 60,
 				),
 			};
-			const sunday = parsePlainDate(review.subjectKey).dayOfWeek === 7;
 			if (review.provisional) {
 				return sunday
 					? t(

@@ -430,6 +430,50 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		expect(counts.notices).toEqual([]);
 	});
 
+	it("lists Sunday rest earliest first and the working-time average newest week first, then by name", async () => {
+		const org = await domains.onCall.organization("order");
+		const [zoe, adam] = [
+			await fx.employee(org, "zoe", { birthday: "1990-01-01" }),
+			await fx.employee(org, "adam", { birthday: "1990-01-01" }),
+		];
+		for (const who of [zoe, adam]) {
+			await domains.onCall.regularTerms(org, who);
+			// Twelve hours on every day of eight months: no Sunday is replaced, every week exceeded.
+			for (
+				let day = parsePlainDate("2026-04-01");
+				day.toString() < "2026-11-18";
+				day = day.add({ days: 1 })
+			) {
+				await domains.onCall.work(org, who, {
+					date: day.toString(),
+					startTime: "07:00",
+					endTime: "19:00",
+				});
+			}
+		}
+
+		const { items } = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			read: { domains: ["sunday_holiday_rest", "arbzg_working_time"] },
+		});
+
+		const listed = (domain: string) =>
+			items
+				.filter((item) => item.reviewDomain === domain)
+				.map((item) => [item.periodStart, item.subjectKey, item.employeeId]);
+		const both = (periodStart: string, subjectKey: string) =>
+			[adam, zoe].map((who) => [periodStart, subjectKey, who.employeeId]);
+		expect(listed("sunday_holiday_rest").slice(0, 4)).toEqual([
+			...both("2026-01-01", "2026"),
+			...both("2026-11-01", "2026-11-01"),
+		]);
+		expect(listed("arbzg_working_time").slice(0, 4)).toEqual([
+			...both("2026-06-08", "2026-W47"),
+			...both("2026-06-01", "2026-W46"),
+		]);
+	});
+
 	it("judges short-term allowances as Scheduling judges the horizon, from the one evaluation", async () => {
 		const org = await domains.onCall.organization("allowance");
 		const owner = await fx.employee(org, "allowance-owner", { role: "admin" });

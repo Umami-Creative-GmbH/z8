@@ -6,9 +6,8 @@
  * Through 31 March it also judges the previous calendar year, whose annual finding is final then;
  * replacement rest days are judged over the horizon alone: each is its own finding, dated by its
  * worked day, and drops out of the inbox a week after its window closed, like any other day.
- * Org admins only: the items carry full findings with their input fingerprints.
+ * Org admins only: what it judges are full findings with their input fingerprints.
  */
-
 import { type Instant, type PlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { StatutoryFinding, StatutoryQuantity } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";

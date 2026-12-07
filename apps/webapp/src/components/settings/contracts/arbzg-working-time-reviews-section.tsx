@@ -369,6 +369,11 @@ export function ArbzgWorkingTimeReviewsSection({
 							"Could not load the working-time average reviews.",
 						)}
 					</p>
+				) : isEmpty && query.isPlaceholderData ? (
+					// "Show resolved" starts from the other list: none there says nothing about this one.
+					<p className="text-muted-foreground text-sm" role="status">
+						{t("common.loading", "Loading…")}
+					</p>
 				) : isEmpty ? (
 					<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
 						<IconInfoCircle className="size-4" aria-hidden="true" />

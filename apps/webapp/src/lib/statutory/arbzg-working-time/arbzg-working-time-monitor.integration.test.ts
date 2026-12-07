@@ -130,11 +130,11 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			endDate: "2026-08-15",
 		});
 
-		const items = await reviewedFindings(org);
+		const findings = await reviewedFindings(org);
 
 		// 24 weeks × 5 days, less 5 vacation days and the holiday: 114 ten-hour days.
 		// 24 × 6 Werktage, less the vacation week's 6 and the holiday: 137.
-		const item = w48Of(items, long.employeeId);
+		const item = w48Of(findings, long.employeeId);
 
 		expect(item).toMatchObject({
 			id: `arbzg_working_time_average:${long.employeeId}:${W48_KEY}`,
@@ -190,9 +190,9 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		await fx.stint(contractor, "contractor", "2025-01-01T00:00:00Z");
 		await tenHourWeekdays(org, contractor);
 
-		const items = await reviewedFindings(org);
+		const findings = await reviewedFindings(org);
 
-		expect(items).toEqual([]);
+		expect(findings).toEqual([]);
 	});
 
 	it("reports insufficient history until employment covers the whole window", async () => {
@@ -373,14 +373,18 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		const longEvaluation = evaluations.find((e) => e.employeeId === long.employeeId);
 		expect(longEvaluation?.findings.map((finding) => finding.subjectKey)).toEqual([W48_KEY]);
 
-		const items = await reviewedFindings(org);
-		expect(w48Of(items, long.employeeId)).toBeDefined();
+		const findings = await reviewedFindings(org);
+		expect(w48Of(findings, long.employeeId)).toBeDefined();
 		// Only the weeks whose window holds the 28 November record (W48, W49) stay unjudged.
 		expect(
-			items.filter((item) => item.employeeId === broken.employeeId).map((item) => item.subjectKey),
+			findings
+				.filter((finding) => finding.employeeId === broken.employeeId)
+				.map((finding) => finding.subjectKey),
 		).not.toContain(W48_KEY);
 		expect(
-			items.some((item) => item.employeeId === broken.employeeId && item.subjectKey === "2026-W47"),
+			findings.some(
+				(finding) => finding.employeeId === broken.employeeId && finding.subjectKey === "2026-W47",
+			),
 		).toBe(true);
 	});
 
@@ -505,8 +509,8 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		]);
 
 		// The inbox (eight weeks) and the acknowledgement's one-week read see the same finding.
-		const items = await reviewedFindings(org);
-		const listed = w48Of(items, broken.employeeId);
+		const findings = await reviewedFindings(org);
+		const listed = w48Of(findings, broken.employeeId);
 		const [single] = await evaluateArbzgWorkingTime(db, {
 			organizationId: org.id,
 			employeeIds: [broken.employeeId],
@@ -673,9 +677,9 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			const unflagged = await employee(org, "unflagged");
 			await tenHourNights(org, unflagged);
 
-			const items = await reviewedFindings(org);
+			const findings = await reviewedFindings(org);
 
-			expect(w48Of(items, nightWorker.employeeId)).toMatchObject({
+			expect(w48Of(findings, nightWorker.employeeId)).toMatchObject({
 				subjectKey: W48_KEY,
 				periodStart: "2026-11-02",
 				periodEnd: "2026-11-30",
@@ -695,7 +699,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 					limitMinutes: 11_520,
 				},
 			});
-			expect(w48Of(items, unflagged.employeeId)).toBeUndefined();
+			expect(w48Of(findings, unflagged.employeeId)).toBeUndefined();
 		});
 
 		it("falls back to the standard 24-week window, history requirement included, for a window without night work", async () => {
@@ -848,8 +852,8 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 					weeks: { from: W48, toExclusive: "2026-11-30" },
 				}),
 			).toEqual([expect.objectContaining({ results: [], findings: [] })]);
-			const otherItems = await reviewedFindings(other);
-			expect(w48Of(otherItems, elsewhere.employeeId)).toBeUndefined();
+			const otherFindings = await reviewedFindings(other);
+			expect(w48Of(otherFindings, elsewhere.employeeId)).toBeUndefined();
 		});
 	});
 
@@ -892,9 +896,9 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			expect(w48Of(await reviewedFindings(org), peak.employeeId)).toBeUndefined();
 
 			await deviate(org, { standardWindowWeeks: 4, nightWorkerWindowWeeks: 2 });
-			const items = await reviewedFindings(org);
+			const findings = await reviewedFindings(org);
 
-			expect(w48Of(items, peak.employeeId)).toMatchObject({
+			expect(w48Of(findings, peak.employeeId)).toMatchObject({
 				periodStart: "2026-11-02",
 				periodEnd: "2026-11-30",
 				legalReference: "§ 3 Satz 2, § 7 ArbZG",
@@ -917,8 +921,8 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				},
 			});
 			// Another organization's preference never reaches this one.
-			const otherItems = await reviewedFindings(other);
-			expect(w48Of(otherItems, elsewhere.employeeId)).toBeUndefined();
+			const otherFindings = await reviewedFindings(other);
+			expect(w48Of(otherFindings, elsewhere.employeeId)).toBeUndefined();
 		});
 
 		it("judges night workers over the agreed night-worker weeks, and the fallback over the agreed standard weeks", async () => {
@@ -1059,8 +1063,8 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 
 			await deviate(org, { standardWindowWeeks: 26, nightWorkerWindowWeeks: 8 });
 
-			const items = await list();
-			expect(w48Of(items, nightWorker.employeeId)).toMatchObject({
+			const findings = await list();
+			expect(w48Of(findings, nightWorker.employeeId)).toMatchObject({
 				periodStart: "2026-10-05",
 				periodEnd: "2026-11-30",
 				legalReference: "§ 3 Satz 2, § 6 Abs. 2, § 7 ArbZG",
@@ -1076,7 +1080,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 					limitMinutes: 23_040,
 				},
 			});
-			expect(w48Of(items, unflagged.employeeId)).toBeUndefined();
+			expect(w48Of(findings, unflagged.employeeId)).toBeUndefined();
 		});
 
 		it("loads the whole night-worker window when it is longer than the standard one", async () => {

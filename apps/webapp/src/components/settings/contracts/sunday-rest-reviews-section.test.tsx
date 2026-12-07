@@ -127,13 +127,20 @@ function renderSection({ showWhenEmpty = false, locale = "en" } = {}) {
 		data: { timezone: "Europe/Berlin", entries: [] },
 	});
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	return render(
-		<TolgeeProvider tolgee={createTestTolgee(locale, {})}>
+	const tolgee = createTestTolgee(locale, {});
+	const section = (includeResolved: boolean) => (
+		<TolgeeProvider tolgee={tolgee}>
 			<QueryClientProvider client={client}>
-				<SundayRestReviewsSection organizationId="org" showWhenEmpty={showWhenEmpty} />
+				<SundayRestReviewsSection
+					organizationId="org"
+					includeResolved={includeResolved}
+					showWhenEmpty={showWhenEmpty}
+				/>
 			</QueryClientProvider>
-		</TolgeeProvider>,
+		</TolgeeProvider>
 	);
+	const { rerender } = render(section(false));
+	return { showResolved: () => rerender(section(true)) };
 }
 
 describe("SundayRestReviewsSection (#2123)", () => {
@@ -177,6 +184,21 @@ describe("SundayRestReviewsSection (#2123)", () => {
 			await screen.findByText("No employee's free Sundays or replacement rest days are at risk."),
 		).toBeTruthy();
 		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	it("says it is loading while Show resolved reads the other list, not that nothing is at risk", async () => {
+		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([]));
+		const { showResolved } = renderSection({ showWhenEmpty: true });
+		await screen.findByText(/at risk\.$/);
+
+		mocks.listStatutoryReviewsAction.mockImplementation(
+			reviewInboxPage([{ ...review, acknowledgementStatus: "current" }]),
+		);
+		showResolved();
+
+		expect(screen.getByRole("status").textContent).toBe("Loading…");
+		expect(screen.queryByText(/at risk\.$/)).toBeNull();
+		expect(await screen.findByText("Review documented")).toBeTruthy();
 	});
 
 	it("offers to load again after a failure", async () => {
@@ -394,6 +416,22 @@ describe("SundayRestReviewsSection (#2123)", () => {
 		expect(
 			screen.getByText(
 				"Provisional: rests on days without a published roster, the first on Nov 18, 2026. They are unknown, not free.",
+			),
+		).toBeTruthy();
+	});
+
+	it("names no hours while the rest needed is not certain", async () => {
+		show([
+			{
+				...restless,
+				provisional: true,
+				detail: { ...restless.detail, requiredRestMinutes: null, replacementDays: [] },
+			},
+		]);
+
+		expect(
+			await screen.findByText(
+				"Sunday Nov 15, 2026 worked: no replacement rest day from Nov 2, 2026 to Nov 28, 2026 with the daily rest directly before or after it is planned yet.",
 			),
 		).toBeTruthy();
 	});

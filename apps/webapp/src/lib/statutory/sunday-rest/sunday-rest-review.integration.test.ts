@@ -104,10 +104,10 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 
 		const { items, summary } = await sundayItems(org);
 		expect(items.map((item) => [item.employeeName, item.severity])).toEqual([
-			["unscheduled", "critical"],
 			["planned", "warning"],
+			["unscheduled", "critical"],
 		]);
-		expect(items[0]).toMatchObject({
+		expect(items[1]).toMatchObject({
 			domain: "sunday_holiday_rest",
 			kind: "arbzg_free_sundays_annual",
 			subjectKey: "2026",
@@ -120,7 +120,7 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		});
 		// 37 of 37 workable Sundays: still reachable, but only if every Sunday after the published
 		// roster (2026-12-06 on) stays free.
-		expect(items[1]).toMatchObject({
+		expect(items[0]).toMatchObject({
 			provisional: true,
 			evidence: { start: "2026-01-01", endExclusive: "2026-12-06" },
 		});
