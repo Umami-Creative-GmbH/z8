@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
+import { Struct } from "effect";
 import { fileTypeFromBuffer } from "file-type";
 import type { db as appDb } from "@/db";
 import {
@@ -375,7 +376,7 @@ async function attemptConversion(
 		}
 		if (receipts.length > 0) await tx.insert(travelExpenseReportReceipt).values(receipts);
 
-		const { id: _claimId, ...facts } = legacy;
+		const facts = Struct.omit(legacy, ["id"]);
 		const snapshot: LegacyDraftSnapshot = {
 			...facts,
 			createdAt: locked.createdAt.toISOString(),

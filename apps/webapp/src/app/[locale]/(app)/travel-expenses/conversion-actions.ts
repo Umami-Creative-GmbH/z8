@@ -12,7 +12,6 @@ import {
 	saveCardChargeConversion,
 } from "@/lib/travel-expenses/conversion-store";
 import { currentReportOwner as currentOwner } from "@/lib/travel-expenses/current-owner";
-import type { ReportOwner } from "@/lib/travel-expenses/report-store";
 
 /**
  * An employee's evidenced card charge for a foreign-currency expense on their

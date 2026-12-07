@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { Struct } from "effect";
 import type { db as appDb } from "@/db";
 import {
 	type TravelExpenseReportStatus,
@@ -218,7 +219,7 @@ async function copyApprovedReport(
 	for (const conversion of conversions) {
 		const itemId = itemIds.get(conversion.itemId);
 		if (!itemId) continue;
-		const { id: _id, reportId: _reportId, itemId: _itemId, ...facts } = conversion;
+		const facts = Struct.omit(conversion, ["id", "reportId", "itemId"]);
 		conversionCopies.push({
 			...facts,
 			reportId: report.id,

@@ -1,7 +1,7 @@
 "use server";
 
 import { and, eq, gt, sql } from "drizzle-orm";
-import { Effect } from "effect";
+import { Effect, Struct } from "effect";
 import { z } from "zod";
 import { invitation, user } from "@/db/auth-schema";
 import { employee, employeeInvitationDraft, team } from "@/db/schema";
@@ -520,7 +520,7 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 			const hasHourlyRateUpdate = Object.hasOwn(validatedData, "hourlyRate");
 			const hasTeamIdUpdate = Object.hasOwn(validatedData, "teamId");
 			const hourlyRate = hasHourlyRateUpdate ? parseHourlyRate(validatedData.hourlyRate) : null;
-			const { hourlyRate: _hourlyRate, ...draftUpdate } = validatedData;
+			const draftUpdate = Struct.omit(validatedData, ["hourlyRate"]);
 			// A draft's personnel number follows the employee rule (#1197): not one an
 			// employee of the organization or another pending draft holds.
 			const draftPersonnelNumber =
@@ -953,7 +953,7 @@ export const updateOwnProfileAction = organizationAction(
 				);
 			}
 			const dbService = yield* DatabaseService;
-			const { firstName: _firstName, lastName: _lastName, ...employeeProfileData } = input;
+			const employeeProfileData = Struct.omit(input, ["firstName", "lastName"]);
 
 			yield* dbService.query("updateOwnProfile", async () => {
 				await dbService.db

@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { Cause, Effect, Exit, Option, Result } from "effect";
+import { Effect, Exit } from "effect";
 import type { db as appDb } from "@/db";
 import { member } from "@/db/auth-schema";
 import {

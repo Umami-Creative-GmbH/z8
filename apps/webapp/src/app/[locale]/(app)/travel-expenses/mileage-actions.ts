@@ -17,7 +17,7 @@ import {
 	createStandaloneMileageReport,
 	saveMileageItemDraft,
 } from "@/lib/travel-expenses/mileage-item-store";
-import type { ReportItemView, ReportOwner } from "@/lib/travel-expenses/report-store";
+import type { ReportItemView } from "@/lib/travel-expenses/report-store";
 
 /**
  * Mileage expense actions (#606). The employee sends only date, route,

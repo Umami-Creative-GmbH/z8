@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { Cause, Effect, Exit, Option, Result } from "effect";
+import { Effect, Exit } from "effect";
 import {
 	approvalChainStageInstance,
 	approvalRequest,

@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { user } from "@/db/auth-schema";
 import { CACHE_TAGS } from "@/lib/cache/tags";
-import { DatabaseError, ValidationError } from "@/lib/effect/errors";
+import { DatabaseError } from "@/lib/effect/errors";
 import type { StubCaller } from "@/test/organization-action";
 
 const validUserId = "11111111-1111-4111-8111-111111111111";

@@ -37,7 +37,6 @@ import {
 	listOwnSubmittedReports,
 	loadOwnReport,
 	type ReportItemView,
-	type ReportOwner,
 	type ReportView,
 	removeTripReportItem,
 	saveReceiptItemDraft,

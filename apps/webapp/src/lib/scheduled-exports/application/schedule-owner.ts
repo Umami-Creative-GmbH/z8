@@ -161,9 +161,9 @@ export async function pauseSchedulesWithIneligibleOwners(
 
 	const paused: PausedSchedule[] = [];
 	// One schedule per transaction: one failure leaves the others paused.
-	// react-doctor-disable-next-line react-doctor/async-await-in-loop
 	for (const candidate of candidates.rows) {
 		try {
+			// react-doctor-disable-next-line react-doctor/async-await-in-loop
 			const committed = await withAuditTrail((audit) =>
 				client.transaction(async (tx) => {
 					// Re-checked under the row lock: a manual pause or a restored owner wins.
