@@ -138,7 +138,8 @@ on-call, youth & apprentice: JArbSchG and BBiG share one, Sunday & holiday rest,
 (MuSchG, `maternity_protection`), and the § 3 ArbZG working-time average, `arbzg_working_time`) it holds the **open** findings (not
 documented by an acknowledgement, as the monitor judges it: a Minijob month acknowledged before it
 became a third exceedance or went above twice the cap stays open and critical, its acknowledgement
-**no longer applies**), the **pending** acknowledgements (acknowledgeable, none recorded) and the
+**no longer applies**, as that of maternity Sunday or holiday work does while its week has no substitute
+day), the **pending** acknowledgements (acknowledgeable, none recorded) and the
 **stale** ones (acknowledgeable again, but invalidated by newer work, shifts or figures; a finding
 that can no longer be acknowledged never counts as stale). Each review domain contributes one
 **review list** (`review-list.ts`, registered in `review-lists.ts`), the monitor's own decision of
@@ -154,10 +155,10 @@ without a frame. Callers read either counts (the Command Center: no names, no de
 all or chosen domains; either read evaluates each monitor once. For items each review list also
 **presents** its subjects: typed detail by finding id, which neither adds nor drops one; a domain
 that misses a subject is shown as unavailable, its counts unaffected. Reviews & Conflicts reads the
-limits to act on, Minijob, short-term and Youth & Apprentice this way (`statutoryReviewPageDomains`);
-its other sections still load their own lists (#2227–#2229). A documented total (Minijob, short-term)
-is the figure shown there, which the item's detail carries; documenting it judges the month again and
-decides whether that figure still covers it. An acknowledgement's history (who,
+limits to act on, Minijob, short-term, Youth & Apprentice and maternity protection this way
+(`statutoryReviewPageDomains`); its other sections still load their own lists (#2227, #2229). A
+documented total (Minijob, short-term) is the figure shown there, which the item's detail carries;
+documenting it judges the month again and decides whether that figure still covers it. An acknowledgement's history (who,
 when, reason, legal note, current / invalidated / no longer applies / earlier) is read per subject
 and never carries fingerprints.
 _Avoid_: queue (the migration & departure reviews), dismissed
@@ -880,8 +881,8 @@ willingness and that no unacceptable danger from working alone exists, and names
 allows the work (a fixed list). No note or reason is taken. Its fingerprint is the shift's exact times,
 its hours on restricted days and the restricted work outside it in started quarters of an hour. It covers
 only while each week with restricted hours of the work has a **substitute day**, judged anew each time and
-not in the fingerprint: without one the acknowledgement documents nothing, with one it applies again, and
-none is given meanwhile.
+not in the fingerprint: without one the acknowledgement documents nothing (for review it no longer
+applies, and is never stale), with one it applies again, and none is given meanwhile.
 - The **week** is the compliance week, Monday to Sunday, that holds the Sunday or holiday worked: for a
   Sunday, the six days before it. A free day of another week is none of this one's.
 - The **substitute day** is a whole local day of that week without any work, that is no Sunday and no
@@ -998,7 +999,7 @@ projection refuses them.
 0378. The acknowledgement kind `maternity_evening_exception` is stored like every statutory one (its
 conditions in `metadata`), the endings in `employee_maternity_evening_ending` (migration 0378). The
 contributor attaches the state itself (`maternity/evening-exception.ts`), because endings count beyond
-the fingerprint; `evening-exception-review.ts` lists and acknowledges for Reviews & Conflicts,
+the fingerprint; `evening-exception-review.ts` presents and acknowledges for Reviews & Conflicts,
 `evening-exception-endings.ts` records and withdraws on the employee's page. Both write through
 `record-write.ts` (lock, audit with an opaque id, value-free failure), so a publication sees an ending
 whole or comes before it; documenting an exception, evening or Sunday and holiday, does so as the
@@ -1010,7 +1011,7 @@ judged days is reported only where its week takes the exception from it, and the
 takes part in that week. It names what takes the day (`substituteDayTakenBy`) and withholds the acknowledged
 work (`subjectWithheld`) or, of work done, its block (`blocksForSubstituteDayAlone`); `documentedBy` matches what is acknowledged to recorded work whatever shift it belongs to now; `onTakingWork` (`work-restriction.ts`) attributes it, and the projection of a withheld one is opaque.
 `exceptionUnavailable` on the finding tells `causedBlockingFindings` that a breach
-whose block was lifted is caused by the change. `sunday-holiday-exception-review.ts` lists and acknowledges.
+whose block was lifted is caused by the change. `sunday-holiday-exception-review.ts` presents and acknowledges.
 **Authorizations** (#2121) are stored in `employee_maternity_authorization` (migration 0379, void-only) and
 written by `maternity/authorization-records.ts` through `record-write.ts`. `authorization.ts` (pure) says whether
 they cover days; the § 4 and night rules attach it as a `current` acknowledgement state to a finding without

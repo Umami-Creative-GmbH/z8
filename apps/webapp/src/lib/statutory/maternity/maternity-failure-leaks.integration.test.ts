@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { db } from "@/db";
 import { employee as employeeTable } from "@/db/schema";
 import { NotFoundError, ValidationError } from "@/lib/effect/errors";
-import { parseInstant } from "@/lib/datetime/temporal-core";
+import { type Instant, parseInstant } from "@/lib/datetime/temporal-core";
 import { integrationAdminPool } from "@/test/integration-database";
 import type { StubCaller } from "@/test/organization-action";
 import {
@@ -109,13 +109,14 @@ const {
 	recordEveningEnding,
 	withdrawEveningEnding,
 } = await import("./evening-exception-endings");
-const { acknowledgeEveningException, listEveningExceptions, readEveningExceptionsForExport } =
+const { acknowledgeEveningException, readEveningExceptionsForExport } =
 	await import("./evening-exception-review");
-const {
-	acknowledgeSundayHolidayException,
-	listSundayHolidayExceptions,
-	readSundayHolidayExceptionsForExport,
-} = await import("./sunday-holiday-exception-review");
+const { acknowledgeSundayHolidayException, readSundayHolidayExceptionsForExport } =
+	await import("./sunday-holiday-exception-review");
+const { maternityProtectionReviewList } = await import("./review-list");
+const { statutoryReviewListContext } = await import("../review-inbox");
+const { loadEveningReviews, loadSundayHolidayReviews } =
+	await import("./testing/exception-reviews");
 const { withoutBoundValues } = await import("./value-free-failure");
 
 const WEEK = { startDate: "2027-03-01", endDateExclusive: "2027-03-08" };
@@ -308,6 +309,16 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 		expect(error.params).toBeUndefined();
 		return error;
 	}
+
+	/** Judges the maternity protection review list, as the review inbox does. */
+	const judgeReviews = (now: Instant) =>
+		maternityProtectionReviewList.judge(
+			statutoryReviewListContext(db, {
+				organizationId: org.id,
+				timezone: org.timezone,
+				now,
+			}),
+		);
 
 	it("names nothing of a refused record or void", async () => {
 		const results = await whileWritesFail(async () => [
@@ -527,7 +538,7 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			});
 			const work = await seed.work(org, employee, "2027-02-24", "18:00", 150);
 			const now = parseInstant(clock.now);
-			const { items } = await listEveningExceptions(db, { organizationId: org.id, now });
+			const items = await loadEveningReviews(db, { organizationId: org.id, now });
 			const acknowledge = () =>
 				acknowledgeEveningException(db, {
 					organizationId: org.id,
@@ -561,7 +572,7 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 				await whileTableMissing(table, async () => {
 					const reads = [
 						acknowledge,
-						() => listEveningExceptions(db, { organizationId: org.id, now }),
+						() => judgeReviews(now),
 						...(table === "contract_review_acknowledgement"
 							? [() => readEveningExceptionsForExport(db, scope)]
 							: [
@@ -649,7 +660,7 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			});
 			const work = await seed.work(org, employee, "2027-02-21", "09:00", 150);
 			const now = parseInstant(clock.now);
-			const { items } = await listSundayHolidayExceptions(db, { organizationId: org.id, now });
+			const items = await loadSundayHolidayReviews(db, { organizationId: org.id, now });
 			const acknowledge = () =>
 				acknowledgeSundayHolidayException(db, {
 					organizationId: org.id,
@@ -667,7 +678,7 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 				expect(await rejectionOf(run)).toMatchObject({ code });
 			};
 			await whileWritesFail(() => refused(acknowledge, "23514"), "contract_review_acknowledgement");
-			const list = () => listSundayHolidayExceptions(db, { organizationId: org.id, now });
+			const list = () => judgeReviews(now);
 			await whileTableMissing("contract_review_acknowledgement", async () => {
 				for (const read of [
 					acknowledge,
@@ -707,9 +718,9 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			await seed.work(org, employee, "2027-02-21", "09:00", 150);
 			await seed.work(org, employee, "2027-02-24", "18:00", 150);
 			const now = parseInstant(clock.now);
-			const [sunday] = (await listSundayHolidayExceptions(db, { organizationId: org.id, now }))
-				.items;
-			const [evening] = (await listEveningExceptions(db, { organizationId: org.id, now })).items;
+			const reviews = { organizationId: org.id, now };
+			const [sunday] = await loadSundayHolidayReviews(db, reviews);
+			const [evening] = await loadEveningReviews(db, reviews);
 			const target = (item: typeof sunday | typeof evening, employeeId: string) => ({
 				employeeId,
 				subjectKey: item.subjectKey,

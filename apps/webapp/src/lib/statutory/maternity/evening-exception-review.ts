@@ -10,16 +10,13 @@
  * (`maternity-write-policy.ts`): judged and recorded under the lock, so neither a publication nor
  * an ending slips in between, and audited with the opaque acknowledgement id only.
  */
-import { dateFromInstant, type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
+import { dateFromInstant, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { listStatutoryAcknowledgements } from "../acknowledgements";
 import { defineDocumentation } from "../documenting/define-documentation";
 import { type DocumentationRefusalCode, refuseDocumentation } from "../documenting/refusals";
-import { employeeDisplayNames } from "../employee-display-names";
 import type { StatutoryFinding } from "../finding";
-import type { StatutoryReviewProjection } from "../review-projection";
-import { statutoryReviewWindow } from "../review-window";
+import type { StatutoryReviewProjection, StatutoryReviewReadContext } from "../review-projection";
 import {
 	applicationReceivedOnOf,
 	eveningExceptionOf,
@@ -31,8 +28,6 @@ import {
 import {
 	CONDITIONS_CONFIRMED,
 	checkExceptionDay,
-	currentRosterIds,
-	evaluateMaternityFindings,
 	exceptionActorNames,
 	isDay,
 	type MaternityExceptionTarget,
@@ -41,8 +36,6 @@ import {
 import { maternityWritePolicy } from "./maternity-write-policy";
 import { forbiddenWorkOf } from "./work-spans";
 import { withoutBoundValues } from "./value-free-failure";
-
-type Reader = Pick<DatabaseClient, "select" | "query">;
 
 export type MaternityEveningExceptionRefusal = Extract<
 	DocumentationRefusalCode,
@@ -73,107 +66,74 @@ export interface EveningExceptionAcknowledgementView {
 	readonly covers: boolean;
 }
 
-/** An evening finding for org admins: open, or covered when listed with `includeAcknowledged`. */
-export interface EveningExceptionItem {
-	readonly findingId: string;
-	readonly employeeId: string;
-	readonly employeeName: string;
-	readonly subjectKey: string;
-	readonly periodStart: string;
+/** What Reviews & Conflicts shows of an evening finding. Org admins only. */
+export interface EveningExceptionDetail {
+	readonly type: "maternity_evening_exception";
 	readonly minutes: number;
-	/** When the evening work lies, in the organization's zone. */
+	/** When the evening work lies, and the organization's zone it is judged and shown in. */
 	readonly from: Date;
 	readonly until: Date;
-	readonly legalReference: string;
-	readonly acknowledgementStatus: "none" | "current" | "stale";
+	readonly timezone: string;
 	/** An acknowledgement would cover it, but for a refusal or provisional prohibition. */
 	readonly ended: boolean;
-	/** What the admin acknowledges; passed back as the expected precondition. */
-	readonly inputFingerprint: string;
+	/** The last day the application may have been received on, `YYYY-MM-DD`. */
+	readonly latestApplicationDay: string;
 	/** Newest first. */
 	readonly acknowledgements: readonly EveningExceptionAcknowledgementView[];
 }
 
-export interface EveningExceptionList {
-	readonly timezone: string;
-	readonly today: string;
-	readonly items: readonly EveningExceptionItem[];
+/**
+ * The exception starts with the complete application: it documents no work before that day, and
+ * none is received after today.
+ */
+function latestApplicationDay(
+	{ now }: Pick<StatutoryReviewReadContext, "now">,
+	timezone: string,
+	finding: StatutoryFinding,
+): string {
+	const today = plainDateAt(now, timezone).toString();
+	return finding.periodStart < today ? finding.periodStart : today;
 }
 
-const evaluateEveningFindings = async (
-	db: Reader,
-	input: Parameters<typeof evaluateMaternityFindings>[1],
-) => (await evaluateMaternityFindings(db, input)).filter(isEveningExceptionFinding);
-
-/** The organization's evening findings in the review horizon, oldest day first. */
-export async function listEveningExceptions(
-	db: Reader,
-	input: {
-		readonly organizationId: string;
-		readonly now: Instant;
-		readonly includeAcknowledged?: boolean;
-	},
-): Promise<EveningExceptionList> {
-	return withoutBoundValues("listEveningExceptions", async () => {
-		const { organizationId, now } = input;
-		const timezone = await loadOrganizationTimezone(db, organizationId);
-		const today = plainDateAt(now, timezone);
-		const findings = await evaluateEveningFindings(db, {
-			organizationId,
-			timezone,
-			now,
-			employeeIds: await currentRosterIds(db, organizationId, now),
-			window: statutoryReviewWindow(today),
-		});
-		const employeeIds = [...new Set(findings.map((finding) => finding.employeeId))];
-		const facts = await loadEveningExceptionFacts(db, { organizationId, employeeIds });
-		const names = await employeeDisplayNames(db, organizationId, employeeIds);
-		const actorName = await exceptionActorNames(
-			db,
-			[...facts.values()].flatMap((own) =>
-				own.acknowledgements.map((record) => record.acknowledgedBy),
-			),
-		);
-		const items = findings.flatMap((finding): EveningExceptionItem[] => {
-			const status = finding.acknowledgement?.status ?? "none";
-			if (status === "current" && !input.includeAcknowledged) return [];
-			const own = facts.get(finding.employeeId);
-			const { covering, ended } = eveningExceptionOf(finding, own, timezone);
-			const work = forbiddenWorkOf(finding);
-			return [
-				{
-					findingId: finding.id,
-					employeeId: finding.employeeId,
-					employeeName: names.get(finding.employeeId) || finding.employeeId,
-					subjectKey: finding.subjectKey,
-					periodStart: finding.periodStart,
-					minutes: finding.coveredMinutes ?? 0,
-					from: dateFromInstant(work.start),
-					until: dateFromInstant(work.end),
-					legalReference: finding.legalReference,
-					acknowledgementStatus: status,
-					ended,
-					inputFingerprint: finding.inputFingerprint,
-					acknowledgements: (own?.acknowledgements ?? [])
-						.filter((record) => record.subjectKey === finding.subjectKey)
-						.map((record) => ({
-							id: record.id,
-							acknowledgedAt: record.acknowledgedAt,
-							acknowledgedByName: actorName(record.acknowledgedBy),
-							applicationReceivedOn: applicationReceivedOnOf(record),
-							covers: record.id === covering?.id,
-						})),
-				},
-			];
-		});
-		items.sort(
-			(left, right) =>
-				left.periodStart.localeCompare(right.periodStart) ||
-				left.employeeName.localeCompare(right.employeeName) ||
-				left.findingId.localeCompare(right.findingId),
-		);
-		return { timezone, today: today.toString(), items };
+/** The detail of each of `findings`, with what was acknowledged for it. */
+export async function eveningExceptionDetails(
+	ctx: StatutoryReviewReadContext,
+	findings: readonly StatutoryFinding[],
+): Promise<(finding: StatutoryFinding) => EveningExceptionDetail> {
+	const timezone = await ctx.timezone();
+	const facts = await loadEveningExceptionFacts(ctx.db, {
+		organizationId: ctx.organizationId,
+		employeeIds: findings.map((finding) => finding.employeeId),
 	});
+	const actorName = await exceptionActorNames(
+		ctx.db,
+		[...facts.values()].flatMap((own) =>
+			own.acknowledgements.map((record) => record.acknowledgedBy),
+		),
+	);
+	return (finding) => {
+		const own = facts.get(finding.employeeId);
+		const { covering, ended } = eveningExceptionOf(finding, own, timezone);
+		const work = forbiddenWorkOf(finding);
+		return {
+			type: "maternity_evening_exception",
+			minutes: finding.coveredMinutes ?? 0,
+			from: dateFromInstant(work.start),
+			until: dateFromInstant(work.end),
+			timezone,
+			ended,
+			latestApplicationDay: latestApplicationDay(ctx, timezone, finding),
+			acknowledgements: (own?.acknowledgements ?? [])
+				.filter((record) => record.subjectKey === finding.subjectKey)
+				.map((record) => ({
+					id: record.id,
+					acknowledgedAt: record.acknowledgedAt,
+					acknowledgedByName: actorName(record.acknowledgedBy),
+					applicationReceivedOn: applicationReceivedOnOf(record),
+					covers: record.id === covering?.id,
+				})),
+		};
+	};
 }
 
 function refuse(refusal: MaternityEveningExceptionRefusal, message: string): never {
@@ -212,9 +172,7 @@ export const acknowledgeEveningException = defineDocumentation({
 	},
 	async prepare(ctx, { finding }, { applicationReceivedOn }: EveningExceptionConditions) {
 		const timezone = await ctx.timezone();
-		// The exception starts with the complete application: it documents no work before that day.
-		const today = plainDateAt(ctx.now, timezone).toString();
-		if (applicationReceivedOn > today || applicationReceivedOn > finding.periodStart) {
+		if (applicationReceivedOn > latestApplicationDay(ctx, timezone, finding)) {
 			refuse(
 				"maternity_evening_application_date",
 				"The application must have been received by today and by the day of the work",

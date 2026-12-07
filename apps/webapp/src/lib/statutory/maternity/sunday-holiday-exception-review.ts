@@ -10,24 +10,19 @@
  * documenting command with the maternity write policy (`maternity-write-policy.ts`): judged and
  * recorded under the lock, and audited with the opaque acknowledgement id only.
  */
-import { dateFromInstant, type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
+import { dateFromInstant } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import {
 	listStatutoryAcknowledgements,
 	type StatutoryAcknowledgementRecord,
 } from "../acknowledgements";
 import { defineDocumentation } from "../documenting/define-documentation";
 import { type DocumentationRefusalCode, refuseDocumentation } from "../documenting/refusals";
-import { employeeDisplayNames } from "../employee-display-names";
 import type { StatutoryFinding } from "../finding";
-import type { StatutoryReviewProjection } from "../review-projection";
-import { statutoryReviewWindow } from "../review-window";
+import type { StatutoryReviewProjection, StatutoryReviewReadContext } from "../review-projection";
 import {
 	CONDITIONS_CONFIRMED,
 	checkExceptionDay,
-	currentRosterIds,
-	evaluateMaternityFindings,
 	exceptionActorNames,
 	type MaternityExceptionTarget,
 	rejudgeExceptionFinding,
@@ -42,8 +37,6 @@ import {
 } from "./sunday-holiday-exception";
 import { shiftToAcknowledge } from "./sunday-holiday-work";
 import { withoutBoundValues } from "./value-free-failure";
-
-type Reader = Pick<DatabaseClient, "select" | "query">;
 
 export type MaternitySundayHolidayExceptionRefusal = Extract<
 	DocumentationRefusalCode,
@@ -79,106 +72,59 @@ export interface SundayHolidayExceptionAcknowledgementView {
 	readonly covers: boolean;
 }
 
-/** A Sunday or holiday finding for org admins: open, or covered when listed with `includeAcknowledged`. */
-export interface SundayHolidayExceptionItem {
-	readonly findingId: string;
-	readonly employeeId: string;
-	readonly employeeName: string;
-	readonly subjectKey: string;
-	readonly periodStart: string;
+/** What Reviews & Conflicts shows of a Sunday or holiday finding. Org admins only. */
+export interface SundayHolidayExceptionDetail {
+	readonly type: "maternity_sunday_holiday_exception";
 	readonly minutes: number;
-	/** When the restricted work lies, in the organization's zone. */
+	/** When the restricted work lies, and the organization's zone it is judged and shown in. */
 	readonly from: Date;
 	readonly until: Date;
-	readonly legalReference: string;
-	readonly acknowledgementStatus: "none" | "current" | "stale";
+	readonly timezone: string;
 	/** Its week has no work-free substitute day: nothing covers it until there is one. */
 	readonly withoutSubstituteDay: boolean;
-	/** What the admin acknowledges; passed back as the expected precondition. */
-	readonly inputFingerprint: string;
 	/** Newest first. */
 	readonly acknowledgements: readonly SundayHolidayExceptionAcknowledgementView[];
 }
 
-export interface SundayHolidayExceptionList {
-	readonly timezone: string;
-	readonly items: readonly SundayHolidayExceptionItem[];
-}
-
-const evaluateSundayHolidayFindings = async (
-	db: Reader,
-	input: Parameters<typeof evaluateMaternityFindings>[1],
-) => (await evaluateMaternityFindings(db, input)).filter(isSundayHolidayExceptionFinding);
-
-/** The organization's Sunday and holiday findings in the review horizon, oldest day first. */
-export async function listSundayHolidayExceptions(
-	db: Reader,
-	input: {
-		readonly organizationId: string;
-		readonly now: Instant;
-		readonly includeAcknowledged?: boolean;
-	},
-): Promise<SundayHolidayExceptionList> {
-	return withoutBoundValues("listSundayHolidayExceptions", async () => {
-		const { organizationId, now } = input;
-		const timezone = await loadOrganizationTimezone(db, organizationId);
-		const findings = await evaluateSundayHolidayFindings(db, {
-			organizationId,
-			timezone,
-			now,
-			employeeIds: await currentRosterIds(db, organizationId, now),
-			window: statutoryReviewWindow(plainDateAt(now, timezone)),
-		});
-		const employeeIds = [...new Set(findings.map((finding) => finding.employeeId))];
-		const records = await loadSundayHolidayAcknowledgements(db, { organizationId, employeeIds });
-		const names = await employeeDisplayNames(db, organizationId, employeeIds);
-		const actorName = await exceptionActorNames(
-			db,
-			records.map((record) => record.acknowledgedBy),
-		);
-		const items = findings.flatMap((finding): SundayHolidayExceptionItem[] => {
-			const status = finding.acknowledgement?.status ?? "none";
-			if (status === "current" && !input.includeAcknowledged) return [];
-			const documenting = new Set(finding.acknowledgement?.recordIds);
-			const work = forbiddenWorkOf(finding);
-			return [
-				{
-					findingId: finding.id,
-					employeeId: finding.employeeId,
-					employeeName: names.get(finding.employeeId) || finding.employeeId,
-					subjectKey: finding.subjectKey,
-					periodStart: finding.periodStart,
-					minutes: finding.coveredMinutes ?? 0,
-					from: dateFromInstant(work.start),
-					until: dateFromInstant(work.end),
-					legalReference: finding.legalReference,
-					acknowledgementStatus: status,
-					withoutSubstituteDay: finding.exceptionUnavailable ?? false,
-					inputFingerprint: finding.inputFingerprint,
-					acknowledgements: records
-						.filter(
-							(record) =>
-								record.employeeId === finding.employeeId &&
-								(record.subjectKey === finding.subjectKey || documenting.has(record.id)),
-						)
-						.map((record) => ({
-							id: record.id,
-							acknowledgedAt: record.acknowledgedAt,
-							acknowledgedByName: actorName(record.acknowledgedBy),
-							arbzgGround: arbzgGroundOf(record),
-							covers: status === "current" && documenting.has(record.id),
-						})),
-				},
-			];
-		});
-		items.sort(
-			(left, right) =>
-				left.periodStart.localeCompare(right.periodStart) ||
-				left.employeeName.localeCompare(right.employeeName) ||
-				left.findingId.localeCompare(right.findingId),
-		);
-		return { timezone, items };
+/** The detail of each of `findings`, with what was acknowledged for it. */
+export async function sundayHolidayExceptionDetails(
+	ctx: StatutoryReviewReadContext,
+	findings: readonly StatutoryFinding[],
+): Promise<(finding: StatutoryFinding) => SundayHolidayExceptionDetail> {
+	const timezone = await ctx.timezone();
+	const records = await loadSundayHolidayAcknowledgements(ctx.db, {
+		organizationId: ctx.organizationId,
+		employeeIds: findings.map((finding) => finding.employeeId),
 	});
+	const actorName = await exceptionActorNames(
+		ctx.db,
+		records.map((record) => record.acknowledgedBy),
+	);
+	return (finding) => {
+		const documenting = new Set(finding.acknowledgement?.recordIds);
+		const work = forbiddenWorkOf(finding);
+		return {
+			type: "maternity_sunday_holiday_exception",
+			minutes: finding.coveredMinutes ?? 0,
+			from: dateFromInstant(work.start),
+			until: dateFromInstant(work.end),
+			timezone,
+			withoutSubstituteDay: finding.exceptionUnavailable ?? false,
+			acknowledgements: records
+				.filter(
+					(record) =>
+						record.employeeId === finding.employeeId &&
+						(record.subjectKey === finding.subjectKey || documenting.has(record.id)),
+				)
+				.map((record) => ({
+					id: record.id,
+					acknowledgedAt: record.acknowledgedAt,
+					acknowledgedByName: actorName(record.acknowledgedBy),
+					arbzgGround: arbzgGroundOf(record),
+					covers: finding.acknowledgement?.status === "current" && documenting.has(record.id),
+				})),
+		};
+	};
 }
 
 /** Judges one Sunday or holiday finding again, on its day. */

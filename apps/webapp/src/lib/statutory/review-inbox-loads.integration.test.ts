@@ -14,9 +14,7 @@ import {
 } from "./__tests__/statutory-domains-fixture";
 import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
 import { evaluateArbzgWorkingTime } from "./arbzg-working-time/monitor";
-import { listEveningExceptions } from "./maternity/evening-exception-review";
 import { maternityScheduleContributor } from "./maternity/maternity-contributor";
-import { listSundayHolidayExceptions } from "./maternity/sunday-holiday-exception-review";
 import { evaluateMinijobEarnings } from "./minijob/evaluate-minijob";
 import { evaluateOnCallFindings } from "./on-call/monitor";
 import { type StatutoryReviewDomain, statutoryReviewPageDomains } from "./review-domains";
@@ -89,8 +87,6 @@ const evaluations = () =>
 const once = Object.fromEntries(
 	Object.entries(evaluators).map(([domain, counts]) => [domain, counts.map(() => 1)]),
 );
-
-const timezone = "Europe/Berlin";
 
 /** Every statement the app pool runs while `run` runs, as SQL text with its parameters. */
 async function statementsOf<T>(
@@ -167,21 +163,19 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 		expect(repeated).toEqual([]);
 	});
 
-	it("evaluates no monitor more often per page load than before its sections moved", async () => {
+	it("evaluates each moved section's monitor once per page load", async () => {
 		const seed = await domains.seed("a");
-		const input = { organizationId: seed.org.id, now };
 
-		// Reviews & Conflicts: the page read, and the lists its other sections of these domains load.
-		await loadStatutoryReviewInbox(db, { ...input, read: { domains: statutoryReviewPageDomains } });
-		await listEveningExceptions(db, { ...input, timezone });
-		await listSundayHolidayExceptions(db, { ...input, timezone });
+		await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: { domains: statutoryReviewPageDomains },
+		});
 
 		expect(evaluations()).toMatchObject({
-			// 3 until #2228, then 1.
-			maternity_protection: [3],
-			// Every section moved: each monitor once.
 			minijob: [1],
 			short_term: [1],
+			maternity_protection: [1],
 			youth_apprentice: [1, 1, 1],
 		});
 	});

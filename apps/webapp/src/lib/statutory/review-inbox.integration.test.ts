@@ -26,7 +26,6 @@ import {
 	recordMaternityLimitsPeriod,
 	recordMaternityWorkBan,
 } from "./maternity/protection-records";
-import { MaternityProtectionFailure } from "./maternity/value-free-failure";
 import { acknowledgeMinijobExceedance } from "./minijob/acknowledge-minijob-exceedance";
 import { acknowledgeOnCallShortNotice } from "./on-call/acknowledge";
 import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./on-call/views";
@@ -42,18 +41,6 @@ import {
 	listWorkingStudentReviewItems,
 } from "./working-student/views";
 
-const names = vi.hoisted(() => ({ failWith: null as Error | null }));
-
-/** A name lookup that fails with `names.failWith`, as a failed query would. */
-vi.mock("./employee-display-names", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("./employee-display-names")>();
-	return {
-		...actual,
-		employeeDisplayNames: (...args: Parameters<typeof actual.employeeDisplayNames>) =>
-			names.failWith ? Promise.reject(names.failWith) : actual.employeeDisplayNames(...args),
-	};
-});
-
 const timezone = "Europe/Berlin";
 
 describe("statutory review inbox (PostgreSQL)", () => {
@@ -67,7 +54,6 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		domains.reset();
 	});
 	afterEach(() => {
-		names.failWith = null;
 		vi.restoreAllMocks();
 	});
 	afterAll(fx.cleanup);
@@ -144,6 +130,17 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				acknowledgementKind: "maternity_evening_exception",
 				acknowledgementStatus: "none",
 				employeeName: expect.stringContaining("protected"),
+				detail: {
+					type: "maternity_evening_exception",
+					minutes: 120,
+					from: new Date("2026-11-25T19:00:00Z"),
+					until: new Date("2026-11-25T21:00:00Z"),
+					timezone,
+					ended: false,
+					// Today: the work is a week ahead.
+					latestApplicationDay: "2026-11-18",
+					acknowledgements: [],
+				},
 			}),
 			expect.objectContaining({
 				employeeId: banned.employeeId,
@@ -523,25 +520,6 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			["[statutory-review-inbox] A review list failed to load", { domain: "on_call" }],
 		]);
 		expect(JSON.stringify(log.mock.calls)).not.toContain(seed.caller.employeeId);
-	});
-
-	it("names no protected employee when the name lookup fails", async () => {
-		const seed = await domains.seed("a");
-		const evening = await eveningWork(seed);
-		names.failWith = new Error(`params: ${evening.employeeId}`);
-		vi.spyOn(console, "error").mockImplementation(() => {});
-
-		const read = loadStatutoryReviewInbox(db, {
-			organizationId: seed.org.id,
-			now,
-			read: { domains: ["maternity_protection"] },
-		});
-
-		const failure = await read.catch((error: unknown) => error);
-		expect(failure).toBeInstanceOf(MaternityProtectionFailure);
-		expect(String(failure)).not.toContain(evening.employeeId);
-		expect(JSON.stringify(failure)).not.toContain(evening.employeeId);
-		expect((failure as Error).cause).toBeUndefined();
 	});
 
 	it("reads every domain for counts", async () => {

@@ -15,7 +15,9 @@ import type { PlainDate } from "@/lib/datetime/temporal-core";
 import type { StatutoryAcknowledgementReviewStatus } from "./acknowledgement-history";
 import { acknowledgeabilityOf, type JudgedFinding } from "./documenting/define-documentation";
 import type { StatutoryFinding, StatutorySeverity } from "./finding";
+import type { EveningExceptionDetail } from "./maternity/evening-exception-review";
 import type { MaternityLimitDetail } from "./maternity/monitor-limits";
+import type { SundayHolidayExceptionDetail } from "./maternity/sunday-holiday-exception-review";
 import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
 import type { MinijobExceedanceDetail } from "./minijob/minijob-reviews";
 import type { StatutoryPreferences } from "./preferences";
@@ -97,6 +99,8 @@ export interface SchedulingLimitDetail {
 export type StatutoryReviewDetail =
 	| SchedulingLimitDetail
 	| MaternityLimitDetail
+	| EveningExceptionDetail
+	| SundayHolidayExceptionDetail
 	| MinijobExceedanceDetail
 	| ShortTermBerufsmaessigkeitDetail
 	| YouthSectorExceptionDetail
@@ -136,11 +140,6 @@ export interface StatutoryReviewList {
 		ctx: StatutoryReviewListContext,
 		subjects: readonly JudgedReviewSubject[],
 	): Promise<ReadonlyMap<string, StatutoryReviewDetail>>;
-	/**
-	 * The subjects `present` covers; all when left out. `monitor` alone while the domain's review
-	 * sections still load their own lists (until #2228).
-	 */
-	readonly presents?: readonly JudgedReviewSubject["listed"][];
 	/** The page's order within the domain; `compareReviewItems` when left out. */
 	compare?(a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem): number;
 }

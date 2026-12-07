@@ -6,27 +6,55 @@
  * (#2115, #2117) and missing contractual hours (#2118). It judges and presents in the value-free
  * failure scope, so a failed query never carries a protected employee's id or values to a log or span.
  */
+import type { StatutoryFinding } from "../finding";
 import {
 	isMonitorOnlyFinding,
+	type JudgedReviewSubject,
 	monitorSubject,
 	presentEach,
+	reviewsBeforeLimits,
 	reviewSubject,
 	type StatutoryReviewList,
 } from "../review-list";
 import { evaluateStatutoryFindings } from "../scheduling/evaluate";
 import { missingWeeklyHoursReviews } from "./contractual-hours";
 import { isEveningExceptionFinding } from "./evening-exception";
-import { eveningExceptionReviewProjection } from "./evening-exception-review";
+import {
+	eveningExceptionDetails,
+	eveningExceptionReviewProjection,
+} from "./evening-exception-review";
 import { maternityScheduleContributor } from "./maternity-contributor";
 import { maternityLimitDetail } from "./monitor-limits";
-import { isSundayHolidayExceptionFinding } from "./sunday-holiday-exception";
-import { sundayHolidayExceptionReviewProjection } from "./sunday-holiday-exception-review";
+import {
+	isSundayHolidayExceptionFinding,
+	sundayHolidayReviewStatus,
+} from "./sunday-holiday-exception";
+import {
+	sundayHolidayExceptionDetails,
+	sundayHolidayExceptionReviewProjection,
+} from "./sunday-holiday-exception-review";
 
-/** The maternity exceptions an org admin can document, each with its review projection. */
-const exceptionProjections = [
-	{ is: isEveningExceptionFinding, projection: eveningExceptionReviewProjection },
-	{ is: isSundayHolidayExceptionFinding, projection: sundayHolidayExceptionReviewProjection },
-] as const;
+/** A maternity exception an org admin can document, with its review projection; null for any other finding. */
+function exceptionSubject(finding: StatutoryFinding): JudgedReviewSubject | null {
+	const evaluation = { finding };
+	const target = {
+		employeeId: finding.employeeId,
+		subjectKey: finding.subjectKey,
+		periodStart: finding.periodStart,
+	};
+	if (isEveningExceptionFinding(finding)) {
+		return reviewSubject({ projection: eveningExceptionReviewProjection, evaluation, target });
+	}
+	if (isSundayHolidayExceptionFinding(finding)) {
+		return reviewSubject({
+			projection: sundayHolidayExceptionReviewProjection,
+			evaluation,
+			target,
+			acknowledgementStatus: sundayHolidayReviewStatus(finding),
+		});
+	}
+	return null;
+}
 
 export const maternityProtectionReviewList: StatutoryReviewList = {
 	reviewDomain: "maternity_protection",
@@ -56,20 +84,8 @@ export const maternityProtectionReviewList: StatutoryReviewList = {
 			return {
 				subjects: [
 					...findings.flatMap((finding) => {
-						const exception = exceptionProjections.find(({ is }) => is(finding));
-						if (exception) {
-							return [
-								reviewSubject({
-									projection: exception.projection,
-									evaluation: { finding },
-									target: {
-										employeeId: finding.employeeId,
-										subjectKey: finding.subjectKey,
-										periodStart: finding.periodStart,
-									},
-								}),
-							];
-						}
+						const exception = exceptionSubject(finding);
+						if (exception) return [exception];
 						return isMonitorOnlyFinding(finding) ? [monitorSubject(finding)] : [];
 					}),
 					// Findings on the employee's terms: Scheduling never shows them (#2118).
@@ -78,10 +94,19 @@ export const maternityProtectionReviewList: StatutoryReviewList = {
 				notices: [],
 			};
 		}),
-	// Until #2228 the evening and Sunday and holiday sections load their own lists.
-	presents: ["monitor"],
 	present: (ctx, subjects) =>
-		ctx.protect("maternityProtectionReviewDetail", async () =>
-			presentEach(subjects, ({ evaluation }) => maternityLimitDetail(evaluation.finding)),
-		),
+		ctx.protect("maternityProtectionReviewDetail", async () => {
+			const findings = subjects.map(({ evaluation }) => evaluation.finding);
+			const [eveningDetail, sundayHolidayDetail] = await Promise.all([
+				eveningExceptionDetails(ctx, findings.filter(isEveningExceptionFinding)),
+				sundayHolidayExceptionDetails(ctx, findings.filter(isSundayHolidayExceptionFinding)),
+			]);
+			return presentEach(subjects, ({ evaluation: { finding } }) => {
+				if (isEveningExceptionFinding(finding)) return eveningDetail(finding);
+				if (isSundayHolidayExceptionFinding(finding)) return sundayHolidayDetail(finding);
+				return maternityLimitDetail(finding);
+			});
+		}),
+	// What to document first, earliest day first; then the limits to act on, most severe first.
+	compare: reviewsBeforeLimits((a, b) => a.periodStart.localeCompare(b.periodStart)),
 };

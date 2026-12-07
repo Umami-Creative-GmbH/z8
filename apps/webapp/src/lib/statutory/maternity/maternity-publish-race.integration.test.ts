@@ -31,8 +31,9 @@ import { statutoryBlockingScheduleContributors } from "../scheduling/contributor
 import { evaluateStatutoryFindings } from "../scheduling/evaluate";
 import { recordMaternityAuthorization, voidMaternityAuthorization } from "./authorization-records";
 import { recordEveningEnding } from "./evening-exception-endings";
-import { acknowledgeEveningException, listEveningExceptions } from "./evening-exception-review";
+import { acknowledgeEveningException } from "./evening-exception-review";
 import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
+import { loadEveningReviews } from "./testing/exception-reviews";
 import { attestWillingness, recordOwnWillingness } from "./willingness-events";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
@@ -302,6 +303,7 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 	});
 
 	describe("what ends an evening exception (#2119)", () => {
+		const eveningReviews = () => loadEveningReviews(db, { organizationId: org.id, now: NOW });
 		const evening = async () => {
 			clock.now = NOW.toString();
 			const scope = {
@@ -318,7 +320,7 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 			await admin.query("update shift set start_time = '16:00', end_time = '21:00' where id = $1", [
 				id,
 			]);
-			const { items } = await listEveningExceptions(db, { organizationId: org.id, now: NOW });
+			const items = await eveningReviews();
 			await acknowledgeEveningException(db, {
 				organizationId: org.id,
 				actorUserId: owner.userId,
@@ -383,7 +385,7 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 			expect(await outcome).toMatchObject({ _tag: "Success" });
 			await recording;
 			expect(await shiftRow(id)).toMatchObject({ status: "published" });
-			const { items } = await listEveningExceptions(db, { organizationId: org.id, now: NOW });
+			const items = await eveningReviews();
 			expect(items).toMatchObject([{ subjectKey: `shift:${id}`, ended: true }]);
 		});
 	});
