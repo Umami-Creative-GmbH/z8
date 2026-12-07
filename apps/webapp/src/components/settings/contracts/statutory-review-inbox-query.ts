@@ -5,7 +5,11 @@ import { useTranslate } from "@tolgee/react";
 import { listStatutoryReviewsAction } from "@/app/[locale]/(app)/settings/contracts/statutory-review-actions";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import type { StatutoryReviewPageDomain } from "@/lib/statutory/review-domains";
-import type { StatutoryReviewInbox, StatutoryReviewInboxItem } from "@/lib/statutory/review-inbox";
+import type {
+	StatutoryReviewInbox,
+	StatutoryReviewInboxItem,
+	StatutoryReviewInboxNotice,
+} from "@/lib/statutory/review-inbox";
 import { reviewDomainLabel } from "./statutory-review-labels";
 import { statutoryReviewInboxQueryKeys } from "./statutory-review-query-keys";
 
@@ -26,6 +30,15 @@ interface Batch {
 	readonly domains: Set<StatutoryReviewPageDomain>;
 	readonly result: Promise<PageResult>;
 }
+
+/** One domain's cache entry. */
+interface DomainRead {
+	readonly items: readonly StatutoryReviewInboxItem[];
+	/** Shown beside the items, never counted: the weeks the working-time average could not judge. */
+	readonly notices: readonly StatutoryReviewInboxNotice[];
+}
+
+const itemsOf = (read: DomainRead) => read.items;
 
 /** The reads about to start, by scope. */
 const batches = new Map<string, Batch>();
@@ -53,12 +66,12 @@ function readDomain(scope: ReviewReadScope, domain: StatutoryReviewPageDomain) {
 	return batch.result;
 }
 
-/** The domain's items; throws when the inbox could not judge or present the domain. */
-function domainItemsOf(
+/** The domain's items and notices; throws when the inbox could not judge or present the domain. */
+function domainReadOf(
 	inbox: StatutoryReviewInbox,
 	domain: StatutoryReviewPageDomain,
 	t: Translate,
-): readonly StatutoryReviewInboxItem[] {
+): DomainRead {
 	const summary = inbox.domains.find((candidate) => candidate.domain === domain);
 	if (summary?.status !== "loaded" || inbox.unpresentedDomains.includes(domain)) {
 		throw new Error(
@@ -69,7 +82,10 @@ function domainItemsOf(
 			),
 		);
 	}
-	return inbox.items.filter((item) => item.reviewDomain === domain);
+	return {
+		items: inbox.items.filter((item) => item.reviewDomain === domain),
+		notices: inbox.notices.filter((notice) => notice.reviewDomain === domain),
+	};
 }
 
 function domainQuery(
@@ -85,11 +101,10 @@ function domainQuery(
 		queryFn: async () => {
 			const result = await readDomain(scope, domain);
 			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return domainItemsOf(result.data, domain, t);
+			return domainReadOf(result.data, domain, t);
 		},
 		// "Show resolved" keeps the rows on screen until the other list is there.
-		placeholderData: () =>
-			queryClient.getQueryData<readonly StatutoryReviewInboxItem[]>(keyOf(!scope.includeResolved)),
+		placeholderData: () => queryClient.getQueryData<DomainRead>(keyOf(!scope.includeResolved)),
 		staleTime: 30 * 1000,
 	};
 }
@@ -106,7 +121,16 @@ export function useStatutoryReviewDomain(
 	return useQuery({
 		...domainQuery(useQueryClient(), t, input, input.domain),
 		refetchOnMount: input.refetchOnMount,
+		select: itemsOf,
 	});
+}
+
+/** The same entry with the domain's notices, for a section that shows them. */
+export function useStatutoryReviewDomainWithNotices(
+	input: ReviewReadScope & { readonly domain: StatutoryReviewPageDomain },
+) {
+	const { t } = useTranslate();
+	return useQuery(domainQuery(useQueryClient(), t, input, input.domain));
 }
 
 /**
@@ -120,8 +144,8 @@ export function useStatutoryLimitsToActOn(
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	return useQueries({
-		queries: input.domains.map((domain) =>
-			domainQuery(
+		queries: input.domains.map((domain) => ({
+			...domainQuery(
 				queryClient,
 				t,
 				{
@@ -130,6 +154,7 @@ export function useStatutoryLimitsToActOn(
 				},
 				domain,
 			),
-		),
+			select: itemsOf,
+		})),
 	});
 }

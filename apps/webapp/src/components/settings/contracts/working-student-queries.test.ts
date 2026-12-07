@@ -2,7 +2,6 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { queryKeys } from "@/lib/query/keys";
 import {
-	arbzgWorkingTimeReviewsQueryKey,
 	invalidateOrganizationStatutoryFindings,
 	statutoryReviewInboxQueryKeys,
 	workingStudentQueryKeys,
@@ -57,7 +56,7 @@ describe("working-student query keys", () => {
 			minijob: statutoryReviewInboxQueryKeys.read("org-a", "minijob", false),
 			youth: statutoryReviewInboxQueryKeys.read("org-a", "youth_apprentice", true),
 			// #2130: the § 7 ArbZG deviation changes the averages and their acknowledgements.
-			arbzgWorkingTime: arbzgWorkingTimeReviewsQueryKey("org-a"),
+			arbzgWorkingTime: statutoryReviewInboxQueryKeys.read("org-a", "arbzg_working_time", false),
 		};
 		const foreignKeys = {
 			card: workingStudentQueryKeys.monitor("org-b", "emp-1"),
@@ -66,7 +65,7 @@ describe("working-student query keys", () => {
 			staffing: queryKeys.shifts.staffingSuggestions("org-b", proposed),
 			minijob: statutoryReviewInboxQueryKeys.read("org-b", "minijob", false),
 			youth: statutoryReviewInboxQueryKeys.read("org-b", "youth_apprentice", true),
-			arbzgWorkingTime: arbzgWorkingTimeReviewsQueryKey("org-b"),
+			arbzgWorkingTime: statutoryReviewInboxQueryKeys.read("org-b", "arbzg_working_time", false),
 		};
 		for (const key of [...Object.values(ownKeys), ...Object.values(foreignKeys)]) {
 			client.setQueryData(key, { loaded: true });

@@ -8,14 +8,16 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
+import { plainDateAt } from "@/lib/datetime/temporal-core";
 import { integrationAdminPool } from "@/test/integration-database";
 import type { FixtureEmployee } from "@/test/statutory-fixtures";
 import { statutoryFixture } from "@/test/statutory-fixtures";
+import { loadCurrentRosterIds } from "../employee-scope";
 import { type OnCallOrganization, onCallFixture } from "../on-call/__tests__/on-call-fixture";
 import { saveOrganizationStatutoryPreferences } from "../preferences";
 import { loadStatutoryReviewInbox } from "../review-inbox";
 import { acknowledgeArbzgWorkingTimeFinding, evaluateArbzgWorkingTime } from "./monitor";
-import { listArbzgWorkingTimeReviewItems, listArbzgWorkingTimeReviews } from "./reviews";
+import { judgeArbzgWorkingTimeReviewWeeks } from "./reviews";
 
 /** Monday of ISO week 2026-W49, at noon in Berlin. */
 const NOW = Temporal.Instant.from("2026-11-30T11:00:00Z");
@@ -94,10 +96,18 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 	const tenHourNights = (org: OnCallOrganization, who: FixtureEmployee) =>
 		workOn(org, who, datesOf("2026-11-02", "2026-11-27", MON_FRI), "21:00", "07:00");
 
-	function w48Of(items: Awaited<ReturnType<typeof listArbzgWorkingTimeReviewItems>>, id: string) {
-		return items.find(
-			(item) => item.finding.employeeId === id && item.finding.subjectKey === W48_KEY,
-		);
+	/** The full findings behind the review list of the current roster. */
+	async function reviewedFindings(org: OnCallOrganization) {
+		const { findings } = await judgeArbzgWorkingTimeReviewWeeks(db, {
+			organizationId: org.id,
+			today: plainDateAt(NOW, org.timezone),
+			employeeIds: await loadCurrentRosterIds(db, org.id, NOW),
+		});
+		return findings;
+	}
+
+	function w48Of(findings: Awaited<ReturnType<typeof reviewedFindings>>, id: string) {
+		return findings.find((finding) => finding.employeeId === id && finding.subjectKey === W48_KEY);
 	}
 
 	it("flags a week whose 24-week window averages above 8 hours per Werktag, listing the long days", async () => {
@@ -120,13 +130,13 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			endDate: "2026-08-15",
 		});
 
-		const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+		const items = await reviewedFindings(org);
 
 		// 24 weeks × 5 days, less 5 vacation days and the holiday: 114 ten-hour days.
 		// 24 × 6 Werktage, less the vacation week's 6 and the holiday: 137.
 		const item = w48Of(items, long.employeeId);
-		expect(item?.employeeName).toBe("long");
-		expect(item?.finding).toMatchObject({
+
+		expect(item).toMatchObject({
 			id: `arbzg_working_time_average:${long.employeeId}:${W48_KEY}`,
 			organizationId: org.id,
 			domain: "arbzg_working_time",
@@ -153,8 +163,8 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				limitMinutes: 65_760,
 			},
 		});
-		expect(item?.finding.average.daysAboveAverage).toHaveLength(114);
-		expect(item?.finding.average.daysAboveAverage[0]).toEqual({
+		expect(item?.average.daysAboveAverage).toHaveLength(114);
+		expect(item?.average.daysAboveAverage[0]).toEqual({
 			date: "2026-06-15",
 			workedMinutes: 600,
 			excessMinutes: 120,
@@ -180,7 +190,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		await fx.stint(contractor, "contractor", "2025-01-01T00:00:00Z");
 		await tenHourWeekdays(org, contractor);
 
-		const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+		const items = await reviewedFindings(org);
 
 		expect(items).toEqual([]);
 	});
@@ -363,19 +373,14 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		const longEvaluation = evaluations.find((e) => e.employeeId === long.employeeId);
 		expect(longEvaluation?.findings.map((finding) => finding.subjectKey)).toEqual([W48_KEY]);
 
-		const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+		const items = await reviewedFindings(org);
 		expect(w48Of(items, long.employeeId)).toBeDefined();
 		// Only the weeks whose window holds the 28 November record (W48, W49) stay unjudged.
 		expect(
-			items
-				.filter((item) => item.finding.employeeId === broken.employeeId)
-				.map((item) => item.finding.subjectKey),
+			items.filter((item) => item.employeeId === broken.employeeId).map((item) => item.subjectKey),
 		).not.toContain(W48_KEY);
 		expect(
-			items.some(
-				(item) =>
-					item.finding.employeeId === broken.employeeId && item.finding.subjectKey === "2026-W47",
-			),
+			items.some((item) => item.employeeId === broken.employeeId && item.subjectKey === "2026-W47"),
 		).toBe(true);
 	});
 
@@ -400,21 +405,27 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		const elsewhere = await employee(other, "elsewhere");
 		await onCall.work(other, elsewhere, record);
 
-		const reviews = await listArbzgWorkingTimeReviews(db, { organizationId: org.id, now: NOW });
-
-		// Not the judged employee, nor the one whose history is insufficient anyway.
-		expect(reviews.unjudged).toEqual([
-			{ employeeId: broken.employeeId, employeeName: "broken", weeks: [W48_KEY, "2026-W49"] },
-		]);
-		expect(reviews.items).toEqual(
-			await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-		);
-		expect(w48Of(reviews.items, long.employeeId)).toBeDefined();
 		const inbox = await loadStatutoryReviewInbox(db, {
 			organizationId: org.id,
 			now: NOW,
-			read: {},
+			read: { domains: ["arbzg_working_time"] },
 		});
+
+		// Not the judged employee, nor the one whose history is insufficient anyway.
+		expect(inbox.notices).toEqual([
+			{
+				reviewDomain: "arbzg_working_time",
+				kind: "arbzg_working_time_unjudged",
+				employeeId: broken.employeeId,
+				employeeName: "broken",
+				subjectKeys: [W48_KEY, "2026-W49"],
+			},
+		]);
+		expect(
+			inbox.items.some(
+				(item) => item.employeeId === long.employeeId && item.subjectKey === W48_KEY,
+			),
+		).toBe(true);
 		expect(
 			inbox.items.some(
 				(item) => item.employeeId === broken.employeeId && item.subjectKey === W48_KEY,
@@ -494,15 +505,15 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		]);
 
 		// The inbox (eight weeks) and the acknowledgement's one-week read see the same finding.
-		const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+		const items = await reviewedFindings(org);
 		const listed = w48Of(items, broken.employeeId);
 		const [single] = await evaluateArbzgWorkingTime(db, {
 			organizationId: org.id,
 			employeeIds: [broken.employeeId],
 			weeks: { from: W48, toExclusive: "2026-11-30" },
 		});
-		expect(listed?.finding.inputFingerprint).toBeDefined();
-		expect(listed?.finding.inputFingerprint).toBe(single?.findings[0]?.inputFingerprint);
+		expect(listed?.inputFingerprint).toBeDefined();
+		expect(listed?.inputFingerprint).toBe(single?.findings[0]?.inputFingerprint);
 	});
 
 	it("reports a window without Werktage but with Sunday work without a percentage of its zero limit", async () => {
@@ -542,9 +553,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		const elsewhere = await employee(other, "elsewhere");
 		await tenHourWeekdays(other, elsewhere);
 
-		const [before] = (
-			await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW })
-		).filter((item) => item.finding.subjectKey === W48_KEY);
+		const [before] = (await reviewedFindings(org)).filter((item) => item.subjectKey === W48_KEY);
 		if (!before) throw new Error("expected the W48 finding");
 
 		const record = await acknowledgeArbzgWorkingTimeFinding(db, {
@@ -552,21 +561,18 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			actorUserId: adminUser.userId,
 			now: NOW,
 			target: { employeeId: long.employeeId, weekStart: W48 },
-			expectedFingerprint: before.finding.inputFingerprint,
+			expectedFingerprint: before.inputFingerprint,
 			evidence: { reason: "Seasonal peak agreed with the works council" },
 		});
 		expect(record).toMatchObject({
 			kind: "arbzg_working_time_average_review",
 			findingKind: "arbzg_working_time_average",
 			subjectKey: W48_KEY,
-			inputFingerprint: before.finding.inputFingerprint,
+			inputFingerprint: before.inputFingerprint,
 		});
 
-		const acknowledged = await listArbzgWorkingTimeReviewItems(db, {
-			organizationId: org.id,
-			now: NOW,
-		});
-		expect(w48Of(acknowledged, long.employeeId)?.finding.acknowledgement?.status).toBe("current");
+		const acknowledged = await reviewedFindings(org);
+		expect(w48Of(acknowledged, long.employeeId)?.acknowledgement?.status).toBe("current");
 
 		let inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW, read: {} });
 		expect(inbox.items.filter((item) => item.subjectKey === W48_KEY)).toEqual([]);
@@ -592,15 +598,15 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 
 		// A Saturday worked in the window changes its inputs: the acknowledgement is stale.
 		await onCall.work(org, long, { date: "2026-11-28", startTime: "09:00", endTime: "12:00" });
-		const changed = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
-		expect(w48Of(changed, long.employeeId)?.finding.acknowledgement?.status).toBe("stale");
+		const changed = await reviewedFindings(org);
+		expect(w48Of(changed, long.employeeId)?.acknowledgement?.status).toBe("stale");
 		await expect(
 			acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId: org.id,
 				actorUserId: adminUser.userId,
 				now: NOW,
 				target: { employeeId: long.employeeId, weekStart: W48 },
-				expectedFingerprint: before.finding.inputFingerprint,
+				expectedFingerprint: before.inputFingerprint,
 				evidence: { reason: "Seasonal peak agreed with the works council" },
 			}),
 		).rejects.toMatchObject({
@@ -667,12 +673,9 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			const unflagged = await employee(org, "unflagged");
 			await tenHourNights(org, unflagged);
 
-			const items = await listArbzgWorkingTimeReviewItems(db, {
-				organizationId: org.id,
-				now: NOW,
-			});
+			const items = await reviewedFindings(org);
 
-			expect(w48Of(items, nightWorker.employeeId)?.finding).toMatchObject({
+			expect(w48Of(items, nightWorker.employeeId)).toMatchObject({
 				subjectKey: W48_KEY,
 				periodStart: "2026-11-02",
 				periodEnd: "2026-11-30",
@@ -741,10 +744,8 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			const adminUser = await fx.user("r-admin");
 			const day = await employee(org, "day");
 			await tenHourWeekdays(org, day);
-			const [before] = (
-				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW })
-			).filter(
-				(item) => item.finding.employeeId === day.employeeId && item.finding.subjectKey === W48_KEY,
+			const [before] = (await reviewedFindings(org)).filter(
+				(item) => item.employeeId === day.employeeId && item.subjectKey === W48_KEY,
 			);
 			if (!before) throw new Error("expected the W48 finding");
 			await acknowledgeArbzgWorkingTimeFinding(db, {
@@ -752,7 +753,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				actorUserId: adminUser.userId,
 				now: NOW,
 				target: { employeeId: day.employeeId, weekStart: W48 },
-				expectedFingerprint: before.finding.inputFingerprint,
+				expectedFingerprint: before.inputFingerprint,
 				evidence: { reason: "Seasonal peak agreed with the works council" },
 			});
 
@@ -762,12 +763,9 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				`UPDATE employee_employment_history SET arbzg_night_worker = true WHERE employee_id = $1`,
 				[day.employeeId],
 			);
-			const after = w48Of(
-				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-				day.employeeId,
-			);
-			expect(after?.finding.average.rule).toBe("standard");
-			expect(after?.finding.acknowledgement?.status).toBe("stale");
+			const after = w48Of(await reviewedFindings(org), day.employeeId);
+			expect(after?.average.rule).toBe("standard");
+			expect(after?.acknowledgement?.status).toBe("stale");
 		});
 
 		it("judges a night worker who leaves mid-week by the status on their last employee day", async () => {
@@ -850,10 +848,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 					weeks: { from: W48, toExclusive: "2026-11-30" },
 				}),
 			).toEqual([expect.objectContaining({ results: [], findings: [] })]);
-			const otherItems = await listArbzgWorkingTimeReviewItems(db, {
-				organizationId: other.id,
-				now: NOW,
-			});
+			const otherItems = await reviewedFindings(other);
 			expect(w48Of(otherItems, elsewhere.employeeId)).toBeUndefined();
 		});
 	});
@@ -894,17 +889,12 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			const elsewhere = await employee(other, "elsewhere");
 			await shortPeak(other, elsewhere);
 			// Without a deviation the 24-week window absorbs the four long weeks.
-			expect(
-				w48Of(
-					await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-					peak.employeeId,
-				),
-			).toBeUndefined();
+			expect(w48Of(await reviewedFindings(org), peak.employeeId)).toBeUndefined();
 
 			await deviate(org, { standardWindowWeeks: 4, nightWorkerWindowWeeks: 2 });
-			const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+			const items = await reviewedFindings(org);
 
-			expect(w48Of(items, peak.employeeId)?.finding).toMatchObject({
+			expect(w48Of(items, peak.employeeId)).toMatchObject({
 				periodStart: "2026-11-02",
 				periodEnd: "2026-11-30",
 				legalReference: "§ 3 Satz 2, § 7 ArbZG",
@@ -927,10 +917,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				},
 			});
 			// Another organization's preference never reaches this one.
-			const otherItems = await listArbzgWorkingTimeReviewItems(db, {
-				organizationId: other.id,
-				now: NOW,
-			});
+			const otherItems = await reviewedFindings(other);
 			expect(w48Of(otherItems, elsewhere.employeeId)).toBeUndefined();
 		});
 
@@ -1004,11 +991,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			// two ten-hour weeks before them, 1 to 14 June, exceed the average over 26.
 			await workOn(org, long, datesOf("2026-06-01", "2026-06-14", MON_FRI), "07:00", "17:00");
 			await workOn(org, long, datesOf("2026-06-15", "2026-11-29", MON_FRI), "07:00", "16:36");
-			const listed = async () =>
-				w48Of(
-					await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-					long.employeeId,
-				)?.finding;
+			const listed = async () => w48Of(await reviewedFindings(org), long.employeeId);
 			expect(await listed()).toBeUndefined();
 
 			await deviate(org, { standardWindowWeeks: 26, nightWorkerWindowWeeks: 8 });
@@ -1071,13 +1054,13 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				await workOn(org, who, datesOf("2026-10-05", "2026-10-30", MON_FRI), "21:00", "07:00");
 				await workOn(org, who, datesOf("2026-11-02", "2026-11-27", MON_FRI), "21:00", "06:36");
 			}
-			const list = () => listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+			const list = () => reviewedFindings(org);
 			expect(w48Of(await list(), nightWorker.employeeId)).toBeUndefined();
 
 			await deviate(org, { standardWindowWeeks: 26, nightWorkerWindowWeeks: 8 });
 
 			const items = await list();
-			expect(w48Of(items, nightWorker.employeeId)?.finding).toMatchObject({
+			expect(w48Of(items, nightWorker.employeeId)).toMatchObject({
 				periodStart: "2026-10-05",
 				periodEnd: "2026-11-30",
 				legalReference: "§ 3 Satz 2, § 6 Abs. 2, § 7 ArbZG",
@@ -1134,19 +1117,16 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				eligibleDays: 72,
 				limitMinutes: 34_560,
 			});
-			const listed = w48Of(
-				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-				nightWorker.employeeId,
-			);
+			const listed = w48Of(await reviewedFindings(org), nightWorker.employeeId);
 			if (!listed) throw new Error("expected the W48 finding");
-			expect(listed.finding.inputFingerprint).toBe(finding?.inputFingerprint);
+			expect(listed.inputFingerprint).toBe(finding?.inputFingerprint);
 			await expect(
 				acknowledgeArbzgWorkingTimeFinding(db, {
 					organizationId: org.id,
 					actorUserId: adminUser.userId,
 					now: NOW,
 					target: { employeeId: nightWorker.employeeId, weekStart: W48 },
-					expectedFingerprint: listed.finding.inputFingerprint,
+					expectedFingerprint: listed.inputFingerprint,
 					evidence: { reason: "Reviewed under the agreement" },
 				}),
 			).resolves.toMatchObject({ subjectKey: W48_KEY });
@@ -1157,54 +1137,42 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			const adminUser = await fx.user("s7a-admin");
 			const long = await employee(org, "long");
 			await tenHourWeekdays(org, long);
-			const before = w48Of(
-				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-				long.employeeId,
-			);
+			const before = w48Of(await reviewedFindings(org), long.employeeId);
 			if (!before) throw new Error("expected the W48 finding");
-			expect(before.finding.average.deviation).toBeNull();
+			expect(before.average.deviation).toBeNull();
 			await acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId: org.id,
 				actorUserId: adminUser.userId,
 				now: NOW,
 				target: { employeeId: long.employeeId, weekStart: W48 },
-				expectedFingerprint: before.finding.inputFingerprint,
+				expectedFingerprint: before.inputFingerprint,
 				evidence: { reason: "Seasonal peak agreed with the works council" },
 			});
 
 			// Recording an agreement with the statutory lengths still changes the judged inputs.
 			await deviate(org, { standardWindowWeeks: 24, nightWorkerWindowWeeks: 4 });
-			const recorded = w48Of(
-				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-				long.employeeId,
-			);
-			expect(recorded?.finding.acknowledgement?.status).toBe("stale");
+			const recorded = w48Of(await reviewedFindings(org), long.employeeId);
+			expect(recorded?.acknowledgement?.status).toBe("stale");
 			if (!recorded) throw new Error("expected the W48 finding");
 			await acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId: org.id,
 				actorUserId: adminUser.userId,
 				now: NOW,
 				target: { employeeId: long.employeeId, weekStart: W48 },
-				expectedFingerprint: recorded.finding.inputFingerprint,
+				expectedFingerprint: recorded.inputFingerprint,
 				evidence: { reason: "Reviewed under the agreement" },
 			});
-			expect(
-				w48Of(
-					await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-					long.employeeId,
-				)?.finding.acknowledgement?.status,
-			).toBe("current");
+			expect(w48Of(await reviewedFindings(org), long.employeeId)?.acknowledgement?.status).toBe(
+				"current",
+			);
 
 			await deviate(
 				org,
 				{ standardWindowWeeks: 24, nightWorkerWindowWeeks: 4 },
 				"MTV Metall NRW, § 3 Nr. 3",
 			);
-			const renamed = w48Of(
-				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-				long.employeeId,
-			);
-			expect(renamed?.finding.acknowledgement?.status).toBe("stale");
+			const renamed = w48Of(await reviewedFindings(org), long.employeeId);
+			expect(renamed?.acknowledgement?.status).toBe("stale");
 			// An admin who saw the earlier figures cannot acknowledge the new ones.
 			await expect(
 				acknowledgeArbzgWorkingTimeFinding(db, {
@@ -1212,7 +1180,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 					actorUserId: adminUser.userId,
 					now: NOW,
 					target: { employeeId: long.employeeId, weekStart: W48 },
-					expectedFingerprint: recorded.finding.inputFingerprint,
+					expectedFingerprint: recorded.inputFingerprint,
 					evidence: { reason: "Reviewed again" },
 				}),
 			).rejects.toMatchObject({
@@ -1227,11 +1195,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			const long = await employee(org, "long");
 			await tenHourWeekdays(org, long);
 			await deviate(org, { standardWindowWeeks: 24, nightWorkerWindowWeeks: 4 });
-			const w48 = async () =>
-				w48Of(
-					await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
-					long.employeeId,
-				);
+			const w48 = async () => w48Of(await reviewedFindings(org), long.employeeId);
 			const agreed = await w48();
 			if (!agreed) throw new Error("expected the W48 finding");
 			await acknowledgeArbzgWorkingTimeFinding(db, {
@@ -1239,16 +1203,16 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				actorUserId: adminUser.userId,
 				now: NOW,
 				target: { employeeId: long.employeeId, weekStart: W48 },
-				expectedFingerprint: agreed.finding.inputFingerprint,
+				expectedFingerprint: agreed.inputFingerprint,
 				evidence: { reason: "Reviewed under the agreement" },
 			});
-			expect((await w48())?.finding.acknowledgement?.status).toBe("current");
+			expect((await w48())?.acknowledgement?.status).toBe("current");
 
 			await deviate(org, null);
 
 			const removed = await w48();
-			expect(removed?.finding.average).toMatchObject({ windowWeeks: 24, deviation: null });
-			expect(removed?.finding.acknowledgement?.status).toBe("stale");
+			expect(removed?.average).toMatchObject({ windowWeeks: 24, deviation: null });
+			expect(removed?.acknowledgement?.status).toBe("stale");
 		});
 	});
 });

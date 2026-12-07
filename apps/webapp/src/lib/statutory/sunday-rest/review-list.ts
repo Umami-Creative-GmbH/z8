@@ -3,8 +3,12 @@
  * current roster over the planning horizon, and through 31 March also the previous calendar year
  * (its annual finding is final then), acknowledgeable as `sundayRestReviewProjection` judges them.
  */
-import { reviewSubject, type StatutoryReviewList } from "../review-list";
-import { judgeSundayRestReviewList, sundayRestReviewProjection } from "./views";
+import { presentEach, reviewSubject, type StatutoryReviewList } from "../review-list";
+import {
+	judgeSundayRestReviewList,
+	sundayRestReviewDetail,
+	sundayRestReviewProjection,
+} from "./views";
 
 export const sundayRestReviewList: StatutoryReviewList = {
 	reviewDomain: "sunday_holiday_rest",
@@ -32,4 +36,11 @@ export const sundayRestReviewList: StatutoryReviewList = {
 			notices: [],
 		};
 	},
+	present: async (_ctx, subjects) =>
+		presentEach(subjects, ({ evaluation }) => sundayRestReviewDetail(evaluation.finding)),
+	// Earliest first: the year, then its worked days.
+	compare: (a, b) =>
+		a.periodStart.localeCompare(b.periodStart) ||
+		a.employeeName.localeCompare(b.employeeName) ||
+		a.id.localeCompare(b.id),
 };

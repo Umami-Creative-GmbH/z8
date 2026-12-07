@@ -154,8 +154,9 @@ without a frame. Callers read either counts (the Command Center: no names, no de
 all or chosen domains; either read evaluates each monitor once. For items each review list also
 **presents** its subjects: typed detail by finding id, which neither adds nor drops one; a domain
 that misses a subject is shown as unavailable, its counts unaffected. Reviews & Conflicts reads the
-limits to act on, Minijob, short-term and Youth & Apprentice this way (`statutoryReviewPageDomains`);
-its other sections still load their own lists (#2227–#2229). A documented total (Minijob, short-term)
+limits to act on, Minijob, short-term, Youth & Apprentice, Sunday & holiday rest and the working-time
+average this way (`statutoryReviewPageDomains`); its other sections still load their own lists (#2227,
+#2228). A documented total (Minijob, short-term)
 is the figure shown there, which the item's detail carries; documenting it judges the month again and
 decides whether that figure still covers it. An acknowledgement's history (who,
 when, reason, legal note, current / invalidated / no longer applies / earlier) is read per subject

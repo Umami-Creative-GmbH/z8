@@ -8,6 +8,8 @@
  *   acknowledgeability), so what the inbox offers to acknowledge is what documenting it accepts.
  * - The horizon: every `planning_horizon` list lists and counts a finding in the subject holding the
  *   horizon's first day and its last day, and none in the first subject past its window.
+ * - Completed work only: the working-time average lists and counts the current week and the seven
+ *   before it, and no week before or after them.
  */
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +30,7 @@ import { minijobFixture } from "./minijob/__tests__/minijob-database-fixture";
 import type { OnCallOrganization } from "./on-call/__tests__/on-call-fixture";
 import {
 	type StatutoryReviewDomain,
+	statutoryLimitDomains,
 	statutoryReviewDomains,
 	statutoryReviewPageDomains,
 } from "./review-domains";
@@ -165,6 +168,10 @@ describe("every review list (PostgreSQL)", () => {
 				(subject) => subject.acknowledgeability.status === "acknowledgeable",
 			);
 			for (const subject of acknowledgeable) agreedKinds.add(subject.evaluation.finding.kind);
+			// The page reads the limits to act on from these domains only.
+			if (!(statutoryLimitDomains as readonly string[]).includes(domain)) {
+				expect(subjects.filter((subject) => subject.listed === "monitor")).toEqual([]);
+			}
 			// Every domain is exercised: the fixture has a finding to document in each.
 			expect(acknowledgeable.length, domain).toBeGreaterThan(0);
 			for (const subject of acknowledgeable) {
@@ -204,6 +211,59 @@ describe("every review list (PostgreSQL)", () => {
 			]),
 		);
 	});
+
+	// The horizon cases below leave the working-time average out: its window is its own.
+	it.each([
+		{ monday: "2026-09-21", week: "2026-W39", listed: false },
+		{ monday: "2026-09-28", week: "2026-W40", listed: true },
+		{ monday: "2026-11-16", week: "2026-W47", listed: true },
+		{ monday: "2026-11-23", week: "2026-W48", listed: false },
+	])(
+		"arbzg_working_time: $week, exceeded by its nights, is listed and counted: $listed",
+		async ({ monday, week, listed }) => {
+			const key = `average-${week.toLowerCase()}`;
+			const org = await domains.onCall.organization(key);
+			const nights = await fx.employee(org, `${key}-nights`, { birthday: "1990-01-01" });
+			await domains.onCall.regularTerms(org, nights);
+			await admin.query(
+				`UPDATE employee_employment_history SET arbzg_night_worker = true WHERE employee_id = $1`,
+				[nights.employeeId],
+			);
+			// Ten-hour nights, Monday to Saturday, in the week and the three before it: only this
+			// week's four-week window is exceeded (from 20 nights: 12,000 minutes against 11,520).
+			// From today on they are published shifts: planned, not completed.
+			const first = parsePlainDate(monday).subtract({ weeks: 3 }).toString();
+			const last = parsePlainDate(monday).add({ days: 5 }).toString();
+			for (const date of datesOf(first, last, [1, 2, 3, 4, 5, 6])) {
+				const night = { date, startTime: "21:00", endTime: "07:00" };
+				if (date < today.toString()) await domains.onCall.work(org, nights, night);
+				else await domains.shift(org, { employeeId: nights.employeeId, ...night });
+			}
+
+			const inbox = await loadStatutoryReviewInbox(db, {
+				organizationId: org.id,
+				now,
+				read: { domains: ["arbzg_working_time"] },
+			});
+
+			expect(inbox.items.map((item) => [item.subjectKey, item.detail])).toEqual(
+				listed
+					? [
+							[
+								week,
+								expect.objectContaining({
+									type: "arbzg_working_time_average",
+									target: { employeeId: nights.employeeId, weekStart: monday },
+								}),
+							],
+						]
+					: [],
+			);
+			expect(inbox.domains).toEqual([
+				expect.objectContaining({ status: "loaded", critical: listed ? 1 : 0, warning: 0 }),
+			]);
+		},
+	);
 
 	describe("covers the planning horizon", () => {
 		const minijob = minijobFixture(admin, fx);

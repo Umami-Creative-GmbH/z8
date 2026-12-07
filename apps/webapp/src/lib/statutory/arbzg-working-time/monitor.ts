@@ -86,6 +86,12 @@ export interface ArbzgWorkingTimeFinding extends StatutoryFinding<ArbzgWorkingTi
 	readonly average: ArbzgWorkingTimeAverage;
 }
 
+export function isArbzgWorkingTimeFinding(
+	finding: StatutoryFinding,
+): finding is ArbzgWorkingTimeFinding {
+	return finding.kind === ARBZG_WORKING_TIME_FINDING_KIND && "average" in finding;
+}
+
 export interface ArbzgWorkingTimeEvaluation {
 	readonly employeeId: string;
 	/** One per judged week in date order; weeks the ArbZG does not apply to are left out. */

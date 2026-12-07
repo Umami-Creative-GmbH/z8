@@ -358,14 +358,19 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			});
 		}
 		// Recorded work whose stored minutes disagree with its interval cannot be allocated to days.
-		const broken = await fx.employee(org, "a-broken", { birthday: "1990-01-01" });
-		await domains.onCall.regularTerms(org, broken);
-		await domains.onCall.work(org, broken, {
-			date: "2026-11-10",
-			startTime: "22:00",
-			endTime: "06:00",
-			durationMinutes: 420,
-		});
+		const [torn, broken] = [
+			await fx.employee(org, "a-torn", { birthday: "1990-01-01" }),
+			await fx.employee(org, "a-broken", { birthday: "1990-01-01" }),
+		];
+		for (const who of [torn, broken]) {
+			await domains.onCall.regularTerms(org, who);
+			await domains.onCall.work(org, who, {
+				date: "2026-11-10",
+				startTime: "22:00",
+				endTime: "06:00",
+				durationMinutes: 420,
+			});
+		}
 
 		const counts = await loadStatutoryReviewInbox(db, {
 			organizationId: org.id,
@@ -395,17 +400,33 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				subjectKey: "2026-W46",
 				acknowledgeable: true,
 				acknowledgementStatus: "none",
+				detail: {
+					type: "arbzg_working_time_average",
+					target: { employeeId: nights.employeeId, weekStart: "2026-11-09" },
+					average: expect.objectContaining({
+						rule: "night_worker",
+						windowStart: "2026-10-19",
+						windowEnd: "2026-11-15",
+						workedMinutes: 12_000,
+						limitMinutes: 11_520,
+					}),
+					acknowledgementReason: null,
+				},
 			}),
 		]);
-		expect(inbox.notices).toEqual([
-			{
+		// By name, whatever order their ids come in.
+		expect(inbox.notices).toEqual(
+			[
+				{ who: broken, name: "broken" },
+				{ who: torn, name: "torn" },
+			].map(({ who, name }) => ({
 				reviewDomain: "arbzg_working_time",
 				kind: ARBZG_WORKING_TIME_UNJUDGED_NOTICE,
-				employeeId: broken.employeeId,
-				employeeName: expect.stringContaining("broken"),
+				employeeId: who.employeeId,
+				employeeName: expect.stringContaining(name),
 				subjectKeys: expect.arrayContaining(["2026-W46"]),
-			},
-		]);
+			})),
+		);
 		expect(counts.notices).toEqual([]);
 	});
 

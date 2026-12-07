@@ -183,6 +183,8 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 			minijob: [1],
 			short_term: [1],
 			youth_apprentice: [1, 1, 1],
+			sunday_holiday_rest: [1],
+			arbzg_working_time: [1],
 		});
 	});
 

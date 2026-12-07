@@ -41,6 +41,7 @@ import {
 	actionErrorMessage,
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
+import type { StatutoryAcknowledgementReviewStatus } from "@/lib/statutory/acknowledgement-history";
 import { formatMinuteOfDayForPreference } from "@/lib/statutory/daytime-band";
 import type { EmployeeContextRefusal } from "@/lib/statutory/employee-context";
 import type {
@@ -94,7 +95,7 @@ function SeverityBadge({ severity }: { severity: WorkingStudentFindingView["seve
 export function AcknowledgementBadge({
 	status,
 }: {
-	status: "none" | "current" | "stale" | undefined;
+	status: StatutoryAcknowledgementReviewStatus | null | undefined;
 }) {
 	const { t } = useTranslate();
 	if (status === "current") {

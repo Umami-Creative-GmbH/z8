@@ -26,8 +26,8 @@ import { localInstant, youthSeed } from "../youth/testing/youth-seed";
 import { acknowledgeSundayRestFinding } from "./acknowledge";
 import { sundayRestScheduleContributor } from "./contributor";
 import { sundayRestReplacementRestDaysOf } from "./monitor";
+import { reviewedSundayRestFindings } from "./testing/reviewed-findings";
 import { sundayRestSeed } from "./testing/sunday-rest-seed";
-import { listSundayRestReviewItems, listSundayRestReviews } from "./views";
 
 const ADJACENCY = "arbzg_replacement_rest_adjacency";
 // Sunday 2026-11-15 is worked; its window is 2026-11-02 … 28. Tuesday 2026-12-01: all of it is past.
@@ -87,14 +87,12 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 	}
 
 	async function review(org: FixtureOrganization, now: Instant = NOW) {
-		const items = await listSundayRestReviewItems(db, {
+		const findings = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now,
 		});
-		return items
-			.map(({ finding }) => finding)
-			.filter(({ kind }) => kind !== "arbzg_free_sundays_annual");
+		return findings.filter(({ kind }) => kind !== "arbzg_free_sundays_annual");
 	}
 
 	const acknowledge = (
@@ -156,16 +154,20 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 		expect(sundayRestReplacementRestDaysOf(finding)).toEqual([
 			{ date: "2026-11-10", requiredMinutes: 660, before: 240, after: 600 },
 		]);
-		expect(
-			await listSundayRestReviews(db, { organizationId: org.id, timezone: org.timezone, now: NOW }),
-		).toEqual([
-			expect.objectContaining({
-				kind: ADJACENCY,
-				workedSundays: 0,
-				workableSundays: 0,
-				requiredRestMinutes: 660,
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now: NOW,
+			read: { domains: ["sunday_holiday_rest"] },
+		});
+		expect(inbox.items.map((item) => item.detail)).toEqual([
+			{
+				type: "arbzg_replacement_rest",
+				target: { employeeId: worker.employeeId, findingKind: ADJACENCY, subjectKey: SUNDAY },
+				arrangements: [],
 				window: WINDOW,
-			}),
+				requiredRestMinutes: 660,
+				replacementDays: [{ date: "2026-11-10", requiredMinutes: 660, before: 240, after: 600 }],
+			},
 		]);
 
 		const restricted = JSON.stringify([
