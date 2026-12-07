@@ -161,20 +161,29 @@ export function compareReviewItems(
 }
 
 /**
- * The order of a domain that documents calendar months (Minijob, short-term): what to document first,
- * newest month first; then the limits to act on, most severe first.
+ * What to document first, by `compareSubjects`, then by name and id; then the limits to act on, most
+ * severe first.
  */
-export function compareMonthlyReviewItems(
+export function reviewsBeforeLimits(
+	compareSubjects: (a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem) => number,
+): (a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem) => number {
+	return (a, b) => {
+		if (a.listed !== b.listed) return a.listed === "review" ? -1 : 1;
+		if (a.listed === "monitor") return compareReviewItems(a, b);
+		return (
+			compareSubjects(a, b) ||
+			a.employeeName.localeCompare(b.employeeName) ||
+			a.id.localeCompare(b.id)
+		);
+	};
+}
+
+/** Newest first, for subjects that are calendar months (`subjectKey` is `YYYY-MM`). */
+export function compareNewestMonth(
 	a: StatutoryReviewInboxItem,
 	b: StatutoryReviewInboxItem,
 ): number {
-	if (a.listed !== b.listed) return a.listed === "review" ? -1 : 1;
-	if (a.listed === "monitor") return compareReviewItems(a, b);
-	return (
-		b.subjectKey.localeCompare(a.subjectKey) ||
-		a.employeeName.localeCompare(b.employeeName) ||
-		a.id.localeCompare(b.id)
-	);
+	return b.subjectKey.localeCompare(a.subjectKey);
 }
 
 /** The details `detailOf` gives, by finding id; none for a subject it cannot present. */

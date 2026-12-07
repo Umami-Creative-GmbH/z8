@@ -7,10 +7,11 @@
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { StatutoryFinding } from "../finding";
 import {
-	compareMonthlyReviewItems,
+	compareNewestMonth,
 	isMonitorOnlyFinding,
 	monitorSubject,
 	presentEach,
+	reviewsBeforeLimits,
 	reviewSubject,
 	schedulingLimitDetail,
 	type StatutoryReviewDays,
@@ -81,5 +82,5 @@ export const minijobReviewList: StatutoryReviewList = {
 				? schedulingLimitDetail(subject)
 				: minijobExceedanceDetail(subject.evaluation),
 		),
-	compare: compareMonthlyReviewItems,
+	compare: reviewsBeforeLimits(compareNewestMonth),
 };

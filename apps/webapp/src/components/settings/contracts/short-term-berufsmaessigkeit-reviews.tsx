@@ -213,10 +213,10 @@ function ReviewItem({
 					},
 				)}
 			</p>
-			{review.detail.documentedReason && (
+			{detail.documentedReason && (
 				<p className="text-muted-foreground text-xs">
 					{t("settings.contracts.shortTerm.reviews.lastReason", "Last verification: {reason}", {
-						reason: review.detail.documentedReason,
+						reason: detail.documentedReason,
 					})}
 				</p>
 			)}

@@ -218,7 +218,16 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		const seed = await domains.seed("a");
 		// 45 h at 15 EUR/h in March as in November, with 100 EUR from another Minijob since November.
 		await domains.monthWork(seed.org, seed.mini, "2026-03", 2700);
-		// Six 8-hour shifts at 15 EUR/h planned in December.
+		// Four 8-hour December shifts at 15 EUR/h: 580 EUR with the other Minijob, near the limit.
+		for (const date of ["01", "02", "03", "04"]) {
+			await domains.shift(seed.org, {
+				employeeId: seed.mini.employeeId,
+				date: `2026-12-${date}`,
+				startTime: "08:00",
+				endTime: "16:00",
+			});
+		}
+		// Six of them for the seasonal worker.
 		for (const date of ["01", "02", "03", "04", "07", "08"]) {
 			await domains.shift(seed.org, {
 				employeeId: seed.seasonal.employeeId,
@@ -286,11 +295,17 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			],
 		]);
 		// What is to document comes before the limits to act on.
-		const listed = items
-			.filter((item) => item.reviewDomain === "minijob")
-			.map((item) => item.listed);
-		expect(listed).toEqual([...listed].sort().reverse());
+		expect(
+			items
+				.filter((item) => item.reviewDomain === "minijob")
+				.map((item) => [item.listed, item.subjectKey]),
+		).toEqual([
+			["review", "2026-11"],
+			["review", "2026-03"],
+			["monitor", "2026-12"],
+		]);
 	});
+
 	it("reports a domain whose detail cannot be presented, its counts unaffected and no row dropped alone", async () => {
 		const seed = await domains.seed("a");
 		const read = { domains: ["minijob", "youth_apprentice"] } as const;

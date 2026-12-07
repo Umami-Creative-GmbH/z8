@@ -325,6 +325,7 @@ export function shortTermBerufsmaessigkeitDetail(
 		documentedReason: finding.acknowledgement?.reason ?? null,
 	};
 }
+
 /**
  * Every short-term finding of the review list's years, the previous, the current and the next
  * calendar year around `today`, with acknowledgement states: the Berufsmäßigkeit prompts and the
