@@ -40,10 +40,6 @@ vi.mock("@/lib/effect/runtime", async () => {
 	);
 });
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/lib/audit-logger", () => ({
-	AuditAction: new Proxy({}, { get: (_target, name) => String(name) }),
-	logAudit: vi.fn(async () => undefined),
-}));
 vi.mock("@/lib/travel-expenses/allowance-policy-store", () => ({
 	activateMileagePolicyVersion: store("activateMileagePolicyVersion"),
 	loadMileagePolicyVersions: store("loadMileagePolicyVersions"),

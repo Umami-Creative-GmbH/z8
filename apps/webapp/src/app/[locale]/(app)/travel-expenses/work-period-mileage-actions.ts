@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { logger } from "@/lib/logger";
 import { currentReportOwner as currentOwner } from "@/lib/travel-expenses/current-owner";
@@ -66,23 +65,6 @@ export async function addWorkPeriodMileageAction(input: {
 				return { success: true, data: { status: "already_added", reportId: result.reportId } };
 			case "added":
 				break;
-		}
-		if (parsed.data.reportId === null) {
-			logAudit({
-				action: AuditAction.TRAVEL_EXPENSE_DRAFT_CREATED,
-				actorId: owner.userId,
-				employeeId: owner.employeeId,
-				targetId: result.reportId,
-				targetType: "approval",
-				organizationId: owner.organizationId,
-				metadata: {
-					model: "report",
-					kind: "standalone",
-					itemType: "mileage",
-					sourceWorkPeriodId: parsed.data.workPeriodId,
-				},
-				timestamp: new Date(),
-			}).catch((error) => logger.error({ error }, "Failed to log mileage report creation"));
 		}
 		revalidatePath("/travel-expenses");
 		return {

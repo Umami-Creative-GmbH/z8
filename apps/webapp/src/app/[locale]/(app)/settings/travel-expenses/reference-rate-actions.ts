@@ -2,7 +2,6 @@
 
 import { Effect } from "effect";
 import { z } from "zod";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { AuthorizationError } from "@/lib/effect/errors";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
@@ -20,11 +19,7 @@ import {
 	approveReferenceRatePolicy,
 	revokeReferenceRatePolicy,
 } from "@/lib/travel-expenses/reference-rate-store";
-import {
-	auditLater,
-	expenseAdministrator,
-	revalidateExpenseSettings,
-} from "./expense-settings-effects";
+import { expenseAdministrator, revalidateExpenseSettings } from "./expense-settings-effects";
 
 /**
  * Expense administrator settings of #608: whether the organization approves
@@ -81,9 +76,7 @@ export const approveReferenceRateSource = organizationAction(
 			const policy = yield* storeStep(
 				"travelExpenses.approveReferenceRateSource",
 				(database) =>
-					approveReferenceRatePolicy(database, {
-						organizationId,
-						userId: actor.userId,
+					approveReferenceRatePolicy(database, admin, {
 						provider: input.provider,
 						acknowledgement: CURRENT_REFERENCE_RATE_ACKNOWLEDGEMENT[input.provider],
 					}),
@@ -98,19 +91,6 @@ export const approveReferenceRateSource = organizationAction(
 					}),
 				);
 			}
-			yield* auditLater(
-				() =>
-					logAudit({
-						action: AuditAction.TRAVEL_EXPENSE_REFERENCE_RATE_APPROVED,
-						actorId: actor.userId,
-						employeeId: admin.employeeId,
-						targetType: "organization",
-						organizationId,
-						metadata: { provider: policy.provider, acknowledgement: policy.acknowledgement },
-						timestamp: new Date(),
-					}),
-				"Failed to log reference rate approval",
-			);
 			yield* revalidateExpenseSettings();
 			return { policy };
 		}),
@@ -121,25 +101,11 @@ export const revokeReferenceRateSource = organizationAction(
 	({ actor, organizationId }) =>
 		Effect.gen(function* () {
 			const admin = yield* expenseAdministrator(actor, organizationId);
-			const revoked = yield* storeStep(
+			yield* storeStep(
 				"travelExpenses.revokeReferenceRateSource",
-				(database) => revokeReferenceRatePolicy(database, organizationId),
+				(database) => revokeReferenceRatePolicy(database, admin),
 				{ failure: "Failed to revoke the reference rate source" },
 			);
-			if (revoked) {
-				yield* auditLater(
-					() =>
-						logAudit({
-							action: AuditAction.TRAVEL_EXPENSE_REFERENCE_RATE_REVOKED,
-							actorId: actor.userId,
-							employeeId: admin.employeeId,
-							targetType: "organization",
-							organizationId,
-							timestamp: new Date(),
-						}),
-					"Failed to log reference rate revocation",
-				);
-			}
 			yield* revalidateExpenseSettings();
 			return { policy: null };
 		}),

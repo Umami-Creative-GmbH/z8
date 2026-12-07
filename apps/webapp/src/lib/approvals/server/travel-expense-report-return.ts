@@ -10,6 +10,8 @@ import {
 	travelExpenseReportReviewNote,
 } from "@/db/schema";
 import type { TravelExpenseReportCycleClosureKind } from "@/db/schema/travel-expense-review";
+import { AuditAction } from "@/lib/audit-logger";
+import { withAuditTrail } from "@/lib/audit-trail";
 import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
 import { failureOfCause as failureOf } from "@/lib/effect/cause-failure";
 import {
@@ -20,6 +22,7 @@ import {
 } from "@/lib/effect/errors";
 import { createLogger } from "@/lib/logger";
 import { onTravelExpenseReportReturned } from "@/lib/notifications/triggers";
+import { expenseAuditEntry } from "@/lib/travel-expenses/expense-audit";
 import {
 	type ParsedReturnReport,
 	parseReturnReportInput,
@@ -162,7 +165,9 @@ function preflightReportReturn(
 				}),
 			);
 		}
-		if (isOwnRequestDecision({ requesterEmployeeId: report.employeeId, actorEmployeeId: actor.id })) {
+		if (
+			isOwnRequestDecision({ requesterEmployeeId: report.employeeId, actorEmployeeId: actor.id })
+		) {
 			return yield* Effect.fail(
 				ownRequestDecisionError({
 					actorEmployeeId: actor.id,
@@ -513,9 +518,7 @@ export async function executeTravelExpenseReportReturnInTransaction(
 			{ ...input.options, approvalRequestId, transactional: true },
 			undefined,
 			"existing",
-		).pipe(
-			Effect.provideService(ApprovalAuditLogger, createApprovalReturnAuditLogger(dbService)),
-		),
+		).pipe(Effect.provideService(ApprovalAuditLogger, createApprovalReturnAuditLogger(dbService))),
 	);
 	if (Exit.isFailure(exit)) throw failureOf(exit.cause);
 
@@ -631,8 +634,31 @@ export async function returnTravelExpenseReport(
 	input: TravelExpenseReportReturnInput,
 ): Promise<TravelExpenseReportReturnOutcome> {
 	try {
-		const outcome = await dbService.db.transaction((transaction) =>
-			executeTravelExpenseReportReturnInTransaction(transaction, dbService.query, input),
+		const outcome = await withAuditTrail((audit) =>
+			dbService.db.transaction(async (transaction) => {
+				const executed = await executeTravelExpenseReportReturnInTransaction(
+					transaction,
+					dbService.query,
+					input,
+				);
+				if (executed.kind === "returned") {
+					const { actor, organizationId, reportId } = input;
+					await audit.record(
+						transaction,
+						expenseAuditEntry(
+							{ organizationId, userId: actor.userId, employeeId: actor.id },
+							AuditAction.TRAVEL_EXPENSE_RETURNED,
+							reportId,
+							{
+								model: "report",
+								approvalRequestId: executed.approvalRequestId,
+								submissionCycle: executed.submissionCycle,
+							},
+						),
+					);
+				}
+				return executed;
+			}),
 		);
 		if (outcome.deliveryIntent) {
 			// The intent committed; this only runs the delivery owner sooner.

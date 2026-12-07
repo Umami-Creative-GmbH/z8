@@ -2,7 +2,6 @@
 
 import { Effect } from "effect";
 import { z } from "zod";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
@@ -11,11 +10,7 @@ import {
 	listAllowanceExceptionItems,
 	revokeAllowanceOverride,
 } from "@/lib/travel-expenses/allowance-override-store";
-import {
-	auditLater,
-	expenseAdministrator,
-	revalidateExpenseSettings,
-} from "./expense-settings-effects";
+import { expenseAdministrator, revalidateExpenseSettings } from "./expense-settings-effects";
 
 /**
  * Audited allowance overrides (#610). Only an org admin with an employee
@@ -77,28 +72,6 @@ export const authorizeAllowanceOverrideAction = organizationAction(
 				{ failure: "Failed to save the allowance override" },
 			);
 			if (result.kind === "authorized") {
-				yield* auditLater(
-					() =>
-						logAudit({
-							action: AuditAction.TRAVEL_EXPENSE_ALLOWANCE_OVERRIDE_AUTHORIZED,
-							actorId: actor.userId,
-							employeeId: admin.employeeId,
-							targetId: target.reportId,
-							targetType: "approval",
-							organizationId,
-							metadata: {
-								itemId: target.itemId,
-								overrideId: result.override.id,
-								kind: result.override.kind,
-								amount: result.override.amount,
-								currency: result.override.currency,
-								situation: result.override.situation.kind,
-								replacesOverrideId: target.replacesOverrideId ?? null,
-							},
-							timestamp: new Date(),
-						}),
-					"Failed to log allowance override",
-				);
 				yield* revalidateExpenseSettings();
 			}
 			return result;
@@ -118,20 +91,6 @@ export const revokeAllowanceOverrideAction = organizationAction(
 				{ failure: "Failed to revoke the allowance override" },
 			);
 			if (result.kind === "revoked") {
-				yield* auditLater(
-					() =>
-						logAudit({
-							action: AuditAction.TRAVEL_EXPENSE_ALLOWANCE_OVERRIDE_REVOKED,
-							actorId: actor.userId,
-							employeeId: admin.employeeId,
-							targetId: input.reportId,
-							targetType: "approval",
-							organizationId,
-							metadata: { itemId: input.itemId, overrideId: input.overrideId },
-							timestamp: new Date(),
-						}),
-					"Failed to log allowance override revocation",
-				);
 				yield* revalidateExpenseSettings();
 			}
 			return result;
