@@ -203,7 +203,10 @@ export function unforwardedAuditTrail(): AuditTrail {
  * The database client (`db`), not a transaction or the client of Better Auth's adapter, which joins
  * its transaction: a standalone entry commits on its own.
  */
-export type StandaloneAuditClient = AuditInsertClient & { rollback?: never };
+export type StandaloneAuditClient = {
+	transaction(run: (tx: AuditInsertClient) => Promise<void>): Promise<void>;
+	rollback?: never;
+};
 
 /**
  * Writes an entry that belongs to no change, and forwards it once stored. When the insert fails,
@@ -219,7 +222,8 @@ export async function recordStandalone(
 	// Outside the try: an entry that must not exist is a bug, not a failed insert.
 	const { row, entry } = auditRowOf(id, record);
 	try {
-		await insertAuditRows(db, row);
+		// In a transaction, because the pool logs a failed query of its own with the row in it.
+		await db.transaction((tx) => insertAuditRows(tx, row));
 	} catch (error) {
 		if (options.onFailure === "throw") throw error;
 		logger.error(
