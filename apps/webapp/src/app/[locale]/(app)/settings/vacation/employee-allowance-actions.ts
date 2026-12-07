@@ -12,8 +12,9 @@ import { findManagedEmployee } from "./managed-employee";
 
 // Checked here, so a mistyped number is a definite refusal; as a database error it would leave the
 // client unsure whether the save went through.
-const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
-const isNumber = (value: string) => NUMBER.test(value) && Number.isFinite(Number(value));
+const SIGNED_NUMBER_WITH_OPTIONAL_EXPONENT = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+const isNumber = (value: string) =>
+	SIGNED_NUMBER_WITH_OPTIONAL_EXPONENT.test(value) && Number.isFinite(Number(value));
 
 /** Blank leaves the amount unchanged. */
 const customDaysSchema = z
@@ -23,11 +24,11 @@ const customDaysSchema = z
 	.optional();
 
 // Only what `vacation_adjustment.days` (numeric(5,2)) stores unrounded, so a resent save compares equal.
-const TWO_DECIMALS = /^[+-]?(\d+(\.\d{0,2}0*)?|\.\d{1,2}0*)$/;
+const SIGNED_DAYS_WITH_AT_MOST_TWO_DECIMALS = /^[+-]?(\d+(\.\d{0,2}0*)?|\.\d{1,2}0*)$/;
 const adjustmentDaysSchema = z
 	.string()
 	.trim()
-	.regex(TWO_DECIMALS, "Enter a number of days with at most two decimals")
+	.regex(SIGNED_DAYS_WITH_AT_MOST_TWO_DECIMALS, "Enter a number of days with at most two decimals")
 	.refine((value) => Math.abs(Number(value)) < 1000, "Enter fewer than 1000 days");
 
 const saveEmployeeAllowanceSchema = z.object({
