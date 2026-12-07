@@ -28,7 +28,7 @@ import {
 	recordMaternityLimitsPeriod,
 	recordMaternityWorkBan,
 } from "./maternity/protection-records";
-import { loadExceptionReviews } from "./maternity/testing/exception-reviews";
+import { loadEveningReviews } from "./maternity/testing/exception-reviews";
 import { MaternityProtectionFailure } from "./maternity/value-free-failure";
 import { minijobFixture } from "./minijob/__tests__/minijob-database-fixture";
 import type { OnCallOrganization } from "./on-call/__tests__/on-call-fixture";
@@ -270,11 +270,7 @@ describe("every review list (PostgreSQL)", () => {
 				startTime: "19:00",
 				endTime: "22:00",
 			});
-			const [evening] = await loadExceptionReviews(
-				db,
-				{ organizationId, now },
-				"maternity_evening_exception",
-			);
+			const [evening] = await loadEveningReviews(db, { organizationId, now });
 			// Stored directly: documenting it judges by the real clock, past the fixture's days.
 			await recordStatutoryAcknowledgement(db, {
 				organizationId,

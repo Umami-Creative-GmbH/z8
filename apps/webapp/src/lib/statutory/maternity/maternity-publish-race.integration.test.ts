@@ -33,7 +33,7 @@ import { recordMaternityAuthorization, voidMaternityAuthorization } from "./auth
 import { recordEveningEnding } from "./evening-exception-endings";
 import { acknowledgeEveningException } from "./evening-exception-review";
 import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
-import { loadExceptionReviews } from "./testing/exception-reviews";
+import { loadEveningReviews } from "./testing/exception-reviews";
 import { attestWillingness, recordOwnWillingness } from "./willingness-events";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
@@ -303,8 +303,7 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 	});
 
 	describe("what ends an evening exception (#2119)", () => {
-		const eveningReviews = () =>
-			loadExceptionReviews(db, { organizationId: org.id, now: NOW }, "maternity_evening_exception");
+		const eveningReviews = () => loadEveningReviews(db, { organizationId: org.id, now: NOW });
 		const evening = async () => {
 			clock.now = NOW.toString();
 			const scope = {

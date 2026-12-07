@@ -115,7 +115,8 @@ const { acknowledgeSundayHolidayException, readSundayHolidayExceptionsForExport 
 	await import("./sunday-holiday-exception-review");
 const { maternityProtectionReviewList } = await import("./review-list");
 const { statutoryReviewListContext } = await import("../review-inbox");
-const { loadExceptionReviews } = await import("./testing/exception-reviews");
+const { loadEveningReviews, loadSundayHolidayReviews } =
+	await import("./testing/exception-reviews");
 const { withoutBoundValues } = await import("./value-free-failure");
 
 const WEEK = { startDate: "2027-03-01", endDateExclusive: "2027-03-08" };
@@ -537,11 +538,7 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			});
 			const work = await seed.work(org, employee, "2027-02-24", "18:00", 150);
 			const now = parseInstant(clock.now);
-			const items = await loadExceptionReviews(
-				db,
-				{ organizationId: org.id, now },
-				"maternity_evening_exception",
-			);
+			const items = await loadEveningReviews(db, { organizationId: org.id, now });
 			const acknowledge = () =>
 				acknowledgeEveningException(db, {
 					organizationId: org.id,
@@ -663,11 +660,7 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			});
 			const work = await seed.work(org, employee, "2027-02-21", "09:00", 150);
 			const now = parseInstant(clock.now);
-			const items = await loadExceptionReviews(
-				db,
-				{ organizationId: org.id, now },
-				"maternity_sunday_holiday_exception",
-			);
+			const items = await loadSundayHolidayReviews(db, { organizationId: org.id, now });
 			const acknowledge = () =>
 				acknowledgeSundayHolidayException(db, {
 					organizationId: org.id,
@@ -726,12 +719,8 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			await seed.work(org, employee, "2027-02-24", "18:00", 150);
 			const now = parseInstant(clock.now);
 			const reviews = { organizationId: org.id, now };
-			const [sunday] = await loadExceptionReviews(
-				db,
-				reviews,
-				"maternity_sunday_holiday_exception",
-			);
-			const [evening] = await loadExceptionReviews(db, reviews, "maternity_evening_exception");
+			const [sunday] = await loadSundayHolidayReviews(db, reviews);
+			const [evening] = await loadEveningReviews(db, reviews);
 			const target = (item: typeof sunday | typeof evening, employeeId: string) => ({
 				employeeId,
 				subjectKey: item.subjectKey,
