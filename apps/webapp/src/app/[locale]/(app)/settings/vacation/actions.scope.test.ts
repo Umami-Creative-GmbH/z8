@@ -85,7 +85,6 @@ const mockState = vi.hoisted(() => {
 			}),
 		})),
 		db: null as unknown,
-		logAudit: vi.fn(async () => undefined),
 		revalidateTag: vi.fn(),
 		formerEmployeeIds: new Set<string>(),
 	};
@@ -121,13 +120,6 @@ vi.mock("@/lib/cache/tags", () => ({
 	},
 }));
 
-vi.mock("@/lib/audit-logger", () => ({
-	AuditAction: {
-		VACATION_ALLOWANCE_UPDATED: "VACATION_ALLOWANCE_UPDATED",
-	},
-	logAudit: mockState.logAudit,
-}));
-
 vi.mock("@/lib/effect/runtime", async () => {
 	const db = {
 		query: {
@@ -142,9 +134,6 @@ vi.mock("@/lib/effect/runtime", async () => {
 			employee: { findFirst: mockState.employeeFindFirst },
 			vacationPolicyRollout: { findFirst: vi.fn(async () => ({ baselineDate: "2026-01-01" })) },
 			vacationPolicyAssignment: { findFirst: vi.fn(async () => mockState.assignmentRow) },
-			employeeVacationAllowance: {
-				findFirst: vi.fn(async () => null),
-			},
 		},
 		select: vi.fn((selection?: Record<string, unknown>) => ({
 			from: vi.fn(() => ({
@@ -204,7 +193,6 @@ const {
 	getVacationPolicies,
 	createVacationPolicy,
 	updateVacationPolicy,
-	createVacationAdjustmentAction,
 	getAbsenceCategoriesForSettings,
 	createAbsenceCategory,
 	updateAbsenceCategory,
@@ -213,7 +201,6 @@ const {
 	deleteVacationPolicy,
 	getEmployeeVacationBalance,
 	getEmployeeAllowance,
-	updateEmployeeAllowance,
 	getEmployeeAdjustmentSummary,
 	getEmployeesWithAllowances,
 	getVacationPolicy,
@@ -230,6 +217,7 @@ const {
 	getVacationPolicyHistoryContext,
 	getVacationPolicies: getAssignmentPolicies,
 } = await import("./assignment-actions");
+const { saveEmployeeAllowanceAction } = await import("./employee-allowance-actions");
 
 describe("vacation settings scope actions", () => {
 	beforeEach(() => {
@@ -275,7 +263,6 @@ describe("vacation settings scope actions", () => {
 		mockState.absenceCategoryFindFirst.mockClear();
 		mockState.insertValues.mockClear();
 		mockState.updateSet.mockClear();
-		mockState.logAudit.mockClear();
 	});
 
 	it("lets managers read vacation policy definitions", async () => {
@@ -1015,68 +1002,6 @@ describe("vacation settings scope actions", () => {
 		expect(conflictingIds).toMatchObject({ success: false, code: "ValidationError" });
 	});
 
-	it("lets managers create vacation adjustments for managed members", async () => {
-		mockState.insertQueue = [
-			[{ id: "adjustment-1", employeeId: "employee-1", year: 2026, days: "2" }],
-		];
-
-		const result = await createVacationAdjustmentAction({
-			employeeId: "employee-1",
-			year: 2026,
-			data: {
-				days: "2",
-				reason: "Carryover correction",
-			},
-		});
-
-		expect(result).toMatchObject({
-			success: true,
-			data: { id: "adjustment-1", employeeId: "employee-1", year: 2026, days: "2" },
-		});
-		expect(mockState.insertQueue).toEqual([]);
-		expect(mockState.logAudit).toHaveBeenCalledTimes(1);
-	});
-
-	it("rejects vacation adjustments when the actor has no employee record for adjustedBy", async () => {
-		mockState.actor.accessTier = "orgAdmin";
-		mockState.actor.currentEmployee = null;
-
-		const result = await createVacationAdjustmentAction({
-			employeeId: "employee-1",
-			year: 2026,
-			data: {
-				days: "3",
-				reason: "Owner correction",
-			},
-		});
-
-		expect(result).toMatchObject({ success: false, code: "NotFoundError" });
-		expect(mockState.logAudit).not.toHaveBeenCalled();
-	});
-
-	it("rejects manager vacation adjustments for unmanaged members", async () => {
-		mockState.targetEmployee = {
-			id: "employee-3",
-			organizationId: "org-1",
-			role: "employee",
-		};
-
-		const result = await createVacationAdjustmentAction({
-			employeeId: "employee-3",
-			year: 2026,
-			data: {
-				days: "1",
-				reason: "Manual correction",
-			},
-		});
-
-		expect(result).toMatchObject({
-			success: false,
-			code: "AuthorizationError",
-		});
-		expect(mockState.logAudit).not.toHaveBeenCalled();
-	});
-
 	describe("vacation policy deletion scope (#1114)", () => {
 		beforeEach(() => {
 			mockState.actor.accessTier = "orgAdmin";
@@ -1144,16 +1069,17 @@ describe("vacation settings access", () => {
 		["getEmployeesWithAllowances", () => getEmployeesWithAllowances(2026)],
 		["getEmployeeAllowance", () => getEmployeeAllowance({ employeeId: "employee-1", year: 2026 })],
 		[
-			"updateEmployeeAllowance",
-			() => updateEmployeeAllowance({ employeeId: "employee-1", year: 2026, data: {} }),
-		],
-		[
-			"createVacationAdjustmentAction",
+			"saveEmployeeAllowanceAction",
 			() =>
-				createVacationAdjustmentAction({
+				saveEmployeeAllowanceAction({
 					employeeId: "employee-1",
 					year: 2026,
-					data: { days: "1", reason: "Correction" },
+					customAllowance: { annualDays: "28" },
+					adjustment: {
+						id: "00000000-0000-4000-8000-000000000001",
+						days: "1",
+						reason: "Correction",
+					},
 				}),
 		],
 		["getVacationPolicies", () => getVacationPolicies()],

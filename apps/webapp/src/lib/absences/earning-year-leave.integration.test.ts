@@ -455,12 +455,12 @@ describe("leave keeps its earning year and earning policy (#2080)", () => {
 	it("commits the next year-end after HR replaced the carried days with a manual amount", async () => {
 		const { source } = await seedPolicies({ allowCarryover: false });
 		await carry2027();
-		const { updateEmployeeAllowance } =
-			await import("@/app/[locale]/(app)/settings/vacation/actions");
-		const manual = await updateEmployeeAllowance({
+		const { saveEmployeeAllowanceAction } =
+			await import("@/app/[locale]/(app)/settings/vacation/employee-allowance-actions");
+		const manual = await saveEmployeeAllowanceAction({
 			employeeId,
 			year: 2028,
-			data: { customCarryoverDays: "20" },
+			customAllowance: { carryoverDays: "20" },
 		});
 		if (!manual.success) throw new Error(manual.error);
 
