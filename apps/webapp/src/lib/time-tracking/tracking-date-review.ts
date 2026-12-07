@@ -12,7 +12,7 @@ import {
 import type { AbsenceDaysDatabase } from "@/lib/absences/absence-days-resolver";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { AuditAction } from "@/lib/audit-logger";
-import { AuditTrail } from "@/lib/audit-trail";
+import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { hasOrganizationRole } from "@/lib/auth/organization-role";
 import {
 	dateFromInstant,
@@ -422,10 +422,8 @@ export async function commitReviewedTrackingChange<
 		) => Promise<void>;
 	},
 ): Promise<T> {
-	const audit = new AuditTrail();
-	let result: T;
 	try {
-		result = await database.transaction(
+		return await withAuditTrail((audit) => database.transaction(
 			async (tx) => {
 				await acquireAdoptionGate(tx, input.organizationId);
 				await acquireExclusiveOrganizationConfigurationGuard(
@@ -472,7 +470,7 @@ export async function commitReviewedTrackingChange<
 				return impact;
 			},
 			{ isolationLevel: "serializable" },
-		);
+		));
 	} catch (error) {
 		const code =
 			(error as { code?: string; cause?: { code?: string } })?.code ??
@@ -484,8 +482,6 @@ export async function commitReviewedTrackingChange<
 			);
 		throw error;
 	}
-	audit.forwardCommitted();
-	return result;
 }
 
 export async function commitOrganizationTrackingDate(

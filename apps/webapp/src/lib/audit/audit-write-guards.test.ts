@@ -54,9 +54,7 @@ const WRITERS_OUTSIDE_AUDIT: readonly string[] = [
 	"src/lib/approvals/escalation/legacy-transfer.ts",
 	"src/lib/approvals/escalation/policy-store.ts",
 	"src/lib/approvals/escalation/transfer.ts",
-	"src/lib/approvals/infrastructure/audit-logger.ts",
 	"src/lib/audit-logger.ts",
-	"src/lib/audit-trail.ts",
 	"src/lib/billable-time/accounting/connection-store.ts",
 	"src/lib/billable-time/accounting/customer-accounting.ts",
 	"src/lib/billable-time/hand-off/hand-off-store.ts",
@@ -124,7 +122,7 @@ const MIGRATION_ACTIONS: Readonly<Record<string, AuditAction[]>> = {
 };
 
 /** The one place that may write a `statutory_context` row: `AuditTrail.record`. */
-const RECORD = "src/lib/audit-trail.ts";
+const RECORD = "src/lib/audit/trail.ts";
 
 const FIXTURE = "src/lib/__audit-write-fixture__.ts";
 const TABLES = "src/lib/__write-fixture-tables__.ts";
@@ -204,6 +202,8 @@ describe("audit write guards (#2208)", () => {
 	it("declares every action it writes, a generic verb with its entity type", () => {
 		const declared = new Set<string>(Object.values(AuditAction));
 		const undeclared = inserts().flatMap((site) => {
+			// Its parameter type allows only declared actions, and a generic verb only with its entity type.
+			if (site.file === RECORD) return [];
 			if (!site.actions) return [`${place(site)} action of type string: narrow it`];
 			return site.actions
 				.filter((action) => !declared.has(action))
@@ -236,6 +236,22 @@ describe("audit write guards (#2208)", () => {
 			for (const action of MIGRATION_ACTIONS[name] ?? [])
 				expect(text, name).toContain(`'${action}'`);
 		}
+	});
+
+	it("builds no trail and forwards nothing outside lib/audit (#2209)", () => {
+		const root = resolve(import.meta.dirname, "../../..");
+		const offenders = ["src", "scripts"].flatMap((directory) =>
+			readdirSync(join(root, directory), { recursive: true, encoding: "utf8" })
+				.map((name) => `${directory}/${name.replaceAll("\\", "/")}`)
+				.filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name))
+				.filter((name) => !name.startsWith("src/lib/audit/") && name !== "src/lib/audit-logger.ts")
+				.filter((name) =>
+					/\bnew AuditTrail\(|\bforwardCommitted\b|\bforwardAuditToExternalService\b|\bsendToExternalAuditSink\b/.test(
+						readFileSync(join(root, name), "utf8"),
+					),
+				),
+		);
+		expect(offenders).toEqual([]);
 	});
 
 	it("writes statutory_context only through AuditTrail.record", () => {

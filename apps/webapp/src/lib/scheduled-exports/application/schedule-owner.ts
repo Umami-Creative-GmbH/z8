@@ -160,12 +160,12 @@ export async function pauseSchedulesWithIneligibleOwners(
 	`);
 
 	const paused: PausedSchedule[] = [];
-	await withAuditTrail(async (audit) => {
-		// One schedule per transaction: one failure leaves the others paused.
-		// react-doctor-disable-next-line react-doctor/async-await-in-loop
-		for (const candidate of candidates.rows) {
-			try {
-				await client.transaction(async (tx) => {
+	// One schedule per transaction: one failure leaves the others paused.
+	// react-doctor-disable-next-line react-doctor/async-await-in-loop
+	for (const candidate of candidates.rows) {
+		try {
+			await withAuditTrail((audit) =>
+				client.transaction(async (tx) => {
 					// Re-checked under the row lock: a manual pause or a restored owner wins.
 					const updated = await tx.execute<{ id: string }>(sql`
 						UPDATE scheduled_export s SET is_active = false, updated_at = now()
@@ -195,15 +195,15 @@ export async function pauseSchedulesWithIneligibleOwners(
 						ownerId: candidate.owner_id,
 						ownerName: candidate.owner_name,
 					});
-				});
-			} catch (error) {
-				logger.error(
-					{ error, scheduleId: candidate.id, organizationId: candidate.organization_id },
-					"Pausing a scheduled export whose owner is no longer an org admin failed",
-				);
-			}
+				}),
+			);
+		} catch (error) {
+			logger.error(
+				{ error, scheduleId: candidate.id, organizationId: candidate.organization_id },
+				"Pausing a scheduled export whose owner is no longer an org admin failed",
+			);
 		}
-	});
+	}
 
 	await notifyOrgAdmins(client, paused, input.now);
 	return paused;

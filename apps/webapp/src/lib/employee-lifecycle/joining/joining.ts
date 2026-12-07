@@ -5,7 +5,7 @@ import { employee, teamPermissions } from "@/db/schema";
 import { acquireEmployeeIdentityLock } from "@/lib/auth/employee-identity-lock";
 import { normalizeInvitationEmail } from "@/lib/auth/employee-invitation-draft";
 import { hasOrganizationRole } from "@/lib/auth/organization-role";
-import { AuditTrail } from "@/lib/audit-trail";
+import { type AuditTrail, withCallerAuditTrail } from "@/lib/audit-trail";
 import { syncBillingSeatsAfterMemberChange } from "@/lib/billing/seat-sync-trigger";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
@@ -168,8 +168,6 @@ export async function joinOrganization(
 	tx: JoiningTransaction,
 	input: JoiningInput,
 ): Promise<Joining> {
-	// Entries reach the external audit service only once the transaction committed.
-	const audit = new AuditTrail();
 	const { organizationId, userId } = input;
 	const { normalizedEmail } = await acquireJoiningLocks(tx, input);
 
@@ -184,16 +182,18 @@ export async function joinOrganization(
 			})
 		: null;
 	const draft = loadedDraft?.draft ?? null;
-	const context: JoiningContext = { tx, audit, input, draft, isAdminMembership };
 
 	const existing = await tx.query.employee.findFirst({
 		where: and(eq(employee.userId, userId), eq(employee.organizationId, organizationId)),
 	});
-	const outcome = !existing
-		? await joinAsNewEmployee(context)
-		: (await isOnCurrentRoster(tx, existing))
-			? await joinAsCurrentEmployee(context, existing)
-			: await joinAsReturningEmployee(context, existing);
+	// Entries reach the external audit service only once the caller's transaction committed.
+	const { result: outcome, forwardAfterCommit } = await withCallerAuditTrail(async (audit) => {
+		const context: JoiningContext = { tx, audit, input, draft, isAdminMembership };
+		if (!existing) return joinAsNewEmployee(context);
+		return (await isOnCurrentRoster(tx, existing))
+			? joinAsCurrentEmployee(context, existing)
+			: joinAsReturningEmployee(context, existing);
+	});
 
 	const draftCleanup: DraftCleanup | null = draft
 		? {
@@ -231,7 +231,7 @@ export async function joinOrganization(
 			async run(options = {}) {
 				// The global `db` on purpose: this runs after the caller's transaction
 				// committed, and is shared with callers that are not Effect code.
-				audit.forwardCommitted();
+				await forwardAfterCommit();
 				// The engagement's first terms, then its planned end, both before the draft
 				// clean-up, whose id is the departure's request id.
 				if (contractorTerms) await applyInvitationContractorTerms(contractorTerms);

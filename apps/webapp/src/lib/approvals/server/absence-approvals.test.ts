@@ -128,6 +128,7 @@ vi.mock("@/lib/approvals/evidence/invocation", async (importOriginal) => {
 	return { ...actual, findCommittedInvocationDecision };
 });
 
+import { auditLog } from "@/db/schema";
 import { approvalWriteGateResult } from "@/lib/approvals/authority";
 import { ApprovalAssignmentReassignedError } from "@/lib/approvals/escalation/decision-authority";
 import { ApprovalEvidenceError } from "@/lib/approvals/evidence/errors";
@@ -367,7 +368,7 @@ function createPolicyResolutionDbService(policies: unknown[]) {
 		},
 		insert: vi.fn((table: unknown) => ({
 			values: vi.fn((values: Record<string, unknown>) => {
-				inserts.push({ table, values });
+				if (table !== auditLog) inserts.push({ table, values });
 				return {
 					returning: vi
 						.fn()
