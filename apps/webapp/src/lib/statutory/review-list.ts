@@ -20,6 +20,7 @@ import type { MaternityLimitDetail } from "./maternity/monitor-limits";
 import type { SundayHolidayExceptionDetail } from "./maternity/sunday-holiday-exception-review";
 import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
 import type { MinijobExceedanceDetail } from "./minijob/minijob-reviews";
+import type { OnCallReviewDetail } from "./on-call/views";
 import type { StatutoryPreferences } from "./preferences";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryReviewDomain } from "./review-domains";
@@ -31,6 +32,7 @@ import type {
 } from "./review-projection";
 import { toStatutoryComplianceFinding } from "./scheduling/evaluate";
 import type { ShortTermBerufsmaessigkeitDetail } from "./short-term/monitor";
+import type { WorkingStudentReviewDetail } from "./working-student/views";
 import type { MinorContractorReviewDetail } from "./youth/minor-contractor-review";
 import type { YouthSectorExceptionDetail } from "./youth/sector-exception-review";
 
@@ -103,6 +105,8 @@ export type StatutoryReviewDetail =
 	| SundayHolidayExceptionDetail
 	| MinijobExceedanceDetail
 	| ShortTermBerufsmaessigkeitDetail
+	| OnCallReviewDetail
+	| WorkingStudentReviewDetail
 	| YouthSectorExceptionDetail
 	| MinorContractorReviewDetail;
 
@@ -134,7 +138,7 @@ export interface StatutoryReviewList {
 	/**
 	 * The typed detail of each subject, by finding id, for the page only. It neither adds nor drops
 	 * subjects: a subject without an entry makes the domain's presentation unavailable. Missing while
-	 * no section of the domain reads the inbox (until #2227 and #2229).
+	 * no section of the domain reads the inbox (until #2229).
 	 */
 	present?(
 		ctx: StatutoryReviewListContext,
@@ -144,7 +148,7 @@ export interface StatutoryReviewList {
 	compare?(a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem): number;
 }
 
-const severityRank: Record<StatutorySeverity, number> = { critical: 0, warning: 1, info: 2 };
+export const severityRank: Record<StatutorySeverity, number> = { critical: 0, warning: 1, info: 2 };
 
 /** The default order within a domain: most severe, earliest, by name, then by id. */
 export function compareReviewItems(

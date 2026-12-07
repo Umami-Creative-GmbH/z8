@@ -12,7 +12,6 @@ import { invalidateWorkingStudentFindings } from "./working-student-queries";
 describe("working-student query keys", () => {
 	it("scope every key to the organization", () => {
 		expect(workingStudentQueryKeys.monitor("org-a", "emp-1")).toContain("org-a");
-		expect(workingStudentQueryKeys.reviews("org-a")).toContain("org-a");
 		expect(workingStudentQueryKeys.monitor("org-a", "emp-1")).not.toEqual(
 			workingStudentQueryKeys.monitor("org-b", "emp-1"),
 		);
@@ -23,9 +22,10 @@ describe("working-student query keys", () => {
 		const keys = {
 			card: workingStudentQueryKeys.monitor("org-a", "emp-1"),
 			otherCard: workingStudentQueryKeys.monitor("org-a", "emp-2"),
-			reviews: workingStudentQueryKeys.reviews("org-a"),
+			reviews: statutoryReviewInboxQueryKeys.read("org-a", "working_student", false),
+			otherReviews: statutoryReviewInboxQueryKeys.read("org-a", "minijob", false),
 			foreignCard: workingStudentQueryKeys.monitor("org-b", "emp-1"),
-			foreignReviews: workingStudentQueryKeys.reviews("org-b"),
+			foreignReviews: statutoryReviewInboxQueryKeys.read("org-b", "working_student", false),
 		};
 		for (const key of Object.values(keys)) client.setQueryData(key, { loaded: true });
 
@@ -35,6 +35,7 @@ describe("working-student query keys", () => {
 		expect(invalidated(keys.card)).toBe(true);
 		expect(invalidated(keys.reviews)).toBe(true);
 		expect(invalidated(keys.otherCard)).toBe(false);
+		expect(invalidated(keys.otherReviews)).toBe(false);
 		expect(invalidated(keys.foreignCard)).toBe(false);
 		expect(invalidated(keys.foreignReviews)).toBe(false);
 	});
@@ -50,7 +51,7 @@ describe("working-student query keys", () => {
 		};
 		const ownKeys = {
 			card: workingStudentQueryKeys.monitor("org-a", "emp-1"),
-			reviews: workingStudentQueryKeys.reviews("org-a"),
+			reviews: statutoryReviewInboxQueryKeys.read("org-a", "working_student", false),
 			scheduleWarnings: queryKeys.compliance.scheduleWarnings("org-a", week),
 			staffing: queryKeys.shifts.staffingSuggestions("org-a", proposed),
 			// #2022: judging minor contractors changes Youth & Apprentice.
@@ -61,7 +62,7 @@ describe("working-student query keys", () => {
 		};
 		const foreignKeys = {
 			card: workingStudentQueryKeys.monitor("org-b", "emp-1"),
-			reviews: workingStudentQueryKeys.reviews("org-b"),
+			reviews: statutoryReviewInboxQueryKeys.read("org-b", "working_student", false),
 			scheduleWarnings: queryKeys.compliance.scheduleWarnings("org-b", week),
 			staffing: queryKeys.shifts.staffingSuggestions("org-b", proposed),
 			minijob: statutoryReviewInboxQueryKeys.read("org-b", "minijob", false),

@@ -175,6 +175,8 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 		expect(evaluations()).toMatchObject({
 			minijob: [1],
 			short_term: [1],
+			working_student: [1],
+			on_call: [1],
 			maternity_protection: [1],
 			youth_apprentice: [1, 1, 1],
 		});

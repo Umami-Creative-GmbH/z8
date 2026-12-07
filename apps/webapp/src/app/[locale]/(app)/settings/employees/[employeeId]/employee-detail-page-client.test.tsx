@@ -16,10 +16,7 @@ import {
 import { minijobMonitorQueryKey } from "@/components/settings/contracts/minijob-query-keys";
 import { shortTermMonitorQueryKey } from "@/components/settings/contracts/short-term-query-keys";
 import { statutoryReviewInboxQueryKeys } from "@/components/settings/contracts/statutory-review-query-keys";
-import {
-	onCallReviewsQueryKey,
-	onCallStatusQueryKey,
-} from "@/components/statutory/on-call/on-call-query-keys";
+import { onCallStatusQueryKey } from "@/components/statutory/on-call/on-call-query-keys";
 import { queryKeys } from "@/lib/query";
 import type { EmployeeDetail } from "@/lib/query/use-employee";
 import { EmployeeDetailPageClient } from "./employee-detail-page-client";
@@ -797,8 +794,16 @@ describe("employee detail Minijob monitor refresh (#1989)", () => {
 			realEmployee.id,
 			"three_months",
 		);
-		const onCallReviewsKey = onCallReviewsQueryKey(realEmployee.organizationId);
-		const foreignOnCallKey = onCallReviewsQueryKey("another-organization");
+		const onCallReviewsKey = statutoryReviewInboxQueryKeys.read(
+			realEmployee.organizationId,
+			"on_call",
+			false,
+		);
+		const foreignOnCallKey = statutoryReviewInboxQueryKeys.read(
+			"another-organization",
+			"on_call",
+			false,
+		);
 		queryClient.setQueryData(foreignOnCallKey, []);
 
 		for (const [name, mutate] of mutations) {

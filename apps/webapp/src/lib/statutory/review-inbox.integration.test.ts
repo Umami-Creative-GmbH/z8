@@ -28,18 +28,16 @@ import {
 } from "./maternity/protection-records";
 import { acknowledgeMinijobExceedance } from "./minijob/acknowledge-minijob-exceedance";
 import { acknowledgeOnCallShortNotice } from "./on-call/acknowledge";
-import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./on-call/views";
-import { statutoryReviewDomains } from "./review-domains";
+import { loadOnCallEmployeeStatus } from "./on-call/views";
+import { type StatutoryReviewDomain, statutoryReviewDomains } from "./review-domains";
 import { loadStatutoryReviewInbox } from "./review-inbox";
+import { reviewItemsWith } from "./review-items";
 import { statutoryReviewWindow } from "./review-window";
 import { evaluateStatutoryScheduleFindings } from "./scheduling/evaluate";
 import { shortTermFixture } from "./short-term/__tests__/short-term-fixture";
 import { shortTermScheduleContributor } from "./short-term/contributor";
 import { statutoryReviewLists } from "./review-lists";
-import {
-	acknowledgeWorkingStudentFinding,
-	listWorkingStudentReviewItems,
-} from "./working-student/views";
+import { acknowledgeWorkingStudentFinding } from "./working-student/views";
 
 const timezone = "Europe/Berlin";
 
@@ -48,6 +46,20 @@ describe("statutory review inbox (PostgreSQL)", () => {
 	const admin = integrationAdminPool();
 	const fx = statutoryFixture(admin, "t1994-inbox");
 	const domains = statutoryDomainsFixture(admin, fx);
+
+	/** One domain's items, as Reviews & Conflicts lists them with resolved ones. */
+	const reviewsOf = async (organizationId: string, domain: StatutoryReviewDomain) =>
+		(
+			await loadStatutoryReviewInbox(db, {
+				organizationId,
+				now,
+				read: { domains: [domain], includeResolved: true },
+			})
+		).items;
+	const workingStudentWeeks = async (organizationId: string) =>
+		reviewItemsWith(await reviewsOf(organizationId, "working_student"), "working_student_week");
+	const onCallFindings = async (organizationId: string) =>
+		reviewItemsWith(await reviewsOf(organizationId, "on_call"), "on_call_finding");
 
 	beforeEach(async () => {
 		await fx.cleanup();
@@ -300,6 +312,141 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			["review", "2026-11"],
 			["review", "2026-03"],
 			["monitor", "2026-12"],
+		]);
+	});
+
+	it("presents on-call and working-student findings with typed detail: what to document and the figures judged", async () => {
+		const seed = await domains.seed("a");
+		const organizationId = seed.org.id;
+		const read = (includeResolved = false) =>
+			loadStatutoryReviewInbox(db, {
+				organizationId,
+				now,
+				read: { domains: ["on_call", "working_student"], includeResolved },
+			});
+
+		const { items } = await read();
+
+		const [week] = reviewItemsWith(items, "working_student_week");
+		expect(week).toMatchObject({
+			kind: "working_student_lecture_week",
+			acknowledgeable: true,
+			detail: {
+				type: "working_student_week",
+				target: {
+					employeeId: seed.student.employeeId,
+					findingKind: "working_student_lecture_week",
+					weekStart: "2026-11-09",
+				},
+				// Five weekdays of 5.5 hours, against 20 hours.
+				figures: {
+					used: { unit: "minutes", value: 1650 },
+					limit: { unit: "minutes", value: 1200 },
+				},
+				documentedReason: null,
+			},
+		});
+		const onCall = reviewItemsWith(items, "on_call_finding");
+		const notice = onCall.find((item) => item.kind === "on_call_short_notice");
+		expect(notice).toMatchObject({
+			acknowledgeable: true,
+			detail: {
+				type: "on_call_finding",
+				agreement: {
+					findingKind: "on_call_short_notice",
+					target: { shiftId: seed.onCallShiftId },
+				},
+				// Announced on Wednesday for Friday: one full day, four are required.
+				figures: { used: { unit: "days", value: 1 }, limit: { unit: "days", value: 4 } },
+				call: { start: "2026-11-20T07:00:00Z", end: "2026-11-20T11:00:00Z", timezone },
+				terms: null,
+				documentedReason: null,
+			},
+		});
+		// A finished week nobody was called in: the band's figures, nothing to agree to.
+		expect(onCall.find((item) => item.subjectKey === "2026-W46")).toMatchObject({
+			kind: "on_call_weekly_under_band",
+			acknowledgeable: false,
+			detail: {
+				agreement: null,
+				figures: { used: { unit: "minutes", value: 0 }, limit: { unit: "minutes", value: 240 } },
+				call: null,
+				terms: null,
+			},
+		});
+		// Every on-call row, the earliest first; the notice of terms without a frame among them.
+		expect(onCall.map((item) => item.periodStart)).toEqual(
+			onCall.map((item) => item.periodStart).toSorted(),
+		);
+		expect(onCall.find((item) => item.kind === "on_call_frame_unrecorded")?.detail).toMatchObject({
+			agreement: null,
+			terms: { validFrom: "2026-01-01", validUntil: null },
+		});
+		expect(onCall.length + 1).toBe(items.length);
+
+		await acknowledgeOnCallShortNotice(db, {
+			organizationId,
+			actorUserId: seed.owner.userId,
+			now,
+			target: { shiftId: seed.onCallShiftId },
+			expectedFingerprint: notice?.inputFingerprint ?? "",
+			evidence: { reason: "The employee agreed by phone" },
+		});
+		expect((await read()).items.map((item) => item.id)).not.toContain(notice?.id);
+		expect((await read(true)).items.find((item) => item.id === notice?.id)).toMatchObject({
+			acknowledgementStatus: "current",
+			detail: { documentedReason: "The employee agreed by phone" },
+		});
+	});
+
+	it("offers no agreement for a call deleted after it was judged: on-call is unavailable until read again", async () => {
+		const seed = await domains.seed("a");
+		const load = () =>
+			loadStatutoryReviewInbox(db, {
+				organizationId: seed.org.id,
+				now,
+				read: { domains: ["on_call"] },
+			});
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const list = statutoryReviewLists.on_call;
+		const { present } = list;
+		if (!present) throw new Error("on-call presents its subjects");
+		vi.spyOn(list, "present").mockImplementationOnce(async (ctx, subjects) => {
+			await admin.query("DELETE FROM shift WHERE id = $1", [seed.onCallShiftId]);
+			return present.call(list, ctx, subjects);
+		});
+
+		expect(await load()).toMatchObject({ unpresentedDomains: ["on_call"], items: [] });
+
+		const again = await load();
+		expect(again.unpresentedDomains).toEqual([]);
+		expect(again.items.length).toBeGreaterThan(0);
+		expect(again.items.map((item) => item.kind)).not.toContain("on_call_short_notice");
+	});
+
+	it("lists working-student weeks most severe first, then the latest week", async () => {
+		const seed = await domains.seed("a");
+		// Recorded work above 20 hours is critical, as the seeded week of 9 November; planned work warns.
+		await domains.workWeekdays(seed.org, seed.student, "2026-10-19", "08:00", "13:30");
+		for (const date of ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"]) {
+			await domains.shift(seed.org, {
+				employeeId: seed.student.employeeId,
+				date,
+				startTime: "08:00",
+				endTime: "15:00",
+			});
+		}
+
+		const { items } = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: { domains: ["working_student"] },
+		});
+
+		expect(items.map((item) => [item.severity, item.periodStart])).toEqual([
+			["critical", "2026-11-09"],
+			["critical", "2026-10-19"],
+			["warning", "2026-11-30"],
 		]);
 	});
 
@@ -642,37 +789,31 @@ describe("statutory review inbox (PostgreSQL)", () => {
 	it("re-opens an acknowledgement as stale once newer work or a changed shift invalidates it", async () => {
 		const seed = await domains.seed("a");
 		const organizationId = seed.org.id;
-		const [week] = (await listWorkingStudentReviewItems(db, { organizationId, now })).map(
-			(item) => item.finding,
-		);
+		const [week] = await workingStudentWeeks(organizationId);
 		await acknowledgeWorkingStudentFinding(db, {
 			organizationId,
 			actorUserId: seed.owner.userId,
 			now,
-			target: {
-				employeeId: seed.student.employeeId,
-				findingKind: week.kind,
-				weekStart: week.periodStart,
-			},
+			target: week.detail.target,
 			expectedFingerprint: week.inputFingerprint,
 			evidence: { reason: "Exam-free project week confirmed by the university" },
 		});
-		const notice = (await listOnCallReviewItems(db, { organizationId, timezone, now })).find(
-			(item) => item.finding.kind === "on_call_short_notice",
+		const notice = (await onCallFindings(organizationId)).find(
+			(item) => item.kind === "on_call_short_notice",
 		);
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId,
 			actorUserId: seed.owner.userId,
 			now,
 			target: { shiftId: seed.onCallShiftId },
-			expectedFingerprint: notice?.finding.inputFingerprint ?? "",
+			expectedFingerprint: notice?.inputFingerprint ?? "",
 			evidence: { reason: "The employee agreed by phone" },
 		});
 
 		const documented = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		const ids = (inbox: typeof documented) => inbox.items.map((item) => item.id);
 		expect(ids(documented)).not.toContain(week.id);
-		expect(ids(documented)).not.toContain(notice?.finding.id);
+		expect(ids(documented)).not.toContain(notice?.id);
 		expect(documented.domains).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
@@ -696,7 +837,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		expect(resolved.items).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({ id: week.id, acknowledgementStatus: "current" }),
-				expect.objectContaining({ id: notice?.finding.id, acknowledgementStatus: "current" }),
+				expect.objectContaining({ id: notice?.id, acknowledgementStatus: "current" }),
 			]),
 		);
 
@@ -711,7 +852,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		expect(reopened.items).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({ id: week.id, acknowledgementStatus: "stale" }),
-				expect.objectContaining({ id: notice?.finding.id, acknowledgementStatus: "stale" }),
+				expect.objectContaining({ id: notice?.id, acknowledgementStatus: "stale" }),
 			]),
 		);
 		expect(reopened.domains).toEqual(
@@ -836,19 +977,14 @@ describe("statutory review inbox (PostgreSQL)", () => {
 	it("shows an acknowledgement's audited history: who, when, why, legal note, current or invalidated", async () => {
 		const seed = await domains.seed("a");
 		const organizationId = seed.org.id;
-		const weekOf = async () =>
-			(await listWorkingStudentReviewItems(db, { organizationId, now }))[0].finding;
+		const weekOf = async () => (await workingStudentWeeks(organizationId))[0];
 		const first = await weekOf();
 		const acknowledge = (finding: typeof first, reason: string, legalNote: string | null) =>
 			acknowledgeWorkingStudentFinding(db, {
 				organizationId,
 				actorUserId: seed.owner.userId,
 				now,
-				target: {
-					employeeId: seed.student.employeeId,
-					findingKind: finding.kind,
-					weekStart: finding.periodStart,
-				},
+				target: finding.detail.target,
 				expectedFingerprint: finding.inputFingerprint,
 				evidence: { reason, legalNote },
 			});
@@ -890,7 +1026,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		// More work after the second acknowledgement: the newest one is invalidated.
 		await domains.workWeekdays(seed.org, seed.student, "2026-11-09", "15:00", "16:00");
 		const third = await weekOf();
-		expect(third.acknowledgement?.status).toBe("stale");
+		expect(third.acknowledgementStatus).toBe("stale");
 		const stale = await loadStatutoryAcknowledgementHistory(db, {
 			organizationId,
 			subject,
@@ -1042,8 +1178,8 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		const lastDay = await call("2027-01-13");
 		await call("2027-01-14");
 
-		const reviews = await listOnCallReviewItems(db, { organizationId: org.id, timezone, now });
-		expect(reviews.map((item) => [item.finding.kind, item.finding.subjectKey])).toEqual([
+		const reviews = await onCallFindings(org.id);
+		expect(reviews.map((item) => [item.kind, item.subjectKey])).toEqual([
 			["on_call_outside_frame", `shift:${fourWeeks}`],
 			["on_call_outside_frame", `shift:${pastFourWeeks}`],
 			["on_call_outside_frame", `shift:${lastDay}`],
@@ -1102,8 +1238,8 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			acknowledgementStatus: null,
 			acknowledgeable: false,
 		});
-		const reviews = await listOnCallReviewItems(db, { organizationId: org.id, timezone, now });
-		expect(reviews.map((item) => item.finding.subjectKey)).toEqual([`terms:${terms}`]);
+		const reviews = await onCallFindings(org.id);
+		expect(reviews.map((item) => item.subjectKey)).toEqual([`terms:${terms}`]);
 
 		const nothingOpen = {
 			domain: "on_call",
@@ -1135,18 +1271,12 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		const a = await domains.seed("a");
 		domains.reset();
 		const b = await domains.seed("b");
-		const [bWeek] = (
-			await listWorkingStudentReviewItems(db, { organizationId: b.org.id, now })
-		).map((item) => item.finding);
+		const [bWeek] = await workingStudentWeeks(b.org.id);
 		await acknowledgeWorkingStudentFinding(db, {
 			organizationId: b.org.id,
 			actorUserId: b.owner.userId,
 			now,
-			target: {
-				employeeId: b.student.employeeId,
-				findingKind: bWeek.kind,
-				weekStart: bWeek.periodStart,
-			},
+			target: bWeek.detail.target,
 			expectedFingerprint: bWeek.inputFingerprint,
 			evidence: { reason: "Documented in organization B" },
 		});
@@ -1156,11 +1286,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				organizationId: a.org.id,
 				actorUserId: a.owner.userId,
 				now,
-				target: {
-					employeeId: b.student.employeeId,
-					findingKind: bWeek.kind,
-					weekStart: bWeek.periodStart,
-				},
+				target: bWeek.detail.target,
 				expectedFingerprint: bWeek.inputFingerprint,
 				evidence: { reason: "Cross-tenant attempt" },
 			}),
