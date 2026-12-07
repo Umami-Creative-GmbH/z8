@@ -99,14 +99,14 @@ const ENTRY_COLUMNS = [
 ] as const;
 
 /** Entity types whose `entity_id` is an employee id (the person the row is about). */
-const PERSON_ENTITY_TYPES = new Set(["employee", "permission", "schedule", "vacation"]);
+export const PERSON_ENTITY_TYPES = new Set(["employee", "permission", "schedule", "vacation"]);
 
 /**
  * Actions an employee export may show in full when the row is about the
  * employee. Anything else (new actions included) stays in the admin export
  * until it is reviewed and added here.
  */
-const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
+export const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.MANAGER_ASSIGNED,
 	AuditAction.MANAGER_REMOVED,
 	AuditAction.MANAGER_PRIMARY_CHANGED,
@@ -258,12 +258,12 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 ]);
 
 /** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */
-const EMPLOYEE_EXPORT_LEGACY_ACTIONS: ReadonlySet<string> = new Set([
+export const EMPLOYEE_EXPORT_LEGACY_ACTIONS: ReadonlySet<string> = new Set([
 	"work_period:update",
 	"shift_request:cancel",
 ]);
 
-const CUSTOM_FIELD_VALUE_ACTIONS: ReadonlySet<string> = new Set([
+export const CUSTOM_FIELD_VALUE_ACTIONS: ReadonlySet<string> = new Set([
 	AuditAction.CUSTOM_FIELD_VALUE_SET,
 	AuditAction.CUSTOM_FIELD_VALUE_CHANGED,
 	AuditAction.CUSTOM_FIELD_VALUE_CLEARED,
@@ -468,7 +468,7 @@ function exportedJson(
  * `employee_id`: reviewers acting on a colleague's expense report, and admins
  * changing organization-wide settings or sharing reports.
  */
-const ACTOR_IN_EMPLOYEE_ID_ACTIONS: ReadonlySet<string> = new Set<string>([
+export const ACTOR_IN_EMPLOYEE_ID_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.APPROVAL_ESCALATION_TRANSFERRED,
 	AuditAction.TRAVEL_EXPENSE_RETURNED,
 	AuditAction.TRAVEL_EXPENSE_REOPENED,
@@ -533,7 +533,7 @@ interface OwnedRecordSource {
  * is read within the organization; `absence_entry.organization_id` is
  * nullable, so absences are scoped through their employee.
  */
-function ownedRecordSources(
+export function ownedRecordSources(
 	database: PersonalDataExportDatabase,
 	organizationId: string,
 ): OwnedRecordSource[] {
