@@ -13,7 +13,7 @@ import {
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
-import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../review-inbox";
+import { loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
 import { maternityScheduleContributor } from "./maternity-contributor";
 import { recordMaternityWorkBan } from "./protection-records";
@@ -104,13 +104,7 @@ describe("the Maternity protection review domain (PostgreSQL)", () => {
 			]),
 		);
 		expect(items).toHaveLength(2);
-
-		const monitor = await loadStatutoryMonitorFindings(db, {
-			organizationId: org.id,
-			timezone: org.timezone,
-			now: NOW,
-		});
-		expect(monitor.filter((item) => item.reviewDomain === "maternity_protection")).toHaveLength(2);
+		expect(items.map((item) => item.listed)).toEqual(["monitor", "monitor"]);
 	});
 
 	it("finds recorded work that ends inside a period, however long before it started", async () => {

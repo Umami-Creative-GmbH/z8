@@ -8,15 +8,10 @@ import {
 	statutoryLegalNoteSchema,
 	statutoryReasonSchema,
 } from "@/lib/statutory/documenting/free-text-schema";
-import {
-	acknowledgeMinorContractorReview,
-	listMinorContractorReviews,
-	type MinorContractorReview,
-} from "@/lib/statutory/youth/minor-contractor-review";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { acknowledgeMinorContractorReview } from "@/lib/statutory/youth/minor-contractor-review";
 
-// Minor contractors for youth-protection review in Settings → Contracts → Reviews & Conflicts
-// (#2022). Org admins only: the list carries the input fingerprints the acknowledgement must match.
+// Documenting the youth-protection review of a minor contractor from Settings → Contracts → Reviews
+// & Conflicts (#2022). Org admins only; the review inbox lists them (`statutory-review-actions.ts`).
 
 const acknowledgeSchema = z.strictObject({
 	employeeId: z.uuid("Invalid selection."),
@@ -27,26 +22,6 @@ const acknowledgeSchema = z.strictObject({
 });
 
 export type AcknowledgeMinorContractorReviewInput = z.input<typeof acknowledgeSchema>;
-
-export const listMinorContractorReviewsAction = organizationAction(
-	{
-		name: "statutory.minorContractorReviews.list",
-		requires: "orgAdmin",
-		// "Show resolved" in Reviews & Conflicts also lists documented engagements.
-		schema: z.strictObject({ includeAcknowledged: z.boolean().optional() }),
-	},
-	({ organizationId, input }) =>
-		storeStep(
-			"statutory.minorContractorReviews.list",
-			async (db): Promise<MinorContractorReview[]> =>
-				listMinorContractorReviews(db, {
-					organizationId,
-					timezone: await loadOrganizationTimezone(db, organizationId),
-					now: systemClock.nowInstant(),
-					includeAcknowledged: input.includeAcknowledged ?? false,
-				}),
-		),
-);
 
 export const acknowledgeMinorContractorReviewAction = organizationAction(
 	{

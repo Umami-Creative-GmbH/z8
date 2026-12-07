@@ -164,7 +164,7 @@ function EmployeeAgreementForm({
 			toast.success(agreement.recorded);
 			// Reviews & Conflicts and every Employee Detail status show these findings.
 			void invalidateOnCallViews(queryClient, organizationId);
-			void invalidateStatutoryReviewViews(queryClient, organizationId);
+			void invalidateStatutoryReviewViews(queryClient, organizationId, "on_call");
 		},
 		onError: (error) => {
 			toast.error(error.message);

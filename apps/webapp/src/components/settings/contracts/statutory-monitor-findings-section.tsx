@@ -1,26 +1,28 @@
 "use client";
 
 import { IconExternalLink, IconGauge, IconInfoCircle } from "@tabler/icons-react";
-import { useQuery } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
-import { listStatutoryMonitorFindingsAction } from "@/app/[locale]/(app)/settings/contracts/statutory-review-actions";
 import { statutoryWarningText } from "@/components/scheduling/statutory-warning-text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
-import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import type { StatutoryReviewDomain } from "@/lib/statutory/review-domains";
+import type { MaternityLimit } from "@/lib/statutory/maternity/monitor-limits";
+import {
+	type StatutoryReviewDomain,
+	statutoryReviewPageDomains,
+} from "@/lib/statutory/review-domains";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { Link } from "@/navigation";
-import { statutoryMonitorFindingsQueryKey } from "./statutory-review-query-keys";
+import { useStatutoryLimitsToActOn } from "./statutory-review-inbox-query";
 import { reviewDomainLabel } from "./statutory-review-labels";
 
-/** Org admins read the MuSchG detail (#2115, #2117); the item's warning is the neutral projection. */
-function maternityFindingText(
-	kind: string,
-	t: ReturnType<typeof useTranslate>["t"],
-): string | null {
-	switch (kind) {
+type Translate = ReturnType<typeof useTranslate>["t"];
+type LimitItem = StatutoryReviewItemWith<"scheduling_limit" | "maternity_limit">;
+
+/** Org admins read the MuSchG detail (#2115, #2117), never Scheduling's neutral work restriction. */
+function maternityLimitText(limit: MaternityLimit, t: Translate): string {
+	switch (limit) {
 		case "muschg_work_ban":
 			return t(
 				"settings.contracts.reviews.monitor.maternityWorkBan",
@@ -56,9 +58,13 @@ function maternityFindingText(
 				"settings.contracts.reviews.monitor.maternityWeeklyHoursMissing",
 				"No contractual weekly hours in the effective terms: the monthly average of maternity protection cannot be checked",
 			);
-		default:
-			return null;
 	}
+}
+
+function limitText({ detail }: LimitItem, t: Translate, locale: string): string {
+	return detail.type === "maternity_limit"
+		? maternityLimitText(detail.limit, t)
+		: statutoryWarningText(detail.warning, t, locale);
 }
 
 /**
@@ -69,28 +75,28 @@ function maternityFindingText(
 export function StatutoryMonitorFindingsSection({
 	organizationId,
 	domain,
+	includeResolved = false,
 	showWhenEmpty = false,
 }: {
 	readonly organizationId: string;
 	/** Only this domain's findings; null for every domain. */
 	readonly domain: StatutoryReviewDomain | null;
+	/** The page's "Show resolved": these findings are never resolved, but the read is shared. */
+	readonly includeResolved?: boolean;
 	/** Show the card with an empty note instead of nothing. */
 	readonly showWhenEmpty?: boolean;
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
-	const query = useQuery({
-		queryKey: statutoryMonitorFindingsQueryKey(organizationId),
-		queryFn: async () => {
-			const result = await listStatutoryMonitorFindingsAction();
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
-		staleTime: 30 * 1000,
-	});
-	const items = (query.data ?? []).filter((item) => !domain || item.reviewDomain === domain);
-	if (query.isPending || (items.length === 0 && !query.isError && !showWhenEmpty)) return null;
-
+	const domains = statutoryReviewPageDomains.filter((candidate) => !domain || candidate === domain);
+	const queries = useStatutoryLimitsToActOn({ organizationId, domains, includeResolved });
+	// A failed refresh keeps the last data: show its error, not rows that may no longer hold.
+	const items = queries.flatMap((query) =>
+		query.isError ? [] : reviewItemsWith(query.data ?? [], "scheduling_limit", "maternity_limit"),
+	);
+	const errors = new Set(queries.flatMap((query) => (query.isError ? [query.error.message] : [])));
+	const pending = queries.some((query) => query.isPending);
+	if (items.length === 0 && errors.size === 0 && (pending || !showWhenEmpty)) return null;
 	return (
 		<Card>
 			<CardHeader>
@@ -105,19 +111,22 @@ export function StatutoryMonitorFindingsSection({
 					)}
 				</CardDescription>
 			</CardHeader>
-			<CardContent>
-				{query.isError ? (
-					<p className="text-destructive text-sm" role="alert">
-						{query.error.message}
+			<CardContent className="space-y-3">
+				{[...errors].map((message) => (
+					<p key={message} className="text-destructive text-sm" role="alert">
+						{message}
 					</p>
-				) : items.length === 0 ? (
-					<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
-						<IconInfoCircle className="size-4" aria-hidden="true" />
-						{t(
-							"settings.contracts.reviews.monitor.empty",
-							"No statutory limits approaching or exceeded.",
-						)}
-					</div>
+				))}
+				{items.length === 0 ? (
+					errors.size > 0 ? null : (
+						<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
+							<IconInfoCircle className="size-4" aria-hidden="true" />
+							{t(
+								"settings.contracts.reviews.monitor.empty",
+								"No statutory limits approaching or exceeded.",
+							)}
+						</div>
+					)
 				) : (
 					<ul className="space-y-2">
 						{items.map((item) => (
@@ -140,10 +149,7 @@ export function StatutoryMonitorFindingsSection({
 										{formatPlainDate(parsePlainDate(item.periodStart), locale, "dateMedium")}
 									</span>
 								</div>
-								<p>
-									{maternityFindingText(item.kind, t) ??
-										(item.warning ? statutoryWarningText(item.warning, t, locale) : item.kind)}
-								</p>
+								<p>{limitText(item, t, locale)}</p>
 								<p className="text-muted-foreground text-xs">{item.legalReference}</p>
 							</li>
 						))}

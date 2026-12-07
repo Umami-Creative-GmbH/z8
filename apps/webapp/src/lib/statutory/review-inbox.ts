@@ -14,38 +14,30 @@
  * - `"counts"` (the Command Center): every domain's open, pending and stale counts, a pure fold over
  *   the judged subjects. No names, no detail, no sort.
  * - `{ domains?, includeResolved? }` (Reviews & Conflicts): the items of all or the chosen domains,
- *   named and in a stable order, with their counts and notices.
+ *   named, with typed detail and in a stable order, with their counts and notices.
  *
  * The inbox owns what the review lists share: one request-scoped `memoizedReader`, so the timezone,
  * preferences, roster and the data several monitors share are read once; the horizon; failure
  * isolation per domain (a domain that fails is `unavailable`, logged by domain without the raw
- * reason); dedup by finding id; the counts; the names; and the default order. Each read judges each
- * selected domain once, so each monitor is evaluated once.
+ * reason); dedup by finding id; the counts; joining each subject to its review list's detail (a
+ * domain that misses one is unpresented, never short of a row); the names; and the default order.
+ * Each read judges each selected domain once, so each monitor is evaluated once.
  */
 import { type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
-import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { StatutoryAcknowledgementReviewStatus } from "./acknowledgement-history";
 import type { StatutoryAcknowledgementKind } from "./acknowledgement-kinds";
 import { employeeDisplayNames } from "./employee-display-names";
 import { loadCurrentRosterIds } from "./employee-scope";
-import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
-import type { StatutoryEvidenceDates, StatutoryFinding, StatutorySeverity } from "./finding";
-import { missingWeeklyHoursReviews } from "./maternity/contractual-hours";
-import { maternityScheduleContributor } from "./maternity/maternity-contributor";
+import type { StatutoryEvidenceDates, StatutorySeverity } from "./finding";
 import { withoutBoundValues } from "./maternity/value-free-failure";
-import { minijobScheduleContributor } from "./minijob/minijob-schedule-contributor";
 import { loadOrganizationStatutoryPreferences, type StatutoryPreferences } from "./preferences";
+import { type StatutoryReviewDomain, statutoryReviewDomains } from "./review-domains";
 import {
-	type StatutoryReviewDomain,
-	statutoryReviewDomainOf,
-	statutoryReviewDomains,
-} from "./review-domains";
-import {
-	isMonitorOnlyFinding,
+	compareReviewItems,
 	type JudgedReviewSubject,
-	monitorSubject,
+	type StatutoryReviewDetail,
 	type StatutoryReviewJudgement,
 	type StatutoryReviewListContext,
 	type StatutoryReviewNotice,
@@ -57,11 +49,8 @@ import {
 	summarizeStatutoryReviewDomain,
 } from "./review-summary";
 import { statutoryReviewWindow } from "./review-window";
-import { evaluateStatutoryFindings, toStatutoryComplianceFinding } from "./scheduling/evaluate";
 import { memoizedReader } from "./scheduling/read-memo";
-import { shortTermScheduleContributor } from "./short-term/contributor";
 import type { StatutoryDomain } from "./threshold-catalog";
-import { jarbschgScheduleContributor } from "./youth/jarbschg-contributor";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
@@ -101,11 +90,10 @@ export interface StatutoryReviewInboxItem {
 	readonly acknowledgeable: boolean;
 	/** `review`: in the domain's review list (with its acknowledgement form); `monitor`: a finding only the monitor reports. */
 	readonly listed: JudgedReviewSubject["listed"];
-	/**
-	 * Monitor findings only: the wage-free projection Scheduling shows, for its warning text. Not on a
-	 * finding Scheduling never shows (missing contractual hours, #2118).
-	 */
-	readonly warning?: StatutoryComplianceFinding;
+	/** What an org admin documents: passed back as the acknowledgement's precondition. */
+	readonly inputFingerprint: string;
+	/** Null while the subject's section still loads its own list (`StatutoryReviewList.presents`). */
+	readonly detail: StatutoryReviewDetail | null;
 	/** True while the finding rests on days no published roster covers yet (ArbZG § 11). */
 	readonly provisional?: boolean;
 	/** The plain dates `[start, endExclusive)` the finding's decision rests on. */
@@ -155,8 +143,13 @@ export interface StatutoryReviewInbox {
 	readonly today: string;
 	/** One per read domain, in `statutoryReviewDomains` order. */
 	readonly domains: readonly StatutoryReviewDomainSummary[];
-	/** Empty for counts. Most severe first. */
+	/** Empty for counts. By domain, each in its review list's order (by default most severe first). */
 	readonly items: readonly StatutoryReviewInboxItem[];
+	/**
+	 * Loaded domains whose detail could not be presented: their counts hold, but none of their items
+	 * is listed, so the page shows them as unavailable. Empty for counts.
+	 */
+	readonly unpresentedDomains: readonly StatutoryReviewDomain[];
 	/** Empty for counts; never counted. */
 	readonly notices: readonly StatutoryReviewInboxNotice[];
 }
@@ -225,7 +218,7 @@ function countedOf({ reviewDomain, subject }: DomainSubject) {
 
 function itemOf(
 	{ reviewDomain, subject }: DomainSubject,
-	employeeName: string,
+	input: { readonly employeeName: string; readonly detail: StatutoryReviewDetail | null },
 ): StatutoryReviewInboxItem {
 	const { finding } = subject.evaluation;
 	return {
@@ -233,7 +226,7 @@ function itemOf(
 		reviewDomain,
 		domain: finding.domain,
 		employeeId: finding.employeeId,
-		employeeName,
+		employeeName: input.employeeName,
 		kind: finding.kind,
 		severity: finding.severity,
 		subjectKey: finding.subjectKey,
@@ -244,24 +237,11 @@ function itemOf(
 		acknowledgementStatus: subject.acknowledgementStatus,
 		acknowledgeable: subject.acknowledgeability.status === "acknowledgeable",
 		listed: subject.listed,
-		...(subject.listed === "monitor" && subject.scheduled
-			? { warning: toStatutoryComplianceFinding(finding) }
-			: {}),
+		inputFingerprint: finding.inputFingerprint,
+		detail: input.detail,
 		...(finding.provisional !== undefined ? { provisional: finding.provisional } : {}),
 		...(finding.evidence ? { evidence: finding.evidence } : {}),
 	};
-}
-
-const severityRank: Record<StatutorySeverity, number> = { critical: 0, warning: 1, info: 2 };
-
-/** The default order within the inbox: most severe, earliest, by name, then by id. */
-function compareItems(a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem): number {
-	return (
-		severityRank[a.severity] - severityRank[b.severity] ||
-		a.periodStart.localeCompare(b.periodStart) ||
-		a.employeeName.localeCompare(b.employeeName) ||
-		a.id.localeCompare(b.id)
-	);
 }
 
 /**
@@ -290,6 +270,42 @@ async function judgeDomains(
 		unavailable.add(domain);
 	}
 	return { judgements, unavailable };
+}
+
+/**
+ * The detail of the shown subjects, by finding id, from each domain's review list. A domain whose
+ * `present` fails or misses one of them is unpresented, logged by domain only.
+ */
+async function presentDomains(
+	ctx: StatutoryReviewListContext,
+	shown: readonly DomainSubject[],
+): Promise<{
+	readonly details: ReadonlyMap<string, StatutoryReviewDetail>;
+	readonly unpresented: ReadonlySet<StatutoryReviewDomain>;
+}> {
+	const details = new Map<string, StatutoryReviewDetail>();
+	const unpresented = new Set<StatutoryReviewDomain>();
+	await Promise.all(
+		[...Map.groupBy(shown, (entry) => entry.reviewDomain)].map(async ([domain, entries]) => {
+			const list = statutoryReviewLists[domain];
+			if (!list.present) return;
+			const subjects = entries
+				.map((entry) => entry.subject)
+				.filter((subject) => list.presents?.includes(subject.listed) ?? true);
+			try {
+				const presented = await list.present(ctx, subjects);
+				for (const { evaluation } of subjects) {
+					const detail = presented.get(evaluation.finding.id);
+					if (!detail) throw new Error("A judged subject was not presented");
+					details.set(evaluation.finding.id, detail);
+				}
+			} catch {
+				console.error("[statutory-review-inbox] A review list failed to present", { domain });
+				unpresented.add(domain);
+			}
+		}),
+	);
+	return { details, unpresented };
 }
 
 /** The employees' display names, the id where none can be read. */
@@ -342,7 +358,7 @@ export async function loadStatutoryReviewInbox(
 		...(unavailable.has(domain) ? { status: "unavailable" as const } : {}),
 	}));
 	const base = { timezone, today: ctx.today.toString(), domains };
-	if (read === "counts") return { ...base, items: [], notices: [] };
+	if (read === "counts") return { ...base, items: [], unpresentedDomains: [], notices: [] };
 
 	const notices = selected.flatMap((domain) => judgements.get(domain)?.notices ?? []);
 	// Open findings, and what is shown but never counted (on-call terms without a frame, #2133).
@@ -354,81 +370,32 @@ export async function loadStatutoryReviewInbox(
 			!isCountedStatutoryReview(counted)
 		);
 	});
-	const nameOf = await namesOf(reader, {
-		organizationId: input.organizationId,
-		employeeIds: [
-			...shown.map(({ subject }) => subject.evaluation.finding.employeeId),
-			...notices.map((notice) => notice.employeeId),
-		],
-		protect: selected.includes("maternity_protection"),
-	});
+	const [{ details, unpresented }, nameOf] = await Promise.all([
+		presentDomains(ctx, shown),
+		namesOf(reader, {
+			organizationId: input.organizationId,
+			employeeIds: [
+				...shown.map(({ subject }) => subject.evaluation.finding.employeeId),
+				...notices.map((notice) => notice.employeeId),
+			],
+			protect: selected.includes("maternity_protection"),
+		}),
+	]);
+	const itemsOf = (domain: StatutoryReviewDomain) =>
+		shown
+			.filter((entry) => entry.reviewDomain === domain)
+			.map((entry) => {
+				const { finding } = entry.subject.evaluation;
+				return itemOf(entry, {
+					employeeName: nameOf(finding.employeeId),
+					detail: details.get(finding.id) ?? null,
+				});
+			})
+			.sort(statutoryReviewLists[domain].compare ?? compareReviewItems);
 	return {
 		...base,
-		items: shown
-			.map((entry) => itemOf(entry, nameOf(entry.subject.evaluation.finding.employeeId)))
-			.sort(compareItems),
+		items: selected.filter((domain) => !unpresented.has(domain)).flatMap(itemsOf),
+		unpresentedDomains: selected.filter((domain) => unpresented.has(domain)),
 		notices: notices.map((notice) => ({ ...notice, employeeName: nameOf(notice.employeeId) })),
 	};
-}
-
-/** The monitors whose horizon findings Reviews & Conflicts lists beside their review lists. */
-const monitorFindingContributors = [
-	minijobScheduleContributor,
-	shortTermScheduleContributor,
-	jarbschgScheduleContributor,
-	apprenticeReleaseScheduleContributor,
-	maternityScheduleContributor,
-];
-
-/**
- * Findings of the monitors that only list acknowledgeable findings for review, in the planning
- * horizon around today, for the organization's current roster. Acknowledgeable findings are left
- * to the review lists, which judge them over their own periods. Reviews & Conflicts' monitor
- * findings section, until it reads the inbox's `monitor` items (#2226).
- */
-export async function loadStatutoryMonitorFindings(
-	db: Reader,
-	input: { readonly organizationId: string; readonly timezone: string; readonly now: Instant },
-): Promise<StatutoryReviewInboxItem[]> {
-	const reader = memoizedReader(db);
-	const ctx = statutoryReviewListContext(reader, input);
-	const roster = await ctx.roster();
-	const findings: StatutoryFinding[] =
-		roster.length === 0
-			? []
-			: await evaluateStatutoryFindings(
-					reader,
-					{
-						organizationId: input.organizationId,
-						timezone: input.timezone,
-						window: ctx.horizon,
-						employeeIds: roster,
-						now: input.now,
-					},
-					monitorFindingContributors,
-				);
-	const missingHours = await missingWeeklyHoursReviews(reader, {
-		organizationId: input.organizationId,
-		employeeIds: roster,
-		timezone: input.timezone,
-		window: ctx.horizon,
-	});
-	const subjects = uniqueSubjects(
-		[
-			...findings.filter(isMonitorOnlyFinding).map((finding) => monitorSubject(finding)),
-			...missingHours.map((finding) => monitorSubject(finding, { scheduled: false })),
-		].map((subject) => ({
-			reviewDomain: statutoryReviewDomainOf(subject.evaluation.finding.domain),
-			subject,
-		})),
-	);
-	const nameOf = await namesOf(reader, {
-		organizationId: input.organizationId,
-		employeeIds: subjects.map(({ subject }) => subject.evaluation.finding.employeeId),
-		// Maternity protection's findings are among them.
-		protect: true,
-	});
-	return subjects.map((entry) =>
-		itemOf(entry, nameOf(entry.subject.evaluation.finding.employeeId)),
-	);
 }

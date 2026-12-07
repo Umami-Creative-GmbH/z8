@@ -51,7 +51,7 @@ function AcknowledgeForm({
 		void queryClient.invalidateQueries({
 			queryKey: shortTermMonitorQueryKey(organizationId, review.employeeId),
 		});
-		void invalidateStatutoryReviewViews(queryClient, organizationId);
+		void invalidateStatutoryReviewViews(queryClient, organizationId, "short_term");
 	};
 	const mutation = useMutation({
 		mutationFn: async (value: { reason: string; legalNote: string }) => {

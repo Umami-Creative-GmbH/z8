@@ -30,7 +30,7 @@ import {
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
 import { youthSeed } from "../youth/testing/youth-seed";
-import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../review-inbox";
+import { loadStatutoryReviewInbox } from "../review-inbox";
 import { recordMaternityLimitsPeriod, voidMaternityProtectionRecord } from "./protection-records";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
@@ -268,14 +268,7 @@ describe("the monthly average of maternity protection (PostgreSQL)", () => {
 				read: {},
 			})
 		).items.filter((item) => item.reviewDomain === "maternity_protection");
-		const monitor = (
-			await loadStatutoryMonitorFindings(db, {
-				organizationId: org.id,
-				timezone: org.timezone,
-				now: parseInstant(NOW),
-			})
-		).filter((item) => item.reviewDomain === "maternity_protection");
-		expect(monitor.map((item) => item.id).sort()).toEqual(items.map((item) => item.id).sort());
+		expect(items.every((item) => item.listed === "monitor")).toBe(true);
 		return items;
 	};
 

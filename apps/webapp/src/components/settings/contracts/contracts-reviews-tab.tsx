@@ -138,6 +138,7 @@ export function ContractsReviewsTab({
 				<StatutoryMonitorFindingsSection
 					organizationId={organizationId}
 					domain={statutoryDomain}
+					includeResolved={includeResolved}
 					showWhenEmpty={false}
 				/>
 			) : null}
