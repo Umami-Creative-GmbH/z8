@@ -6,6 +6,7 @@ import * as z from "zod";
 import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
 import { DatabaseService } from "@/lib/effect/services/database.service";
+import { shareLifecycleOrganization } from "@/lib/employee-lifecycle/locks";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import type { NormalizedProjectTemplateInput } from "@/lib/projects/project-template-model";
 import {
@@ -124,6 +125,7 @@ export const updateProjectTemplate = organizationAction(
 				.query("projectTemplate.update", () =>
 					auditedTransaction(dbService.db, async (tx, audit) => {
 						const scope = { organizationId, userId: actor.userId };
+						await shareLifecycleOrganization(tx, organizationId);
 						await writeProjectTemplate(tx, { ...scope, templateId: existing.id }, values);
 						await auditTemplate(
 							tx,

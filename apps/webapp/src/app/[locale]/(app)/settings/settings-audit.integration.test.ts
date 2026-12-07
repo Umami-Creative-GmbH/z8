@@ -149,6 +149,18 @@ async function withRefusedAudit<T>(run: () => Promise<T>): Promise<T> {
 	}
 }
 
+/** Resolves once a change waits for a lock. */
+const lockWait = () =>
+	vi.waitFor(
+		async () => {
+			const { rows } = await admin.query(
+				"select 1 from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()",
+			);
+			expect(rows).not.toEqual([]);
+		},
+		{ timeout: 30_000 },
+	);
+
 async function entries() {
 	const { rows } = await admin.query<Record<string, string | null>>(
 		`select action, entity_type, entity_id, performed_by, employee_id, changes, metadata
@@ -274,7 +286,8 @@ describe("settings audit entries (#2211)", () => {
 		const removed = { success: false, code: "NotFoundError" };
 		for (const [change, outcome] of [
 			[projects.removeProjectManager, removed],
-			[projects.addProjectManager, { success: true }],
+			// The employee has left by the time the guard is free.
+			[projects.addProjectManager, { success: false, code: "ValidationError" }],
 		] as const) {
 			const deactivation = await admin.connect();
 			try {
@@ -285,22 +298,51 @@ describe("settings audit entries (#2211)", () => {
 				]);
 				await deactivation.query("select 1 from organization where id = $1 for update", [ORG]);
 				const changing = change(member);
-				await vi.waitFor(
-					async () => {
-						const { rows } = await admin.query(
-							"select 1 from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()",
-						);
-						expect(rows).not.toEqual([]);
-					},
-					{ timeout: 30_000 },
-				);
+				await lockWait();
 				await deactivation.query("select 1 from employee where id = $1 for update", [COLLEAGUE]);
 				await deactivation.query("delete from project_manager where employee_id = $1", [COLLEAGUE]);
+				if (change === projects.addProjectManager) {
+					await deactivation.query("update employee set is_active = false where id = $1", [
+						COLLEAGUE,
+					]);
+				}
 				await deactivation.query("commit");
 				expect(await changing).toMatchObject(outcome);
 			} finally {
 				await deactivation.query("rollback");
 				deactivation.release();
+			}
+		}
+	});
+
+	it("takes the organization before an employee, as a departure does", async () => {
+		const { id: projectId } = await ok(projects.createProject({ name: "Alpha" }));
+		const kit = { name: "Kit", managerEmployeeIds: [COLLEAGUE] };
+		const { id: templateId } = await ok(templates.createProjectTemplate(kit));
+		const changes: (() => Promise<{ success: boolean }>)[] = [
+			() => projects.addProjectManager({ projectId, employeeId: COLLEAGUE }),
+			() => projects.removeProjectManager({ projectId, employeeId: COLLEAGUE }),
+			() => templates.updateProjectTemplate({ templateId, ...kit }),
+			() =>
+				employees.updateEmployeeAction({
+					employeeId: COLLEAGUE,
+					data: { birthday: new Date("1990-05-04T00:00:00.000Z") },
+				}),
+		];
+		for (const [index, change] of changes.entries()) {
+			const departure = await admin.connect();
+			try {
+				// A departure takes no configuration guard.
+				await departure.query("begin");
+				await departure.query("select 1 from organization where id = $1 for update", [ORG]);
+				const changing = change();
+				await lockWait();
+				await departure.query("select 1 from employee where id = $1 for update", [COLLEAGUE]);
+				await departure.query("commit");
+				expect.soft(await changing, `change ${index}`).toMatchObject({ success: true });
+			} finally {
+				await departure.query("rollback");
+				departure.release();
 			}
 		}
 	});

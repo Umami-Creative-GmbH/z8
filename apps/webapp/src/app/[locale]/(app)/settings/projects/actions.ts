@@ -28,6 +28,7 @@ import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { formerEmployeesAmong } from "@/lib/employee-lifecycle/current-roster-among";
 import { assertOnCurrentRoster } from "@/lib/employee-lifecycle/current-roster-guard";
 import { formerMark } from "@/lib/employee-lifecycle/former-since";
+import { shareLifecycleOrganization } from "@/lib/employee-lifecycle/locks";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import {
@@ -780,27 +781,36 @@ export const addProjectManager = organizationAction(
 			}
 
 			// Under the configuration guard, which a deactivation takes before the same rows.
-			yield* dbService.query("project.addManager", () =>
-				withAuditTrail((audit) =>
-					withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
-						await insertProjectManagers(tx, {
-							projectId: existingProject.id,
-							employeeIds: [input.employeeId],
-							assignedBy: actor.userId,
-						});
-						await audit.record(tx, {
-							action: AuditAction.PROJECT_MANAGER_ASSIGNED,
-							actorUserId: actor.userId,
-							targetId: existingProject.id,
-							targetType: "project",
-							organizationId,
-							employeeId: input.employeeId,
-							changes: { employeeId: input.employeeId },
-							metadata: {},
-						});
-					}),
-				),
-			);
+			yield* dbService
+				.query("project.addManager", () =>
+					withAuditTrail((audit) =>
+						withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+							await shareLifecycleOrganization(tx, organizationId);
+							// Re-checked inside the guard: the employee may have left meanwhile (#1438).
+							await assertOnCurrentRoster(tx, {
+								organizationId,
+								employeeIds: [input.employeeId],
+								field: "employeeId",
+							});
+							await insertProjectManagers(tx, {
+								projectId: existingProject.id,
+								employeeIds: [input.employeeId],
+								assignedBy: actor.userId,
+							});
+							await audit.record(tx, {
+								action: AuditAction.PROJECT_MANAGER_ASSIGNED,
+								actorUserId: actor.userId,
+								targetId: existingProject.id,
+								targetType: "project",
+								organizationId,
+								employeeId: input.employeeId,
+								changes: { employeeId: input.employeeId },
+								metadata: {},
+							});
+						}),
+					),
+				)
+				.pipe(Effect.mapError(keepTypedMutationError));
 
 			revalidatePath("/settings/projects");
 		}),
@@ -820,6 +830,7 @@ export const removeProjectManager = organizationAction(
 			const removed = yield* dbService.query("project.removeManager", () =>
 				withAuditTrail((audit) =>
 					withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+						await shareLifecycleOrganization(tx, organizationId);
 						const deleted = await tx
 							.delete(projectManager)
 							.where(

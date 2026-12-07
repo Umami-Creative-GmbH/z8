@@ -31,6 +31,7 @@ import { NotFoundError, ValidationError } from "@/lib/effect/errors";
 import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { ManagerService } from "@/lib/effect/services/manager.service";
+import { shareLifecycleOrganization } from "@/lib/employee-lifecycle/locks";
 import { createLogger } from "@/lib/logger";
 import {
 	keepCustomFieldRefusal,
@@ -292,6 +293,7 @@ export const updateEmployeeAction = organizationAction(
 						withAuthorizationMutation(
 							teamChangeScope({ organizationId, employeeId }),
 							audit.attempt(async (tx: EmployeeTransaction) => {
+								await shareLifecycleOrganization(tx, organizationId);
 								// Actual joining dates require a reviewed correction. Recheck under the employee guard,
 								// including stale full-form payloads that would otherwise undo a reviewed save.
 								if (Object.hasOwn(scopedData, "startDate") && scopedData.startDate !== undefined) {

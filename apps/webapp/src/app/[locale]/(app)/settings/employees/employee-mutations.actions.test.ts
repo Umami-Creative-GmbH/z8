@@ -150,7 +150,8 @@ const pendingMember: StubCaller = { ...orgMember, membershipRole: null };
 /** A database whose queries fail the way DatabaseService wraps them. */
 function fakeDatabase(db: Record<string, unknown>): FakeDbService {
 	const dbService: FakeDbService = {
-		db,
+		// Row locks are covered by settings-audit.integration.test.ts.
+		db: { execute: async () => ({ rows: [] }), ...db },
 		query: vi.fn((name: string, run: () => Promise<unknown>) =>
 			Effect.tryPromise({
 				try: run,
