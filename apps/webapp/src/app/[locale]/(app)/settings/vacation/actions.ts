@@ -18,7 +18,7 @@ import {
 } from "@/db/schema";
 import type { LocaleTranslationMap } from "@/db/schema/absence";
 import { type AbsenceType, absenceTypes } from "@/lib/absences/absence-types";
-import { loadCanonicalVacationAllowance } from "@/lib/absences/canonical-vacation-allowance";
+import { canonicalVacationAllowanceOrder } from "@/lib/absences/canonical-vacation-allowance";
 import {
 	CONTRACTOR_UNAVAILABILITY_RULES,
 	findAbsenceCategoryRuleConflict,
@@ -593,7 +593,16 @@ export const getEmployeeAllowance = organizationAction(
 			const emp = yield* dbService.query("getEmployee", () =>
 				dbService.db.query.employee.findFirst({
 					where: and(eq(employee.id, employeeId), eq(employee.organizationId, organizationId)),
-					with: { user: true, team: true },
+					// One statement, so the employee and the allowance come from the same snapshot.
+					with: {
+						user: true,
+						team: true,
+						vacationAllowances: {
+							where: eq(employeeVacationAllowance.year, year),
+							orderBy: canonicalVacationAllowanceOrder(),
+							limit: 1,
+						},
+					},
 				}),
 			);
 			if (!emp) {
@@ -605,10 +614,7 @@ export const getEmployeeAllowance = organizationAction(
 					}),
 				);
 			}
-			const allowance = yield* dbService.query("getCanonicalVacationAllowance", () =>
-				loadCanonicalVacationAllowance(dbService.db, { organizationId, employeeId, year }),
-			);
-			return { ...emp, vacationAllowances: allowance ? [allowance] : [] };
+			return emp;
 		}),
 );
 

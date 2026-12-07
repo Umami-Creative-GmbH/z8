@@ -4,8 +4,16 @@ import { employee, employeeVacationAllowance } from "@/db/schema";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 
 /**
- * The employee's canonical allowance row for the year: legacy duplicates can exist, and the most
- * recently updated one counts, the greater id on a tie. Takes no lock; a writer locks the employee
+ * Sorts an employee's allowance rows for a year, the canonical one first: legacy duplicates can
+ * exist, and the most recently updated one counts, the greater id on a tie.
+ */
+export const canonicalVacationAllowanceOrder = () => [
+	desc(employeeVacationAllowance.updatedAt),
+	desc(employeeVacationAllowance.id),
+];
+
+/**
+ * The employee's canonical allowance row for the year. Takes no lock; a writer locks the employee
  * row first.
  */
 export async function loadCanonicalVacationAllowance(
@@ -24,7 +32,7 @@ export async function loadCanonicalVacationAllowance(
 				eq(employeeVacationAllowance.year, input.year),
 			),
 		)
-		.orderBy(desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id))
+		.orderBy(...canonicalVacationAllowanceOrder())
 		.limit(1);
 	return canonical;
 }
