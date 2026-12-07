@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
 import { createLogger } from "@/lib/logger";
+import { canonicalVacationAllowanceOrder } from "./canonical-vacation-allowance";
 import type { VacationBalanceConfiguration } from "./types";
 import type { CarryoverResult, CarryoverSummary, ExpiryResult } from "./vacation.service";
 import { outsideVacationInYear } from "./prorated-allowance";
@@ -132,7 +133,7 @@ export async function commitAnnualVacationCarryover(
 						eq(employeeVacationAllowance.employeeId, person.id),
 						eq(employeeVacationAllowance.year, toYear),
 					),
-					orderBy: [desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id)],
+					orderBy: canonicalVacationAllowanceOrder(),
 				});
 				// Never infer terms or replace even a zero-valued existing legacy carryover.
 				if (receiving.some((row) => row.customCarryoverDays !== null)) {
@@ -529,7 +530,7 @@ export async function expireCommittedVacationCarryover(
 						eq(employeeVacationAllowance.employeeId, person.id),
 						eq(employeeVacationAllowance.year, year),
 					),
-					orderBy: [desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id)],
+					orderBy: canonicalVacationAllowanceOrder(),
 				});
 				if (!allowance || Number(allowance.customCarryoverDays ?? 0) <= 0) return;
 				const transfer = await tx.query.vacationCarryoverTransfer.findFirst({
