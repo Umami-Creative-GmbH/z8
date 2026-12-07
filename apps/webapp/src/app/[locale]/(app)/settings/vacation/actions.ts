@@ -18,6 +18,7 @@ import {
 } from "@/db/schema";
 import type { LocaleTranslationMap } from "@/db/schema/absence";
 import { type AbsenceType, absenceTypes } from "@/lib/absences/absence-types";
+import { canonicalVacationAllowanceOrder } from "@/lib/absences/canonical-vacation-allowance";
 import {
 	CONTRACTOR_UNAVAILABILITY_RULES,
 	findAbsenceCategoryRuleConflict,
@@ -581,7 +582,7 @@ export const getEmployeesWithAllowances = organizationAction(
 );
 
 /**
- * An employee's vacation allowance for a year
+ * An employee with their canonical vacation allowance for a year, if they have one
  */
 export const getEmployeeAllowance = organizationAction(
 	{ name: "vacation.employeeAllowance", requires: "scopedManager", schema: employeeYearSchema },
@@ -592,16 +593,14 @@ export const getEmployeeAllowance = organizationAction(
 			const emp = yield* dbService.query("getEmployee", () =>
 				dbService.db.query.employee.findFirst({
 					where: and(eq(employee.id, employeeId), eq(employee.organizationId, organizationId)),
+					// One statement, so the employee and the allowance come from the same snapshot.
 					with: {
 						user: true,
 						team: true,
-						// The canonical row first, as the balance reader and the writers pick it.
 						vacationAllowances: {
 							where: eq(employeeVacationAllowance.year, year),
-							orderBy: [
-								desc(employeeVacationAllowance.updatedAt),
-								desc(employeeVacationAllowance.id),
-							],
+							orderBy: canonicalVacationAllowanceOrder(),
+							limit: 1,
 						},
 					},
 				}),

@@ -156,6 +156,8 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.VACATION_CARRYOVER_APPLIED,
 	AuditAction.VACATION_CARRYOVER_EXPIRED,
 	AuditAction.VACATION_ALLOWANCE_UPDATED,
+	// The employee's direct vacation policy (#2198): policy ids and the start date only.
+	AuditAction.VACATION_POLICY_ASSIGNMENT_UPDATED,
 	AuditAction.VACATION_LEAVE_LOSS_REVIEWED,
 	AuditAction.VACATION_CARRYOVER_EXPIRY_REVERSED,
 	AuditAction.LOGIN_SUCCESS,

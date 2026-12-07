@@ -69,6 +69,7 @@ const { saveEmployeeAllowanceAction } =
 	await import("@/app/[locale]/(app)/settings/vacation/employee-allowance-actions");
 const { saveEmployeeAllowance } = await import("./employee-allowance-save");
 const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacation.service");
+const { auditLogCollector } = await import("@/lib/personal-data-export/collectors/audit-log");
 
 type SaveInput = Parameters<typeof saveEmployeeAllowanceAction>[0];
 
@@ -249,6 +250,47 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 				},
 			]),
 		);
+	});
+
+	// ADR 0018: an action the export does not declare is withheld from the employee's own export.
+	it("shows the employee every saved section in their own personal data export", async () => {
+		const worker = await fixture.seedEmployee();
+		employeeId = worker.employeeId;
+		const next = await policy();
+		expect(
+			await save({
+				policy: { policyId: next },
+				customAllowance: { annualDays: "28" },
+				adjustment: adjustment(),
+			}),
+		).toMatchObject({ success: true });
+
+		const exported = await auditLogCollector.collect(db, {
+			organizationId: fixture.organizationId,
+			employeeId,
+			userId: worker.userId,
+			kind: "employee",
+		});
+		const entries = exported.parts.find((part) => part.key === "entries");
+		if (entries?.kind !== "table") throw new Error("no audit entries part");
+		expect(
+			entries.rows.map((row) => [row.action, row.entity_id, JSON.parse(String(row.changes))]),
+		).toEqual(
+			expect.arrayContaining([
+				[
+					"vacation.policy_assignment_updated",
+					employeeId,
+					{ policyId: { from: null, to: next }, effectiveStartDate: TODAY },
+				],
+				[
+					"vacation.allowance_updated",
+					employeeId,
+					{ customAnnualDays: "28", customCarryoverDays: null },
+				],
+				["vacation.allowance_updated", employeeId, { adjustmentDays: "2" }],
+			]),
+		);
+		expect(entries.rows).toHaveLength(3);
 	});
 
 	describe("rolls everything back, audit included", () => {

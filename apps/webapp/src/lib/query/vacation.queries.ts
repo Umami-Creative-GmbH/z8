@@ -24,6 +24,7 @@ import {
 	mondayToFriday,
 } from "@/lib/absences/absence-days";
 import { getAbsenceDaysByAbsenceId, loadWorkingDays } from "@/lib/absences/absence-days-resolver";
+import { loadCanonicalVacationAllowance } from "@/lib/absences/canonical-vacation-allowance";
 import { calculateCarryoverExpiryDate } from "@/lib/absences/date-utils";
 import type { DayPeriod } from "@/lib/absences/types";
 import { establishedExpiry } from "@/lib/absences/earning-year-leave";
@@ -316,9 +317,9 @@ export async function getAllEmployeeVacationAllowances(
  * Writes the given amounts to the employee's canonical allowance row for the year, or inserts one.
  *
  * Serialises with every other allowance writer on the organization-scoped `employee` row lock,
- * then re-reads the canonical row (`updated_at desc, id desc`) under it. Only the given fields
- * change, so a concurrent editor's amount is never copied back from an earlier read. Given no
- * amount, it writes nothing and returns the canonical row as stored, or null without one.
+ * then re-reads the canonical row under it. Only the given fields change, so a concurrent editor's
+ * amount is never copied back from an earlier read. Given no amount, it writes nothing and returns
+ * the canonical row as stored, or null without one.
  */
 export async function upsertEmployeeVacationAllowance(input: {
 	organizationId: string;
@@ -337,17 +338,7 @@ export async function upsertEmployeeVacationAllowance(input: {
 			.for("update");
 		if (!locked) throw new Error("Employee not found");
 
-		const [existing] = await tx
-			.select()
-			.from(employeeVacationAllowance)
-			.where(
-				and(
-					eq(employeeVacationAllowance.employeeId, input.employeeId),
-					eq(employeeVacationAllowance.year, input.year),
-				),
-			)
-			.orderBy(desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id))
-			.limit(1);
+		const existing = await loadCanonicalVacationAllowance(tx, input);
 
 		const given = {
 			...(input.customAnnualDays != null && {

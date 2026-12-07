@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
 import type { db } from "@/db";
 import { user } from "@/db/auth-schema";
 import {
@@ -13,6 +13,7 @@ import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { NotFoundError } from "@/lib/effect/errors";
 import { createLogger } from "@/lib/logger";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { loadCanonicalVacationAllowance } from "./canonical-vacation-allowance";
 import { loadVacationBalances } from "./vacation-balance-store";
 import {
 	loadVacationPolicyHistoryContext,
@@ -312,17 +313,7 @@ async function writeCustomAllowance(
 		...(customCarryoverDays && { customCarryoverDays }),
 	};
 	if (Object.keys(given).length === 0) return undefined;
-	const [canonical] = await tx
-		.select({ id: employeeVacationAllowance.id })
-		.from(employeeVacationAllowance)
-		.where(
-			and(
-				eq(employeeVacationAllowance.employeeId, save.employeeId),
-				eq(employeeVacationAllowance.year, save.year),
-			),
-		)
-		.orderBy(desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id))
-		.limit(1);
+	const canonical = await loadCanonicalVacationAllowance(tx, save);
 	const [written] = canonical
 		? await tx
 				.update(employeeVacationAllowance)

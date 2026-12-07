@@ -54,7 +54,7 @@ import { isTotalsOnly } from "@/lib/absences/severe-disability/balance-view";
 import type { VacationBalance } from "@/lib/absences/types";
 import { instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
-import type { ActionFailure } from "@/lib/organization-action/action-error-message";
+import type { ActionFailure, Translate } from "@/lib/organization-action/action-error-message";
 import { useRouter } from "@/navigation";
 import {
 	type EmployeeAdjustmentSummary,
@@ -163,12 +163,7 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 			if (currentYear === null || pendingSave.current) return;
 			// Entered before the year changed under it: an adjustment needs its year's history.
 			if (value.adjustmentDays && !adjustmentSummary) {
-				toast.error(
-					t(
-						"settings.vacation.employees.detail.adjustmentHistoryUnavailable",
-						"The adjustment history could not be loaded. You can add an adjustment once it has.",
-					),
-				);
+				toast.error(adjustmentHistoryUnavailableText(t));
 				return;
 			}
 
@@ -1060,13 +1055,17 @@ function TotalsOnlyBalanceSummary({ totalDays }: { totalDays: number }) {
 	);
 }
 
-/** Reloading is left out while an unconfirmed save freezes the view. */
-function AdjustmentHistoryUnavailable({ onReload }: { onReload?: () => Promise<void> }) {
-	const { t } = useTranslate();
-	const message = t(
+function adjustmentHistoryUnavailableText(t: Translate) {
+	return t(
 		"settings.vacation.employees.detail.adjustmentHistoryUnavailable",
 		"The adjustment history could not be loaded. You can add an adjustment once it has.",
 	);
+}
+
+/** Reloading is left out while an unconfirmed save freezes the view. */
+function AdjustmentHistoryUnavailable({ onReload }: { onReload?: () => Promise<void> }) {
+	const { t } = useTranslate();
+	const message = adjustmentHistoryUnavailableText(t);
 	return (
 		<div className="mb-6">
 			{onReload ? (
