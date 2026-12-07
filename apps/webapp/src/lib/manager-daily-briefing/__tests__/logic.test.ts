@@ -82,6 +82,7 @@ describe("manager daily briefing logic", () => {
 				severity: "high",
 				category: "attendance",
 				title: "Katherine Johnson clocked in late",
+				person: { employeeId: "emp-4", name: "Katherine Johnson" },
 			}),
 		]);
 	});
@@ -265,7 +266,11 @@ describe("manager daily briefing logic", () => {
 			],
 		});
 		expect(result).toHaveLength(1);
-		expect(result[0]).toMatchObject({ id: "absence:absence-1", title: "Ada Lovelace is absent" });
+		expect(result[0]).toMatchObject({
+			id: "absence:absence-1",
+			title: "Ada Lovelace is absent",
+			person: { employeeId: "emp-1", name: "Ada Lovelace" },
+		});
 	});
 
 	it("detects coverage risks when staffing is below the rule minimum", () => {

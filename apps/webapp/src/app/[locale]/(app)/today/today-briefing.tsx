@@ -27,6 +27,7 @@ import type {
 } from "@/lib/manager-daily-briefing/types";
 import { Link } from "@/navigation";
 import { TodayApprovalsPanel } from "./today-approvals-panel";
+import { TodayPersonAvatar } from "./today-person-avatar";
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -426,9 +427,10 @@ function ActionRow({ item, compact = false }: { item: BriefingActionItem; compac
 	return (
 		<Link
 			href={item.href}
-			className="group flex items-start justify-between gap-3 p-3 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+			className="group flex items-start gap-3 p-3 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
 		>
-			<div className="min-w-0 space-y-1 break-words">
+			<TodayPersonAvatar person={item.person} />
+			<div className="min-w-0 flex-1 space-y-1 break-words">
 				<div className="flex flex-wrap items-center gap-2">
 					<SeverityBadge severity={item.severity} />
 					<span className="min-w-0 break-words font-medium text-sm leading-snug">{title}</span>

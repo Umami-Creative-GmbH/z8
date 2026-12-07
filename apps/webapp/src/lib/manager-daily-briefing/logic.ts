@@ -158,6 +158,7 @@ export function detectAttendanceExceptions({
 						},
 					),
 					href: "/time-tracking",
+					person: { employeeId: shift.employeeId, name: shift.employeeName },
 				},
 			];
 		}
@@ -179,6 +180,7 @@ export function detectAttendanceExceptions({
 						},
 					),
 					href: "/time-tracking",
+					person: { employeeId: shift.employeeId, name: shift.employeeName },
 				},
 			];
 		}
@@ -224,6 +226,7 @@ export function detectAbsencesToday({
 						},
 					),
 					href: "/absences",
+					person: { employeeId: absence.employeeId, name: absence.employeeName },
 				},
 			];
 		}),

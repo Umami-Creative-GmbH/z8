@@ -16,6 +16,14 @@ export type BriefingActionCategory =
 	/** Work lacking its vehicle or an odometer reading (#1127). */
 	| "driving";
 
+/** The employee an item is about, as their avatar shows them. */
+export interface BriefingPerson {
+	employeeId: string;
+	name: string;
+	/** Their uploaded picture, when the source already loaded it; else the avatar looks it up. */
+	image?: string | null;
+}
+
 export interface BriefingActionItem {
 	id: string;
 	category: BriefingActionCategory;
@@ -27,6 +35,8 @@ export interface BriefingActionItem {
 	descriptionKey?: string;
 	descriptionParams?: Record<string, string | number>;
 	href: string;
+	/** Absent on items about no single employee, such as coverage or payroll setup. */
+	person?: BriefingPerson;
 }
 
 export interface BriefingApprovalActionItem extends BriefingActionItem {
@@ -190,6 +200,11 @@ export function approvalToBriefingItem(approval: BriefingApproval): BriefingAppr
 		title: `${approval.requester.name}: ${approval.summary.title}`,
 		description: approval.summary.subtitle,
 		href: `/approvals/inbox?types=${approval.type}`,
+		person: {
+			employeeId: approval.requester.id,
+			name: approval.requester.name,
+			image: approval.requester.image,
+		},
 		approvalId: approval.id,
 		approvalType: approval.type,
 		entityId: approval.entityId,
