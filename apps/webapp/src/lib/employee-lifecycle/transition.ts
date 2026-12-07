@@ -8,7 +8,7 @@ import {
 	employeeDepartureReview,
 	employeeDepartureTask,
 } from "@/db/schema/employee-lifecycle";
-import { AuditTrail } from "@/lib/audit-trail";
+import { unforwardedAuditTrail } from "@/lib/audit-trail";
 import { capAndDeactivateEmployeePolicyAssignmentsOnDepartureInTx } from "@/lib/contracts/policy-assignment-intervals";
 import {
 	compareInstants,
@@ -315,7 +315,7 @@ async function endHoldings(
 		now: input.now,
 		timeZone: input.timeZone,
 		actorUserId: input.actorUserId,
-		audit: new AuditTrail(),
+		audit: unforwardedAuditTrail(),
 		cause: {
 			kind: "departure",
 			departureId: identity.departureId,

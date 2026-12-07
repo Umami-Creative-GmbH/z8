@@ -44,6 +44,7 @@ vi.mock("@/db/schema", () => ({
 		organizationId: "approvalOrganizationId",
 		status: "approvalStatus",
 	},
+	auditLog: {},
 	approvalChainInstance: {},
 	approvalChainStageInstance: {},
 	approvalPolicy: { organizationId: "organizationId", isActive: "isActive", priority: "priority" },
@@ -74,6 +75,7 @@ vi.mock("@/lib/notifications/triggers", () => ({
 }));
 
 import { and, eq } from "drizzle-orm";
+import { auditLog } from "@/db/schema";
 import { resolvePolicyAndCreateApproval } from "@/lib/approvals/policies/chain-service";
 import {
 	buildTravelExpenseApprovalPolicyContext,
@@ -130,7 +132,7 @@ function createPolicyResolutionDbService(policies: unknown[]) {
 			},
 			insert: vi.fn((table: unknown) => ({
 				values: vi.fn((values: Record<string, unknown>) => {
-					inserts.push({ table, values });
+					if (table !== auditLog) inserts.push({ table, values });
 					return { returning: vi.fn().mockResolvedValue([{ id: `insert-${inserts.length}` }]) };
 				}),
 			})),

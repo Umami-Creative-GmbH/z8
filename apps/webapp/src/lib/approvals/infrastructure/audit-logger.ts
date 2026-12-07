@@ -5,7 +5,8 @@
  */
 
 import { Context, Effect, Layer } from "effect";
-import { auditLog } from "@/db/schema";
+import { recordAuditEntries, recordAuditEntry } from "@/lib/audit/effect";
+import { type AuditRecord, type AuditVerbRecord, unforwardedAuditTrail } from "@/lib/audit/trail";
 import type { AuditAction } from "@/lib/audit-logger";
 import type { AnyAppError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
@@ -76,7 +77,7 @@ export class ApprovalAuditLogger extends Context.Service<
 	}
 >()("ApprovalAuditLogger") {}
 
-function normalizeEntry(entry: ApprovalAuditEntry) {
+function normalizeEntry(entry: ApprovalAuditEntry): AuditVerbRecord {
 	const bulkOperation = entry.action === "bulk_approve" || entry.action === "bulk_reject";
 	const action =
 		entry.action === "bulk_approve"
@@ -85,89 +86,90 @@ function normalizeEntry(entry: ApprovalAuditEntry) {
 				? "reject"
 				: entry.action;
 	const metadata = {
-		...(entry.metadata ?? {}),
+		...entry.metadata,
 		...(bulkOperation ? { bulkOperation: true } : {}),
 	};
 
 	return {
 		organizationId: entry.organizationId,
-		entityType: "approval_request" as const,
-		entityId: entry.approvalId,
+		targetType: "approval_request",
+		targetId: entry.approvalId,
 		action,
-		performedBy: entry.performedBy,
-		changes: JSON.stringify({
+		actorUserId: entry.performedBy,
+		changes: {
 			from: entry.previousStatus,
 			to: entry.newStatus,
 			approvalType: entry.approvalType,
 			targetEntityId: entry.entityId,
 			...(entry.reason && { reason: entry.reason }),
-		}),
-		metadata: Object.keys(metadata).length > 0 ? JSON.stringify(metadata) : null,
+		},
+		metadata: Object.keys(metadata).length > 0 ? metadata : null,
 		ipAddress: entry.ipAddress || null,
 		userAgent: entry.userAgent || null,
-		timestamp: new Date(),
 	};
 }
 
-function normalizePolicyEvent(event: ApprovalPolicyAuditEvent) {
+function normalizePolicyEvent(event: ApprovalPolicyAuditEvent): AuditRecord {
 	return {
 		organizationId: event.organizationId,
-		entityType: event.entityType,
-		entityId: event.entityId,
+		targetType: event.entityType,
+		targetId: event.entityId,
 		action: event.eventName,
-		performedBy: event.actorUserId,
+		actorUserId: event.actorUserId,
 		employeeId: event.actorEmployeeId ?? null,
 		changes:
 			event.previousStatus || event.newStatus
-				? JSON.stringify({ from: event.previousStatus ?? null, to: event.newStatus ?? null })
+				? { from: event.previousStatus ?? null, to: event.newStatus ?? null }
 				: null,
-		metadata: JSON.stringify({
+		metadata: {
 			eventName: event.eventName,
 			...(event.policyId ? { policyId: event.policyId } : {}),
 			...(event.chainId ? { chainId: event.chainId } : {}),
 			...(event.stageId ? { stageId: event.stageId } : {}),
 			...(event.reason ? { reason: event.reason } : {}),
-		}),
-		ipAddress: null,
-		userAgent: null,
+		},
 		timestamp: event.createdAt,
 	};
 }
 
+/**
+ * Records a chain or policy event in the caller's transaction. Always writes: an entry that cannot
+ * be stored, also one whose stored chain names an entity type that must not name the employee,
+ * fails the decision it belongs to.
+ */
 export function logApprovalPolicyEvent(
 	dbService: ApprovalDbService,
 	event: ApprovalPolicyAuditEvent,
 ): Effect.Effect<void, AnyAppError, never> {
-	return dbService.query("logApprovalPolicyEvent", async () => {
-		const relationalQuery = (dbService.db as { query?: Record<string, unknown> }).query;
-		if (!relationalQuery || !("auditLog" in relationalQuery)) {
-			return;
-		}
-
-		await dbService.db.insert(auditLog).values(normalizePolicyEvent(event));
-	});
+	return recordAuditEntry(
+		dbService,
+		unforwardedAuditTrail(),
+		"logApprovalPolicyEvent",
+		normalizePolicyEvent(event),
+	).pipe(Effect.asVoid);
 }
 
 export function createApprovalAuditLogger(dbService: ApprovalDbService) {
-	const logSingle = (entry: ApprovalAuditEntry) =>
-		dbService.query("logApprovalAudit", async () => {
-			await dbService.db.insert(auditLog).values(normalizeEntry(entry));
-		});
-
 	return ApprovalAuditLogger.of({
-		log: (entry) => logSingle(entry),
+		log: (entry) =>
+			recordAuditEntry(
+				dbService,
+				unforwardedAuditTrail(),
+				"logApprovalAudit",
+				normalizeEntry(entry),
+			).pipe(Effect.asVoid),
 
 		logBatch: (entries) =>
-			Effect.gen(function* () {
-				if (entries.length === 0) return;
-
-				yield* dbService.query("logApprovalAuditBatch", async () => {
-					await dbService.db.insert(auditLog).values(entries.map(normalizeEntry));
-				});
-			}),
+			entries.length === 0
+				? Effect.void
+				: recordAuditEntries(
+						dbService,
+						unforwardedAuditTrail(),
+						"logApprovalAuditBatch",
+						entries.map(normalizeEntry),
+					).pipe(Effect.asVoid),
 	});
 }
-
 /**
  * The return owner closes the request through the shared legacy reject
  * mutation (#603); its audit entry records a return, never a rejection.

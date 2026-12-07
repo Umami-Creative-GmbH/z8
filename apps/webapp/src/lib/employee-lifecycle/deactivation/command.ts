@@ -171,7 +171,7 @@ export async function deactivate(
 	const committed = await inDeactivationLocks<Committed>(
 		database,
 		{ ...scope, replacementManagerIds: Object.values(command.replacementManagers) },
-		async (tx) => {
+		async (tx, audit) => {
 			const recorded = await readDeactivationByRequest(tx, {
 				organizationId,
 				requestId: command.requestId,
@@ -228,6 +228,7 @@ export async function deactivate(
 				replacementManagers: validatedReplacementManagers(plan.managerLinks),
 			});
 			const applied = await applyRecordedDeactivation(tx, database, {
+				audit,
 				context,
 				plan,
 				deactivationId,
@@ -239,7 +240,7 @@ export async function deactivate(
 				clock: dependencies.clock,
 				mode: { kind: "interactive" },
 			});
-			await applied.audit.record(tx, {
+			await audit.record(tx, {
 				...scope,
 				action: AuditAction.EMPLOYEE_DEACTIVATED,
 				actorUserId,
@@ -268,7 +269,6 @@ export async function deactivate(
 			: committed.kind === "replayed"
 				? committed.afterCommit
 				: [];
-	if (committed.kind === "deactivated") committed.applied.audit.forwardCommitted();
 	const warnings = await runAfterCommitSteps(steps, (error) => {
 		logger.warn({ error, ...scope }, "Deactivation follow-up step failed after the commit");
 	});

@@ -4,11 +4,8 @@ import type {
 } from "@better-auth/scim";
 import { scim } from "@better-auth/scim";
 import type { AuthContext, BetterAuthPlugin } from "better-auth";
-import {
-	queueAfterAuthTransactionCommit,
-	requireAuthTransaction,
-} from "@/lib/auth/auth-transaction";
-import { AuditTrail } from "@/lib/audit-trail";
+import { requireAuthTransaction } from "@/lib/auth/auth-transaction";
+import { withAuditTrail } from "@/lib/audit-trail";
 import { recordFollowUpDeactivation } from "@/lib/employee-lifecycle/deactivation/follow-up-record";
 import { reactivateOnReturn } from "@/lib/employee-lifecycle/reactivation";
 import { resolveSCIMIdentity } from "./identity-resolution";
@@ -264,18 +261,18 @@ async function reactivateSCIMReenabledEmployee(input: {
 	employeeId: string;
 	connectionId: string;
 }) {
-	const audit = new AuditTrail();
-	await reactivateOnReturn(
-		requireAuthTransaction("SCIM reactivation"),
-		{
-			organizationId: input.organizationId,
-			employeeId: input.employeeId,
-			actorUserId: input.userId,
-			metadata: { connectionId: input.connectionId },
-		},
-		audit,
+	await withAuditTrail((audit) =>
+		reactivateOnReturn(
+			requireAuthTransaction("SCIM reactivation"),
+			{
+				organizationId: input.organizationId,
+				employeeId: input.employeeId,
+				actorUserId: input.userId,
+				metadata: { connectionId: input.connectionId },
+			},
+			audit,
+		),
 	);
-	await queueAfterAuthTransactionCommit(async () => audit.forwardCommitted());
 }
 
 export function createZ8SCIMPlugin(credentialHashSecret: string) {

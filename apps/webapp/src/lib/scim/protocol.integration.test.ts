@@ -10,6 +10,7 @@ import { organization } from "better-auth/plugins/organization";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import { captureAuthTransactions } from "@/lib/auth/auth-transaction";
 import { authDatabaseSchema } from "@/lib/auth-database-schema";
 import { runFollowUpDeactivations } from "@/lib/employee-lifecycle/deactivation/follow-up";
@@ -1049,6 +1050,41 @@ describe("managed SCIM protocol PostgreSQL contract", () => {
 		]);
 	});
 
+	it("forwards a re-enabled employee's reactivation only once Better Auth's transaction committed (#2209)", async () => {
+		const { employeeId, setActive } = await deprovisionedEmployee("reenable-forward");
+		const sink = recordingAuditSink();
+		const restoreSink = setExternalAuditSink(sink);
+		const reactivations = () =>
+			sink.entries.filter(
+				(entry) => entry.action === "employee.reactivated" && entry.targetId === employeeId,
+			);
+		// Deferred: the reactivation succeeds and Better Auth's COMMIT fails.
+		await pool.query(
+			"create function t2209_refuse() returns trigger language plpgsql as $$ begin raise exception 'refused at commit'; end $$",
+		);
+		await pool.query(
+			`create constraint trigger t2209_refuse after update on employee deferrable initially deferred
+			 for each row when (new.id = '${employeeId}') execute function t2209_refuse()`,
+		);
+		try {
+			const failed = await setActive(true).then(
+				(response) => response.status,
+				() => 500,
+			);
+			expect(failed).toBeGreaterThanOrEqual(400);
+			expect(
+				(await pool.query("select is_active from employee where id = $1", [employeeId])).rows,
+			).toEqual([{ is_active: false }]);
+			expect(reactivations()).toEqual([]);
+
+			await pool.query("drop function t2209_refuse cascade");
+			expect((await setActive(true)).status).toBe(200);
+			expect(reactivations()).toHaveLength(1);
+		} finally {
+			restoreSink();
+			await pool.query("drop function if exists t2209_refuse cascade");
+		}
+	});
 	it("leaves the deactivation of a deprovisioned employee whose departure took effect open when the IdP re-enables them", async () => {
 		const { graph, employeeId, deactivationId, setActive } =
 			await deprovisionedEmployee("reenable-departed");

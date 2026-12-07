@@ -7,7 +7,7 @@
 
 import { db } from "@/db";
 import { auditLog } from "@/db/schema";
-import { env } from "@/env";
+import { sendToExternalAuditSink } from "@/lib/audit/external-sink";
 import { createLogger } from "@/lib/logger";
 
 const logger = createLogger("AuditLog");
@@ -633,93 +633,13 @@ export type LoggedAuditEntry = Omit<AuditLogEntry, "targetType"> & {
 };
 
 /**
- * Configuration for external audit services
- */
-export interface ExternalAuditConfig {
-	service: "datadog" | "splunk" | "webhook" | "none";
-	endpoint?: string;
-	apiKey?: string;
-}
-
-/**
- * Get external audit service configuration from environment
- */
-function getExternalAuditConfig(): ExternalAuditConfig {
-	const service = (env.AUDIT_SERVICE as ExternalAuditConfig["service"]) || "none";
-	return {
-		service,
-		endpoint: env.AUDIT_ENDPOINT,
-		apiKey: env.AUDIT_API_KEY,
-	};
-}
-
-/**
- * Send audit log to external service (DataDog, Splunk, or custom webhook)
- */
-async function sendToExternalService(entry: AuditLogEntry): Promise<void> {
-	const config = getExternalAuditConfig();
-
-	if (config.service === "none" || !config.endpoint) {
-		return;
-	}
-
-	try {
-		const payload = {
-			timestamp: entry.timestamp.toISOString(),
-			action: entry.action,
-			actor: {
-				userId: entry.actorId,
-				email: entry.actorEmail,
-			},
-			target: {
-				type: entry.targetType,
-				id: entry.targetId,
-			},
-			organizationId: entry.organizationId,
-			metadata: entry.metadata,
-			changes: entry.changes,
-			context: {
-				ipAddress: entry.ipAddress,
-				userAgent: entry.userAgent,
-			},
-		};
-
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-		};
-
-		// Add service-specific headers
-		if (config.service === "datadog" && config.apiKey) {
-			headers["DD-API-KEY"] = config.apiKey;
-		} else if (config.service === "splunk" && config.apiKey) {
-			headers.Authorization = `Splunk ${config.apiKey}`;
-		}
-
-		await fetch(config.endpoint, {
-			method: "POST",
-			headers,
-			body: JSON.stringify(payload),
-		});
-	} catch (error) {
-		// Log error but don't fail the operation
-		logger.error({ error, action: entry.action }, "Failed to send audit log to external service");
-	}
-}
-
-/**
  * Hands an audit entry whose row is already committed to the external audit
  * service, as `logAudit` does after persisting. Fire-and-forget; never throws.
  * Stores that write their audit row inside their own transaction call it only
  * after that transaction committed (`withAuditTrail`).
  */
 export function forwardAuditToExternalService(entry: AuditLogEntry): void {
-	try {
-		sendToExternalService(entry).catch(() => {
-			// Already logged in sendToExternalService
-		});
-	} catch (error) {
-		logger.error({ error, action: entry.action }, "Failed to forward audit log");
-	}
+	sendToExternalAuditSink(entry);
 }
 
 /**
@@ -761,9 +681,7 @@ export async function logAudit(entry: LoggedAuditEntry): Promise<void> {
 	}
 
 	// Send to external service (async, fire-and-forget)
-	sendToExternalService(entry).catch(() => {
-		// Already logged in sendToExternalService
-	});
+	sendToExternalAuditSink(entry);
 }
 
 /**

@@ -35,6 +35,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | `billable_rate` | other |  |
 | `chat_installation` | other |  |
 | `closed_month` | other |  |
+| `compliance_exception` | other |  |
 | `contractor_compensation_terms` | other |  |
 | `cost_rate` | other |  |
 | `custom_field` | other |  |
@@ -81,6 +82,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | `period_submission` | owned-record |  |
 | `permission` | employee |  |
 | `personal_data_export` | other |  |
+| `personal_details_change_request` | other |  |
 | `personnel_file_officer_grant` | other |  |
 | `personnel_file_retention_period` | other |  |
 | `position_capture_assignment` | other |  |

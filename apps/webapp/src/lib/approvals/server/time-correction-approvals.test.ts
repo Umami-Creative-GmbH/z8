@@ -18,6 +18,7 @@ import {
 	workCategorySetAssignment,
 	workCategorySetCategory,
 	workPeriod,
+	auditLog,
 } from "@/db/schema";
 
 const source = readFileSync(
@@ -5172,7 +5173,7 @@ function createPolicyResolutionDbService(policies: unknown[]) {
 			},
 			insert: vi.fn((table: unknown) => ({
 				values: vi.fn((values: Record<string, unknown>) => {
-					inserts.push({ table, values });
+					if (table !== auditLog) inserts.push({ table, values });
 					return {
 						returning: vi
 							.fn()

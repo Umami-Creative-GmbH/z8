@@ -122,7 +122,7 @@ export async function createKioskOnlyEmployee(
 	const { employeeId, afterCommit } = await withAuditTrail((audit) =>
 		withAuthorizationMutation(
 			{ organizationId: input.organizationId, userIds: [userId] },
-			async (tx) => {
+			audit.attempt(async (tx) => {
 				await acquireEmployeeIdentityLock(tx, {
 					organizationId: input.organizationId,
 					normalizedEmail: email,
@@ -169,7 +169,7 @@ export async function createKioskOnlyEmployee(
 					employeeId: created.id,
 				});
 				return { employeeId: created.id, afterCommit: joined.afterCommit };
-			},
+			}),
 			db,
 		),
 	).catch((error: unknown) => {

@@ -68,7 +68,7 @@ import { loadBalanceViewer } from "@/lib/absences/severe-disability/additional-l
 import { balanceView } from "@/lib/absences/severe-disability/balance-view";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { withVacationReconciliation } from "@/lib/absences/vacation-reconciliation";
-import { AuditTrail } from "@/lib/audit-trail";
+import { withAuditTrail } from "@/lib/audit-trail";
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
 import {
 	type Instant,
@@ -532,8 +532,7 @@ export async function recordAbsenceForEmployee(
 			};
 		}
 
-		const audit = new AuditTrail();
-		const transactionResult = await db.transaction(async (tx) => {
+		const transactionResult = await withAuditTrail((audit) => db.transaction(async (tx) => {
 			const createManagerAbsenceRecords = async () => {
 				await tx.execute(
 					sql`select pg_advisory_xact_lock(hashtext(${managerAbsenceAdvisoryLockKey(target.id)}))`,
@@ -712,7 +711,7 @@ export async function recordAbsenceForEmployee(
 				);
 			await acquireOrganizationConfigurationGuard(tx, actor.organizationId);
 			return createManagerAbsenceRecords();
-		});
+		}));
 
 		if (!transactionResult.success) {
 			return {
@@ -721,7 +720,6 @@ export async function recordAbsenceForEmployee(
 				code: "ConflictError",
 			};
 		}
-		audit.forwardCommitted();
 		await notifyAbsenceDeputies(db, {
 			organizationId: actor.organizationId,
 			events: [

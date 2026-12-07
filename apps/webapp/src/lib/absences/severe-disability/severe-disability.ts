@@ -322,8 +322,6 @@ function auditEntry(input: Scope, periodId: string) {
 		targetType: SEVERE_DISABILITY_AUDIT_ENTITY_TYPE,
 		targetId: periodId,
 		employeeId: input.employeeId,
-		// Kept in `audit_log` for permission holders; never handed to the external audit service.
-		forward: false,
 	} as const;
 }
 
@@ -424,7 +422,7 @@ export function sequencedAudit(
 	return {
 		record: async (client, entry) => {
 			const sequence = await nextRecordSequence(tx, scope);
-			await audit.record(client, { ...entry, metadata: { ...entry.metadata, sequence } });
+			return audit.record(client, { ...entry, metadata: { ...entry.metadata, sequence } });
 		},
 	};
 }

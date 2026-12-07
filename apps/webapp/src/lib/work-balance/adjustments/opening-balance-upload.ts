@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
-import { AuditTrail } from "@/lib/audit-trail";
+import { withAuditTrail } from "@/lib/audit-trail";
 import type { Instant } from "@/lib/datetime/temporal-core";
 import { personnelNumberKey } from "@/lib/organization/personnel-number";
 import { listBalanceAdjustmentGrantEmployees } from "@/lib/payroll-access/adjustment-coverage";
@@ -105,49 +105,48 @@ export async function commitOpeningBalanceUpload(
 	const parsed = parseOpeningBalanceCsv(input.csv);
 	if (!parsed.ok) return invalidFile(parsed);
 
-	// A trail of its own: a rolled-back upload forwards no audit entries.
-	const audit = new AuditTrail();
 	let written: { rows: OpeningBalanceUploadRow[]; changes: BalanceAdjustmentChange[] };
 	try {
-		written = await database.transaction(async (tx) => {
-			const rows = resolveRows(parsed.rows, await loadUploadScope(tx, input));
-			const changes: BalanceAdjustmentChange[] = [];
-			const auditMetadata = {
-				...balanceAdjustmentAuditMetadata(input.authority),
-				...AUDIT_SOURCE,
-			};
-			// Every remaining row is written, so the refusal lists every error;
-			// in employee order, so concurrent uploads take the ledger locks alike.
-			const writable = rows
-				.filter((row) => row.errors.length === 0 && row.employee)
-				.sort((left, right) => (left.employee?.id ?? "").localeCompare(right.employee?.id ?? ""));
-			for (const row of writable) {
-				await checkRow(row, async () => {
-					const result = await writeOpeningBalance(tx, audit, {
-						organizationId: input.organizationId,
-						actorUserId: input.actorUserId,
-						employeeId: row.employee?.id as string,
-						day: row.day as string,
-						minutes: row.minutes as number,
-						reason: row.reason,
-						now: input.now,
-						auditMetadata,
+		written = await withAuditTrail((audit) =>
+			database.transaction(async (tx) => {
+				const rows = resolveRows(parsed.rows, await loadUploadScope(tx, input));
+				const changes: BalanceAdjustmentChange[] = [];
+				const auditMetadata = {
+					...balanceAdjustmentAuditMetadata(input.authority),
+					...AUDIT_SOURCE,
+				};
+				// Every remaining row is written, so the refusal lists every error;
+				// in employee order, so concurrent uploads take the ledger locks alike.
+				const writable = rows
+					.filter((row) => row.errors.length === 0 && row.employee)
+					.sort((left, right) => (left.employee?.id ?? "").localeCompare(right.employee?.id ?? ""));
+				for (const row of writable) {
+					await checkRow(row, async () => {
+						const result = await writeOpeningBalance(tx, audit, {
+							organizationId: input.organizationId,
+							actorUserId: input.actorUserId,
+							employeeId: row.employee?.id as string,
+							day: row.day as string,
+							minutes: row.minutes as number,
+							reason: row.reason,
+							now: input.now,
+							auditMetadata,
+						});
+						const cancelled = result.changes.find((change) => change.event === "cancelled");
+						row.replaces = cancelled
+							? { day: cancelled.adjustment.day, minutes: cancelled.adjustment.minutes }
+							: null;
+						changes.push(...result.changes);
 					});
-					const cancelled = result.changes.find((change) => change.event === "cancelled");
-					row.replaces = cancelled
-						? { day: cancelled.adjustment.day, minutes: cancelled.adjustment.minutes }
-						: null;
-					changes.push(...result.changes);
-				});
-			}
-			if (rows.some((row) => row.errors.length > 0)) throw new UploadRejected(rows);
-			return { rows, changes };
-		});
+				}
+				if (rows.some((row) => row.errors.length > 0)) throw new UploadRejected(rows);
+				return { rows, changes };
+			}),
+		);
 	} catch (error) {
 		if (error instanceof UploadRejected) return { status: "has_errors", rows: error.rows };
 		throw asMonthClosedRefusal(error);
 	}
-	audit.forwardCommitted();
 
 	for (const row of written.rows) {
 		await refreshAfterCommit({
