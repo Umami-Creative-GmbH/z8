@@ -122,6 +122,10 @@ export const EQUIPMENT_REFUSALS = {
 		"settings.equipment.readiness.inCustody",
 		"Receive this item physically before clearing it. Clearance cannot release employee custody.",
 	],
+	item_outstanding: [
+		"settings.equipment.handover.itemOutstanding",
+		"Accessories come back with their item or after it. Record the item’s receipt first; its checklist covers the accessories.",
+	],
 	item_retired: [
 		"settings.equipment.readiness.isRetired",
 		"This item is retired. Its identifier stays reserved and it cannot be cleared for issue.",

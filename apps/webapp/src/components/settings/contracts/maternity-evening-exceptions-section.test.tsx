@@ -4,13 +4,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TolgeeProvider } from "@tolgee/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { createTestTolgee } from "@/test/render-with-translations";
+import { reviewInboxPage } from "./statutory-review-inbox.test-utils";
 
 const mocks = vi.hoisted(() => ({
 	acknowledgeEveningExceptionAction: vi.fn(),
-	listEveningExceptionsAction: vi.fn(),
 }));
 vi.mock("@/app/[locale]/(app)/settings/contracts/maternity-evening-exception-actions", () => mocks);
+const inbox = vi.hoisted(() => ({ listStatutoryReviewsAction: vi.fn() }));
+vi.mock("@/app/[locale]/(app)/settings/contracts/statutory-review-actions", () => inbox);
 vi.mock("@/navigation", () => ({
 	Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
 		<a href={href}>{children}</a>
@@ -22,25 +25,36 @@ vi.mock("sonner", () => ({ toast }));
 const { MaternityEveningExceptionsSection } =
 	await import("./maternity-evening-exceptions-section");
 
-const item = {
-	findingId: "finding-1",
+const item: StatutoryReviewItemWith<"maternity_evening_exception"> = {
+	id: "finding-1",
+	reviewDomain: "maternity_protection",
+	domain: "maternity_protection",
 	employeeId: "employee-1",
 	employeeName: "Ada",
+	kind: "muschg_evening_work",
+	severity: "critical",
 	subjectKey: "shift:a",
 	periodStart: "2027-03-04",
-	minutes: 90,
-	from: new Date("2027-03-04T19:00:00Z"),
-	until: new Date("2027-03-04T20:30:00Z"),
+	periodEnd: "2027-03-05",
 	legalReference: "§ 5 Abs. 1 MuSchG",
+	acknowledgementKind: "maternity_evening_exception",
 	acknowledgementStatus: "none",
-	ended: false,
+	acknowledgeable: true,
+	listed: "review",
 	inputFingerprint: "v1:fingerprint",
-	acknowledgements: [],
+	detail: {
+		type: "maternity_evening_exception",
+		minutes: 90,
+		from: new Date("2027-03-04T19:00:00Z"),
+		until: new Date("2027-03-04T20:30:00Z"),
+		timezone: "Europe/Berlin",
+		ended: false,
+		latestApplicationDay: "2027-02-20",
+		acknowledgements: [],
+	},
 };
-const listing = (...items: readonly object[]) => ({
-	success: true,
-	data: { timezone: "Europe/Berlin", today: "2027-02-20", items },
-});
+const list = (...items: readonly (typeof item)[]) =>
+	inbox.listStatutoryReviewsAction.mockImplementation(reviewInboxPage(items));
 
 function renderSection() {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -58,7 +72,7 @@ describe("MaternityEveningExceptionsSection (#2119)", () => {
 	beforeEach(() => vi.resetAllMocks());
 
 	it("acknowledges only with every condition confirmed and the application's date", async () => {
-		mocks.listEveningExceptionsAction.mockResolvedValue(listing(item));
+		list(item);
 		mocks.acknowledgeEveningExceptionAction.mockResolvedValue({ success: true, data: { id: "x" } });
 		renderSection();
 		fireEvent.click(await screen.findByRole("button", { name: "Acknowledge exception…" }));
@@ -75,7 +89,6 @@ describe("MaternityEveningExceptionsSection (#2119)", () => {
 		expect(screen.getByRole("checkbox", { name: /medical certificate/ })).toBe(boxes[1]);
 		for (const box of boxes) fireEvent.click(box);
 		const received = screen.getByLabelText("Complete application received by the authority on");
-		// Neither after today nor after the day of the work.
 		expect(received).toHaveProperty("max", "2027-02-20");
 		fireEvent.change(received, { target: { value: "2027-02-15" } });
 		expect(mocks.acknowledgeEveningExceptionAction).not.toHaveBeenCalled();
@@ -95,10 +108,11 @@ describe("MaternityEveningExceptionsSection (#2119)", () => {
 	});
 
 	it("says that a decision ended the exception, and shows what was acknowledged", async () => {
-		mocks.listEveningExceptionsAction.mockResolvedValue(
-			listing({
-				...item,
-				acknowledgementStatus: "stale",
+		list({
+			...item,
+			acknowledgementStatus: "stale",
+			detail: {
+				...item.detail,
 				ended: true,
 				acknowledgements: [
 					{
@@ -109,15 +123,15 @@ describe("MaternityEveningExceptionsSection (#2119)", () => {
 						covers: false,
 					},
 				],
-			}),
-		);
+			},
+		});
 		renderSection();
 		await screen.findByText(/refusal or provisional prohibition ended/);
 		expect(screen.getByText(/Conditions confirmed by Olga/)).toBeTruthy();
 	});
 
 	it("shows a refusal and lists again", async () => {
-		mocks.listEveningExceptionsAction.mockResolvedValue(listing(item));
+		list(item);
 		mocks.acknowledgeEveningExceptionAction.mockResolvedValue({
 			success: false,
 			error: "ended",
@@ -132,6 +146,10 @@ describe("MaternityEveningExceptionsSection (#2119)", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Acknowledge exception" }));
 		await waitFor(() => expect(toast.error).toHaveBeenCalled());
-		expect(mocks.listEveningExceptionsAction).toHaveBeenCalledTimes(2);
+		await waitFor(() => expect(inbox.listStatutoryReviewsAction).toHaveBeenCalledTimes(2));
+		expect(inbox.listStatutoryReviewsAction).toHaveBeenLastCalledWith({
+			domains: ["maternity_protection"],
+			includeResolved: false,
+		});
 	});
 });

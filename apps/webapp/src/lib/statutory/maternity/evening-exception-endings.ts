@@ -15,7 +15,7 @@ import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
 import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
-import { loadEmployeeInOrganization } from "../employee-scope";
+import { loadEmployeeNamingNone } from "./employee-scope";
 import type { MaternityEveningEndingKind } from "./protection-record-kinds";
 import { loadActiveProtection } from "./protection-records";
 import {
@@ -44,7 +44,7 @@ export async function recordEveningEnding(
 	input: RecordWrite & { readonly endingKind: MaternityEveningEndingKind },
 ): Promise<{ id: string }> {
 	return inRecordWriteTransaction("recordEveningEnding", db, input, async (tx, audit) => {
-		await loadEmployeeInOrganization(tx, input);
+		await loadEmployeeNamingNone(tx, input);
 		const protection = await loadActiveProtection(tx, {
 			organizationId: input.organizationId,
 			employeeIds: [input.employeeId],
@@ -135,7 +135,7 @@ export async function listEveningEndings(
 	scope: { readonly organizationId: string; readonly employeeId: string },
 ): Promise<{ readonly timezone: string; readonly endings: EveningEndingView[] }> {
 	return withoutBoundValues("listEveningEndings", async () => {
-		await loadEmployeeInOrganization(db, scope);
+		await loadEmployeeNamingNone(db, scope);
 		const rows = await selectEndings(db, scope);
 		return {
 			timezone: await loadOrganizationTimezone(db, scope.organizationId),

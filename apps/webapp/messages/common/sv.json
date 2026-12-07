@@ -471,7 +471,7 @@
         "notPublished": "Skiftet är inte publicerat ännu. Publicera det innan du dokumenterar medarbetarens överenskommelse.",
         "reason": "Medarbetarens frivilliga överenskommelse (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beskriv hur medarbetaren godkände det korta varslet.",
-        "scope": "Inkallningar med kort varsel, inkallningar utanför jourtidsramen, inkallningar under miniminivån, veckor utanför avropsintervallet och jourvillkor utan registrerad tidsram i Z8, under de senaste och kommande fyra veckorna. Stämpling blockeras aldrig.",
+        "scope": "Inkallningar med kort varsel, inkallningar utanför jourtidsramen, inkallningar under miniminivån, veckor utanför avropsintervallet och jourvillkor utan registrerad tidsram i Z8, under de senaste fyra och de kommande åtta veckorna. Stämpling blockeras aldrig.",
         "stale": "Skiftet ändrades efter att överenskommelsen dokumenterades. Dokumentera den igen om den fortfarande gäller.",
         "termsFrom": "Villkor från {from}",
         "termsPeriod": "Villkor {period}",

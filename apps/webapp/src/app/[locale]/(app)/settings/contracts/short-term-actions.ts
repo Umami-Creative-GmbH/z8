@@ -10,14 +10,18 @@ import { organizationAction } from "@/lib/organization-action/organization-actio
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
+import {
 	recordEmployeeStatutoryOffset,
 	voidEmployeeStatutoryOffset,
 } from "@/lib/statutory/employee-context";
 import { loadEmployeeInOrganization } from "@/lib/statutory/employee-scope";
+import { MONTH_KEY_PATTERN } from "@/lib/statutory/minijob/minijob-months";
 import { statutoryAudienceOf } from "@/lib/statutory/redaction";
 import {
 	acknowledgeShortTermBerufsmaessigkeit,
-	listShortTermBerufsmaessigkeitReviews,
 	loadShortTermMonitor,
 } from "@/lib/statutory/short-term/monitor";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
@@ -29,7 +33,7 @@ import { scopeReachesEmployee } from "../employees/managed-employee";
 
 const uuidSchema = z.uuid("Invalid identifier");
 const yearSchema = z.number().int().min(2000).max(2100);
-const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Expected YYYY-MM month");
+const monthSchema = z.string().regex(MONTH_KEY_PATTERN, "Expected YYYY-MM month");
 
 export const getShortTermMonitorAction = organizationAction(
 	{
@@ -120,8 +124,8 @@ export const acknowledgeShortTermBerufsmaessigkeitAction = organizationAction(
 		schema: z.strictObject({
 			employeeId: uuidSchema,
 			month: monthSchema,
-			reason: z.string().max(2000),
-			legalNote: z.string().max(1000).nullable().optional(),
+			reason: statutoryReasonSchema,
+			legalNote: statutoryLegalNoteSchema.nullable().optional(),
 			/** The prompt's fingerprint as the admin saw it: changed figures are refused. */
 			expectedFingerprint: z.string().min(1).max(200),
 			/** The month's total in EUR cents as the admin saw it: what the verification documents. */
@@ -133,34 +137,17 @@ export const acknowledgeShortTermBerufsmaessigkeitAction = organizationAction(
 			const record = await acknowledgeShortTermBerufsmaessigkeit(db, {
 				organizationId,
 				actorUserId: actor.userId,
-				employeeId: input.employeeId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
-				month: input.month,
-				reason: input.reason,
-				legalNote: input.legalNote ?? null,
-				expectedFingerprint: input.expectedFingerprint,
-				expectedTotalCents: input.expectedTotalCents,
 				now: systemClock.nowInstant(),
+				target: { employeeId: input.employeeId, month: input.month },
+				expectedFingerprint: input.expectedFingerprint,
+				evidence: {
+					reason: input.reason,
+					legalNote: input.legalNote ?? null,
+					shownTotalCents: input.expectedTotalCents,
+				},
 			});
 			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
 		}),
-);
-
-export const listShortTermBerufsmaessigkeitReviewsAction = organizationAction(
-	{
-		name: "contracts.listShortTermBerufsmaessigkeitReviews",
-		requires: "orgAdmin",
-		schema: z.strictObject({ includeResolved: z.boolean().optional() }),
-	},
-	({ organizationId, input }) =>
-		storeStep("contracts.listShortTermBerufsmaessigkeitReviews", async (db) =>
-			listShortTermBerufsmaessigkeitReviews(db, {
-				organizationId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
-				now: systemClock.nowInstant(),
-				includeResolved: input.includeResolved ?? false,
-			}),
-		),
 );
 
 export const recordAgriculturalDeclarationAction = organizationAction(

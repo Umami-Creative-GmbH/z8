@@ -767,7 +767,6 @@
           },
           "legalNote": "Rättslig grund (valfritt), t.ex. § 14 Abs. 2 Nr. 1 JArbSchG",
           "loadFailed": "Det gick inte att läsa in ungdomsskyddsavvikelser.",
-          "nightConfirms": "Genom att registrera detta bekräftas att ett av dessa tillstånd enligt § 14 JArbSchG gäller för detta arbete: hotell- och restaurangbranschen eller nöjesfält till 22:00 (från 16 år, Abs. 2 Nr. 1); flerskiftsarbete till 23:00 (från 16 år, Abs. 2 Nr. 2), eller från 05:30 eller till 23:30 efter anmälan till tillsynsmyndigheten (Abs. 5 S. 2); jordbruk från 05:00 eller till 21:00 (från 16 år, Abs. 2 Nr. 3); bagerier och konditorier från 05:00 (från 16 år, Abs. 2 Nr. 4), eller bagerier från 04:00 (från 17 år, Abs. 3); till 21:00 från 15 år då ordinarie arbetstid slutar efter 20:00 av transportskäl, efter anmälan till tillsynsmyndigheten (Abs. 5 S. 1); från 05:00 från 15 år på en arbetsplats med extraordinär värme under den varma årstiden (Abs. 6). Det bekräftar även att § 14 Abs. 4 inte utesluter det: inget arbete efter 20:00 enligt Abs. 2 Nr. 1–3 dagen före en yrkesskoldag vars undervisning börjar före 09:00; samt att den minderårige inte längre omfattas av heltidsundervisningsplikt (§ 2 Abs. 3) eller arbetar under skolloven, högst fyra veckor per kalenderår (§ 5 Abs. 4); annars gäller reglerna för barn och inga undantag medges.",
           "nightMinutes": "{minutes} min på natten",
           "reason": "Varför gäller ett branschundantag?",
           "reasonRequired": "Förklara vilket branschundantag som gäller.",

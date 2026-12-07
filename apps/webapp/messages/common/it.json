@@ -471,7 +471,7 @@
         "notPublished": "Il turno non è ancora pubblicato. Pubblicalo prima di documentare l'accordo del dipendente.",
         "reason": "Accordo volontario del dipendente (§ 12, comma 3 TzBfG)",
         "reasonRequired": "Descrivi in che modo il dipendente ha accettato il breve preavviso.",
-        "scope": "Chiamate con breve preavviso, chiamate al di fuori della fascia oraria di reperibilità, chiamate inferiori al minimo, settimane al di fuori della fascia di chiamata e condizioni di reperibilità senza fascia oraria registrata in Z8, nelle ultime e prossime quattro settimane. La timbratura non viene mai bloccata.",
+        "scope": "Chiamate con breve preavviso, chiamate al di fuori della fascia oraria di reperibilità, chiamate inferiori al minimo, settimane al di fuori della fascia di chiamata e condizioni di reperibilità senza fascia oraria registrata in Z8, nelle ultime quattro e nelle prossime otto settimane. La timbratura non viene mai bloccata.",
         "stale": "Il turno è cambiato dopo la registrazione dell'accordo. Documentalo di nuovo se è ancora valido.",
         "termsFrom": "Condizioni dal {from}",
         "termsPeriod": "Condizioni {period}",

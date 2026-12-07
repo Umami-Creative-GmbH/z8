@@ -1,63 +1,10 @@
 "use client";
 
-import type { Icon } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
-import {
-	SidebarGroup,
-	SidebarGroupContent,
-	SidebarGroupLabel,
-	SidebarMenu,
-	SidebarMenuButton,
-	SidebarMenuItem,
-} from "@/components/ui/sidebar";
-import { Link, usePathname } from "@/navigation";
-import { activeNavHref } from "./nav-active";
+import type { ComponentProps } from "react";
+import { NavMain } from "./nav-main";
 
-export function NavTeam({
-	items,
-	allNavHrefs,
-}: {
-	items: {
-		title: string;
-		url: string;
-		icon?: Icon;
-	}[];
-	allNavHrefs?: readonly string[];
-}) {
+export function NavTeam(props: Omit<ComponentProps<typeof NavMain>, "label">) {
 	const { t } = useTranslate();
-	const pathname = usePathname();
-	const activeUrl = activeNavHref(pathname, allNavHrefs ?? items.map((item) => item.url));
-	const label = t("nav.team", "Team");
-
-	return (
-		<SidebarGroup>
-			<nav aria-label={label}>
-				<SidebarGroupLabel className="font-semibold uppercase tracking-wide">
-					{label}
-				</SidebarGroupLabel>
-				<SidebarGroupContent>
-					<SidebarMenu>
-						{items.map((item) => {
-							const isActive = item.url === activeUrl;
-
-							return (
-								<SidebarMenuItem key={item.title}>
-									<SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
-										<Link
-											href={item.url}
-											aria-label={item.title}
-											aria-current={isActive ? "page" : undefined}
-										>
-											{item.icon && <item.icon />}
-											<span>{item.title}</span>
-										</Link>
-									</SidebarMenuButton>
-								</SidebarMenuItem>
-							);
-						})}
-					</SidebarMenu>
-				</SidebarGroupContent>
-			</nav>
-		</SidebarGroup>
-	);
+	return <NavMain {...props} label={t("nav.team", "Team")} />;
 }

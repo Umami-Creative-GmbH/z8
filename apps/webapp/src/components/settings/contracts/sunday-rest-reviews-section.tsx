@@ -2,14 +2,11 @@
 
 import { IconCalendarOff, IconInfoCircle, IconLoader2, IconShieldCheck } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-	acknowledgeSundayRestFindingAction,
-	listSundayRestReviewsAction,
-} from "@/app/[locale]/(app)/settings/contracts/sunday-rest-review-actions";
+import { acknowledgeSundayRestFindingAction } from "@/app/[locale]/(app)/settings/contracts/sunday-rest-review-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,23 +17,25 @@ import { Textarea } from "@/components/ui/textarea";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import {
 	hasAdjacentRest,
 	type ReplacementRestDay,
 } from "@/lib/statutory/sunday-rest/replacement-rest-day";
-import type { SundayRestReview } from "@/lib/statutory/sunday-rest/views";
+import type { SundayRestReviewDetail } from "@/lib/statutory/sunday-rest/views";
 import { cn } from "@/lib/utils";
 import { exactHoursAndMinutes } from "./arbzg-working-time-format";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
+import { useStatutoryReviewDomain } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
-import {
-	invalidateStatutoryReviewViews,
-	sundayRestReviewQueryKey,
-} from "./statutory-review-query-keys";
+import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
 	InvalidatedAcknowledgementNotice,
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
 import { sundayRestReviewRefusals } from "./sunday-rest-review-refusals";
+
+type SundayRestReview = StatutoryReviewItemWith<SundayRestReviewDetail["type"]>;
 
 /**
  * Adult ArbZG § 11 Sunday rest findings: employees whose worked Sundays put the annual minimum of
@@ -57,17 +56,21 @@ export function SundayRestReviewsSection({
 	showWhenEmpty?: boolean;
 }) {
 	const { t } = useTranslate();
-	const query = useQuery({
-		queryKey: [...sundayRestReviewQueryKey(organizationId), includeResolved],
-		queryFn: async (): Promise<SundayRestReview[]> => {
-			const result = await listSundayRestReviewsAction({ includeAcknowledged: includeResolved });
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
+	const query = useStatutoryReviewDomain({
+		organizationId,
+		domain: "sunday_holiday_rest",
+		includeResolved,
 	});
-	const reviews = query.data ?? [];
+	const reviews = reviewItemsWith(
+		query.data ?? [],
+		"arbzg_free_sundays",
+		"arbzg_replacement_day",
+		"arbzg_replacement_rest",
+	);
+	// "Show resolved" starts from the other list: none there says nothing about this one.
+	const loading = query.isPending || (query.isPlaceholderData && reviews.length === 0);
 	// Without the domain filter the card shows only with something to say; a retry keeps it.
-	const shown = showWhenEmpty || query.isError || (query.isPending && query.errorUpdateCount > 0);
+	const shown = showWhenEmpty || query.isError || (loading && query.errorUpdateCount > 0);
 	if (reviews.length === 0 && !shown) return null;
 
 	return (
@@ -104,7 +107,7 @@ export function SundayRestReviewsSection({
 						</Button>
 					</div>
 				) : null}
-				{query.isPending ? (
+				{loading ? (
 					<p className="text-muted-foreground text-sm" role="status">
 						{t("common.loading", "Loading…")}
 					</p>
@@ -122,7 +125,7 @@ export function SundayRestReviewsSection({
 					<ul className="divide-y rounded-md border">
 						{reviews.map((review) => (
 							<SundayRestReviewItem
-								key={review.findingId}
+								key={review.id}
 								organizationId={organizationId}
 								review={review}
 							/>
@@ -143,6 +146,7 @@ function SundayRestReviewItem({
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
+	const { detail } = review;
 	return (
 		<li
 			className={cn(
@@ -163,9 +167,9 @@ function SundayRestReviewItem({
 			<p className="text-sm tabular-nums">
 				<SundayRestFigures review={review} locale={locale} />
 			</p>
-			{isReplacementRest(review) ? (
+			{detail.type === "arbzg_replacement_rest" ? (
 				<ul className="list-disc space-y-0.5 ps-5 text-muted-foreground text-sm tabular-nums">
-					{review.replacementDays.map((day) => (
+					{detail.replacementDays.map((day) => (
 						<li key={day.date}>
 							<ReplacementRestDayText day={day} locale={locale} />
 						</li>
@@ -174,7 +178,7 @@ function SundayRestReviewItem({
 			) : null}
 			{review.provisional && review.evidence ? (
 				<p className="text-muted-foreground text-sm">
-					{isReplacement(review)
+					{detail.type !== "arbzg_free_sundays"
 						? t(
 								"settings.contracts.reviews.sundayRest.replacementProvisional",
 								"Provisional: rests on days without a published roster, the first on {date}. They are unknown, not free.",
@@ -199,12 +203,12 @@ function SundayRestReviewItem({
 							)}
 				</p>
 			) : null}
-			{review.arrangements.length > 0 ? (
+			{detail.arrangements.length > 0 ? (
 				<p className="text-muted-foreground text-sm">
 					{t(
 						"settings.contracts.reviews.sundayRest.arrangements",
 						"Collective arrangement (§ 12 ArbZG): {references}",
-						{ references: review.arrangements.join("; ") },
+						{ references: detail.arrangements.join("; ") },
 					)}
 				</p>
 			) : null}
@@ -214,7 +218,7 @@ function SundayRestReviewItem({
 				subject={{
 					employeeId: review.employeeId,
 					acknowledgementKind: "arbzg_sunday_rest_review",
-					findingKind: review.kind,
+					findingKind: detail.target.findingKind,
 					subjectKey: review.subjectKey,
 				}}
 				currentInputFingerprint={review.inputFingerprint}
@@ -223,16 +227,6 @@ function SundayRestReviewItem({
 			<SundayRestAcknowledgement organizationId={organizationId} review={review} />
 		</li>
 	);
-}
-
-/** About a replacement rest day (#2124, #2126), as opposed to the annual minimum. */
-function isReplacement(review: SundayRestReview): boolean {
-	return review.kind !== "arbzg_free_sundays_annual";
-}
-
-/** Missing daily rest beside the replacement rest day (#2126). */
-function isReplacementRest(review: SundayRestReview): boolean {
-	return review.kind === "arbzg_replacement_rest_adjacency";
 }
 
 /** A free day that could replace the worked day, with the rest directly before and after it. */
@@ -287,7 +281,7 @@ function ReplacementRestDayText({ day, locale }: { day: ReplacementRestDay; loca
 
 function SundayRestBadge({ review }: { review: SundayRestReview }) {
 	const { t } = useTranslate();
-	if (isReplacementRest(review)) {
+	if (review.detail.type === "arbzg_replacement_rest") {
 		return (
 			<Badge variant="outline" className="border-warning/60 text-warning">
 				{review.provisional
@@ -302,7 +296,7 @@ function SundayRestBadge({ review }: { review: SundayRestReview }) {
 			</Badge>
 		);
 	}
-	if (isReplacement(review)) {
+	if (review.detail.type === "arbzg_replacement_day") {
 		return review.severity === "critical" ? (
 			<Badge variant="destructive">
 				{t(
@@ -335,24 +329,36 @@ function SundayRestBadge({ review }: { review: SundayRestReview }) {
 
 function SundayRestFigures({ review, locale }: { review: SundayRestReview; locale: string }) {
 	const { t } = useTranslate();
-	if (isReplacement(review)) {
+	const { detail } = review;
+	if (detail.type !== "arbzg_free_sundays") {
 		const date = (iso: string) => formatPlainDate(parsePlainDate(iso), locale, "dateMedium");
 		const worked = date(review.subjectKey);
-		const window = review.window ?? review.evidence;
-		const from = window ? date(window.start) : "";
-		const until = window
-			? date(parsePlainDate(window.endExclusive).subtract({ days: 1 }).toString())
-			: "";
-		if (isReplacementRest(review)) {
+		const from = date(detail.window.start);
+		const until = date(parsePlainDate(detail.window.endExclusive).subtract({ days: 1 }).toString());
+		if (detail.type === "arbzg_replacement_rest") {
+			const sunday = parsePlainDate(review.subjectKey).dayOfWeek === 7;
+			// No day without rest is certain yet, so neither is the rest it would need.
+			if (detail.requiredRestMinutes === null) {
+				return sunday
+					? t(
+							"settings.contracts.reviews.sundayRest.sundayReplacementRestUnknown",
+							"Sunday {date} worked: no replacement rest day from {from} to {until} with the daily rest directly before or after it is planned yet.",
+							{ date: worked, from, until },
+						)
+					: t(
+							"settings.contracts.reviews.sundayRest.holidayReplacementRestUnknown",
+							"Public holiday {date} worked: no replacement rest day from {from} to {until} with the daily rest directly before or after it is planned yet.",
+							{ date: worked, from, until },
+						);
+			}
 			const values = {
 				date: worked,
 				from,
 				until,
 				hours: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-					(review.requiredRestMinutes ?? 0) / 60,
+					detail.requiredRestMinutes / 60,
 				),
 			};
-			const sunday = parsePlainDate(review.subjectKey).dayOfWeek === 7;
 			if (review.provisional) {
 				return sunday
 					? t(
@@ -379,7 +385,7 @@ function SundayRestFigures({ review, locale }: { review: SundayRestReview; local
 					);
 		}
 		if (review.provisional) {
-			return review.kind === "arbzg_sunday_replacement_missing"
+			return detail.target.findingKind === "arbzg_sunday_replacement_missing"
 				? t(
 						"settings.contracts.reviews.sundayRest.sundayReplacementUnplanned",
 						"Sunday {date} worked: no replacement rest day planned yet from {from} to {until}.",
@@ -391,7 +397,7 @@ function SundayRestFigures({ review, locale }: { review: SundayRestReview; local
 						{ date: worked, from, until },
 					);
 		}
-		return review.kind === "arbzg_sunday_replacement_missing"
+		return detail.target.findingKind === "arbzg_sunday_replacement_missing"
 			? t(
 					"settings.contracts.reviews.sundayRest.sundayReplacement",
 					"Sunday {date} worked: no free Monday–Saturday from {from} to {until} is left as its own replacement rest day.",
@@ -408,9 +414,9 @@ function SundayRestFigures({ review, locale }: { review: SundayRestReview; local
 		"{year}: {worked} of {workable} Sundays that can be worked are worked or published. {required, plural, one {# Sunday} other {# Sundays}} must stay free.",
 		{
 			year: review.subjectKey,
-			worked: review.workedSundays,
-			workable: review.workableSundays,
-			required: review.requiredFreeSundays ?? 0,
+			worked: detail.workedSundays,
+			workable: detail.workableSundays,
+			required: detail.requiredFreeSundays,
 		},
 	);
 }
@@ -429,12 +435,11 @@ function SundayRestAcknowledgement({
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
+	const { target, type } = review.detail;
 	const mutation = useMutation({
 		mutationFn: async (value: { reason: string; legalNote: string }) => {
 			const result = await acknowledgeSundayRestFindingAction({
-				employeeId: review.employeeId,
-				findingKind: review.kind,
-				subjectKey: review.subjectKey,
+				...target,
 				expectedFingerprint: review.inputFingerprint,
 				reason: value.reason,
 				legalNote: value.legalNote.trim() || null,
@@ -450,10 +455,7 @@ function SundayRestAcknowledgement({
 		onError: (error) => toast.error(error.message),
 		// A refused (changed) finding is refetched too, so the admin sees what changed.
 		onSettled: () =>
-			Promise.all([
-				queryClient.invalidateQueries({ queryKey: sundayRestReviewQueryKey(organizationId) }),
-				invalidateStatutoryReviewViews(queryClient, organizationId),
-			]),
+			invalidateStatutoryReviewViews(queryClient, organizationId, "sunday_holiday_rest"),
 	});
 	const form = useForm({
 		defaultValues: { reason: "", legalNote: "" },
@@ -463,7 +465,7 @@ function SundayRestAcknowledgement({
 		},
 	});
 
-	if (review.acknowledgementStatus === "current") return null;
+	if (!review.acknowledgeable || review.acknowledgementStatus === "current") return null;
 	if (!open) {
 		return (
 			<div>
@@ -486,12 +488,12 @@ function SundayRestAcknowledgement({
 			}}
 		>
 			<p className="text-muted-foreground text-sm sm:col-span-2">
-				{isReplacementRest(review)
+				{type === "arbzg_replacement_rest"
 					? t(
 							"settings.contracts.reviews.sundayRest.replacementRestHint",
 							"The reason covers only the missing rest. It neither supplies a replacement rest day nor clears a missing one.",
 						)
-					: isReplacement(review)
+					: type === "arbzg_replacement_day"
 						? t(
 								"settings.contracts.reviews.sundayRest.replacementHint",
 								"Documenting a review does not count as a replacement rest day. Plan a free Monday–Saturday inside the window.",
@@ -506,8 +508,8 @@ function SundayRestAcknowledgement({
 				validators={{
 					onSubmit: ({ value }) =>
 						value.trim()
-							? undefined
-							: isReplacementRest(review)
+							? statutoryFreeTextTooLong(t, value)
+							: type === "arbzg_replacement_rest"
 								? t(
 										"settings.contracts.reviews.sundayRest.restReasonRequired",
 										"Give the technical or organizational reason.",
@@ -521,7 +523,7 @@ function SundayRestAcknowledgement({
 				{(field) => (
 					<TFormItem className="sm:col-span-2">
 						<TFormLabel hasError={fieldHasError(field)}>
-							{isReplacementRest(review)
+							{type === "arbzg_replacement_rest"
 								? t(
 										"settings.contracts.reviews.sundayRest.restReason",
 										"Technical or organizational reason (§ 11 Abs. 4 ArbZG)",
@@ -534,28 +536,30 @@ function SundayRestAcknowledgement({
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}
-								maxLength={1000}
 							/>
 						</TFormControl>
 						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
-			<form.Field name="legalNote">
+			<form.Field
+				name="legalNote"
+				validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+			>
 				{(field) => (
 					<TFormItem className="sm:col-span-2">
-						<TFormLabel>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.contracts.reviews.sundayRest.legalNote", "Legal note (optional)")}
 						</TFormLabel>
-						<TFormControl>
+						<TFormControl hasError={fieldHasError(field)}>
 							<Input
 								name={field.name}
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}
-								maxLength={500}
 							/>
 						</TFormControl>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>

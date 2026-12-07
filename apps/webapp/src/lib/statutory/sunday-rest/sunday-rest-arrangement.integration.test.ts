@@ -15,6 +15,7 @@ import {
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
 import { redactStatutoryFinding } from "../redaction";
+import { loadStatutoryReviewInbox } from "../review-inbox";
 import {
 	addedStatutoryScheduleFindings,
 	evaluateStatutoryScheduleWindow,
@@ -23,8 +24,8 @@ import { localInstant, youthSeed } from "../youth/testing/youth-seed";
 import { acknowledgeSundayRestFinding } from "./acknowledge";
 import { sundaysOfYear } from "./annual";
 import { sundayRestScheduleContributor } from "./contributor";
+import { reviewedSundayRestFindings } from "./testing/reviewed-findings";
 import { hospitalArrangement, sundayRestSeed } from "./testing/sunday-rest-seed";
-import { listSundayRestReviewItems, listSundayRestReviews } from "./views";
 
 // Wednesday 2026-11-18, 11:00 in Berlin: 46 Sundays of 2026 have passed. Scheduling judges the two
 // weeks from Monday 2026-11-16.
@@ -72,12 +73,12 @@ describe("ArbZG § 12 collective arrangements (PostgreSQL)", () => {
 	}
 
 	async function review(org: FixtureOrganization, kind: string, now: Instant = NOW) {
-		const items = await listSundayRestReviewItems(db, {
+		const findings = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now,
 		});
-		return items.map((item) => item.finding).filter((finding) => finding.kind === kind);
+		return findings.filter((finding) => finding.kind === kind);
 	}
 
 	const acknowledge = async (
@@ -87,14 +88,15 @@ describe("ArbZG § 12 collective arrangements (PostgreSQL)", () => {
 	) =>
 		acknowledgeSundayRestFinding(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: hr.userId,
-			employeeId: finding.employeeId,
-			findingKind: finding.kind,
-			subjectKey: finding.subjectKey,
-			expectedFingerprint: finding.inputFingerprint,
-			reason: "Reviewed with the works council",
 			now: NOW,
+			target: {
+				employeeId: finding.employeeId,
+				findingKind: finding.kind,
+				subjectKey: finding.subjectKey,
+			},
+			expectedFingerprint: finding.inputFingerprint,
+			evidence: { reason: "Reviewed with the works council" },
 		});
 
 	it("judges a covered employee against 10 and another, also on a policy with regulations disabled, against 15", async () => {
@@ -239,14 +241,19 @@ describe("ArbZG § 12 collective arrangements (PostgreSQL)", () => {
 			}),
 		});
 		expect(await required()).toEqual([12, 4]);
-		const [item] = await listSundayRestReviews(db, {
+		const { items } = await loadStatutoryReviewInbox(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			now: NOW,
-		}).then((reviews) =>
-			reviews.filter(({ kind, employeeId }) => kind === ANNUAL && employeeId === worker.employeeId),
-		);
-		expect(item?.arrangements).toEqual(["TV Hospital 2025", "TV Kino"]);
+			read: { domains: ["sunday_holiday_rest"] },
+		});
+		expect(
+			items.find(({ kind, employeeId }) => kind === ANNUAL && employeeId === worker.employeeId)
+				?.detail,
+		).toMatchObject({
+			type: "arbzg_free_sundays",
+			requiredFreeSundays: 12,
+			arrangements: ["TV Hospital 2025", "TV Kino"],
+		});
 	});
 
 	it("drops only the holiday obligation where no replacement day is owed", async () => {
@@ -270,15 +277,15 @@ describe("ArbZG § 12 collective arrangements (PostgreSQL)", () => {
 				endDate: "2026-12-31",
 			});
 		}
-		const items = await listSundayRestReviewItems(db, {
+		const findings = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now: NOW,
 		});
 		const subjects = (who: FixtureEmployee) =>
-			items
-				.filter((item) => item.employeeId === who.employeeId)
-				.map(({ finding }) => [finding.kind, finding.subjectKey]);
+			findings
+				.filter((finding) => finding.employeeId === who.employeeId)
+				.map((finding) => [finding.kind, finding.subjectKey]);
 		expect(subjects(statutory)).toEqual([
 			[HOLIDAY, "2026-10-03"],
 			["arbzg_sunday_replacement_missing", "2026-11-01"],

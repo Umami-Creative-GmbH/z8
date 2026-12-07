@@ -5,6 +5,7 @@
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { localInstant, onCallFixture } from "@/lib/statutory/on-call/__tests__/on-call-fixture";
+import { reviewItemsWith } from "@/lib/statutory/review-items";
 import { integrationAdminPool } from "@/test/integration-database";
 import type { StubCaller } from "@/test/organization-action";
 import { statutoryFixture } from "@/test/statutory-fixtures";
@@ -25,9 +26,19 @@ const {
 	getEmployeeOnCallStatusAction,
 	getOnCallReferencePeriodAction,
 	listOnCallPayrollReferenceRowsAction,
-	listOnCallReviewItemsAction,
 } = await import("./on-call-actions");
+const { listStatutoryReviewsAction } = await import("./statutory-review-actions");
 const { commitEmployeeContractChangeAction } = await import("./actions");
+
+/** The on-call findings Reviews & Conflicts lists, documented ones included. */
+const listReviews = () =>
+	listStatutoryReviewsAction({ domains: ["on_call"], includeResolved: true });
+
+async function reviewOf(kind: string) {
+	const listed = await listReviews();
+	if (!listed.success) throw new Error(listed.error);
+	return reviewItemsWith(listed.data.items, "on_call_finding").find((item) => item.kind === kind);
+}
 
 describe("on-call actions (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -96,15 +107,12 @@ describe("on-call actions (PostgreSQL)", () => {
 			worker.employeeId,
 		]);
 
-		const listed = await listOnCallReviewItemsAction();
-		expect(listed.success).toBe(true);
-		const notice = listed.success
-			? listed.data.find((item) => item.finding.kind === "on_call_short_notice")
-			: undefined;
+		const notice = await reviewOf("on_call_short_notice");
 		expect(notice).toMatchObject({
 			employeeId: worker.employeeId,
 			employeeName: "Ada Lovelace",
-			finding: { subjectKey: `shift:${shiftId}`, acknowledgement: { status: "none" } },
+			subjectKey: `shift:${shiftId}`,
+			acknowledgementStatus: "none",
 		});
 
 		expect(
@@ -117,17 +125,14 @@ describe("on-call actions (PostgreSQL)", () => {
 
 		const acknowledged = await acknowledgeOnCallShortNoticeAction({
 			shiftId,
-			expectedFingerprint: notice?.finding.inputFingerprint ?? "",
+			expectedFingerprint: notice?.inputFingerprint ?? "",
 			reason: "Worker asked for the extra call",
 		});
 		expect(acknowledged.success).toBe(true);
-		const after = await listOnCallReviewItemsAction();
-		expect(
-			after.success
-				? after.data.find((item) => item.finding.kind === "on_call_short_notice")?.finding
-						.acknowledgement
-				: null,
-		).toMatchObject({ status: "current", reason: "Worker asked for the extra call" });
+		expect(await reviewOf("on_call_short_notice")).toMatchObject({
+			acknowledgementStatus: "current",
+			detail: { documentedReason: "Worker asked for the extra call" },
+		});
 	});
 
 	it("refuses each invalid frame with its own reason, and only oversized input outright", async () => {
@@ -184,17 +189,12 @@ describe("on-call actions (PostgreSQL)", () => {
 			],
 		);
 		as(owner, "owner", null);
-		const outsideFrame = async () => {
-			const listed = await listOnCallReviewItemsAction();
-			return listed.success
-				? listed.data.find((item) => item.finding.kind === "on_call_outside_frame")?.finding
-				: undefined;
-		};
+		const outsideFrame = () => reviewOf("on_call_outside_frame");
 		const shown = await outsideFrame();
 		expect(shown).toMatchObject({
 			subjectKey: `shift:${shiftId}`,
-			summary: { used: { unit: "minutes", value: 120 } },
-			acknowledgement: { status: "none" },
+			acknowledgementStatus: "none",
+			detail: { figures: { used: { unit: "minutes", value: 120 } } },
 		});
 		const input = {
 			shiftId,
@@ -213,13 +213,14 @@ describe("on-call actions (PostgreSQL)", () => {
 		as(owner, "owner", null);
 		expect(await acknowledgeOnCallOutsideFrameAction({ ...input, reason: "  " })).toMatchObject({
 			success: false,
+			refusal: "statutory_reason_required",
 		});
-		expect((await outsideFrame())?.acknowledgement).toMatchObject({ status: "none" });
+		expect((await outsideFrame())?.acknowledgementStatus).toBe("none");
 
 		expect(await acknowledgeOnCallOutsideFrameAction(input)).toMatchObject({ success: true });
-		expect((await outsideFrame())?.acknowledgement).toMatchObject({
-			status: "current",
-			reason: "Worker offered to stay longer",
+		expect(await outsideFrame()).toMatchObject({
+			acknowledgementStatus: "current",
+			detail: { documentedReason: "Worker offered to stay longer" },
 		});
 	});
 
@@ -227,7 +228,7 @@ describe("on-call actions (PostgreSQL)", () => {
 		const { manager, shiftId, as } = await scenario();
 		as(manager, "member", { id: manager.employeeId, role: "manager", former: false });
 
-		expect(await listOnCallReviewItemsAction()).toMatchObject({
+		expect(await listReviews()).toMatchObject({
 			success: false,
 			code: "AuthorizationError",
 		});

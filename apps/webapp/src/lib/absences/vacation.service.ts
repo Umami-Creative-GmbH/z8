@@ -13,10 +13,8 @@ import { employee } from "@/db/schema";
 import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { createLogger } from "@/lib/logger";
 import {
-	createVacationAdjustment,
 	getCarryoverBalance,
 	getEmployeesWithVacationData,
-	getEmployeeVacationAllowance,
 	getVacationAllowance,
 	getVacationTakenInYear,
 	upsertEmployeeVacationAllowance,
@@ -339,6 +337,7 @@ export async function calculateAnnualCarryover(
 			// Store carryover in new year's allowance
 			if (carryoverApplied > 0) {
 				await upsertEmployeeVacationAllowance({
+					organizationId,
 					employeeId: emp.id,
 					year: toYear,
 					customCarryoverDays: carryoverApplied,
@@ -413,85 +412,6 @@ export async function expireCarryoverDays(
 	timezone = "UTC",
 ): Promise<ExpiryResult> {
 	return expireCommittedVacationCarryover(organizationId, performedBy, currentDate, timezone);
-}
-
-/**
- * Update vacation allowance manually (admin adjustment)
- */
-export async function updateVacationAllowance(input: {
-	employeeId: string;
-	year: number;
-	customAnnualDays?: number;
-	adjustmentDays?: number;
-	adjustmentReason?: string;
-	performedBy: string;
-	organizationId: string;
-}): Promise<void> {
-	const emp = await db.query.employee.findFirst({
-		where: eq(employee.id, input.employeeId),
-	});
-
-	if (!emp) {
-		throw new Error("Employee not found");
-	}
-
-	const existing = await getEmployeeVacationAllowance(input.employeeId, input.year);
-
-	// Update base allowance if customAnnualDays provided
-	if (input.customAnnualDays !== undefined) {
-		await upsertEmployeeVacationAllowance({
-			employeeId: input.employeeId,
-			year: input.year,
-			customAnnualDays: input.customAnnualDays,
-		});
-	}
-
-	// Create adjustment event if adjustment provided
-	if (input.adjustmentDays !== undefined && input.adjustmentReason) {
-		await createVacationAdjustment({
-			employeeId: input.employeeId,
-			year: input.year,
-			days: input.adjustmentDays.toString(),
-			reason: input.adjustmentReason,
-			kind: "manual",
-			adjustedBy: input.performedBy,
-		});
-	}
-
-	// Log to audit
-	await logAudit({
-		action: AuditAction.VACATION_ALLOWANCE_UPDATED,
-		actorId: input.performedBy,
-		targetId: input.employeeId,
-		targetType: "vacation",
-		organizationId: input.organizationId,
-		employeeId: input.employeeId,
-		timestamp: new Date(),
-		changes: {
-			before: existing
-				? {
-						customAnnualDays: existing.customAnnualDays,
-					}
-				: null,
-			after: {
-				customAnnualDays: input.customAnnualDays?.toString(),
-				adjustmentDays: input.adjustmentDays?.toString(),
-			},
-		},
-		metadata: {
-			reason: input.adjustmentReason,
-			year: input.year,
-		},
-	});
-
-	logger.info(
-		{
-			employeeId: input.employeeId,
-			year: input.year,
-			performedBy: input.performedBy,
-		},
-		"Vacation allowance updated",
-	);
 }
 
 /**

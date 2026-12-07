@@ -765,6 +765,11 @@ export type EquipmentRefusal =
 	| "item_unavailable"
 	| "item_past_usable_until"
 	| "item_in_custody"
+	/**
+	 * Owed accessories received or recovered on their own while their item is still an
+	 * outstanding return (#2192): they wait for the item, or come back with it.
+	 */
+	| "item_outstanding"
 	| "item_retired"
 	| "readiness_unchanged"
 	| "self_receipt"
@@ -854,21 +859,10 @@ export interface EquipmentAssignmentAccessoryView {
 	receivableQuantity: number;
 }
 /** An owed accessory closed as lost or return waived (#2171), and what was recovered since. */
-export interface EquipmentAccessoryExceptionView {
-	id: string;
+export type EquipmentAccessoryExceptionView = EquipmentExceptionView & {
 	accessoryId: string;
 	name: string;
-	kind: "lost" | "waived";
-	quantity: number;
-	receivedQuantity: number;
-	/** What can still be physically received against this decision. */
-	receivableQuantity: number;
-	reason: string;
-	actorId: string | null;
-	actorName: string | null;
-	recordedAt: string;
-	canReceive: boolean;
-}
+};
 /** Accessories received back, with their item or later on their own. */
 export interface EquipmentAccessoryReceiptView {
 	id: string;

@@ -56,6 +56,12 @@ export interface ShortTermEvaluationRequest {
 	readonly now: Instant;
 	/** Only judge employees whose terms are short-term on one of these days (`YYYY-MM-DD`). */
 	readonly scopeDates?: readonly string[];
+	/**
+	 * Judge every employee's Berufsmäßigkeit prompts, but the allowance as `scopeDates` would: only
+	 * for employees short-term on one of these days, governed by them (the review inbox's horizon).
+	 * One load serves both. Not with `scopeDates`.
+	 */
+	readonly allowanceScopeDates?: readonly string[];
 	/** Staffing's hypothetical shifts on top of the persisted ones. */
 	readonly proposedShifts?: readonly StatutoryProposedShift[];
 	/** A persisted shift the proposal replaces. */
@@ -78,6 +84,7 @@ export async function evaluateShortTermEmployment(
 			years,
 			now: request.now,
 			scopeDates: request.scopeDates,
+			allowanceScopeDates: request.allowanceScopeDates,
 			proposedShifts: request.proposedShifts ?? [],
 			replacesShiftId: request.replacesShiftId ?? null,
 		});
@@ -98,7 +105,11 @@ export async function evaluateShortTermEmployment(
 			for (const employee of inputs.employees) {
 				const linked = sortedYears(shortTermLinkedYears(years, employee.employments));
 				if (linked.length === years.length) {
-					loaded.set(employee.employeeId, { employee, thresholds: inputs.thresholds });
+					loaded.set(employee.employeeId, {
+						employee,
+						thresholds: inputs.thresholds,
+						allowanceScoped: inputs.allowanceScoped?.has(employee.employeeId) ?? false,
+					});
 					continue;
 				}
 				const linkedKey = yearsKey(linked);
@@ -119,22 +130,46 @@ export async function evaluateShortTermEmployment(
 		const entry = loaded.get(employeeId);
 		if (!entry) return [];
 		return judgedYears.flatMap((year) => {
-			const evaluation = judgeShortTermYear({
-				organizationId: request.organizationId,
-				employee: entry.employee,
-				year,
-				thresholds: entry.thresholds,
-				scopeDates: request.scopeDates,
-				preferences,
-			});
-			return evaluation ? [evaluation] : [];
+			const judge = (scopeDates: readonly string[] | undefined) =>
+				judgeShortTermYear({
+					organizationId: request.organizationId,
+					employee: entry.employee,
+					year,
+					thresholds: entry.thresholds,
+					scopeDates,
+					preferences,
+				});
+			if (!request.allowanceScopeDates) {
+				const evaluation = judge(request.scopeDates);
+				return evaluation ? [evaluation] : [];
+			}
+			// The prompts judge earnings, whatever the horizon; the allowance only where it governs.
+			const prompts = judge(undefined)?.findings.filter(isBerufsmaessigkeitPrompt) ?? [];
+			const allowance = entry.allowanceScoped ? judge(request.allowanceScopeDates) : null;
+			if (!allowance && prompts.length === 0) return [];
+			return [
+				{
+					employeeId,
+					year,
+					allowance: allowance?.allowance ?? null,
+					findings: [
+						...(allowance?.findings.filter((finding) => !isBerufsmaessigkeitPrompt(finding)) ?? []),
+						...prompts,
+					],
+				},
+			];
 		});
 	});
 }
 
+const isBerufsmaessigkeitPrompt = (finding: { readonly kind: string }) =>
+	finding.kind === "short_term_berufsmaessigkeit_check";
+
 interface Loaded {
 	readonly employee: ShortTermEmployeeInputs;
 	readonly thresholds: StatutoryThresholdTable;
+	/** Whether the employee is short-term on one of `allowanceScopeDates`. */
+	readonly allowanceScoped: boolean;
 }
 
 function sortedYears(years: Iterable<number>): number[] {

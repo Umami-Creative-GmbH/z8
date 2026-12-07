@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { Temporal } from "temporal-polyfill";
 import { user } from "@/db/auth-schema";
@@ -21,6 +21,7 @@ import {
 import { severeDisabilityLeaveReview } from "@/db/schema/severe-disability";
 import { calendarYearAt, instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
+import { canonicalVacationAllowanceOrder } from "./canonical-vacation-allowance";
 import {
 	endOfLocalDate,
 	loadDeliveredLeaveNotice,
@@ -302,7 +303,7 @@ async function reverseNoticeExpiries(
 						eq(employeeVacationAllowance.employeeId, input.employeeId),
 						eq(employeeVacationAllowance.year, input.currentYear),
 					),
-					orderBy: [desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id)],
+					orderBy: canonicalVacationAllowanceOrder(),
 				})
 			: undefined;
 		const [reversal] = await tx

@@ -8,13 +8,10 @@ import {
 	IconLoader2,
 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { toast } from "sonner";
-import {
-	acknowledgeMinijobExceedanceAction,
-	listMinijobExceedanceReviewsAction,
-} from "@/app/[locale]/(app)/settings/contracts/minijob-review-actions";
+import { acknowledgeMinijobExceedanceAction } from "@/app/[locale]/(app)/settings/contracts/minijob-review-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,11 +25,13 @@ import {
 } from "@/lib/organization-action/action-error-message";
 import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
 import type { MinijobExceedanceRefusal } from "@/lib/statutory/minijob/acknowledge-minijob-exceedance";
-import type { MinijobExceedanceReview } from "@/lib/statutory/minijob/minijob-reviews";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { Link } from "@/navigation";
 import { cn } from "@/lib/utils";
 import { formatEuroCents, formatMinijobMonth, minijobExceedanceLabel } from "./minijob-format";
-import { MINIJOB_REVIEWS_QUERY_KEY, minijobMonitorQueryPrefix } from "./minijob-query-keys";
+import { minijobMonitorQueryPrefix } from "./minijob-query-keys";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
+import { useStatutoryReviewDomain } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
@@ -42,12 +41,14 @@ import {
 
 // Minijob exceedance months in Settings → Contracts → Reviews & Conflicts (#1989, org admins).
 
+type MinijobExceedanceItem = StatutoryReviewItemWith<"minijob_exceedance">;
+
 const ACKNOWLEDGE_REFUSALS = {
-	minijob_invalid_month: [
+	statutory_invalid_subject: [
 		"settings.contracts.minijob.refusal.invalidMonth",
 		"Choose a calendar month.",
 	],
-	minijob_not_exceeded: [
+	statutory_finding_not_found: [
 		"settings.contracts.minijob.refusal.notExceeded",
 		"The month's earnings are within the limit again; nothing to document.",
 	],
@@ -55,7 +56,7 @@ const ACKNOWLEDGE_REFUSALS = {
 		"settings.contracts.minijob.refusal.notAcknowledgeable",
 		"This month cannot count as an unforeseeable exceedance: it is above twice the limit or the third exceedance within 12 months.",
 	],
-	minijob_exceedance_changed: [
+	statutory_finding_changed: [
 		"settings.contracts.minijob.refusal.changed",
 		"The month's earnings changed since you opened this list. Review the updated figures and document them again.",
 	],
@@ -74,7 +75,7 @@ function AcknowledgeForm({
 	review,
 }: {
 	organizationId: string;
-	review: MinijobExceedanceReview;
+	review: MinijobExceedanceItem;
 }) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
@@ -82,11 +83,12 @@ function AcknowledgeForm({
 		mutationFn: async (value: { reason: string; legalNote: string }) => {
 			const result = await acknowledgeMinijobExceedanceAction({
 				employeeId: review.employeeId,
-				month: review.month,
+				month: review.subjectKey,
 				reason: value.reason,
 				legalNote: value.legalNote.trim() || null,
 				expectedFingerprint: review.inputFingerprint,
-				expectedTotalCents: review.totalCents,
+				// The total on screen: the server refuses once the judged one rose materially above it.
+				expectedTotalCents: review.detail.totalCents,
 			});
 			if (!result.success) throw new Error(actionErrorMessage(t, result, ACKNOWLEDGE_REFUSALS));
 			return result.data;
@@ -98,16 +100,15 @@ function AcknowledgeForm({
 					"Exceedance documented as unforeseeable",
 				),
 			);
-			void queryClient.invalidateQueries({ queryKey: MINIJOB_REVIEWS_QUERY_KEY });
 			void queryClient.invalidateQueries({
 				queryKey: minijobMonitorQueryPrefix(review.employeeId),
 			});
-			void invalidateStatutoryReviewViews(queryClient, organizationId);
+			void invalidateStatutoryReviewViews(queryClient, organizationId, "minijob");
 		},
 		onError: (error) => {
 			toast.error(error.message);
 			// The figures may have changed: show the current ones.
-			void queryClient.invalidateQueries({ queryKey: MINIJOB_REVIEWS_QUERY_KEY });
+			void invalidateStatutoryReviewViews(queryClient, organizationId, "minijob");
 		},
 	});
 	const form = useForm({
@@ -139,7 +140,8 @@ function AcknowledgeForm({
 				name="reason"
 				validators={{
 					onChange: ({ value }) => reasonRequired(value),
-					onSubmit: ({ value }) => reasonRequired(value),
+					// Submitting runs onChange too, which asks for the reason: asking again would show it twice.
+					onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value),
 				}}
 			>
 				{(field) => (
@@ -160,17 +162,20 @@ function AcknowledgeForm({
 								)}
 							/>
 						</TFormControl>
-						<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
-			<form.Field name="legalNote">
+			<form.Field
+				name="legalNote"
+				validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+			>
 				{(field) => (
 					<TFormItem>
-						<TFormLabel>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.contracts.minijob.review.legalNote", "Legal note (optional)")}
 						</TFormLabel>
-						<TFormControl>
+						<TFormControl hasError={fieldHasError(field)}>
 							<Input
 								name={field.name}
 								value={field.state.value}
@@ -178,6 +183,7 @@ function AcknowledgeForm({
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
@@ -213,19 +219,15 @@ export function MinijobExceedanceReviews({
 	showWhenEmpty = false,
 }: MinijobExceedanceReviewsProps) {
 	const { t } = useTranslate();
-	const query = useQuery({
-		queryKey: [...MINIJOB_REVIEWS_QUERY_KEY, organizationId, includeAcknowledged],
-		queryFn: async () => {
-			const result = await listMinijobExceedanceReviewsAction({ includeAcknowledged });
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
-		staleTime: 60 * 1000,
+	const query = useStatutoryReviewDomain({
+		organizationId,
+		domain: "minijob",
+		includeResolved: includeAcknowledged,
 		// Employee changes made elsewhere (terms, leaving dates, offboarding, rehires) move the
 		// exceedances: refetch whenever the list mounts instead of showing a cached list.
 		refetchOnMount: "always",
 	});
-	const reviews = query.data ?? [];
+	const reviews = reviewItemsWith(query.data ?? [], "minijob_exceedance");
 	if (query.isLoading || (reviews.length === 0 && !query.isError && !showWhenEmpty)) return null;
 
 	return (
@@ -271,7 +273,7 @@ function ReviewList({
 	reviews,
 }: {
 	organizationId: string;
-	reviews: readonly MinijobExceedanceReview[];
+	reviews: readonly MinijobExceedanceItem[];
 }) {
 	const { t } = useTranslate();
 	const tolgee = useTolgee(["language"]);
@@ -283,7 +285,7 @@ function ReviewList({
 					key={review.id}
 					className={cn(
 						"space-y-3 rounded-lg border p-4",
-						invalidatedItemClassName(review.acknowledgement.status),
+						invalidatedItemClassName(review.acknowledgementStatus),
 					)}
 				>
 					<div className="flex flex-wrap items-start justify-between gap-3">
@@ -296,11 +298,11 @@ function ReviewList({
 								<IconExternalLink className="size-3.5" aria-hidden="true" />
 							</Link>
 							<p className="text-muted-foreground text-sm">
-								{formatMinijobMonth(review.month, locale)}
+								{formatMinijobMonth(review.subjectKey, locale)}
 							</p>
 						</div>
 						<Badge variant={review.severity === "critical" ? "destructive" : "secondary"}>
-							{minijobExceedanceLabel(review.status, t)}
+							{minijobExceedanceLabel(review.detail.exceedance, t)}
 						</Badge>
 					</div>
 					<dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -308,67 +310,71 @@ function ReviewList({
 							<dt className="text-muted-foreground">
 								{t("settings.contracts.minijob.review.total", "Earnings incl. planned shifts")}
 							</dt>
-							<dd className="tabular-nums">{formatEuroCents(review.totalCents, locale)}</dd>
+							<dd className="tabular-nums">{formatEuroCents(review.detail.totalCents, locale)}</dd>
 						</div>
 						<div className="flex justify-between gap-2">
 							<dt className="text-muted-foreground">
 								{t("settings.contracts.minijob.review.cap", "Monthly limit")}
 							</dt>
-							<dd className="tabular-nums">{formatEuroCents(review.capCents, locale)}</dd>
+							<dd className="tabular-nums">{formatEuroCents(review.detail.capCents, locale)}</dd>
 						</div>
-						{review.externalCents > 0 && (
+						{review.detail.externalCents > 0 && (
 							<div className="flex justify-between gap-2">
 								<dt className="text-muted-foreground">
 									{t("settings.contracts.minijob.review.external", "Other Minijobs")}
 								</dt>
-								<dd className="tabular-nums">{formatEuroCents(review.externalCents, locale)}</dd>
+								<dd className="tabular-nums">
+									{formatEuroCents(review.detail.externalCents, locale)}
+								</dd>
 							</div>
 						)}
-						{review.doubleCapCents !== null && (
+						{review.detail.doubleCapCents !== null && (
 							<div className="flex justify-between gap-2">
 								<dt className="text-muted-foreground">
 									{t("settings.contracts.minijob.review.doubleCap", "Twice the limit")}
 								</dt>
-								<dd className="tabular-nums">{formatEuroCents(review.doubleCapCents, locale)}</dd>
+								<dd className="tabular-nums">
+									{formatEuroCents(review.detail.doubleCapCents, locale)}
+								</dd>
 							</div>
 						)}
 					</dl>
-					{review.priorExceedanceMonths.length > 0 && (
+					{review.detail.priorExceedanceMonths.length > 0 && (
 						<p className="text-muted-foreground text-xs">
 							{t(
 								"settings.contracts.minijob.review.prior",
 								"Earlier exceedance months within 12 months: {months}",
 								{
-									months: review.priorExceedanceMonths
+									months: review.detail.priorExceedanceMonths
 										.map((month) => formatMinijobMonth(month, locale))
 										.join(", "),
 								},
 							)}
 						</p>
 					)}
-					{review.acknowledgement.status !== "none" && review.acknowledgement.reason && (
+					{review.acknowledgementStatus !== "none" && review.detail.documentedReason && (
 						<p className="text-xs">
-							{review.acknowledgement.status === "no_longer_applies"
+							{review.acknowledgementStatus === "no_longer_applies"
 								? t(
 										"settings.contracts.minijob.review.documentedReasonNoLongerCounts",
 										"Documented reason (no longer counts): {reason}",
-										{ reason: review.acknowledgement.reason },
+										{ reason: review.detail.documentedReason },
 									)
 								: t(
 										"settings.contracts.minijob.review.documentedReason",
 										"Documented reason: {reason}",
-										{ reason: review.acknowledgement.reason },
+										{ reason: review.detail.documentedReason },
 									)}
 						</p>
 					)}
-					{review.acknowledgement.status === "no_longer_applies" ? (
+					{review.acknowledgementStatus === "no_longer_applies" ? (
 						<InvalidatedAcknowledgementNotice status="no_longer_applies">
 							{t(
 								"settings.contracts.minijob.review.noLongerApplies",
 								"Acknowledgement no longer applies: the month became the third exceedance within 12 months or went above twice the limit, which no acknowledgement covers. The documented reason no longer counts.",
 							)}
 						</InvalidatedAcknowledgementNotice>
-					) : review.acknowledgement.status === "stale" ? (
+					) : review.acknowledgementStatus === "stale" ? (
 						<InvalidatedAcknowledgementNotice />
 					) : null}
 					<StatutoryAcknowledgementHistory
@@ -377,12 +383,12 @@ function ReviewList({
 							employeeId: review.employeeId,
 							acknowledgementKind: "minijob_unforeseeable_exceedance",
 							findingKind: "minijob_monthly_cap",
-							subjectKey: review.month,
+							subjectKey: review.subjectKey,
 						}}
 						currentInputFingerprint={review.inputFingerprint}
-						currentStatus={review.acknowledgement.status}
+						currentStatus={review.acknowledgementStatus}
 					/>
-					{review.acknowledgeable && review.status !== "acknowledged" && (
+					{review.acknowledgeable && review.acknowledgementStatus !== "current" && (
 						<AcknowledgeForm organizationId={organizationId} review={review} />
 					)}
 				</li>

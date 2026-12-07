@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { systemClock } from "@/lib/datetime/temporal-core";
-import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
+import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
 	loadStatutoryAcknowledgementHistory,
@@ -13,20 +13,30 @@ import {
 	statutoryAcknowledgementKinds,
 } from "@/lib/statutory/acknowledgement-kinds";
 import { withoutBoundValues } from "@/lib/statutory/maternity/value-free-failure";
-import { loadStatutoryMonitorFindings } from "@/lib/statutory/review-inbox";
+import { statutoryReviewDomains } from "@/lib/statutory/review-domains";
+import { loadStatutoryReviewInbox } from "@/lib/statutory/review-inbox";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 
-// The unified statutory Reviews & Conflicts inbox (#1994), org admins only: the monitor findings
-// no domain review list carries, and the audited acknowledgement history of one subject.
+// The unified statutory Reviews & Conflicts inbox (#1994, #2224), org admins only: the page's read
+// of the review inbox, and the audited acknowledgement history of one subject.
 
-export const listStatutoryMonitorFindingsAction = organizationAction(
-	{ name: "contracts.statutoryReviews.listMonitorFindings", requires: "orgAdmin", schema: noInput },
-	({ organizationId }) =>
-		storeStep("contracts.statutoryReviews.listMonitorFindings", async (db) =>
-			loadStatutoryMonitorFindings(db, {
+export const listStatutoryReviewsAction = organizationAction(
+	{
+		name: "contracts.statutoryReviews.list",
+		requires: "orgAdmin",
+		schema: z.strictObject({
+			/** A deep link or a refresh after an acknowledgement asks for one; default: all. */
+			domains: z.array(z.enum(statutoryReviewDomains)).min(1).optional(),
+			/** "Show resolved": also the findings a current acknowledgement documents. */
+			includeResolved: z.boolean().optional(),
+		}),
+	},
+	({ organizationId, input }) =>
+		storeStep("contracts.statutoryReviews.list", (db) =>
+			loadStatutoryReviewInbox(db, {
 				organizationId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
 				now: systemClock.nowInstant(),
+				read: { domains: input.domains, includeResolved: input.includeResolved },
 			}),
 		),
 );

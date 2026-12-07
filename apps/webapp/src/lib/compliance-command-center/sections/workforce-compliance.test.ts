@@ -133,7 +133,7 @@ describe("deriveWorkforceComplianceSection", () => {
 				acknowledgementStatus === null ? null : "minijob_unforeseeable_exceedance",
 			acknowledgementStatus,
 			acknowledgeable: acknowledgementStatus !== null,
-			source: acknowledgementStatus === null ? "monitor" : "review",
+			listed: acknowledgementStatus === null ? "monitor" : "review",
 		};
 	};
 	/** A domain's summary, as the review inbox derives it from the domain's items. */
@@ -177,6 +177,29 @@ describe("deriveWorkforceComplianceSection", () => {
 			key: "compliance.commandCenter.facts.workforce.statutoryAcknowledgements",
 			params: { pending: 0, stale: 1 },
 		});
+	});
+
+	it("counts a finding that cannot be acknowledged as open, never as pending or stale (#2196)", () => {
+		const unacknowledgeable = (
+			acknowledgementStatus: StatutoryReviewInboxItem["acknowledgementStatus"],
+		) => ({
+			...item("maternity_protection", "critical", acknowledgementStatus),
+			acknowledgeable: false,
+		});
+		const result = deriveWorkforceComplianceSection({
+			...quietPolicy,
+			statutory: [
+				domain("maternity_protection", [unacknowledgeable("none"), unacknowledgeable("stale")]),
+			],
+		});
+
+		expect(result.card.status).toBe("critical");
+		expect(result.card.facts.filter((fact) => fact.key.includes(".statutory"))).toEqual([
+			{
+				key: "compliance.commandCenter.facts.workforce.statutoryFindings",
+				params: { critical: 2, warning: 0 },
+			},
+		]);
 	});
 
 	it("links every domain with open findings, those awaiting an acknowledgement included", () => {
@@ -323,7 +346,7 @@ describe("getWorkforceComplianceSection", () => {
 		});
 		expect(mockState.loadStatutoryReviewInbox).toHaveBeenCalledWith(
 			expect.anything(),
-			expect.objectContaining({ organizationId: "org-1" }),
+			expect.objectContaining({ organizationId: "org-1", read: "counts" }),
 		);
 		consoleError.mockRestore();
 	});
@@ -365,7 +388,8 @@ describe("getWorkforceComplianceSection", () => {
 					{
 						and: [
 							{ eq: ["complianceException.status", "pending"] },
-							{ gt: ["complianceException.validUntil", expect.any(Date)] },
+							// Bound to the microsecond, as an instant cast in SQL (#2241).
+							{ gt: ["complianceException.validUntil", "?::timestamptz"] },
 						],
 					},
 					expect.objectContaining({

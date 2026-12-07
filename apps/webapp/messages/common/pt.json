@@ -471,7 +471,7 @@
         "notPublished": "O turno ainda não foi publicado. Publique-o antes de documentar o acordo do funcionário.",
         "reason": "Acordo voluntário do funcionário (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Descreva como o funcionário concordou com o aviso prévio curto.",
-        "scope": "Convocações com aviso prévio curto, convocações fora do intervalo de sobreaviso, convocações abaixo do mínimo, semanas fora da faixa de convocação e termos de sobreaviso sem intervalo de tempo registrado no Z8, nas últimas e próximas quatro semanas. O registro de ponto nunca é bloqueado.",
+        "scope": "Convocações com aviso prévio curto, convocações fora do intervalo de sobreaviso, convocações abaixo do mínimo, semanas fora da faixa de convocação e termos de sobreaviso sem intervalo de tempo registrado no Z8, nas últimas quatro e nas próximas oito semanas. O registro de ponto nunca é bloqueado.",
         "stale": "O turno mudou após a documentação do acordo. Documente-o novamente se ainda for válido.",
         "termsFrom": "Termos a partir de {from}",
         "termsPeriod": "Termos {period}",

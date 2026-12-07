@@ -802,9 +802,10 @@ it("requests, builds and downloads retained equipment with original/corrected ev
 	expect(equipment.assignments).toHaveLength(1);
 	harness.userId = "t1548-owner";
 	const assisted = await build("admin");
-	const { _metadata: _employeeMetadata, ...employeeRecords } = equipment;
-	const { _metadata: _adminMetadata, ...adminRecords } = assisted.equipment;
-	expect(adminRecords).toEqual(employeeRecords);
+	expect({ ...assisted.equipment, _metadata: undefined }).toEqual({
+		...equipment,
+		_metadata: undefined,
+	});
 });
 
 it("does not reconstruct erased holder exports from a later anonymous custody receipt", async () => {
@@ -1223,6 +1224,15 @@ it("exports accessory losses and waivers with their reason, decider and recovery
 	});
 	view = await read(issued.id);
 	const loss = view.accessoryExceptions.find((e: { kind: string }) => e.kind === "lost");
+	// Accessories are recovered on their own only once the console is back (#2192).
+	await change({
+		kind: "receive_individual",
+		assignmentId: issued.id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-05",
+		condition: "good",
+	});
+	view = await read(issued.id);
 	await change({
 		kind: "receive_exception",
 		assignmentId: issued.id,

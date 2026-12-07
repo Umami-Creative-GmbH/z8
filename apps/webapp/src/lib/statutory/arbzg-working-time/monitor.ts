@@ -18,14 +18,12 @@ import { loadEffectiveContractsBatch } from "@/lib/contracts/resolve-contract";
 import type { EffectiveContractOnDay } from "@/lib/contracts/types";
 import {
 	dateFromInstant,
-	type Instant,
 	instantFromDate,
 	type PlainDate,
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
 import { offsetMinutesToTimeZoneId } from "@/lib/datetime/temporal-format";
-import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import {
 	loadEmployeeTime,
@@ -33,26 +31,25 @@ import {
 } from "@/lib/engagement/engagement-stints";
 import { employeePayrollWindow } from "@/lib/payroll-allocation/protected-minutes";
 import { completedWorkPeriodCondition } from "@/lib/reports/completed-work";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import {
 	allocateTrackedDailyWorkMinutes,
 	IntervalReconciliationError,
 } from "@/lib/work-balance/tracked-work";
-import {
-	attachAcknowledgementStates,
-	recordStatutoryAcknowledgement,
-	type StatutoryAcknowledgementRecord,
-	statutoryAcknowledgementSubjectOf,
-} from "../acknowledgements";
 import type { ArbzgAveragingDeviation } from "../arbzg-deviation";
-import { employeeDisplayNames } from "../employee-display-names";
-import { loadCurrentRosterIds, loadEmployeeInOrganization } from "../employee-scope";
+import { checkComplianceWeekStart } from "../compliance-week-request";
+import {
+	defineDocumentation,
+	documentFreeText,
+	type FreeTextEvidence,
+} from "../documenting/define-documentation";
+import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
 import { employeeWorkRows } from "../employee-time";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { daysOf } from "../on-call/facts";
 import { loadOnCallReleasedDays } from "../on-call/released-days";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
+import type { StatutoryReviewProjection } from "../review-projection";
 import type { StatutoryThresholdKey } from "../threshold-catalog";
 import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";
@@ -75,9 +72,6 @@ export const ARBZG_NIGHT_WORKER_WINDOW_KEY = "de_arbzg_night_worker_window_weeks
 export const ARBZG_WORKING_TIME_FINDING_KIND = "arbzg_working_time_average";
 export type ArbzgWorkingTimeFindingKind = typeof ARBZG_WORKING_TIME_FINDING_KIND;
 
-/** Weeks before the current one Reviews & Conflicts judges. */
-const REVIEW_PAST_WEEKS = 7;
-
 /** The judged window of an exceeded week, as an org admin reviews it. */
 export type ArbzgWorkingTimeAverage = Omit<
 	Extract<ArbzgWorkingTimeResult, { status: "judged" }>,
@@ -90,6 +84,12 @@ export type ArbzgWorkingTimeAverage = Omit<
 export interface ArbzgWorkingTimeFinding extends StatutoryFinding<ArbzgWorkingTimeFindingKind> {
 	/** Hours, never money: the window, the rule and every day above eight hours. */
 	readonly average: ArbzgWorkingTimeAverage;
+}
+
+export function isArbzgWorkingTimeFinding(
+	finding: StatutoryFinding,
+): finding is ArbzgWorkingTimeFinding {
+	return finding.kind === ARBZG_WORKING_TIME_FINDING_KIND && "average" in finding;
 }
 
 export interface ArbzgWorkingTimeEvaluation {
@@ -535,166 +535,49 @@ function findingOf(
 	};
 }
 
-export interface ArbzgWorkingTimeReviewItem {
-	readonly employeeName: string;
-	readonly finding: ArbzgWorkingTimeFinding;
-}
+export type ArbzgWorkingTimeAcknowledgementRefusal = Extract<
+	StatutoryDocumentationRefusal,
+	"statutory_invalid_subject" | "statutory_finding_not_found" | "statutory_finding_changed"
+>;
 
-/** An employee with reviewed weeks left unjudged as `unresolvable_records`. */
-export interface ArbzgWorkingTimeUnjudgedEmployee {
+/** One exceeded week, as the admin was shown it. */
+export interface ArbzgWorkingTimeTarget {
 	readonly employeeId: string;
-	readonly employeeName: string;
-	/** ISO weeks in date order, e.g. `2026-W48`. */
-	readonly weeks: readonly string[];
+	/** Monday of the judged ISO week, `YYYY-MM-DD`. */
+	readonly weekStart: string;
 }
 
-export interface ArbzgWorkingTimeReviews {
-	readonly items: readonly ArbzgWorkingTimeReviewItem[];
-	/** Not findings: what could not be judged until the recorded work is corrected. */
-	readonly unjudged: readonly ArbzgWorkingTimeUnjudgedEmployee[];
-}
-
-interface ArbzgWorkingTimeReviewRequest {
-	readonly organizationId: string;
-	readonly now: Instant;
-	/** False: leave names empty (counts only). */
-	readonly withNames?: boolean;
-	/** The organization's current roster, when the caller has read it already. */
-	readonly roster?: readonly string[];
-}
-
-/**
- * ArbZG working-time reviews for Settings → Contracts → Reviews & Conflicts (org admins): the
- * current roster's current compliance week and the seven before it. The findings come with
- * acknowledgement states, the most recent first; beside them the employees and weeks that could not
- * be judged because recorded work cannot be allocated to days, so no exceeded week vanishes silently.
- */
-export async function listArbzgWorkingTimeReviews(
-	db: Reader,
-	input: ArbzgWorkingTimeReviewRequest,
-): Promise<ArbzgWorkingTimeReviews> {
-	const timezone = await loadOrganizationTimezone(db, input.organizationId);
-	const monday = mondayOf(plainDateAt(input.now, timezone));
-	const employeeIds =
-		input.roster ?? (await loadCurrentRosterIds(db, input.organizationId, input.now));
-	const evaluations = await evaluateArbzgWorkingTime(db, {
-		organizationId: input.organizationId,
-		employeeIds,
-		weeks: {
-			from: monday.subtract({ weeks: REVIEW_PAST_WEEKS }).toString(),
-			toExclusive: monday.add({ weeks: 1 }).toString(),
-		},
-	});
-	const findings = await attachAcknowledgementStates(
-		db,
-		input.organizationId,
-		evaluations.flatMap((evaluation) => evaluation.findings),
-	);
-	const unjudged = evaluations.flatMap(({ employeeId, results }) => {
-		const weeks = results
-			.filter((result) => result.status === "unresolvable_records")
-			.map((result) => result.subjectKey);
-		return weeks.length > 0 ? [{ employeeId, weeks }] : [];
-	});
-	const names =
-		input.withNames === false
-			? new Map<string, string>()
-			: await employeeDisplayNames(db, input.organizationId, [
-					...new Set([...findings, ...unjudged].map(({ employeeId }) => employeeId)),
-				]);
-	return {
-		items: findings
-			.map((finding) => ({ employeeName: names.get(finding.employeeId) ?? "", finding }))
-			.sort(
-				(a, b) =>
-					b.finding.subjectKey.localeCompare(a.finding.subjectKey) ||
-					a.employeeName.localeCompare(b.employeeName),
-			),
-		unjudged: unjudged
-			.map((entry) => ({ ...entry, employeeName: names.get(entry.employeeId) ?? "" }))
-			.sort((a, b) => a.employeeName.localeCompare(b.employeeName)),
-	};
-}
-
-/** The findings alone: the review inbox lists no unjudged weeks. */
-export async function listArbzgWorkingTimeReviewItems(
-	db: Reader,
-	input: ArbzgWorkingTimeReviewRequest,
-): Promise<readonly ArbzgWorkingTimeReviewItem[]> {
-	return (await listArbzgWorkingTimeReviews(db, input)).items;
-}
-
-export type ArbzgWorkingTimeAcknowledgementRefusal =
-	| "arbzg_working_time_invalid_week"
-	| "arbzg_working_time_finding_not_found"
-	/** The window's figures changed since the admin saw them: review them again. */
-	| "arbzg_working_time_finding_changed";
-
-function refuse(refusal: ArbzgWorkingTimeAcknowledgementRefusal, message: string, field: string) {
-	return new ValidationError({ message, refusal, field });
-}
-
-/**
- * Records an org admin's reasoned acknowledgement of an exceeded week. The week is judged again
- * here and must still carry the fingerprint the admin was shown, so nobody acknowledges figures
- * they never saw; the stored fingerprint is always the server's own.
- */
-export async function acknowledgeArbzgWorkingTimeFinding(
-	db: Pick<DatabaseClient, "select" | "insert" | "query">,
-	input: {
-		readonly organizationId: string;
-		readonly actorUserId: string;
-		readonly employeeId: string;
-		/** Monday of the judged ISO week. */
-		readonly weekStart: string;
-		readonly expectedInputFingerprint: string;
-		readonly reason: string;
-		readonly legalNote?: string | null;
-		readonly now: Instant;
+/** Judges one week again: its whole window, as the review list does. */
+export const arbzgWorkingTimeReviewProjection: StatutoryReviewProjection<
+	ArbzgWorkingTimeTarget,
+	{ readonly finding: ArbzgWorkingTimeFinding }
+> = {
+	reviewDomain: "arbzg_working_time",
+	async rejudge(ctx, target) {
+		const monday = checkComplianceWeekStart(target.weekStart);
+		const [evaluation] = await evaluateArbzgWorkingTime(ctx.db, {
+			organizationId: ctx.organizationId,
+			employeeIds: [target.employeeId],
+			weeks: { from: monday.toString(), toExclusive: monday.add({ weeks: 1 }).toString() },
+		});
+		const finding = evaluation?.findings[0];
+		return finding ? { finding } : null;
 	},
-): Promise<StatutoryAcknowledgementRecord> {
-	let monday: PlainDate;
-	try {
-		monday = parsePlainDate(input.weekStart);
-	} catch {
-		throw refuse("arbzg_working_time_invalid_week", "Dates must use YYYY-MM-DD", "weekStart");
-	}
-	if (monday.dayOfWeek !== 1) {
-		throw refuse(
-			"arbzg_working_time_invalid_week",
-			"A compliance week starts on Monday",
-			"weekStart",
-		);
-	}
-	await loadEmployeeInOrganization(db, input);
-	const [evaluation] = await evaluateArbzgWorkingTime(db, {
-		organizationId: input.organizationId,
-		employeeIds: [input.employeeId],
-		weeks: { from: monday.toString(), toExclusive: monday.add({ weeks: 1 }).toString() },
-	});
-	const finding = evaluation?.findings[0];
-	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-	if (!finding || !subject) {
-		throw refuse(
-			"arbzg_working_time_finding_not_found",
-			"This week no longer has the finding; reload the reviews",
-			"weekStart",
-		);
-	}
-	if (finding.inputFingerprint !== input.expectedInputFingerprint) {
-		throw refuse(
-			"arbzg_working_time_finding_changed",
-			"The window's figures changed since you opened the reviews; reload and review them again",
-			"expectedInputFingerprint",
-		);
-	}
-	return recordStatutoryAcknowledgement(db, {
-		...subject,
-		organizationId: input.organizationId,
-		actorUserId: input.actorUserId,
-		inputFingerprint: finding.inputFingerprint,
-		reason: input.reason,
-		legalNote: input.legalNote,
-		metadata: { severity: finding.severity, summary: finding.summary, rule: finding.average.rule },
-	});
-}
+};
+
+/**
+ * Documents an exceeded week as an org admin, with a reason (`documenting/`); the week must start on
+ * Monday.
+ */
+export const acknowledgeArbzgWorkingTimeFinding = defineDocumentation({
+	acknowledgementKind: "arbzg_working_time_average_review",
+	projection: arbzgWorkingTimeReviewProjection,
+	checkRequest: (target) => checkComplianceWeekStart(target.weekStart),
+	fields: { findingNotFound: "weekStart", findingChanged: "expectedInputFingerprint" },
+	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) =>
+		documentFreeText(evidence, {
+			severity: finding.severity,
+			summary: finding.summary,
+			rule: finding.average.rule,
+		}),
+});

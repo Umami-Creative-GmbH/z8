@@ -4,7 +4,7 @@ import { IconBeach, IconMapPin, IconUsers } from "@tabler/icons-react";
 import { render, screen } from "@testing-library/react";
 import type * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarMenuBadge, SidebarProvider } from "@/components/ui/sidebar";
 import { NavTeam } from "./nav-team";
 
 const { pathnameMock } = vi.hoisted(() => ({
@@ -65,6 +65,25 @@ describe("NavTeam", () => {
 		for (const name of ["Team", "Team Absences", "Presence"]) {
 			expect(activeState(name)).toBe(name === activeName ? "true" : "false");
 		}
+	});
+
+	it("shows an item's badge", () => {
+		render(
+			<SidebarProvider>
+				<NavTeam
+					items={[
+						{
+							title: "Approvals",
+							url: "/approvals/inbox",
+							icon: IconUsers,
+							badge: <SidebarMenuBadge>4</SidebarMenuBadge>,
+						},
+					]}
+				/>
+			</SidebarProvider>,
+		);
+
+		expect(screen.getByText("4").closest("[data-sidebar='menu-badge']")).toBeTruthy();
 	});
 
 	it("keeps the team overview active on its own nested routes", () => {

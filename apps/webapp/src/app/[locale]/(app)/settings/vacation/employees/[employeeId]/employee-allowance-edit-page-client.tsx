@@ -1,7 +1,6 @@
 "use client";
 
 import {
-	IconAlertCircle,
 	IconAlertTriangle,
 	IconDeviceFloppy,
 	IconLoader2,
@@ -24,7 +23,6 @@ import { SettingsLoadError } from "@/components/settings/settings-load-error";
 import { EmployeeIncapacityReviewsCard } from "@/components/settings/vacation/employee-incapacity-reviews";
 import { EmployeeLeaveNoticesCard } from "@/components/settings/vacation/employee-leave-notices";
 import { SevereDisabilityStatusCard } from "@/components/settings/vacation/severe-disability-status";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,30 +54,21 @@ import { isTotalsOnly } from "@/lib/absences/severe-disability/balance-view";
 import type { VacationBalance } from "@/lib/absences/types";
 import { instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
-import { runWithCleanup } from "@/lib/run-with-cleanup";
+import type { ActionFailure, Translate } from "@/lib/organization-action/action-error-message";
 import { useRouter } from "@/navigation";
 import {
-	createVacationAdjustmentAction,
 	type EmployeeAdjustmentSummary,
 	type EmployeeVacationBalanceView,
 	getEmployeeAdjustmentSummary,
 	getEmployeeAllowance,
 	getEmployeeVacationBalance,
-	updateEmployeeAllowance,
 } from "../../actions";
 import {
 	getVacationPolicies as getAssignmentPolicies,
 	getEmployeePolicyAssignment,
-	setEmployeePolicyAssignment,
 } from "../../assignment-actions";
-import {
-	type AllowanceSaveOutcome,
-	type AllowanceSaveStep,
-	type AllowanceSaveStepPlan,
-	type AllowanceSaveStepResult,
-	runAllowanceSaveSteps,
-	type SavedAllowanceSteps,
-} from "./allowance-save-steps";
+import { saveEmployeeAllowanceAction } from "../../employee-allowance-actions";
+import { SaveRefusedAlert, UnconfirmedSaveAlert } from "./allowance-save-alerts";
 
 const defaultValues = {
 	policyId: "__default__",
@@ -118,27 +107,20 @@ type VacationPolicyOption = {
 	isCompanyDefault?: boolean;
 };
 
-const EMPTY_ADJUSTMENT_SUMMARY: EmployeeAdjustmentSummary = {
-	manual: 0,
-	accrual: 0,
-	manualAdjustments: [],
-};
-
 type EmployeePolicyAssignment = {
 	policyId: string;
 	policy?: { name: string } | null;
 };
 
-type FailedAllowanceSave = Extract<AllowanceSaveOutcome, { status: "failed" }>;
+type AllowanceSave = Parameters<typeof saveEmployeeAllowanceAction>[0];
 
-/** A save action's result as a step result; the server's message is kept for the alert. */
-function stepResult(
-	result: { success: true } | { success: false; error?: string | null },
-): AllowanceSaveStepResult {
-	return result.success
-		? { success: true }
-		: { success: false, error: result.error ?? undefined };
-}
+/** Failures that say the save changed nothing; after any other one it may have gone through. */
+const DEFINITE_REFUSALS = new Set<string | undefined>([
+	"ValidationError",
+	"AuthenticationError",
+	"AuthorizationError",
+	"NotFoundError",
+]);
 
 function useEmployeeAllowanceEditor(employeeId: string) {
 	const { t } = useTranslate();
@@ -154,136 +136,119 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 	const [balanceView, setBalanceView] =
 		useState<EmployeeVacationBalanceView | null>(null);
 	const currentYear = balanceView?.year ?? null;
-	const [adjustmentSummary, setAdjustmentSummary] =
-		useState<EmployeeAdjustmentSummary>(EMPTY_ADJUSTMENT_SUMMARY);
-	// What each save step wrote since the last complete save, so a retry skips it.
-	const savedSteps = useRef<SavedAllowanceSteps>(new Map());
-	// The saved custom allowance is below the statutory floor, as the save reported (#2137).
-	const savedBelowMinimum = useRef(false);
-	// A save that stopped partway: what was saved, what failed, what is still to do.
-	const [saveFailure, setSaveFailure] = useState<FailedAllowanceSave | null>(
-		null,
-	);
+	const [loadedAdjustments, setLoadedAdjustments] = useState<{
+		employeeId: string;
+		year: number;
+		summary: EmployeeAdjustmentSummary;
+	} | null>(null);
+	// Null until this employee's and year's has loaded, which is not the same as no adjustments.
+	const adjustmentSummary =
+		loadedAdjustments?.employeeId === employeeId && loadedAdjustments.year === currentYear
+			? loadedAdjustments.summary
+			: null;
+	const [refusal, setRefusal] = useState<ActionFailure | null>(null);
+	// The form shows refused entries, changed or not: a background load leaves them alone.
+	const keepsRefused = useRef(false);
+	// The exact payload sent, kept until its outcome is known: a retry resends it unchanged.
+	const pendingSave = useRef<AllowanceSave | null>(null);
+	const sending = useRef(false);
+	// Only the latest load shows its results.
+	const loadGeneration = useRef(0);
+	const [unconfirmed, setUnconfirmed] = useState(false);
+	// One id per adjustment draft, so a resent save never records the adjustment twice.
+	const adjustmentId = useRef<string | null>(null);
 	const form = useForm({
 		defaultValues,
 		onSubmit: async ({ value }) => {
-			if (currentYear === null) return;
-			setLoading(true);
-			await runWithCleanup(
-				async () => {
-					const currentPolicyId = currentAssignment?.policyId || "";
-					const newPolicyId =
-						value.policyId === DEFAULT_POLICY_VALUE
-							? ""
-							: value.policyId || "";
-					const plans: AllowanceSaveStepPlan[] = [];
+			if (currentYear === null || pendingSave.current) return;
+			// Entered before the year changed under it: an adjustment needs its year's history.
+			if (value.adjustmentDays && !adjustmentSummary) {
+				toast.error(adjustmentHistoryUnavailableText(t));
+				return;
+			}
 
-					if (currentPolicyId !== newPolicyId) {
-						plans.push({
-							step: "policy",
-							signature: newPolicyId,
-							run: async () =>
-								stepResult(
-									await setEmployeePolicyAssignment({
-										employeeId,
-										policyId: newPolicyId || null,
-									}),
-								),
-						});
-					}
-
-					if (value.customAnnualDays || value.customCarryoverDays) {
-						plans.push({
-							step: "allowance",
-							// The selected policy too: a changed policy can change the floor the save checks.
-							signature: JSON.stringify([
-								currentYear,
-								value.customAnnualDays,
-								value.customCarryoverDays,
-								value.policyId,
-							]),
-							run: async () => {
-								const result = await updateEmployeeAllowance({
-									employeeId,
-									year: currentYear,
-									data: {
-										customAnnualDays: value.customAnnualDays || undefined,
-										customCarryoverDays:
-											value.customCarryoverDays || undefined,
-									},
-								});
-								// Kept across a retry that skips this saved step (#2137).
-								// Null when the save could not tell: no warning then.
-								if (result.success)
-									savedBelowMinimum.current = result.data.belowStatutoryMinimum === true;
-								return stepResult(result);
-							},
-						});
-					}
-
-					if (value.adjustmentDays && value.adjustmentReason) {
-						plans.push({
-							step: "adjustment",
-							signature: JSON.stringify([
-								currentYear,
-								value.adjustmentDays,
-								value.adjustmentReason,
-							]),
-							run: async () =>
-								stepResult(
-									await createVacationAdjustmentAction({
-										employeeId,
-										year: currentYear,
-										data: {
-											days: value.adjustmentDays,
-											reason: value.adjustmentReason,
-										},
-									}),
-								),
-						});
-					}
-
-					const outcome = await runAllowanceSaveSteps(
-						plans,
-						savedSteps.current,
-					);
-					if (outcome.status === "failed") {
-						// Keep the entered values and show the saved parts as they are now.
-						setSaveFailure(outcome);
-						if (outcome.saved.length > 0) void runLoadData(true);
-						return;
-					}
-
-					const belowMinimum = savedBelowMinimum.current;
-					savedSteps.current.clear();
-					savedBelowMinimum.current = false;
-					setSaveFailure(null);
-					toast.success(
-						t(
-							"settings.vacation.employees.detail.updateSuccess",
-							"Employee allowance updated successfully",
-						),
-					);
-					// Saved, but below the statutory floor after the write: the save says so itself,
-					// without the floor, and nothing further is read (#2137).
-					if (belowMinimum)
-						toast.warning(
-							t(
-								"common.vacationAllowance.savedBelowMinimum",
-								"The saved custom allowance is below the statutory minimum; the balance applies the minimum.",
-							),
-						);
-					router.push("/settings/vacation/employees");
-				},
-				() => setLoading(false),
-			);
+			const policyId = value.policyId === DEFAULT_POLICY_VALUE ? null : value.policyId;
+			const save: AllowanceSave = { employeeId, year: currentYear };
+			if (policyId !== (currentAssignment?.policyId ?? null)) save.policy = { policyId };
+			if (value.customAnnualDays || value.customCarryoverDays)
+				save.customAllowance = {
+					annualDays: value.customAnnualDays || undefined,
+					carryoverDays: value.customCarryoverDays || undefined,
+				};
+			if (value.adjustmentDays && value.adjustmentReason) {
+				if (adjustmentId.current === null) adjustmentId.current = crypto.randomUUID();
+				save.adjustment = {
+					id: adjustmentId.current,
+					days: value.adjustmentDays,
+					reason: value.adjustmentReason,
+				};
+			}
+			await send(save);
 		},
 	});
 
-	const loadGeneration = useRef(0);
+	/** Fills the form with stored values; the adjustment draft ends here, and its id with it. */
+	const showStored = useCallback(
+		(stored: Pick<typeof defaultValues, "policyId" | "customAnnualDays" | "customCarryoverDays">) => {
+			adjustmentId.current = null;
+			form.reset(
+				{ ...stored, adjustmentDays: "", adjustmentReason: "" },
+				{ keepDefaultValues: true },
+			);
+		},
+		[form],
+	);
+
+	const send = async (save: AllowanceSave) => {
+		if (sending.current) return;
+		sending.current = true;
+		const isRetry = pendingSave.current !== null;
+		pendingSave.current = save;
+		// Drops every load under way: it read the values from before this save.
+		loadGeneration.current += 1;
+		keepsRefused.current = false;
+		setLoading(true);
+		setRefusal(null);
+		const result = await saveEmployeeAllowanceAction(save).catch(() => null);
+		sending.current = false;
+		setLoading(false);
+		if (!result || (!result.success && !DEFINITE_REFUSALS.has(result.code))) {
+			setUnconfirmed(true);
+			return;
+		}
+		if (!result.success) {
+			setRefusal(result);
+			// A refused retry says nothing about the original save: that one stays unconfirmed.
+			if (isRetry) return;
+			pendingSave.current = null;
+			keepsRefused.current = true;
+			return;
+		}
+		pendingSave.current = null;
+		setUnconfirmed(false);
+		showStored(form.state.values);
+		toast.success(
+			t(
+				"settings.vacation.employees.detail.updateSuccess",
+				"Employee allowance updated successfully",
+			),
+		);
+		// Saved, but below the statutory floor after the write: the save says so itself,
+		// without the floor, and nothing further is read (#2137). Null when it could not tell.
+		if (result.data.belowStatutoryMinimum === true)
+			toast.warning(
+				t(
+					"common.vacationAllowance.savedBelowMinimum",
+					"The saved custom allowance is below the statutory minimum; the balance applies the minimum.",
+				),
+			);
+		router.push("/settings/vacation/employees");
+	};
 
 	const runLoadData = useCallback(
 		async (background = false) => {
+			// Until the outcome is known the view stays as it was when the save was sent.
+			if (pendingSave.current) return;
 			const generation = ++loadGeneration.current;
 			setLoadFailed(false);
 			try {
@@ -312,21 +277,20 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 			if (!empResult.success || !empResult.data) setLoadFailed(true);
 			if (empResult.success && empResult.data) {
 				setEmployee(empResult.data as EmployeeAllowanceView);
-				if (!background || !form.store.state.isDirty) {
+				const untouched = !keepsRefused.current && !form.store.state.isDirty;
+				if (!background || untouched) {
+					// A refusal speaks of the entries this replaces.
+					keepsRefused.current = false;
+					setRefusal(null);
 					const allowance = empResult.data.vacationAllowances[0];
 					const policyId = assignmentResult.success
 						? assignmentResult.data?.policyId || DEFAULT_POLICY_VALUE
 						: DEFAULT_POLICY_VALUE;
-					form.reset(
-						{
-							policyId,
-							customAnnualDays: allowance?.customAnnualDays || "",
-							customCarryoverDays: allowance?.customCarryoverDays || "",
-							adjustmentDays: "",
-							adjustmentReason: "",
-						},
-						{ keepDefaultValues: true },
-					);
+					showStored({
+						policyId,
+						customAnnualDays: allowance?.customAnnualDays || "",
+						customCarryoverDays: allowance?.customCarryoverDays || "",
+					});
 				}
 			}
 
@@ -342,13 +306,15 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 					assignmentResult.data as EmployeePolicyAssignment | null,
 				);
 			}
+			// A failed refresh keeps the history on screen; a first or repeated visit starts without one.
 			if (adjustmentSummaryResult.success)
-				setAdjustmentSummary(adjustmentSummaryResult.data);
+				setLoadedAdjustments({ employeeId, year, summary: adjustmentSummaryResult.data });
+			else if (!background) setLoadedAdjustments(null);
 			} catch {
 				if (generation === loadGeneration.current) setLoadFailed(true);
 			}
 		},
-		[employeeId, form],
+		[employeeId, form, showStored],
 	);
 	useViewRefresh(() => runLoadData(true));
 	useEffect(() => {
@@ -374,7 +340,11 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 		form,
 		loading,
 		policies,
-		saveFailure,
+		refusal,
+		unconfirmed,
+		resend: () => {
+			if (pendingSave.current) void send(pendingSave.current);
+		},
 	};
 }
 
@@ -391,6 +361,27 @@ export function EmployeeAllowanceEditPageClient({
 	organizationId: string;
 }) {
 	const { employeeId } = use(params);
+	// A new key starts the editor over: no draft, payload or id survives, and it loads as at first.
+	const [draft, setDraft] = useState(0);
+	return (
+		<EmployeeAllowanceEditor
+			key={draft}
+			employeeId={employeeId}
+			organizationId={organizationId}
+			onDiscard={() => setDraft((current) => current + 1)}
+		/>
+	);
+}
+
+function EmployeeAllowanceEditor({
+	employeeId,
+	organizationId,
+	onDiscard,
+}: {
+	employeeId: string;
+	organizationId: string;
+	onDiscard: () => void;
+}) {
 	const { t } = useTranslate();
 	const router = useRouter();
 	const {
@@ -403,10 +394,13 @@ export function EmployeeAllowanceEditPageClient({
 		loading,
 		policies,
 		loadFailed,
+		refusal,
+		resend,
 		retry,
 		reload,
-		saveFailure,
+		unconfirmed,
 	} = useEmployeeAllowanceEditor(employeeId);
+	const locked = loading || unconfirmed;
 	const historicalAdminOrganizationId = organizationId;
 	const pageTitle = t(
 		"settings.vacation.employees.edit.title",
@@ -502,47 +496,24 @@ export function EmployeeAllowanceEditPageClient({
 						)}
 					</CardHeader>
 					<CardContent>
-						{balance && isTotalsOnly(balance) ? (
-							// Totals only for a viewer who neither is the employee nor holds the
-							// severe disability permission (#2139).
-							<TotalsOnlyBalanceSummary totalDays={balance.totalDays} />
-						) : balance ? (
-							<>
-								<AllowanceBalanceSummary
-									balance={balance}
-									accrualPolicy={balanceView?.accrualPolicy ?? false}
-									accrued={adjustmentSummary.accrual ?? 0}
-									adjustments={adjustmentSummary.manual}
-								/>
-								<CarryoverExpiryNotice
-									balance={balance}
-									timezone={balanceView?.timezone ?? "UTC"}
-								/>
-								<div className="-mt-4 mb-6 flex flex-wrap items-center gap-2">
-									<VacationAllowanceExplanation
-										allowance={balance.allowance}
-										year={currentYear}
-										hrNotes
-									/>
-									<OverdrawnVacationBadge
-										overdrawnDays={balance.overdrawnDays}
-									/>
-								</div>
-							</>
-						) : (
-							<VacationPostingConfigurationNotice
-								configuration={balanceView?.configuration ?? null}
-							/>
-						)}
+						<EmployeeAllowanceBalance
+							balanceView={balanceView}
+							adjustmentSummary={adjustmentSummary}
+							year={currentYear}
+						/>
 
 						<PreviouslyTakenVacationExplanation
 							days={balance?.previouslyTakenDays}
 							className="mb-4 text-sm text-muted-foreground"
 						/>
-						<ManualAdjustmentHistory
-							adjustments={adjustmentSummary.manualAdjustments}
-							year={currentYear}
-						/>
+						{adjustmentSummary ? (
+							<ManualAdjustmentHistory
+								adjustments={adjustmentSummary.manualAdjustments}
+								year={currentYear}
+							/>
+						) : (
+							<AdjustmentHistoryUnavailable onReload={unconfirmed ? undefined : reload} />
+						)}
 
 						<form
 							action={() => {
@@ -550,36 +521,44 @@ export function EmployeeAllowanceEditPageClient({
 							}}
 							className="space-y-6"
 						>
-							<AllowanceSettingsFields
-								form={form}
-								policies={policies}
-								currentAssignment={currentAssignment}
-								defaultDays={defaultDays}
-								balanceView={balanceView}
-							/>
-
-							<Separator />
-
-							<ManualAdjustmentFields form={form} />
-
-							{saveFailure ? (
-								<PartialSaveAlert
-									failure={saveFailure}
-									isRetrying={loading}
-									onRetry={() => void form.handleSubmit()}
+							<fieldset disabled={locked} className="min-w-0 space-y-6">
+								<AllowanceSettingsFields
+									form={form}
+									policies={policies}
+									currentAssignment={currentAssignment}
+									defaultDays={defaultDays}
+									balanceView={balanceView}
+									disabled={locked}
 								/>
-							) : null}
+
+								<Separator />
+
+								{/* Without the history, an adjustment already recorded could be entered again. */}
+								<fieldset disabled={!adjustmentSummary} className="min-w-0">
+									<ManualAdjustmentFields form={form} />
+								</fieldset>
+							</fieldset>
+
+							{refusal && !unconfirmed && <SaveRefusedAlert failure={refusal} />}
+							{unconfirmed && (
+								<UnconfirmedSaveAlert
+									retryRefusal={refusal}
+									isRetrying={loading}
+									onRetry={resend}
+									onDiscard={onDiscard}
+								/>
+							)}
 
 							<div className="flex flex-wrap justify-end gap-2">
 								<Button
 									type="button"
 									variant="outline"
 									onClick={() => router.push("/settings/vacation/employees")}
-									disabled={loading}
+									disabled={locked}
 								>
 									{t("settings.vacation.employees.detail.cancel", "Cancel")}
 								</Button>
-								<Button type="submit" disabled={loading}>
+								<Button type="submit" disabled={locked}>
 									{loading ? (
 										<IconLoader2
 											aria-hidden="true"
@@ -627,12 +606,53 @@ export function EmployeeAllowanceEditPageClient({
 	);
 }
 
+function EmployeeAllowanceBalance({
+	balanceView,
+	adjustmentSummary,
+	year,
+}: {
+	balanceView: EmployeeVacationBalanceView | null;
+	adjustmentSummary: EmployeeAdjustmentSummary | null;
+	year: number;
+}) {
+	const balance = balanceView?.balance;
+	if (!balance) {
+		return <VacationPostingConfigurationNotice configuration={balanceView?.configuration ?? null} />;
+	}
+	if (isTotalsOnly(balance)) return <TotalsOnlyBalanceSummary totalDays={balance.totalDays} />;
+	return (
+		<>
+			<AllowanceBalanceSummary
+				balance={balance}
+				accrualPolicy={balanceView?.accrualPolicy ?? false}
+				accrued={adjustmentSummary && (adjustmentSummary.accrual ?? 0)}
+				adjustments={adjustmentSummary?.manual ?? null}
+			/>
+			<CarryoverExpiryNotice
+				balance={balance}
+				timezone={balanceView?.timezone ?? "UTC"}
+			/>
+			<div className="-mt-4 mb-6 flex flex-wrap items-center gap-2">
+				<VacationAllowanceExplanation
+					allowance={balance.allowance}
+					year={year}
+					hrNotes
+				/>
+				<OverdrawnVacationBadge
+					overdrawnDays={balance.overdrawnDays}
+				/>
+			</div>
+		</>
+	);
+}
+
 function AllowanceSettingsFields({
 	form,
 	policies,
 	currentAssignment,
 	defaultDays,
 	balanceView,
+	disabled,
 }: {
 	form: EmployeeAllowanceFormApi;
 	policies: EmployeeAllowanceEditorState["policies"];
@@ -640,6 +660,8 @@ function AllowanceSettingsFields({
 	defaultDays: string;
 	/** The loaded balance, whose statutory floor applies while the assignment is unchanged. */
 	balanceView: EmployeeVacationBalanceView | null;
+	/** For the policy select, which does not follow the surrounding fieldset on its own. */
+	disabled: boolean;
 }) {
 	const { t } = useTranslate();
 	const selectedPolicyId = useStore(form.store, (state) => state.values.policyId);
@@ -663,6 +685,7 @@ function AllowanceSettingsFields({
 						<Select
 							onValueChange={field.handleChange}
 							value={field.state.value}
+							disabled={disabled}
 						>
 							<SelectTrigger id={assignedPolicyId}>
 								<SelectValue
@@ -948,14 +971,14 @@ function AllowanceBalanceSummary({
 	balance: VacationBalance;
 	/** A monthly or biweekly policy: the balance starts at 0 and grows by accrual (#1106). */
 	accrualPolicy: boolean;
-	/** The accrual adjustments so far this year. */
-	accrued: number;
-	/** The manual adjustments of the year. */
-	adjustments: number;
+	/** The accrual adjustments so far this year; null when they could not be loaded. */
+	accrued: number | null;
+	/** The manual adjustments of the year; null when they could not be loaded. */
+	adjustments: number | null;
 }) {
 	const { t } = useTranslate();
 	// Accrual rows can remain after a policy switched to annual, so show them whenever present.
-	const showAccrued = accrualPolicy || accrued !== 0;
+	const showAccrued = accrualPolicy || (accrued ?? 0) !== 0;
 	const showAllowance = !accrualPolicy;
 	const carryover = balance.carryoverDays ?? 0;
 	return (
@@ -978,7 +1001,7 @@ function AllowanceBalanceSummary({
 							"Accrued to Date",
 						)}
 					</div>
-					<div className="text-2xl font-bold tabular-nums">{accrued}</div>
+					<div className="text-2xl font-bold tabular-nums">{accrued ?? "—"}</div>
 					{accrualPolicy && balance.allowance && (
 						<div className="text-xs text-muted-foreground">
 							{t(
@@ -1006,15 +1029,15 @@ function AllowanceBalanceSummary({
 				</div>
 				<div
 					className={`text-2xl font-bold tabular-nums ${
-						adjustments > 0
+						(adjustments ?? 0) > 0
 							? POSITIVE_DAYS_CLASS
-							: adjustments < 0
+							: (adjustments ?? 0) < 0
 								? "text-destructive"
 								: ""
 					}`}
 				>
-					{adjustments > 0 ? "+" : ""}
-					{adjustments}
+					{(adjustments ?? 0) > 0 ? "+" : ""}
+					{adjustments ?? "—"}
 				</div>
 			</div>
 			<div className="space-y-1">
@@ -1041,6 +1064,35 @@ function TotalsOnlyBalanceSummary({ totalDays }: { totalDays: number }) {
 				</div>
 				<div className="text-2xl font-bold tabular-nums">{totalDays}</div>
 			</div>
+		</div>
+	);
+}
+
+function adjustmentHistoryUnavailableText(t: Translate) {
+	return t(
+		"settings.vacation.employees.detail.adjustmentHistoryUnavailable",
+		"The adjustment history could not be loaded. You can add an adjustment once it has.",
+	);
+}
+
+/** Reloading is left out while an unconfirmed save freezes the view. */
+function AdjustmentHistoryUnavailable({ onReload }: { onReload?: () => Promise<void> }) {
+	const { t } = useTranslate();
+	const message = adjustmentHistoryUnavailableText(t);
+	return (
+		<div className="mb-6">
+			{onReload ? (
+				<SettingsLoadError
+					message={message}
+					retryLabel={t(
+						"settings.vacation.employees.detail.adjustmentHistoryReload",
+						"Reload history",
+					)}
+					onRetry={() => void onReload()}
+				/>
+			) : (
+				<p className="text-sm text-muted-foreground">{message}</p>
+			)}
 		</div>
 	);
 }
@@ -1108,131 +1160,6 @@ function ManualAdjustmentHistory({
 				</ul>
 			)}
 		</div>
-	);
-}
-
-/**
- * A save that stopped partway: which parts were saved, which failed and why, and which were not
- * attempted. The form keeps the entered values; Retry runs only the failed and remaining steps.
- */
-export function PartialSaveAlert({
-	failure,
-	isRetrying,
-	onRetry,
-}: {
-	failure: FailedAllowanceSave;
-	isRetrying: boolean;
-	onRetry: () => void;
-}) {
-	const { t } = useTranslate();
-	const savedText: Record<AllowanceSaveStep, string> = {
-		policy: t(
-			"settings.vacation.employees.detail.partialSave.saved.policy",
-			"Policy assignment saved.",
-		),
-		allowance: t(
-			"settings.vacation.employees.detail.partialSave.saved.allowance",
-			"Custom allowance saved.",
-		),
-		adjustment: t(
-			"settings.vacation.employees.detail.partialSave.saved.adjustment",
-			"Manual adjustment saved.",
-		),
-	};
-	const pendingText: Record<AllowanceSaveStep, string> = {
-		policy: t(
-			"settings.vacation.employees.detail.partialSave.pending.policy",
-			"Policy assignment not saved yet.",
-		),
-		allowance: t(
-			"settings.vacation.employees.detail.partialSave.pending.allowance",
-			"Custom allowance not saved yet.",
-		),
-		adjustment: t(
-			"settings.vacation.employees.detail.partialSave.pending.adjustment",
-			"Manual adjustment not saved yet.",
-		),
-	};
-	// The server's reason, or the step's existing failure message when it gave none.
-	const reason =
-		failure.failed.error ??
-		{
-			policy: t(
-				"settings.vacation.employees.detail.errors.updatePolicyAssignmentFailed",
-				"Failed to update policy assignment",
-			),
-			allowance: t(
-				"settings.vacation.employees.detail.errors.updateAllowanceFailed",
-				"Failed to update allowance",
-			),
-			adjustment: t(
-				"settings.vacation.employees.detail.errors.createAdjustmentFailed",
-				"Failed to create adjustment",
-			),
-		}[failure.failed.step];
-	const failedText = {
-		policy: t(
-			"settings.vacation.employees.detail.partialSave.failed.policy",
-			"Policy assignment could not be saved: {reason}",
-			{ reason },
-		),
-		allowance: t(
-			"settings.vacation.employees.detail.partialSave.failed.allowance",
-			"Custom allowance could not be saved: {reason}",
-			{ reason },
-		),
-		adjustment: t(
-			"settings.vacation.employees.detail.partialSave.failed.adjustment",
-			"Manual adjustment could not be saved: {reason}",
-			{ reason },
-		),
-	}[failure.failed.step];
-
-	return (
-		<Alert variant="destructive">
-			<IconAlertCircle aria-hidden="true" />
-			<AlertTitle>
-				{failure.saved.length > 0
-					? t(
-							"settings.vacation.employees.detail.partialSave.title",
-							"Some changes were not saved",
-						)
-					: t(
-							"settings.vacation.employees.detail.partialSave.titleNothingSaved",
-							"Changes were not saved",
-						)}
-			</AlertTitle>
-			<AlertDescription>
-				<ul className="list-disc space-y-1 ps-4">
-					{failure.saved.map((step) => (
-						<li key={step}>{savedText[step]}</li>
-					))}
-					<li>{failedText}</li>
-					{failure.pending.map((step) => (
-						<li key={step}>{pendingText[step]}</li>
-					))}
-				</ul>
-				<p>
-					{t(
-						"settings.vacation.employees.detail.partialSave.description",
-						"Your entries are kept. Retry saves only what is still missing.",
-					)}
-				</p>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					className="mt-1"
-					disabled={isRetrying}
-					onClick={onRetry}
-				>
-					{isRetrying ? (
-						<IconLoader2 aria-hidden="true" className="mr-2 size-4 animate-spin" />
-					) : null}
-					{t("settings.vacation.employees.detail.partialSave.retry", "Retry unsaved changes")}
-				</Button>
-			</AlertDescription>
-		</Alert>
 	);
 }
 

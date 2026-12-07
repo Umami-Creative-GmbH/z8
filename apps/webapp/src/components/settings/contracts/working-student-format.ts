@@ -1,5 +1,6 @@
 import type { useTranslate } from "@tolgee/react";
-import type { WorkingStudentFindingView } from "@/lib/statutory/working-student/views";
+import type { StatutoryFindingSummary } from "@/lib/statutory/finding";
+import type { WorkingStudentFindingKind } from "@/lib/statutory/working-student/weeks";
 
 // Working-student monitor texts and formatting: the Employee Detail card and Reviews & Conflicts.
 
@@ -10,7 +11,10 @@ export function hours(minutes: number, locale: string): string {
 }
 
 export function workingStudentFindingText(
-	finding: WorkingStudentFindingView,
+	finding: {
+		readonly kind: WorkingStudentFindingKind;
+		readonly summary: Pick<StatutoryFindingSummary, "used" | "limit">;
+	},
 	t: Translate,
 	locale: string,
 ) {

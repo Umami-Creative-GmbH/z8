@@ -471,7 +471,7 @@
         "notPublished": "Vardiya henüz yayınlanmadı. Çalışanın anlaşmasını belgelemeden önce vardiyayı yayınlayın.",
         "reason": "Çalışanın gönüllü anlaşması (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Çalışanın kısa bildirimi nasıl kabul ettiğini açıklayın.",
-        "scope": "Geçtiğimiz ve önümüzdeki dört haftadaki kısa bildirimli çağrılar, çağrı üzerine çalışma zaman aralığı dışındaki çağrılar, asgarinin altındaki çağrılar, çağrı bandı dışındaki haftalar ve Z8'de zaman aralığı kaydedilmemiş çağrı şartları. Giriş-çıkış kaydı hiçbir zaman engellenmez.",
+        "scope": "Geçtiğimiz dört ve önümüzdeki sekiz haftadaki kısa bildirimli çağrılar, çağrı üzerine çalışma zaman aralığı dışındaki çağrılar, asgarinin altındaki çağrılar, çağrı bandı dışındaki haftalar ve Z8'de zaman aralığı kaydedilmemiş çağrı şartları. Giriş-çıkış kaydı hiçbir zaman engellenmez.",
         "stale": "Vardiya, anlaşma belgelendikten sonra değişti. Hâlâ geçerliyse tekrar belgeleyin.",
         "termsFrom": "{from} tarihinden itibaren şartlar",
         "termsPeriod": "{period} şartları",

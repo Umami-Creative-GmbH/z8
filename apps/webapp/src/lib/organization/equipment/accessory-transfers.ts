@@ -1,27 +1,9 @@
 import "server-only";
-import { and, asc, eq, inArray } from "drizzle-orm";
-import type { Temporal } from "temporal-polyfill";
-import {
-	equipmentAccessoryReceipt,
-	equipmentAssignmentAccessory,
-	equipmentCorrection,
-} from "@/db/schema/equipment";
-import { dateFromInstant } from "@/lib/datetime/temporal-core";
-import {
-	accessorySnapshotKey,
-	type IssuedAccessoryLine,
-	removedReceiptEvidence,
-	withAccessorySnapshots,
-} from "./accessory-handovers";
-import type {
-	EquipmentAccessory,
-	EquipmentCondition,
-	EquipmentCorrectionAccessory,
-} from "./contracts";
-import { accessorySettlement, settlementViolation } from "./settlement";
+import { and, asc, eq } from "drizzle-orm";
+import { equipmentAccessoryReceipt, equipmentAssignmentAccessory } from "@/db/schema/equipment";
+import type { IssuedAccessoryLine } from "./accessory-handovers";
+import type { EquipmentAccessory } from "./contracts";
 import type { EquipmentTransaction } from "./setup";
-
-type AccessoryRow = typeof equipmentAssignmentAccessory.$inferSelect;
 
 /**
  * Equipment accessories on transfers (#2173, ADR 0016). The receipt leg records what the
@@ -76,205 +58,30 @@ export function passedOnAccessories(
 	return { ok: true, lines: lines.sort((a, b) => a.position - b.position) };
 }
 
-// Accessories that came back with a corrected item receipt follow its date and condition
-// in `prepareAccessoryAmendment`, which the transfer's receipt-leg correction runs.
-
-type AmendedCount = { accessoryId: string; quantity: number };
-type AccessoryChange = { line: AccessoryRow; before: number; after: number };
-
 /**
- * Amends the accessory counts of a transfer's two legs (#2173) after both legs' own
- * corrections were written under `expectedRevision`s: the source's receipt counts and
- * the destination's handed-over counts. Each line stays within its settlement, the new
- * holder never holds more of an accessory than came back, and both correction records
- * gain the before and after counts. A refusal is returned before anything is written.
+ * Whether a corrected transfer's new holder has more of an accessory than came back with
+ * its receipt (#2249), read from both legs as written: the same rule as `passedOnAccessories`.
  */
-export async function amendTransferAccessories(
+export async function transferAccessoryMismatch(
 	tx: EquipmentTransaction,
 	organizationId: string,
-	transfer: {
-		receiptId: string;
-		source: { id: string; returnRequired: boolean; correctionRevision: number };
-		destination: {
-			id: string;
-			returnRequired: boolean;
-			correctionRevision: number;
-			/** The actor holds the destination: they may not lower what they owe. */
-			own: boolean;
-		};
-		receipt: readonly AmendedCount[];
-		issue: readonly AmendedCount[];
-		evidence: {
-			actualDate: string;
-			condition: EquipmentCondition;
-			notes: string | null;
-			actorId: string;
-			recordedAt: Temporal.Instant;
-		};
-	},
-): Promise<
-	| { ok: true }
-	| {
-			ok: false;
-			reason: "not_found" | "excess_quantity" | "accessory_mismatch" | "self_exception";
-	  }
-> {
-	const { source, destination } = transfer;
-	const lines = await tx
-		.select()
+	transfer: { receiptId: string; destinationId: string },
+): Promise<boolean> {
+	const passedOn = await tx
+		.select({
+			name: equipmentAssignmentAccessory.name,
+			quantity: equipmentAssignmentAccessory.quantity,
+		})
 		.from(equipmentAssignmentAccessory)
 		.where(
 			and(
 				eq(equipmentAssignmentAccessory.organizationId, organizationId),
-				inArray(equipmentAssignmentAccessory.assignmentId, [source.id, destination.id]),
-			),
-		)
-		.orderBy(asc(equipmentAssignmentAccessory.position));
-	const linesByAssignment = (assignmentId: string) =>
-		new Map(
-			lines.filter((line) => line.assignmentId === assignmentId).map((line) => [line.id, line]),
-		);
-	const sourceLines = linesByAssignment(source.id);
-	const destinationLines = linesByAssignment(destination.id);
-	const receipts = await tx
-		.select()
-		.from(equipmentAccessoryReceipt)
-		.where(
-			and(
-				eq(equipmentAccessoryReceipt.organizationId, organizationId),
-				eq(equipmentAccessoryReceipt.handoverId, transfer.receiptId),
+				eq(equipmentAssignmentAccessory.assignmentId, transfer.destinationId),
 			),
 		);
-	const handedBack = new Map(receipts.map((r) => [r.accessoryId, r]));
-
-	const receiptChanges = new Map<string, AccessoryChange>();
-	for (const { accessoryId, quantity } of transfer.receipt) {
-		const line = sourceLines.get(accessoryId);
-		if (!line) return { ok: false, reason: "not_found" };
-		const before = handedBack.get(accessoryId)?.quantity ?? 0;
-		if (before === quantity) continue;
-		const settlement = accessorySettlement(
-			{ ...line, receivedQuantity: line.receivedQuantity - before + quantity },
-			source,
-		);
-		if (settlementViolation(settlement)) return { ok: false, reason: "excess_quantity" };
-		receiptChanges.set(accessoryId, { line, before, after: quantity });
-	}
-	const issueChanges = new Map<string, AccessoryChange>();
-	for (const { accessoryId, quantity } of transfer.issue) {
-		const line = destinationLines.get(accessoryId);
-		if (!line) return { ok: false, reason: "not_found" };
-		if (line.quantity === quantity) continue;
-		if (destination.own && quantity < line.quantity) return { ok: false, reason: "self_exception" };
-		if (settlementViolation(accessorySettlement({ ...line, quantity }, destination)))
-			return { ok: false, reason: "excess_quantity" };
-		issueChanges.set(accessoryId, { line, before: line.quantity, after: quantity });
-	}
-	if (!receiptChanges.size && !issueChanges.size) return { ok: true };
-
-	// The new holder never holds more of an accessory than came back with the receipt.
-	const backByName = new Map<string, number>();
-	for (const line of sourceLines.values()) {
-		backByName.set(
-			line.name.toLowerCase(),
-			receiptChanges.get(line.id)?.after ?? handedBack.get(line.id)?.quantity ?? 0,
-		);
-	}
-	for (const line of destinationLines.values()) {
-		const quantity = issueChanges.get(line.id)?.after ?? line.quantity;
-		if (quantity > (backByName.get(line.name.toLowerCase()) ?? 0))
-			return { ok: false, reason: "accessory_mismatch" };
-	}
-
-	// Rows brought to zero are deleted: keep who recorded them and when for the snapshot.
-	const removed = new Map<string, { recordedBy: string | null; recordedAt: string }>();
-	for (const { line, after } of receiptChanges.values()) {
-		const row = handedBack.get(line.id);
-		if (row && after === 0) removed.set(line.id, await removedReceiptEvidence(tx, row));
-	}
-
-	for (const { line, before, after } of receiptChanges.values()) {
-		const row = handedBack.get(line.id);
-		if (row && after === 0)
-			await tx
-				.delete(equipmentAccessoryReceipt)
-				.where(
-					and(
-						eq(equipmentAccessoryReceipt.organizationId, organizationId),
-						eq(equipmentAccessoryReceipt.id, row.id),
-					),
-				);
-		else if (row)
-			await tx
-				.update(equipmentAccessoryReceipt)
-				.set({ quantity: after })
-				.where(
-					and(
-						eq(equipmentAccessoryReceipt.organizationId, organizationId),
-						eq(equipmentAccessoryReceipt.id, row.id),
-					),
-				);
-		else
-			await tx.insert(equipmentAccessoryReceipt).values({
-				organizationId,
-				assignmentId: source.id,
-				accessoryId: line.id,
-				handoverId: transfer.receiptId,
-				quantity: after,
-				...transfer.evidence,
-				recordedAt: dateFromInstant(transfer.evidence.recordedAt),
-			});
-		await tx
-			.update(equipmentAssignmentAccessory)
-			.set({ receivedQuantity: line.receivedQuantity - before + after })
-			.where(
-				and(
-					eq(equipmentAssignmentAccessory.organizationId, organizationId),
-					eq(equipmentAssignmentAccessory.id, line.id),
-				),
-			);
-	}
-	for (const { line, after } of issueChanges.values())
-		await tx
-			.update(equipmentAssignmentAccessory)
-			.set({ quantity: after })
-			.where(
-				and(
-					eq(equipmentAssignmentAccessory.organizationId, organizationId),
-					eq(equipmentAssignmentAccessory.id, line.id),
-				),
-			);
-
-	for (const [assignment, changes] of [
-		[source, receiptChanges],
-		[destination, issueChanges],
-	] as const) {
-		if (!changes.size) continue;
-		const where = and(
-			eq(equipmentCorrection.organizationId, organizationId),
-			eq(equipmentCorrection.assignmentId, assignment.id),
-			eq(equipmentCorrection.expectedRevision, assignment.correctionRevision),
-		);
-		const [correction] = await tx.select().from(equipmentCorrection).where(where);
-		if (!correction) throw new Error("Missing transfer correction record");
-		// Keyed by line id under `accessories`, as for `correct_issue` and `correct_receipt` (#2171).
-		const before: Record<string, EquipmentCorrectionAccessory> = {};
-		const after: Record<string, EquipmentCorrectionAccessory> = {};
-		for (const change of changes.values()) {
-			const key = accessorySnapshotKey(change.line.id);
-			before[key] = { name: change.line.name, quantity: change.before };
-			after[key] = { name: change.line.name, quantity: change.after };
-			// A removed hand-back keeps who recorded it and when.
-			const gone = removed.get(change.line.id);
-			if (assignment === source && gone) Object.assign(before[key], gone);
-		}
-		await tx
-			.update(equipmentCorrection)
-			.set({
-				before: withAccessorySnapshots(correction.before, before),
-				after: withAccessorySnapshots(correction.after, after),
-			})
-			.where(where);
-	}
-	return { ok: true };
+	// A line corrected to zero holds nothing, whether or not anything came back for it.
+	const held = passedOn.filter((line) => line.quantity > 0);
+	if (held.length === 0) return false;
+	const handedBack = await handedBackAccessories(tx, organizationId, transfer.receiptId);
+	return !passedOnAccessories(handedBack, held).ok;
 }

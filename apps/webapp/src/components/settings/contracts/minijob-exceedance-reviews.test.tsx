@@ -4,10 +4,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { StatutoryReviewItemWith } from "@/lib/statutory/review-items";
+import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
+import { reviewInboxPage } from "./statutory-review-inbox.test-utils";
 
 const mocks = vi.hoisted(() => ({
 	acknowledgeMinijobExceedanceAction: vi.fn(),
-	listMinijobExceedanceReviewsAction: vi.fn(),
+	listStatutoryReviewsAction: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
 }));
@@ -37,32 +40,48 @@ vi.mock("@/navigation", () => ({
 
 vi.mock("@/app/[locale]/(app)/settings/contracts/minijob-review-actions", () => ({
 	acknowledgeMinijobExceedanceAction: mocks.acknowledgeMinijobExceedanceAction,
-	listMinijobExceedanceReviewsAction: mocks.listMinijobExceedanceReviewsAction,
+}));
+
+vi.mock("@/app/[locale]/(app)/settings/contracts/statutory-review-actions", () => ({
+	listStatutoryAcknowledgementHistoryAction: vi.fn(),
+	listStatutoryReviewsAction: mocks.listStatutoryReviewsAction,
 }));
 
 const { MinijobExceedanceReviews } = await import("./minijob-exceedance-reviews");
 const { minijobMonitorQueryKey } = await import("./minijob-query-keys");
-const { statutoryAcknowledgementHistoryQueryKey, statutoryMonitorFindingsQueryKey } =
+const { statutoryAcknowledgementHistoryQueryKey, statutoryReviewInboxQueryKeys } =
 	await import("./statutory-review-query-keys");
 
 const EMPLOYEE_ID = "00000000-0000-4000-8000-000000000001";
 
-const review = {
+/** November's exceedance, as the review inbox lists it. */
+const review: StatutoryReviewItemWith<"minijob_exceedance"> = {
 	id: "finding-1",
+	reviewDomain: "minijob",
+	domain: "minijob",
 	employeeId: EMPLOYEE_ID,
 	employeeName: "Mia Minijob",
-	month: "2026-11",
+	kind: "minijob_monthly_cap",
 	severity: "critical",
-	status: "unacknowledged",
+	subjectKey: "2026-11",
+	periodStart: "2026-11-01",
+	periodEnd: "2026-12-01",
+	legalReference: "§ 8 Abs. 1 Nr. 1, Abs. 1b SGB IV",
+	acknowledgementKind: "minijob_unforeseeable_exceedance",
+	acknowledgementStatus: "none",
 	acknowledgeable: true,
-	totalCents: 70_000,
-	capCents: 60_300,
-	doubleCapCents: 120_600,
-	externalCents: 0,
-	plannedCents: 0,
-	priorExceedanceMonths: [],
+	listed: "review",
 	inputFingerprint: "v1:shown",
-	acknowledgement: { status: "none", acknowledgedAt: null, acknowledgedBy: null, reason: null },
+	detail: {
+		type: "minijob_exceedance",
+		exceedance: "unacknowledged",
+		totalCents: 70_000,
+		capCents: 60_300,
+		doubleCapCents: 120_600,
+		externalCents: 0,
+		priorExceedanceMonths: [],
+		documentedReason: null,
+	},
 };
 
 describe("MinijobExceedanceReviews (#1989)", () => {
@@ -70,7 +89,7 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it("refreshes every viewer's Minijob monitor of the employee after documenting an exceedance", async () => {
-		mocks.listMinijobExceedanceReviewsAction.mockResolvedValue({ success: true, data: [review] });
+		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([review]));
 		mocks.acknowledgeMinijobExceedanceAction.mockResolvedValue({
 			success: true,
 			data: { id: "ack-1" },
@@ -109,14 +128,15 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 	});
 
 	it("refreshes the statutory limits to act on and the acknowledgement history after documenting an exceedance", async () => {
-		mocks.listMinijobExceedanceReviewsAction.mockResolvedValue({ success: true, data: [review] });
+		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([review]));
 		mocks.acknowledgeMinijobExceedanceAction.mockResolvedValue({
 			success: true,
 			data: { id: "ack-1" },
 		});
 		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 		// An acknowledged month leaves the rolling 12-month sum, which the monitor findings show.
-		const monitorFindings = statutoryMonitorFindingsQueryKey("org-1");
+		const monitorFindings = statutoryReviewInboxQueryKeys.read("org-1", "minijob", false);
+		const otherDomain = statutoryReviewInboxQueryKeys.read("org-1", "youth_apprentice", false);
 		const history = statutoryAcknowledgementHistoryQueryKey(
 			"org-1",
 			{
@@ -128,8 +148,10 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 			"v1:shown",
 			"none",
 		);
-		const otherOrganization = statutoryMonitorFindingsQueryKey("org-2");
-		for (const key of [monitorFindings, history, otherOrganization]) client.setQueryData(key, []);
+		const otherOrganization = statutoryReviewInboxQueryKeys.read("org-2", "minijob", false);
+		for (const key of [monitorFindings, history, otherDomain, otherOrganization]) {
+			client.setQueryData(key, []);
+		}
 		render(
 			<QueryClientProvider client={client}>
 				<MinijobExceedanceReviews organizationId="org-1" includeAcknowledged={false} />
@@ -146,27 +168,74 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 				[monitorFindings, history].map((key) => client.getQueryState(key)?.isInvalidated),
 			).toEqual([true, true]),
 		);
+		expect(client.getQueryState(otherDomain)?.isInvalidated).toBe(false);
 		expect(client.getQueryState(otherOrganization)?.isInvalidated).toBe(false);
 	});
 
-	it("flags a month whose acknowledgement no longer applies, without offering to acknowledge it again", async () => {
-		mocks.listMinijobExceedanceReviewsAction.mockResolvedValue({
+	it("takes 2000 characters of reason and legal note once trimmed, refusing more inline (#2219)", async () => {
+		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([review]));
+		mocks.acknowledgeMinijobExceedanceAction.mockResolvedValue({
 			success: true,
-			data: [
+			data: { id: "ack-1" },
+		});
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		render(
+			<QueryClientProvider client={client}>
+				<MinijobExceedanceReviews organizationId="org-1" includeAcknowledged={false} />
+			</QueryClientProvider>,
+		);
+
+		await expectStatutoryFreeTextLimits({
+			reason: await screen.findByRole("textbox", { name: "Why was it unforeseeable?" }),
+			legalNote: screen.getByRole("textbox", { name: "Legal note (optional)" }),
+			submit: () =>
+				fireEvent.click(screen.getByRole("button", { name: /Document as unforeseeable/ })),
+			action: mocks.acknowledgeMinijobExceedanceAction,
+		});
+	});
+
+	it.each([
+		["left untouched", null],
+		["cleared to whitespace", "   "],
+	])("asks once for a reason %s on submit", async (_case, typed) => {
+		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([review]));
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		render(
+			<QueryClientProvider client={client}>
+				<MinijobExceedanceReviews organizationId="org-1" includeAcknowledged={false} />
+			</QueryClientProvider>,
+		);
+
+		const reason = await screen.findByRole("textbox", { name: "Why was it unforeseeable?" });
+		if (typed !== null) {
+			fireEvent.change(reason, { target: { value: "Covered a sick colleague" } });
+			fireEvent.change(reason, { target: { value: typed } });
+		}
+		fireEvent.click(screen.getByRole("button", { name: /Document as unforeseeable/ }));
+
+		const messages = await screen.findAllByText(/Explain why the exceedance was unforeseeable\./);
+		expect(messages.map((message) => message.textContent)).toEqual([
+			"Explain why the exceedance was unforeseeable.",
+		]);
+		expect(mocks.acknowledgeMinijobExceedanceAction).not.toHaveBeenCalled();
+	});
+
+	it("flags a month whose acknowledgement no longer applies, without offering to acknowledge it again", async () => {
+		mocks.listStatutoryReviewsAction.mockImplementation(
+			reviewInboxPage([
 				{
 					...review,
-					status: "over_double_cap",
 					acknowledgeable: false,
-					totalCents: 127_500,
-					acknowledgement: {
-						status: "no_longer_applies",
-						acknowledgedAt: new Date("2026-11-18T10:00:00Z"),
-						acknowledgedBy: "user-1",
-						reason: "Covered a sick colleague",
+					acknowledgementStatus: "no_longer_applies",
+					detail: {
+						...review.detail,
+						exceedance: "over_double_cap",
+						totalCents: 127_500,
+						documentedReason: "Covered a sick colleague",
 					},
 				},
-			],
-		});
+			]),
+		);
 		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 		render(
 			<QueryClientProvider client={client}>
@@ -186,5 +255,57 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 		// Not "invalidated … acknowledge again": the month cannot be acknowledged any more.
 		expect(screen.queryByText(/acknowledge again/)).toBeNull();
 		expect(screen.queryByRole("button", { name: /Document as unforeseeable/ })).toBeNull();
+	});
+
+	it("shows the figures the monitor judged, and no form once the month is documented", async () => {
+		mocks.listStatutoryReviewsAction.mockImplementation(
+			reviewInboxPage([
+				{
+					...review,
+					severity: "info",
+					acknowledgementStatus: "current",
+					detail: {
+						...review.detail,
+						exceedance: "acknowledged",
+						totalCents: 77_500,
+						externalCents: 10_000,
+						priorExceedanceMonths: ["2026-03"],
+						documentedReason: "Covered a sick colleague",
+					},
+				},
+			]),
+		);
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		render(
+			<QueryClientProvider client={client}>
+				<MinijobExceedanceReviews organizationId="org-1" includeAcknowledged />
+			</QueryClientProvider>,
+		);
+
+		const row = (await screen.findByText("Mia Minijob")).closest("li");
+		expect([...(row?.querySelectorAll("dd") ?? [])].map((figure) => figure.textContent)).toEqual([
+			"€775.00",
+			"€603.00",
+			"€100.00",
+			"€1,206.00",
+		]);
+		expect(screen.getByText(/Earlier exceedance months.*March 2026/)).toBeTruthy();
+		expect(screen.getByText("Documented reason: Covered a sick colleague")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /Document as unforeseeable/ })).toBeNull();
+	});
+
+	it("reads the exceedances again whenever it mounts: terms and leaving dates changed elsewhere move them", async () => {
+		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([review]));
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		for (const reads of [1, 2]) {
+			render(
+				<QueryClientProvider client={client}>
+					<MinijobExceedanceReviews organizationId="org-1" includeAcknowledged={false} />
+				</QueryClientProvider>,
+			);
+			await waitFor(() => expect(mocks.listStatutoryReviewsAction).toHaveBeenCalledTimes(reads));
+			await waitFor(() => expect(client.isFetching()).toBe(0));
+			cleanup();
+		}
 	});
 });

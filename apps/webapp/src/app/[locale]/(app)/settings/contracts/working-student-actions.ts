@@ -3,9 +3,13 @@
 import { Effect } from "effect";
 import { z } from "zod";
 import { systemClock } from "@/lib/datetime/temporal-core";
-import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
+import { organizationAction } from "@/lib/organization-action/organization-action";
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import { storeStep } from "@/lib/organization-action/store-step";
+import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
 import {
 	recordEmployeeStatutoryOffset,
 	recordEmployeeStudyPeriod,
@@ -15,7 +19,6 @@ import {
 import { statutoryAudienceOf } from "@/lib/statutory/redaction";
 import {
 	acknowledgeWorkingStudentFinding,
-	listWorkingStudentReviewItems,
 	loadWorkingStudentMonitor,
 } from "@/lib/statutory/working-student/views";
 import { workingStudentFindingKinds } from "@/lib/statutory/working-student/weeks";
@@ -55,14 +58,6 @@ export const getWorkingStudentMonitorAction = organizationAction(
 		}),
 );
 
-export const listWorkingStudentReviewsAction = organizationAction(
-	{ name: "contracts.listWorkingStudentReviews", requires: "orgAdmin", schema: noInput },
-	({ organizationId }) =>
-		storeStep("contracts.listWorkingStudentReviews", (db) =>
-			listWorkingStudentReviewItems(db, { organizationId, now: systemClock.nowInstant() }),
-		),
-);
-
 export const acknowledgeWorkingStudentFindingAction = organizationAction(
 	{
 		name: "contracts.acknowledgeWorkingStudentFinding",
@@ -73,19 +68,26 @@ export const acknowledgeWorkingStudentFindingAction = organizationAction(
 			weekStart: isoDateSchema,
 			// The finding's fingerprint as the admin saw it: figures that changed since are refused.
 			expectedInputFingerprint: z.string().min(1).max(200),
-			reason: reasonSchema,
-			legalNote: z.string().max(500).nullish(),
+			reason: statutoryReasonSchema,
+			legalNote: statutoryLegalNoteSchema.nullish(),
 		}),
 	},
 	({ actor, organizationId, input }) =>
-		storeStep("contracts.acknowledgeWorkingStudentFinding", (db) =>
-			acknowledgeWorkingStudentFinding(db, {
+		storeStep("contracts.acknowledgeWorkingStudentFinding", async (db) => {
+			const record = await acknowledgeWorkingStudentFinding(db, {
 				organizationId,
 				actorUserId: actor.userId,
-				...input,
 				now: systemClock.nowInstant(),
-			}),
-		),
+				target: {
+					employeeId: input.employeeId,
+					findingKind: input.findingKind,
+					weekStart: input.weekStart,
+				},
+				expectedFingerprint: input.expectedInputFingerprint,
+				evidence: { reason: input.reason, legalNote: input.legalNote },
+			});
+			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
+		}),
 );
 
 export const recordWorkingStudentLectureFreePeriodAction = organizationAction(

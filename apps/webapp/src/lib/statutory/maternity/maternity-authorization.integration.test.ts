@@ -31,8 +31,9 @@ import {
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
 import { STATUTORY_PUBLICATION_BLOCKED } from "../scheduling/publication-block";
-import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../review-inbox";
+import { loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
+import { exceptionReviewsOf } from "./testing/exception-reviews";
 import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
@@ -88,8 +89,10 @@ vi.mock("@/lib/effect/runtime", async () => {
 const { fetchAuditLogs, fetchShifts } = await import("@/lib/export/data-fetchers");
 const { getScheduleComplianceSummary, publishShifts, upsertShift } =
 	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
-const { acknowledgeEveningExceptionAction, listEveningExceptionsAction } =
+const { acknowledgeEveningExceptionAction } =
 	await import("@/app/[locale]/(app)/settings/contracts/maternity-evening-exception-actions");
+const { listStatutoryReviewsAction } =
+	await import("@/app/[locale]/(app)/settings/contracts/statutory-review-actions");
 const {
 	listMaternityAuthorizationsAction,
 	recordMaternityAuthorizationAction,
@@ -332,9 +335,9 @@ describe("maternity authorizations (PostgreSQL)", () => {
 		expect(await restrictions()).toEqual([["no_evening_work", `shift:${id}`, DAY, true]]);
 		expect(await publish()).toMatchObject(REFUSED);
 
-		const list = await listEveningExceptionsAction({});
+		const list = await listStatutoryReviewsAction({ domains: ["maternity_protection"] });
 		if (!list.success) throw new Error(list.error);
-		const [item] = list.data.items;
+		const [item] = exceptionReviewsOf(list.data, "maternity_evening_exception");
 		expect(
 			await acknowledgeEveningExceptionAction({
 				employeeId: item.employeeId,
@@ -365,19 +368,10 @@ describe("maternity authorizations (PostgreSQL)", () => {
 		expect(await publish()).toMatchObject(PUBLISHED);
 		const now = parseInstant(NOW);
 		const inbox = async () =>
-			(await loadStatutoryReviewInbox(db, { organizationId: org.id, now })).items
+			(await loadStatutoryReviewInbox(db, { organizationId: org.id, now, read: {} })).items
 				.filter((item) => item.reviewDomain === "maternity_protection")
 				.map((item) => [item.kind, item.subjectKey]);
-		const monitor = async () =>
-			(
-				await loadStatutoryMonitorFindings(db, {
-					organizationId: org.id,
-					timezone: org.timezone,
-					now,
-				})
-			).flatMap((item) => (item.kind === "muschg_night_work" ? [item.subjectKey] : []));
 		expect(await inbox()).toEqual([["muschg_weekly_hours_missing", expect.any(String)]]);
-		expect(await monitor()).toEqual([]);
 
 		expect(await revoke(employee, id)).toMatchObject({ success: true });
 		expect(await revoke(employee, id)).toMatchObject({ success: false });
@@ -385,8 +379,10 @@ describe("maternity authorizations (PostgreSQL)", () => {
 		expect(await restrictions()).toEqual([
 			["no_night_work", `shift:${beyond}`, "2027-03-16", true],
 		]);
-		expect(await inbox()).toContainEqual(["muschg_night_work", `shift:${beyond}`]);
-		expect(await monitor()).toEqual([`shift:${beyond}`]);
+		expect(await inbox()).toEqual([
+			["muschg_night_work", `shift:${beyond}`],
+			["muschg_weekly_hours_missing", expect.any(String)],
+		]);
 		expect(await shiftStatus(within)).toBe("published");
 		expect(await shiftStatus(beyond)).toBe("published");
 		// Eased it may be, and other shifts are published as before.
@@ -708,12 +704,12 @@ describe("maternity authorizations (PostgreSQL)", () => {
 		/** What the review finds of `work`, or of a month. */
 		const reviewed = async (work: Work) =>
 			(
-				await loadStatutoryMonitorFindings(db, {
+				await loadStatutoryReviewInbox(db, {
 					organizationId: org.id,
-					timezone: org.timezone,
 					now: parseInstant(clock.now ?? NOW),
+					read: { domains: ["maternity_protection"] },
 				})
-			).flatMap((item) =>
+			).items.flatMap((item) =>
 				item.subjectKey === `work:${work.id}` || item.kind === "muschg_monthly_average"
 					? [item.kind]
 					: [],

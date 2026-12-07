@@ -5,31 +5,11 @@ import { systemClock } from "@/lib/datetime/temporal-core";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import { arbzgSundayGrounds } from "@/lib/statutory/maternity/protection-record-kinds";
-import {
-	acknowledgeSundayHolidayException,
-	listSundayHolidayExceptions,
-} from "@/lib/statutory/maternity/sunday-holiday-exception-review";
+import { acknowledgeSundayHolidayException } from "@/lib/statutory/maternity/sunday-holiday-exception-review";
 
 // Maternity Sunday and public-holiday exceptions in Settings → Contracts → Reviews & Conflicts (#2120,
 // spec #2058). Org admins only. Strict schemas: the confirmed conditions and the ground, never a note,
 // a reason or any health detail. The module judges, records and audits in one transaction.
-
-export const listSundayHolidayExceptionsAction = organizationAction(
-	{
-		name: "maternityProtection.sundayHolidayExceptions.list",
-		requires: "orgAdmin",
-		// "Show resolved" in Reviews & Conflicts also lists documented exceptions.
-		schema: z.strictObject({ includeAcknowledged: z.boolean().optional() }),
-	},
-	({ organizationId, input }) =>
-		storeStep("maternityProtection.sundayHolidayExceptions.list", (db) =>
-			listSundayHolidayExceptions(db, {
-				organizationId,
-				now: systemClock.nowInstant(),
-				includeAcknowledged: input.includeAcknowledged ?? false,
-			}),
-		),
-);
 
 export const acknowledgeSundayHolidayExceptionAction = organizationAction(
 	{
@@ -46,11 +26,16 @@ export const acknowledgeSundayHolidayExceptionAction = organizationAction(
 		}),
 	},
 	({ actor, organizationId, input }) =>
-		storeStep("maternityProtection.sundayHolidayExceptions.acknowledge", (db) =>
-			acknowledgeSundayHolidayException(db, {
-				...input,
+		storeStep("maternityProtection.sundayHolidayExceptions.acknowledge", async (db) => {
+			const { employeeId, subjectKey, periodStart, expectedFingerprint, ...conditions } = input;
+			const record = await acknowledgeSundayHolidayException(db, {
 				organizationId,
 				actorUserId: actor.userId,
-			}),
-		),
+				now: systemClock.nowInstant(),
+				target: { employeeId, subjectKey, periodStart },
+				expectedFingerprint,
+				evidence: conditions,
+			});
+			return { id: record.id };
+		}),
 );

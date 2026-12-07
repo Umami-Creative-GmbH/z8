@@ -33,6 +33,7 @@ import {
 } from "@/test/statutory-fixtures";
 import { loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
+import { exceptionReviewsOf } from "./testing/exception-reviews";
 import { recordMaternityLimitsPeriod, voidMaternityProtectionRecord } from "./protection-records";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
@@ -82,8 +83,10 @@ vi.mock("@/lib/effect/runtime", async () => {
 const { fetchAuditLogs, fetchShifts } = await import("@/lib/export/data-fetchers");
 const { getScheduleComplianceSummary, publishShifts, upsertShift } =
 	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
-const { acknowledgeSundayHolidayExceptionAction, listSundayHolidayExceptionsAction } =
+const { acknowledgeSundayHolidayExceptionAction } =
 	await import("@/app/[locale]/(app)/settings/contracts/maternity-sunday-holiday-exception-actions");
+const { listStatutoryReviewsAction } =
+	await import("@/app/[locale]/(app)/settings/contracts/statutory-review-actions");
 const { checkWorkRestrictionsAfterClockOut } =
 	await import("@/lib/time-tracking/clock-out-effects");
 
@@ -220,10 +223,13 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 		);
 	};
 
-	const listed = async (includeAcknowledged = false) => {
-		const result = await listSundayHolidayExceptionsAction({ includeAcknowledged });
+	const listed = async (includeResolved = false) => {
+		const result = await listStatutoryReviewsAction({
+			domains: ["maternity_protection"],
+			includeResolved,
+		});
 		if (!result.success) throw new Error(result.error);
-		return result.data.items;
+		return exceptionReviewsOf(result.data, "maternity_sunday_holiday_exception");
 	};
 
 	/** Acknowledges the finding listed for `subjectKey`, as the owner was shown it. */
@@ -562,12 +568,16 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 			const work = `work:${(await seed.work(org, employee, "2027-02-21", "09:00", 180)).id}`;
 			const inbox = async () =>
 				(
-					await loadStatutoryReviewInbox(db, { organizationId: org.id, now: parseInstant(NOW) })
+					await loadStatutoryReviewInbox(db, {
+						organizationId: org.id,
+						now: parseInstant(NOW),
+						read: {},
+					})
 				).items.filter((item) => item.kind === "muschg_sunday_holiday_work");
 			expect(await inbox()).toMatchObject([
 				{
 					subjectKey: work,
-					source: "review",
+					listed: "review",
 					acknowledgeable: true,
 					acknowledgementKind: "maternity_sunday_holiday_exception",
 					legalReference: "§ 6 Abs. 1 MuSchG",
@@ -617,13 +627,96 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 				["no_sunday_holiday_work", `shift:${sunday}`, SUNDAY, true],
 			]);
 			expect(await listed()).toMatchObject([
-				{ acknowledgementStatus: "stale", withoutSubstituteDay: true },
+				{
+					acknowledgementStatus: "no_longer_applies",
+					withoutSubstituteDay: true,
+					acknowledgements: [{ arbzgGround: "abs_1_nr_3", covers: false }],
+				},
 			]);
 			expect(await publish()).toMatchObject(REFUSED);
 			expect(await shiftStatus(saturday)).toBe("draft");
 			await remove(saturday);
 			expect(await restrictions()).toEqual([]);
 			expect(await publish()).toMatchObject(PUBLISHED);
+		});
+
+		describe("in the review inbox (#2196)", () => {
+			const review = async () => {
+				const inbox = await loadStatutoryReviewInbox(db, {
+					organizationId: org.id,
+					now: parseInstant(NOW),
+					read: {},
+				});
+				return {
+					items: inbox.items.filter((item) => item.kind === "muschg_sunday_holiday_work"),
+					summary: inbox.domains.find((domain) => domain.domain === "maternity_protection"),
+				};
+			};
+
+			it("keeps the finding open but never pending while its week has no substitute day", async () => {
+				const employee = await limited("inbox-pending");
+				await published(employee, 1, 2, 3, 4, 5);
+				const saturday = await shift(employee, "09:00", "12:00", { date: "2027-03-06" });
+				const sunday = await shift(employee, "09:00", "12:00");
+				const lost = await review();
+				expect(lost.items).toMatchObject([
+					{
+						subjectKey: `shift:${sunday}`,
+						acknowledgeable: false,
+						acknowledgementStatus: "none",
+					},
+				]);
+				expect(lost.summary).toMatchObject({ pendingAcknowledgements: 0 });
+				await remove(saturday);
+				const restored = await review();
+				expect(restored.items).toMatchObject([
+					{ subjectKey: `shift:${sunday}`, acknowledgeable: true, acknowledgementStatus: "none" },
+				]);
+				expect(restored.summary).toMatchObject({ pendingAcknowledgements: 1 });
+			});
+
+			it("reports an acknowledgement as no longer applying, never stale, while the substitute day is lost (#2228)", async () => {
+				const employee = await limited("inbox-stale");
+				await published(employee, 1, 2, 3, 4, 5);
+				const sunday = await shift(employee, "09:00", "12:00");
+				expect(await acknowledge(`shift:${sunday}`)).toMatchObject({ success: true });
+				expect((await review()).items).toEqual([]);
+				const saturday = await shift(employee, "09:00", "12:00", { date: "2027-03-06" });
+				const lost = await review();
+				expect(lost.items).toMatchObject([
+					{
+						subjectKey: `shift:${sunday}`,
+						acknowledgeable: false,
+						acknowledgementStatus: "no_longer_applies",
+					},
+				]);
+				const { critical = 0, warning = 0, ...counts } = lost.summary ?? {};
+				expect(counts).toMatchObject({ staleAcknowledgements: 0, pendingAcknowledgements: 0 });
+				expect(critical + warning).toBeGreaterThanOrEqual(1);
+				await remove(saturday);
+				expect((await review()).items).toEqual([]);
+				expect(await listed(true)).toMatchObject([
+					{ acknowledgementStatus: "current", acknowledgements: [{ covers: true }] },
+				]);
+			});
+
+			it("is stale again with the substitute day back where the work changed meanwhile", async () => {
+				const employee = await limited("inbox-changed");
+				await published(employee, 1, 2, 3, 4, 5);
+				const sunday = await shift(employee, "09:00", "12:00");
+				expect(await acknowledge(`shift:${sunday}`)).toMatchObject({ success: true });
+				await setTimes(sunday, "09:00", "14:00");
+				const saturday = await shift(employee, "09:00", "12:00", { date: "2027-03-06" });
+				expect((await review()).items).toMatchObject([
+					{ acknowledgeable: false, acknowledgementStatus: "no_longer_applies" },
+				]);
+				await remove(saturday);
+				const restored = await review();
+				expect(restored.items).toMatchObject([
+					{ acknowledgeable: true, acknowledgementStatus: "stale" },
+				]);
+				expect(restored.summary).toMatchObject({ staleAcknowledgements: 1 });
+			});
 		});
 
 		const ranges = {
@@ -1171,14 +1264,14 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 			caller.membershipRole = "member";
 			caller.employee = { id: who.employeeId, role: "manager" };
 			expect(await attempt()).toMatchObject({ success: false });
-			expect(await listSundayHolidayExceptionsAction({})).toMatchObject({ success: false });
+			expect(await listStatutoryReviewsAction({})).toMatchObject({ success: false });
 		}
 		caller.userId = otherAdmin.userId;
 		caller.organizationId = other.id;
 		caller.membershipRole = "owner";
 		caller.employee = null;
 		expect(await attempt()).toMatchObject({ success: false });
-		expect(await listSundayHolidayExceptionsAction({ includeAcknowledged: true })).toMatchObject({
+		expect(await listStatutoryReviewsAction({ includeResolved: true })).toMatchObject({
 			success: true,
 			data: { items: [] },
 		});

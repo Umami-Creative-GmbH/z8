@@ -8,13 +8,10 @@ import {
 	IconSchool,
 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { toast } from "sonner";
-import {
-	acknowledgeWorkingStudentFindingAction,
-	listWorkingStudentReviewsAction,
-} from "@/app/[locale]/(app)/settings/contracts/working-student-actions";
+import { acknowledgeWorkingStudentFindingAction } from "@/app/[locale]/(app)/settings/contracts/working-student-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,12 +24,12 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
-import type {
-	WorkingStudentAcknowledgementRefusal,
-	WorkingStudentReviewItem,
-} from "@/lib/statutory/working-student/views";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
+import type { WorkingStudentAcknowledgementRefusal } from "@/lib/statutory/working-student/views";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
+import { useStatutoryReviewDomain } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import {
 	InvalidatedAcknowledgementNotice,
@@ -40,8 +37,9 @@ import {
 } from "./statutory-review-shared";
 import { workingStudentFindingText } from "./working-student-format";
 import { AcknowledgementBadge } from "./working-student-monitor-card";
-import { workingStudentQueryKeys } from "./statutory-review-query-keys";
 import { invalidateWorkingStudentFindings } from "./working-student-queries";
+
+type WorkingStudentItem = StatutoryReviewItemWith<"working_student_week">;
 
 const ACKNOWLEDGE_REFUSALS = {
 	statutory_reason_required: [
@@ -52,15 +50,15 @@ const ACKNOWLEDGE_REFUSALS = {
 		"settings.contracts.workingStudent.reviews.notFound",
 		"This week no longer has the finding. Reload the reviews.",
 	],
-	working_student_invalid_week: [
+	statutory_invalid_subject: [
 		"settings.contracts.workingStudent.reviews.notFound",
 		"This week no longer has the finding. Reload the reviews.",
 	],
-	working_student_finding_not_found: [
+	statutory_finding_not_found: [
 		"settings.contracts.workingStudent.reviews.notFound",
 		"This week no longer has the finding. Reload the reviews.",
 	],
-	working_student_finding_changed: [
+	statutory_finding_changed: [
 		"settings.contracts.workingStudent.reviews.changed",
 		"This week's figures changed since you opened the reviews. Review the updated figures and acknowledge again.",
 	],
@@ -71,18 +69,16 @@ function AcknowledgeForm({
 	item,
 }: {
 	organizationId: string;
-	item: WorkingStudentReviewItem;
+	item: WorkingStudentItem;
 }) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const mutation = useMutation({
 		mutationFn: async (value: { reason: string; legalNote: string }) => {
 			const result = await acknowledgeWorkingStudentFindingAction({
-				employeeId: item.finding.employeeId,
-				findingKind: item.finding.kind,
-				weekStart: item.finding.periodStart,
+				...item.detail.target,
 				// Only the figures shown here may be acknowledged; changed ones are refused.
-				expectedInputFingerprint: item.finding.inputFingerprint,
+				expectedInputFingerprint: item.inputFingerprint,
 				reason: value.reason,
 				legalNote: value.legalNote.trim() || null,
 			});
@@ -92,12 +88,12 @@ function AcknowledgeForm({
 			toast.success(
 				t("settings.contracts.workingStudent.reviews.acknowledged", "Week acknowledged"),
 			);
-			void invalidateWorkingStudentFindings(queryClient, organizationId, item.finding.employeeId);
+			void invalidateWorkingStudentFindings(queryClient, organizationId, item.employeeId);
 		},
 		onError: (error) => {
 			toast.error(error.message);
 			// Show the current figures, which a refusal is usually about.
-			void invalidateWorkingStudentFindings(queryClient, organizationId, item.finding.employeeId);
+			void invalidateWorkingStudentFindings(queryClient, organizationId, item.employeeId);
 		},
 	});
 	const form = useForm({
@@ -123,7 +119,7 @@ function AcknowledgeForm({
 				validators={{
 					onSubmit: ({ value }) =>
 						value.trim()
-							? undefined
+							? statutoryFreeTextTooLong(t, value)
 							: t(
 									"settings.contracts.workingStudent.reviews.reasonRequired",
 									"Explain why this week is acknowledged.",
@@ -148,18 +144,21 @@ function AcknowledgeForm({
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
-						<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
 			<div className="flex flex-wrap items-end gap-2">
-				<form.Field name="legalNote">
+				<form.Field
+					name="legalNote"
+					validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+				>
 					{(field) => (
 						<TFormItem className="min-w-56 flex-1">
-							<TFormLabel>
+							<TFormLabel hasError={fieldHasError(field)}>
 								{t("settings.contracts.workingStudent.reviews.legalNote", "Legal note (optional)")}
 							</TFormLabel>
-							<TFormControl>
+							<TFormControl hasError={fieldHasError(field)}>
 								<Input
 									name={field.name}
 									value={field.state.value}
@@ -167,6 +166,7 @@ function AcknowledgeForm({
 									onChange={(event) => field.handleChange(event.target.value)}
 								/>
 							</TFormControl>
+							<TFormMessage field={field} />
 						</TFormItem>
 					)}
 				</form.Field>
@@ -203,19 +203,12 @@ export function WorkingStudentReviewsSection({
 	const { t } = useTranslate();
 	const tolgee = useTolgee(["language"]);
 	const locale = tolgee.getLanguage() ?? "en";
-	const query = useQuery({
-		queryKey: workingStudentQueryKeys.reviews(organizationId),
-		queryFn: async () => {
-			const result = await listWorkingStudentReviewsAction();
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
-		staleTime: 15 * 1000,
+	const query = useStatutoryReviewDomain({
+		organizationId,
+		domain: "working_student",
+		includeResolved,
 	});
-
-	const items = (query.data ?? []).filter(
-		(item) => includeResolved || item.finding.acknowledgement?.status !== "current",
-	);
+	const items = reviewItemsWith(query.data ?? [], "working_student_week");
 	if (query.isLoading || (query.isSuccess && items.length === 0 && !showWhenEmpty)) return null;
 
 	return (
@@ -252,52 +245,56 @@ export function WorkingStudentReviewsSection({
 					<ul className="space-y-3">
 						{items.map((item) => (
 							<li
-								key={item.finding.id}
+								key={item.id}
 								className={cn(
 									"space-y-3 rounded-md border p-3",
-									invalidatedItemClassName(item.finding.acknowledgement?.status),
+									invalidatedItemClassName(item.acknowledgementStatus),
 								)}
 							>
 								<div className="flex flex-wrap items-center gap-2 text-sm">
-									<Badge variant={item.finding.severity === "critical" ? "destructive" : "outline"}>
-										{item.finding.severity === "critical"
+									<Badge variant={item.severity === "critical" ? "destructive" : "outline"}>
+										{item.severity === "critical"
 											? t("settings.contracts.workingStudent.severity.critical", "Critical")
 											: t("settings.contracts.workingStudent.severity.warning", "Warning")}
 									</Badge>
 									<Link
-										href={`/settings/employees/${item.finding.employeeId}`}
+										href={`/settings/employees/${item.employeeId}`}
 										className="inline-flex items-center gap-1 font-medium hover:underline"
 									>
 										{item.employeeName}
 										<IconExternalLink className="size-3.5" aria-hidden="true" />
 									</Link>
-									<span className="tabular-nums">{item.finding.subjectKey}</span>
-									<span>{workingStudentFindingText(item.finding, t, locale)}</span>
-									<AcknowledgementBadge status={item.finding.acknowledgement?.status} />
+									<span className="tabular-nums">{item.subjectKey}</span>
+									<span>
+										{workingStudentFindingText(
+											{ kind: item.detail.target.findingKind, summary: item.detail.figures },
+											t,
+											locale,
+										)}
+									</span>
+									<AcknowledgementBadge status={item.acknowledgementStatus} />
 								</div>
-								{item.finding.acknowledgement?.status === "stale" ? (
+								{item.acknowledgementStatus === "stale" ? (
 									<InvalidatedAcknowledgementNotice />
 								) : null}
-								{item.finding.acknowledgementKind ? (
+								{item.acknowledgementKind ? (
 									<StatutoryAcknowledgementHistory
 										organizationId={organizationId}
 										subject={{
-											employeeId: item.finding.employeeId,
-											acknowledgementKind: item.finding.acknowledgementKind,
-											findingKind: item.finding.kind,
-											subjectKey: item.finding.subjectKey,
+											employeeId: item.employeeId,
+											acknowledgementKind: item.acknowledgementKind,
+											findingKind: item.kind,
+											subjectKey: item.subjectKey,
 										}}
-										currentInputFingerprint={item.finding.inputFingerprint}
-										currentStatus={item.finding.acknowledgement?.status}
+										currentInputFingerprint={item.inputFingerprint}
+										currentStatus={item.acknowledgementStatus}
 									/>
 								) : null}
-								{item.finding.acknowledgement?.status === "current" ? (
-									<p className="text-muted-foreground text-xs">
-										{item.finding.acknowledgement.reason}
-									</p>
-								) : (
+								{item.acknowledgementStatus === "current" ? (
+									<p className="text-muted-foreground text-xs">{item.detail.documentedReason}</p>
+								) : item.acknowledgeable ? (
 									<AcknowledgeForm organizationId={organizationId} item={item} />
-								)}
+								) : null}
 							</li>
 						))}
 					</ul>

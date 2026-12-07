@@ -11,6 +11,7 @@
  * person's engagements or the birthday change, or once such days after the end appear.
  */
 import { and, inArray } from "drizzle-orm";
+import { z } from "zod";
 import { employee } from "@/db/schema";
 import {
 	type EmploymentPeriodSnapshot,
@@ -24,21 +25,17 @@ import {
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
-import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
 import { loadEmploymentPeriodSnapshots } from "@/lib/engagement/engagement-stints";
-import {
-	attachAcknowledgementStates,
-	recordStatutoryAcknowledgement,
-	type StatutoryAcknowledgementRecord,
-	statutoryAcknowledgementSubjectOf,
-} from "../acknowledgements";
-import { employeeDisplayNames } from "../employee-display-names";
+import { attachAcknowledgementStates } from "../acknowledgements";
+import { defineDocumentation } from "../documenting/define-documentation";
+import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { loadOrganizationStatutoryPreferences, type StatutoryPreferences } from "../preferences";
+import type { StatutoryReviewProjection } from "../review-projection";
 import { statutoryReviewWindow } from "../review-window";
 import { isMinorOn } from "./age";
 import { loadEmployeeBirthdays, loadEmployeeEngagementKinds } from "./youth-facts";
@@ -53,6 +50,16 @@ export const MINOR_CONTRACTOR_LEGAL_REFERENCE = "§ 1 Abs. 1 Nr. 3 JArbSchG";
 const UNRECORDED_ENGAGEMENT = "unrecorded";
 
 export type MinorContractorFinding = StatutoryFinding<MinorContractorFindingKind>;
+
+/** The finding's `adminDetail.facts`: what the review shows beside the period. */
+const minorContractorFacts = z.object({
+	/** The engagement has no end: `periodEnd` is the window's. */
+	openEnded: z.boolean(),
+	/** Its start was recorded: otherwise `periodStart` is its first contractor day in the window. */
+	startRecorded: z.boolean(),
+	contractorAfterEnd: z.boolean(),
+	contractorBeforeStart: z.boolean(),
+});
 
 interface Engagement {
 	readonly key: string;
@@ -236,7 +243,7 @@ export function minorContractorEngagementFindings(input: {
 					startRecorded: engagement.start !== null,
 					contractorAfterEnd: afterEnd,
 					contractorBeforeStart: beforeStart,
-				},
+				} satisfies z.infer<typeof minorContractorFacts>,
 			},
 			inputFingerprint: statutoryInputFingerprint({
 				...engagement.fingerprintInput,
@@ -277,6 +284,8 @@ export async function evaluateMinorContractorReviewFindings(
 		/** Organization calendar timezone: engagement days are local to it, as for the monitor. */
 		readonly timezone: string;
 		readonly now: Instant;
+		/** Today in `timezone`, when the caller knows it (the review inbox): the horizon is around it. */
+		readonly today?: PlainDate;
 		readonly preferences?: Pick<StatutoryPreferences, "applyJarbschgToMinorContractors">;
 		/** Only these employees (still only those on the organization's current roster). */
 		readonly employeeIds?: readonly string[];
@@ -292,7 +301,7 @@ export async function evaluateMinorContractorReviewFindings(
 	if (preferences.applyJarbschgToMinorContractors) return [];
 	const roster = input.currentRoster ?? (await currentRosterOf(db, input));
 	if (roster.length === 0) return [];
-	const window = statutoryReviewWindow(plainDateAt(input.now, input.timezone));
+	const window = statutoryReviewWindow(input.today ?? plainDateAt(input.now, input.timezone));
 	const windowStart = parsePlainDate(window.start);
 	// The same reads as the youth protection monitor's (`jarbschg-contributor.ts`), so a
 	// request-scoped `memoizedReader` runs each once for both.
@@ -355,126 +364,78 @@ async function currentRosterOf(
 	return rows.map((row) => row.id);
 }
 
-/** A minor contractor engagement for org admins in Reviews & Conflicts. */
-export interface MinorContractorReview {
-	readonly findingId: string;
+export type MinorContractorReviewRefusal = Extract<
+	StatutoryDocumentationRefusal,
+	"statutory_finding_not_found" | "statutory_finding_changed"
+>;
+
+/** One minor contractor engagement, as the admin was shown it. */
+export interface MinorContractorReviewTarget {
 	readonly employeeId: string;
-	readonly employeeName: string;
+	/** `engagement:<period id>` or `engagement:unrecorded`. */
 	readonly subjectKey: string;
+}
+
+export function minorContractorReviewTargetOf(
+	finding: Pick<StatutoryFinding, "employeeId" | "subjectKey">,
+): MinorContractorReviewTarget {
+	return { employeeId: finding.employeeId, subjectKey: finding.subjectKey };
+}
+
+/** A minor contractor engagement as Reviews & Conflicts shows it. */
+export interface MinorContractorReviewDetail {
+	readonly type: "jarbschg_minor_contractor";
+	/** What the assessment form submits. */
+	readonly target: MinorContractorReviewTarget;
 	/**
 	 * The engagement's first local day; null when its start was not recorded (no stint, or a legacy
 	 * one). Never the review window's start, which moves every day.
 	 */
-	readonly periodStart: string | null;
+	readonly engagementStart: string | null;
 	/** The day after its last; null while it is open-ended. */
-	readonly periodEnd: string | null;
+	readonly engagementEnd: string | null;
 	/** It ended, but the person is still on the roster as a contractor on later days of the window. */
 	readonly contractorAfterEnd: boolean;
 	/** It has not started, but the person is already on the roster as a contractor before it. */
 	readonly contractorBeforeStart: boolean;
-	readonly legalReference: string;
-	readonly acknowledgementStatus: "none" | "current" | "stale";
-	/** What the admin documents; passed back as the expected precondition. */
-	readonly inputFingerprint: string;
 }
 
-export type MinorContractorReviewRefusal =
-	| "statutory_finding_not_found"
-	| "statutory_finding_changed";
-
-/**
- * Open minor contractor engagements (not documented, or documented before the person's engagements
- * or birthday changed or contractor days of the minor after the stint's end appeared), earliest
- * first; with
- * `includeAcknowledged` also documented ones ("Show resolved").
- */
-export async function listMinorContractorReviews(
-	db: Reader,
-	input: {
-		readonly organizationId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		readonly includeAcknowledged?: boolean;
-	},
-): Promise<MinorContractorReview[]> {
-	const findings = (await evaluateMinorContractorReviewFindings(db, input)).filter(
-		(finding) => input.includeAcknowledged || finding.acknowledgement?.status !== "current",
-	);
-	const names = await employeeDisplayNames(db, input.organizationId, [
-		...new Set(findings.map((finding) => finding.employeeId)),
-	]);
-	return findings
-		.map((finding): MinorContractorReview => {
-			const facts = finding.adminDetail?.facts;
-			return {
-				findingId: finding.id,
-				employeeId: finding.employeeId,
-				employeeName: names.get(finding.employeeId) || finding.employeeId,
-				subjectKey: finding.subjectKey,
-				periodStart: facts?.startRecorded === true ? finding.periodStart : null,
-				periodEnd: facts?.openEnded === true ? null : finding.periodEnd,
-				contractorAfterEnd: facts?.contractorAfterEnd === true,
-				contractorBeforeStart: facts?.contractorBeforeStart === true,
-				legalReference: finding.legalReference,
-				acknowledgementStatus: finding.acknowledgement?.status ?? "none",
-				inputFingerprint: finding.inputFingerprint,
-			};
-		})
-		.sort(
-			(left, right) =>
-				// An unrecorded start first: it may be the earliest.
-				(left.periodStart ?? "").localeCompare(right.periodStart ?? "") ||
-				left.employeeName.localeCompare(right.employeeName) ||
-				left.findingId.localeCompare(right.findingId),
-		);
+/** Null when the finding does not carry a minor contractor's facts. */
+export function minorContractorReviewDetail(
+	finding: StatutoryFinding,
+): MinorContractorReviewDetail | null {
+	const facts = minorContractorFacts.safeParse(finding.adminDetail?.facts).data;
+	if (!facts) return null;
+	return {
+		type: "jarbschg_minor_contractor",
+		target: minorContractorReviewTargetOf(finding),
+		engagementStart: facts.startRecorded ? finding.periodStart : null,
+		engagementEnd: facts.openEnded ? null : finding.periodEnd,
+		contractorAfterEnd: facts.contractorAfterEnd,
+		contractorBeforeStart: facts.contractorBeforeStart,
+	};
 }
 
-/**
- * Documents one minor contractor engagement as an org admin. The engagement is judged again; the
- * acknowledgement records that judgement's subject and fingerprint, and only when the fingerprint
- * is the one the admin was shown (`expectedFingerprint`).
- */
-export async function acknowledgeMinorContractorReview(
-	db: Pick<DatabaseClient, "select" | "insert">,
-	input: {
-		readonly organizationId: string;
-		readonly actorUserId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		readonly employeeId: string;
-		readonly subjectKey: string;
-		readonly expectedFingerprint: string;
-		readonly reason: string;
-		readonly legalNote?: string | null;
-	},
-): Promise<StatutoryAcknowledgementRecord> {
-	const findings = await evaluateMinorContractorReviewFindings(db, {
-		organizationId: input.organizationId,
-		timezone: input.timezone,
-		now: input.now,
-		employeeIds: [input.employeeId],
-	});
-	const finding = findings.find((candidate) => candidate.subjectKey === input.subjectKey);
-	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-	if (!finding || !subject) {
-		throw new ValidationError({
-			message: "This contractor engagement no longer needs a youth protection review",
-			refusal: "statutory_finding_not_found" satisfies MinorContractorReviewRefusal,
+/** Judges one engagement again over the review window, as the review list does. */
+export const minorContractorReviewProjection: StatutoryReviewProjection<
+	MinorContractorReviewTarget,
+	{ readonly finding: MinorContractorFinding }
+> = {
+	reviewDomain: "youth_apprentice",
+	async rejudge(ctx, target) {
+		const findings = await evaluateMinorContractorReviewFindings(ctx.db, {
+			organizationId: ctx.organizationId,
+			timezone: await ctx.timezone(),
+			now: ctx.now,
+			employeeIds: [target.employeeId],
 		});
-	}
-	if (finding.inputFingerprint !== input.expectedFingerprint) {
-		throw new ValidationError({
-			message:
-				"The person's engagements or the birthday changed since you reviewed it, or the person is now on the roster as a contractor after the engagement ends. Review it again.",
-			refusal: "statutory_finding_changed" satisfies MinorContractorReviewRefusal,
-		});
-	}
-	return recordStatutoryAcknowledgement(db, {
-		...subject,
-		organizationId: input.organizationId,
-		actorUserId: input.actorUserId,
-		inputFingerprint: finding.inputFingerprint,
-		reason: input.reason,
-		legalNote: input.legalNote,
-	});
-}
+		const finding = findings.find((candidate) => candidate.subjectKey === target.subjectKey);
+		return finding ? { finding } : null;
+	},
+};
+
+/** Documents one minor contractor engagement as an org admin, with a reason (`documenting/`). */
+export const acknowledgeMinorContractorReview = defineDocumentation({
+	acknowledgementKind: "jarbschg_minor_contractor_review",
+	projection: minorContractorReviewProjection,
+});

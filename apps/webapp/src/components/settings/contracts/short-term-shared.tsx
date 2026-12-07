@@ -2,7 +2,7 @@
 
 import { useTolgee, type useTranslate } from "@tolgee/react";
 import { Badge } from "@/components/ui/badge";
-import type { StatutoryFindingAcknowledgement } from "@/lib/statutory/finding";
+import type { StatutoryAcknowledgementReviewStatus } from "@/lib/statutory/acknowledgement-history";
 
 export type Translate = ReturnType<typeof useTranslate>["t"];
 
@@ -13,13 +13,13 @@ export function useFormattingLocale(): string {
 
 /** Where a Berufsmäßigkeit prompt stands. */
 export function VerificationStatusBadge({
-	acknowledgement,
+	status,
 	t,
 }: {
-	acknowledgement: StatutoryFindingAcknowledgement | undefined;
+	status: StatutoryAcknowledgementReviewStatus | null | undefined;
 	t: Translate;
 }) {
-	switch (acknowledgement?.status) {
+	switch (status) {
 		case "current":
 			return (
 				<Badge variant="secondary">

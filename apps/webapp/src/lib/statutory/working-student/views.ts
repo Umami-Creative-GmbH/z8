@@ -1,35 +1,35 @@
 /**
  * Working-student read models (#1991): the Employee Detail monitor card, the employee's own
- * non-sensitive status, the Reviews & Conflicts list, and the audited acknowledgement. Callers
+ * non-sensitive status, the review list's weeks, and the audited acknowledgement. Callers
  * authorize; every view a restricted reader gets is redacted here.
  */
-import { and, eq, inArray } from "drizzle-orm";
-import { user } from "@/db/auth-schema";
-import { employee } from "@/db/schema";
-import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import {
 	type Instant,
 	type PlainDate,
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
-import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { attachAcknowledgementStates, documentedReasonOf } from "../acknowledgements";
+import { checkComplianceWeekStart } from "../compliance-week-request";
 import {
-	attachAcknowledgementStates,
-	recordStatutoryAcknowledgement,
-	type StatutoryAcknowledgementRecord,
-	statutoryAcknowledgementSubjectOf,
-} from "../acknowledgements";
+	defineDocumentation,
+	documentFreeText,
+	type FreeTextEvidence,
+} from "../documenting/define-documentation";
+import { findingNotFound, type StatutoryDocumentationRefusal } from "../documenting/refusals";
 import { listEmployeeStatutoryOffsets, listEmployeeStudyPeriods } from "../employee-context";
 import { loadEmployeeInOrganization } from "../employee-scope";
+import type { StatutoryFinding, StatutoryFindingSummary } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import {
 	type RedactedStatutoryFinding,
 	redactStatutoryFinding,
 	type StatutoryAudience,
 } from "../redaction";
+import type { StatutoryReviewProjection } from "../review-projection";
+import { statutoryReviewWindow } from "../review-window";
 import { evaluateWorkingStudents, loadWorkingStudentCandidates } from "./monitor";
 import {
 	mondayOf,
@@ -46,9 +46,8 @@ type Reader = Pick<DatabaseClient, "select">;
 /** Weeks the Employee Detail card shows around the current one. */
 const CARD_PAST_WEEKS = 7;
 const CARD_FUTURE_WEEKS = 4;
-/** Weeks Reviews & Conflicts judges around the current one. */
+/** Weeks Reviews & Conflicts judges before the current one; ahead it judges the planning horizon. */
 const REVIEW_PAST_WEEKS = 26;
-const REVIEW_FUTURE_WEEKS = 8;
 
 export interface WorkingStudentRollingStatus {
 	/** ISO week the balance is taken at (the current compliance week). */
@@ -255,156 +254,140 @@ export async function loadOwnWorkingStudentStatus(
 	};
 }
 
-export interface WorkingStudentReviewItem {
-	readonly employeeName: string;
-	readonly finding: WorkingStudentFinding;
+/**
+ * The compliance weeks the review list judges around `today`: from 26 weeks back through the week
+ * of the planning horizon's last day.
+ */
+function workingStudentReviewWindow(today: PlainDate) {
+	const lastDay = parsePlainDate(statutoryReviewWindow(today).endExclusive).subtract({ days: 1 });
+	return {
+		start: mondayOf(today).subtract({ weeks: REVIEW_PAST_WEEKS }).toString(),
+		endExclusive: mondayOf(lastDay).add({ weeks: 1 }).toString(),
+	};
 }
 
 /**
- * Working-student findings for Settings → Contracts → Reviews & Conflicts (org admins): every
- * working student's weeks from 26 weeks ago to 8 weeks ahead, with acknowledgement states, the
- * most severe and most recent first.
+ * Every working student's findings in the review list's weeks (`workingStudentReviewWindow`), with
+ * acknowledgement states.
  */
-export async function listWorkingStudentReviewItems(
+export async function judgeWorkingStudentReviewWeeks(
 	db: Reader,
 	input: {
 		readonly organizationId: string;
+		readonly timezone: string;
+		readonly today: PlainDate;
 		readonly now: Instant;
-		/** False: leave names empty (counts only). */
-		readonly withNames?: boolean;
 	},
-): Promise<WorkingStudentReviewItem[]> {
+): Promise<WorkingStudentFinding[]> {
 	const candidates = await loadWorkingStudentCandidates(db, {
 		organizationId: input.organizationId,
 		employeeIds: null,
 	});
 	if (candidates.length === 0) return [];
-	const { timezone, monday } = await currentWeek(db, input.organizationId, input.now);
 	const evaluations = await evaluateWorkingStudents(db, {
 		organizationId: input.organizationId,
-		timezone,
-		window: {
-			start: monday.subtract({ weeks: REVIEW_PAST_WEEKS }).toString(),
-			endExclusive: monday.add({ weeks: REVIEW_FUTURE_WEEKS + 1 }).toString(),
-		},
+		timezone: input.timezone,
+		window: workingStudentReviewWindow(input.today),
 		employeeIds: candidates,
 		now: input.now,
 	});
-	const findings = await attachAcknowledgementStates(
+	return attachAcknowledgementStates(
 		db,
 		input.organizationId,
 		evaluations.flatMap((evaluation) => evaluation.findings),
 	);
-	if (findings.length === 0) return [];
-	// The display name derives from the user, not the deprecated employee name columns.
-	const people =
-		input.withNames === false
-			? []
-			: await db
-					.select({
-						id: employee.id,
-						firstName: user.firstName,
-						lastName: user.lastName,
-						name: user.name,
-						email: user.email,
-					})
-					.from(employee)
-					.leftJoin(user, eq(user.id, employee.userId))
-					.where(
-						and(
-							eq(employee.organizationId, input.organizationId),
-							inArray(employee.id, [...new Set(findings.map((finding) => finding.employeeId))]),
-						),
-					);
-	const names = new Map(people.map((person) => [person.id, buildAuthUserDisplayName(person)]));
-	const rank = { critical: 0, warning: 1, info: 2 } as const;
-	return findings
-		.map((finding) => ({ employeeName: names.get(finding.employeeId) ?? "", finding }))
-		.sort(
-			(a, b) =>
-				rank[a.finding.severity] - rank[b.finding.severity] ||
-				(a.finding.periodStart < b.finding.periodStart ? 1 : -1),
+}
+
+export type WorkingStudentAcknowledgementRefusal = Extract<
+	StatutoryDocumentationRefusal,
+	"statutory_invalid_subject" | "statutory_finding_not_found" | "statutory_finding_changed"
+>;
+
+/** One working-student finding, as the admin was shown it. */
+export interface WorkingStudentTarget {
+	readonly employeeId: string;
+	readonly findingKind: WorkingStudentFindingKind;
+	/** Monday of the compliance week the finding judges, `YYYY-MM-DD`. */
+	readonly weekStart: string;
+}
+
+/** A working-student compliance week as Reviews & Conflicts shows it. */
+export interface WorkingStudentReviewDetail {
+	readonly type: "working_student_week";
+	/** What the acknowledgement form submits. */
+	readonly target: WorkingStudentTarget;
+	/**
+	 * What was judged against what is allowed: the week's weekday daytime minutes, or the weeks above
+	 * 20 hours in the last 12 months.
+	 */
+	readonly figures: Pick<StatutoryFindingSummary, "used" | "limit">;
+	/** Why the current acknowledgement documents the week; null while none does. */
+	readonly documentedReason: string | null;
+}
+
+function isWorkingStudentFinding(finding: StatutoryFinding): finding is WorkingStudentFinding {
+	return (workingStudentFindingKinds as readonly string[]).includes(finding.kind);
+}
+
+export function workingStudentTargetOf(finding: WorkingStudentFinding): WorkingStudentTarget {
+	return {
+		employeeId: finding.employeeId,
+		findingKind: finding.kind,
+		weekStart: finding.periodStart,
+	};
+}
+
+/** Null for any other monitor's finding. */
+export function workingStudentReviewDetail(
+	finding: StatutoryFinding,
+): WorkingStudentReviewDetail | null {
+	if (!isWorkingStudentFinding(finding)) return null;
+	const { used, limit } = finding.summary;
+	return {
+		type: "working_student_week",
+		target: workingStudentTargetOf(finding),
+		figures: { used, limit },
+		documentedReason: documentedReasonOf(finding),
+	};
+}
+
+/** Judges one compliance week again, as the review list does. */
+export const workingStudentReviewProjection: StatutoryReviewProjection<
+	WorkingStudentTarget,
+	{ readonly finding: WorkingStudentFinding }
+> = {
+	reviewDomain: "working_student",
+	async rejudge(ctx, target) {
+		const monday = checkComplianceWeekStart(target.weekStart);
+		const [evaluation] = await evaluateWorkingStudents(ctx.db, {
+			organizationId: ctx.organizationId,
+			timezone: await ctx.timezone(),
+			window: { start: monday.toString(), endExclusive: monday.add({ weeks: 1 }).toString() },
+			employeeIds: [target.employeeId],
+			now: ctx.now,
+		});
+		const finding = evaluation?.findings.find(
+			(candidate) =>
+				candidate.kind === target.findingKind && candidate.periodStart === target.weekStart,
 		);
-}
-
-export type WorkingStudentAcknowledgementRefusal =
-	| "working_student_invalid_week"
-	| "working_student_finding_not_found"
-	/** The finding's figures changed since the admin saw them: review them again. */
-	| "working_student_finding_changed";
-
-function refuse(refusal: WorkingStudentAcknowledgementRefusal, message: string, field: string) {
-	return new ValidationError({ message, refusal, field });
-}
+		return finding ? { finding } : null;
+	},
+};
 
 /**
- * Records an org admin's reasoned acknowledgement of a working-student finding. The finding is
- * re-evaluated here and must still carry the fingerprint the admin was shown, so nobody
- * acknowledges figures they never saw; the stored fingerprint is always the server's own.
+ * Documents a working-student finding as an org admin, with a reason (`documenting/`); the week
+ * must start on Monday.
  */
-export async function acknowledgeWorkingStudentFinding(
-	db: Pick<DatabaseClient, "select" | "insert">,
-	input: {
-		readonly organizationId: string;
-		readonly actorUserId: string;
-		readonly employeeId: string;
-		readonly findingKind: WorkingStudentFindingKind;
-		/** Monday of the compliance week the finding judges. */
-		readonly weekStart: string;
-		/** The finding's `inputFingerprint` as the admin saw it. */
-		readonly expectedInputFingerprint: string;
-		readonly reason: string;
-		readonly legalNote?: string | null;
-		readonly now: Instant;
+export const acknowledgeWorkingStudentFinding = defineDocumentation({
+	acknowledgementKind: "working_student_over_20h_week",
+	projection: workingStudentReviewProjection,
+	checkRequest: (target) => {
+		if (!workingStudentFindingKinds.includes(target.findingKind)) {
+			throw findingNotFound("findingKind");
+		}
+		checkComplianceWeekStart(target.weekStart);
 	},
-): Promise<StatutoryAcknowledgementRecord> {
-	if (!workingStudentFindingKinds.includes(input.findingKind)) {
-		throw refuse("working_student_finding_not_found", "Unknown finding", "findingKind");
-	}
-	let monday: PlainDate;
-	try {
-		monday = parsePlainDate(input.weekStart);
-	} catch {
-		throw refuse("working_student_invalid_week", "Dates must use YYYY-MM-DD", "weekStart");
-	}
-	if (monday.dayOfWeek !== 1) {
-		throw refuse("working_student_invalid_week", "A compliance week starts on Monday", "weekStart");
-	}
-	await loadEmployeeInOrganization(db, input);
-	const timezone = await loadOrganizationTimezone(db, input.organizationId);
-	const [evaluation] = await evaluateWorkingStudents(db, {
-		organizationId: input.organizationId,
-		timezone,
-		window: { start: monday.toString(), endExclusive: monday.add({ weeks: 1 }).toString() },
-		employeeIds: [input.employeeId],
-		now: input.now,
-	});
-	const finding = evaluation?.findings.find(
-		(candidate) =>
-			candidate.kind === input.findingKind && candidate.periodStart === input.weekStart,
-	);
-	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-	if (!finding || !subject) {
-		throw refuse(
-			"working_student_finding_not_found",
-			"This week no longer has the finding; reload the reviews",
-			"weekStart",
-		);
-	}
-	if (finding.inputFingerprint !== input.expectedInputFingerprint) {
-		throw refuse(
-			"working_student_finding_changed",
-			"The week's figures changed since you opened the reviews; reload and review them again",
-			"expectedInputFingerprint",
-		);
-	}
-	return recordStatutoryAcknowledgement(db, {
-		...subject,
-		organizationId: input.organizationId,
-		actorUserId: input.actorUserId,
-		inputFingerprint: finding.inputFingerprint,
-		reason: input.reason,
-		legalNote: input.legalNote,
-		metadata: { severity: finding.severity, summary: finding.summary },
-	});
-}
+	fields: { findingNotFound: "weekStart", findingChanged: "expectedInputFingerprint" },
+	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) =>
+		documentFreeText(evidence, { severity: finding.severity, summary: finding.summary }),
+});

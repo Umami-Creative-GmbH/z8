@@ -429,6 +429,59 @@ it("receives owed accessories later under the item receipt rules", async () => {
 	).toEqual(refused("excess_quantity"));
 });
 
+it("receives owed accessories on their own only once the item is back (#2192)", async () => {
+	const { itemId } = await consoleItem();
+	const issued = await ok(
+		issue(itemId, 1, {
+			accessories: [
+				{ name: "Controller", quantity: 2 },
+				{ name: "Charger", quantity: 1 },
+			],
+		}),
+	);
+	let view = await assignment(issued.id);
+	const [controller, charger] = view.accessories.map((line) => line.id);
+	// While the employee still holds the item, only Record receipt is offered.
+	expect(view.canReceiveAccessories).toBe(false);
+	expect(
+		await attempt({
+			kind: "receive_accessories",
+			assignmentId: issued.id,
+			expectedRevision: view.revision,
+			actualDate: "2026-11-10",
+			condition: "good",
+			accessories: [{ accessoryId: charger, quantity: 1 }],
+		}),
+	).toEqual(refused("item_outstanding"));
+	expect((await assignment(issued.id)).revision).toBe(view.revision);
+	expect(lines(await assignment(issued.id))[1]).toMatchObject({ receivedQuantity: 0 });
+
+	// Received with the item in one step.
+	await change({
+		kind: "receive_individual",
+		assignmentId: issued.id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-10",
+		condition: "good",
+		accessories: [{ accessoryId: controller, quantity: 2 }],
+	});
+	view = await assignment(issued.id);
+	expect(view.canReceiveAccessories).toBe(true);
+	// The date follows the item: not before its receipt.
+	const receiveCharger = (actualDate: string) =>
+		attempt({
+			kind: "receive_accessories",
+			assignmentId: issued.id,
+			expectedRevision: view.revision,
+			actualDate,
+			condition: "good",
+			accessories: [{ accessoryId: charger, quantity: 1 }],
+		});
+	expect(await receiveCharger("2026-11-09")).toEqual(refused("conflicting_history"));
+	expect(await ok(receiveCharger("2026-11-10"))).toMatchObject({ revision: view.revision + 1 });
+	expect((await assignment(issued.id)).outstanding).toBe(false);
+});
+
 it("refuses self-receipt of the actor's own accessories", async () => {
 	const { itemId } = await consoleItem();
 	const issued = await ok(

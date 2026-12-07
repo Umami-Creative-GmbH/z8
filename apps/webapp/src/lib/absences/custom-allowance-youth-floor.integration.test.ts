@@ -89,8 +89,10 @@ const { loadVacationBalances } = await import("./vacation-balance-store");
 const { explainVacationAllowance } = await import("./prorated-allowance-explanation");
 const { createTestTolgee } = await import("@/test/render-with-translations");
 const { getVacationBalance } = await import("@/app/[locale]/(app)/absences/queries");
-const { getEmployeesWithAllowances, getEmployeeVacationBalance, updateEmployeeAllowance } =
+const { getEmployeesWithAllowances, getEmployeeVacationBalance } =
 	await import("@/app/[locale]/(app)/settings/vacation/actions");
+const { saveEmployeeAllowanceAction } =
+	await import("@/app/[locale]/(app)/settings/vacation/employee-allowance-actions");
 const { getManagerAbsenceEmployees } = await import("@/app/[locale]/(app)/team/absences/actions");
 
 describe("custom allowance statutory floor (#2137)", () => {
@@ -252,8 +254,8 @@ describe("custom allowance statutory floor (#2137)", () => {
 			});
 			return { employeeId: employee.employeeId, managerUserId: manager.userId };
 		}
-		const save = (employeeId: string, customAnnualDays: string) =>
-			updateEmployeeAllowance({ employeeId, year, data: { customAnnualDays } });
+		const save = (employeeId: string, annualDays: string) =>
+			saveEmployeeAllowanceAction({ employeeId, year, customAllowance: { annualDays } });
 
 		it("tells a line manager only that the saved allowance is below the floor, never the floor", async () => {
 			const { employeeId, managerUserId } = await minorWithManager();

@@ -6,76 +6,69 @@
 import type { Pool } from "pg";
 import { db } from "@/db";
 import { acknowledgeMinijobExceedance } from "../minijob/acknowledge-minijob-exceedance";
-import { loadMinijobExceedanceReviews } from "../minijob/minijob-reviews";
-import {
-	acknowledgeShortTermBerufsmaessigkeit,
-	listShortTermBerufsmaessigkeitReviews,
-} from "../short-term/monitor";
-import {
-	acknowledgeYouthSectorException,
-	listOpenYouthSectorExceptions,
-} from "../youth/sector-exception-review";
+import { loadStatutoryReviewInbox } from "../review-inbox";
+import { reviewItemsWith } from "../review-items";
+import { acknowledgeShortTermBerufsmaessigkeit } from "../short-term/monitor";
+import { acknowledgeYouthSectorException } from "../youth/sector-exception-review";
+import { berufsmaessigkeitItems, minijobExceedanceItems } from "./monthly-review-items";
 import {
 	STATUTORY_DOMAINS_NOW as now,
 	type StatutoryDomainsSeed,
 	type statutoryDomainsFixture,
 } from "./statutory-domains-fixture";
 
-const timezone = "Europe/Berlin";
-
 /** Documents November's Minijob exceedance and Berufsmäßigkeit prompt and the Saturday shift. */
 export async function acknowledgeMinijobShortTermAndYouth(seed: StatutoryDomainsSeed) {
 	const organizationId = seed.org.id;
 	const actorUserId = seed.owner.userId;
 
-	const november = (await loadMinijobExceedanceReviews(db, { organizationId, now })).find(
-		(review) => review.employeeId === seed.mini.employeeId && review.month === "2026-11",
+	const november = (await minijobExceedanceItems({ organizationId, now })).find(
+		(review) => review.employeeId === seed.mini.employeeId && review.subjectKey === "2026-11",
 	);
 	if (!november) throw new Error("no Minijob exceedance in November");
 	await acknowledgeMinijobExceedance(db, {
 		organizationId,
 		actorUserId,
-		employeeId: seed.mini.employeeId,
-		month: "2026-11",
-		reason: "Covered a sick colleague",
-		expectedFingerprint: november.inputFingerprint,
-		expectedTotalCents: november.totalCents,
 		now,
+		target: { employeeId: seed.mini.employeeId, month: "2026-11" },
+		expectedFingerprint: november.inputFingerprint,
+		evidence: { reason: "Covered a sick colleague", shownTotalCents: november.detail.totalCents },
 	});
 
-	const prompt = (
-		await listShortTermBerufsmaessigkeitReviews(db, { organizationId, timezone, now })
-	).find((review) => review.employeeId === seed.seasonal.employeeId && review.month === "2026-11");
+	const prompt = (await berufsmaessigkeitItems({ organizationId, now })).find(
+		(review) => review.employeeId === seed.seasonal.employeeId && review.subjectKey === "2026-11",
+	);
 	if (!prompt) throw new Error("no Berufsmäßigkeit prompt in November");
 	await acknowledgeShortTermBerufsmaessigkeit(db, {
 		organizationId,
 		actorUserId,
-		employeeId: seed.seasonal.employeeId,
-		timezone,
-		month: "2026-11",
-		reason: "Seasonal work between semesters, not professional",
-		expectedFingerprint: prompt.finding.inputFingerprint,
-		expectedTotalCents: prompt.finding.adminDetail?.amountsCents?.total ?? 0,
 		now,
+		target: { employeeId: seed.seasonal.employeeId, month: "2026-11" },
+		expectedFingerprint: prompt.inputFingerprint,
+		evidence: {
+			reason: "Seasonal work between semesters, not professional",
+			shownTotalCents: prompt.detail.totalCents,
+		},
 	});
 
-	const saturday = (
-		await listOpenYouthSectorExceptions(db, { organizationId, timezone, now })
-	).find((finding) => finding.employeeId === seed.minor.employeeId);
+	const youth = await loadStatutoryReviewInbox(db, {
+		organizationId,
+		now,
+		read: { domains: ["youth_apprentice"] },
+	});
+	const saturday = reviewItemsWith(youth.items, "jarbschg_sector_exception").find(
+		(item) => item.employeeId === seed.minor.employeeId,
+	);
 	if (!saturday) throw new Error("no JArbSchG sector exception for the Saturday shift");
 	await acknowledgeYouthSectorException(db, {
 		organizationId,
 		actorUserId,
-		timezone,
 		now,
-		employeeId: seed.minor.employeeId,
-		findingKind: saturday.findingKind,
-		subjectKey: saturday.subjectKey,
-		periodStart: saturday.periodStart,
+		target: saturday.detail.target,
 		expectedFingerprint: saturday.inputFingerprint,
-		reason: "Retail: Saturday work allowed under § 16 Abs. 2 JArbSchG",
+		evidence: { reason: "Retail: Saturday work allowed under § 16 Abs. 2 JArbSchG" },
 	});
-	return { saturdayFindingId: saturday.findingId };
+	return { saturdayFindingId: saturday.id };
 }
 
 /**

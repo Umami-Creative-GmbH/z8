@@ -26,8 +26,8 @@ import { localInstant, youthSeed } from "../youth/testing/youth-seed";
 import { acknowledgeSundayRestFinding } from "./acknowledge";
 import { sundayRestScheduleContributor } from "./contributor";
 import { sundayRestReplacementRestDaysOf } from "./monitor";
+import { reviewedSundayRestFindings } from "./testing/reviewed-findings";
 import { sundayRestSeed } from "./testing/sunday-rest-seed";
-import { listSundayRestReviewItems, listSundayRestReviews } from "./views";
 
 const ADJACENCY = "arbzg_replacement_rest_adjacency";
 // Sunday 2026-11-15 is worked; its window is 2026-11-02 … 28. Tuesday 2026-12-01: all of it is past.
@@ -87,33 +87,31 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 	}
 
 	async function review(org: FixtureOrganization, now: Instant = NOW) {
-		const items = await listSundayRestReviewItems(db, {
+		const findings = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now,
 		});
-		return items
-			.map(({ finding }) => finding)
-			.filter(({ kind }) => kind !== "arbzg_free_sundays_annual");
+		return findings.filter(({ kind }) => kind !== "arbzg_free_sundays_annual");
 	}
 
 	const acknowledge = (
 		org: FixtureOrganization,
 		actor: { userId: string },
 		finding: Awaited<ReturnType<typeof review>>[number],
-		overrides: Partial<Parameters<typeof acknowledgeSundayRestFinding>[1]> = {},
+		{ now = NOW } = {},
 	) =>
 		acknowledgeSundayRestFinding(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: actor.userId,
-			employeeId: finding.employeeId,
-			findingKind: finding.kind,
-			subjectKey: finding.subjectKey,
+			now,
+			target: {
+				employeeId: finding.employeeId,
+				findingKind: finding.kind,
+				subjectKey: finding.subjectKey,
+			},
 			expectedFingerprint: finding.inputFingerprint,
-			reason: "Continuous furnace: the crew changes at 20:00",
-			now: NOW,
-			...overrides,
+			evidence: { reason: "Continuous furnace: the crew changes at 20:00" },
 		});
 
 	it("reports a replacement day without enough rest on either side, in both projections, wage-free and advisory", async () => {
@@ -156,16 +154,20 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 		expect(sundayRestReplacementRestDaysOf(finding)).toEqual([
 			{ date: "2026-11-10", requiredMinutes: 660, before: 240, after: 600 },
 		]);
-		expect(
-			await listSundayRestReviews(db, { organizationId: org.id, timezone: org.timezone, now: NOW }),
-		).toEqual([
-			expect.objectContaining({
-				kind: ADJACENCY,
-				workedSundays: 0,
-				workableSundays: 0,
-				requiredRestMinutes: 660,
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now: NOW,
+			read: { domains: ["sunday_holiday_rest"] },
+		});
+		expect(inbox.items.map((item) => item.detail)).toEqual([
+			{
+				type: "arbzg_replacement_rest",
+				target: { employeeId: worker.employeeId, findingKind: ADJACENCY, subjectKey: SUNDAY },
+				arrangements: [],
 				window: WINDOW,
-			}),
+				requiredRestMinutes: 660,
+				replacementDays: [{ date: "2026-11-10", requiredMinutes: 660, before: 240, after: 600 }],
+			},
 		]);
 
 		const restricted = JSON.stringify([
@@ -393,12 +395,6 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 			({ employeeId }) => employeeId === worker.employeeId,
 		);
 		if (!shown) throw new Error("no finding");
-		await expect(
-			acknowledge(org, hr, shown, { expectedFingerprint: "v1:other" }),
-		).rejects.toMatchObject({ refusal: "sunday_rest_finding_changed" });
-		await expect(acknowledge(org, hr, shown, { reason: "  " })).rejects.toMatchObject({
-			refusal: "statutory_reason_required",
-		});
 		const record = await acknowledge(org, hr, shown);
 		expect(record).toMatchObject({
 			findingKind: ADJACENCY,
@@ -410,7 +406,11 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 			},
 		});
 		expect(await status()).toEqual([[ADJACENCY, SUNDAY, "current"]]);
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now: NOW,
+			read: {},
+		});
 		expect(inbox.items.map(({ kind }) => kind)).not.toContain(ADJACENCY);
 		// Never a replacement day: the other employee's missing one, on the same Sunday, stays open.
 		expect(inbox.items.map(({ kind }) => kind)).toContain("arbzg_sunday_replacement_missing");

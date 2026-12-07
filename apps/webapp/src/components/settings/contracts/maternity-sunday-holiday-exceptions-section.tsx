@@ -8,14 +8,11 @@ import {
 	IconShieldCheck,
 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-	acknowledgeSundayHolidayExceptionAction,
-	listSundayHolidayExceptionsAction,
-} from "@/app/[locale]/(app)/settings/contracts/maternity-sunday-holiday-exception-actions";
+import { acknowledgeSundayHolidayExceptionAction } from "@/app/[locale]/(app)/settings/contracts/maternity-sunday-holiday-exception-actions";
 import { useTimeFormat } from "@/components/providers/user-preferences-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,23 +31,21 @@ import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { queryKeys } from "@/lib/query/keys";
-import type {
-	SundayHolidayExceptionConditions,
-	SundayHolidayExceptionItem,
-} from "@/lib/statutory/maternity/sunday-holiday-exception-review";
+import type { SundayHolidayExceptionConditions } from "@/lib/statutory/maternity/sunday-holiday-exception-review";
 import {
 	type ArbzgSundayGround,
 	arbzgSundayGrounds,
 } from "@/lib/statutory/maternity/protection-record-kinds";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { sundayHolidayExceptionRefusals } from "./maternity-sunday-holiday-exception-refusals";
+import { useStatutoryReviewDomain } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
-import {
-	sundayHolidayExceptionsQueryKey,
-	invalidateStatutoryReviewViews,
-} from "./statutory-review-query-keys";
+import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import { InvalidatedAcknowledgementNotice } from "./statutory-review-shared";
+
+type ExceptionItem = StatutoryReviewItemWith<"maternity_sunday_holiday_exception">;
 
 /**
  * Work on Sundays and public holidays of employees in a limits period (#2120). An org admin confirms the
@@ -70,17 +65,12 @@ export function MaternitySundayHolidayExceptionsSection({
 	showWhenEmpty?: boolean;
 }) {
 	const { t } = useTranslate();
-	const query = useQuery({
-		queryKey: [...sundayHolidayExceptionsQueryKey(organizationId), includeResolved],
-		queryFn: async () => {
-			const result = await listSundayHolidayExceptionsAction({
-				includeAcknowledged: includeResolved,
-			});
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
+	const query = useStatutoryReviewDomain({
+		organizationId,
+		domain: "maternity_protection",
+		includeResolved,
 	});
-	const items = query.data?.items ?? [];
+	const items = reviewItemsWith(query.data ?? [], "maternity_sunday_holiday_exception");
 	if (query.isLoading || (items.length === 0 && !query.isError && !showWhenEmpty)) return null;
 
 	return (
@@ -117,9 +107,8 @@ export function MaternitySundayHolidayExceptionsSection({
 					<ul className="divide-y rounded-md border">
 						{items.map((item) => (
 							<SundayHolidayExceptionListItem
-								key={item.findingId}
+								key={item.id}
 								organizationId={organizationId}
-								timezone={query.data?.timezone ?? "UTC"}
 								item={item}
 							/>
 						))}
@@ -132,18 +121,17 @@ export function MaternitySundayHolidayExceptionsSection({
 
 function SundayHolidayExceptionListItem({
 	organizationId,
-	timezone,
 	item,
 }: {
 	organizationId: string;
-	timezone: string;
-	item: SundayHolidayExceptionItem;
+	item: ExceptionItem;
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const timeFormat = useTimeFormat();
 	const [open, setOpen] = useState(false);
-	const context = { locale, timezone, timeFormat };
+	const { detail } = item;
+	const context = { locale, timezone: detail.timezone, timeFormat };
 	const day = (value: string) => formatPlainDate(parsePlainDate(value), locale, "dateMedium");
 	return (
 		<li
@@ -163,8 +151,8 @@ function SundayHolidayExceptionListItem({
 				<span className="text-muted-foreground text-sm tabular-nums">{day(item.periodStart)}</span>
 				<span className="text-muted-foreground text-sm tabular-nums">
 					{t("settings.contracts.reviews.maternitySundayHoliday.hours", "{from} to {until}", {
-						from: formatInstant(instantFromDate(item.from), context, "time"),
-						until: formatInstant(instantFromDate(item.until), context, "time"),
+						from: formatInstant(instantFromDate(detail.from), context, "time"),
+						until: formatInstant(instantFromDate(detail.until), context, "time"),
 					})}
 				</span>
 				{item.acknowledgementStatus === "current" ? (
@@ -177,7 +165,14 @@ function SundayHolidayExceptionListItem({
 				) : null}
 				<span className="text-muted-foreground text-xs">{item.legalReference}</span>
 			</div>
-			{item.withoutSubstituteDay ? (
+			{item.acknowledgementStatus === "no_longer_applies" ? (
+				<InvalidatedAcknowledgementNotice status="no_longer_applies">
+					{t(
+						"settings.contracts.reviews.maternitySundayHoliday.noLongerApplies",
+						"Acknowledgement no longer applies: the week of this work has no work-free substitute day, so no exception covers it. Free a day from Monday to Saturday of that week.",
+					)}
+				</InvalidatedAcknowledgementNotice>
+			) : detail.withoutSubstituteDay ? (
 				<InvalidatedAcknowledgementNotice>
 					{t(
 						"settings.contracts.reviews.maternitySundayHoliday.withoutSubstituteDay",
@@ -187,9 +182,9 @@ function SundayHolidayExceptionListItem({
 			) : item.acknowledgementStatus === "stale" ? (
 				<InvalidatedAcknowledgementNotice />
 			) : null}
-			{item.acknowledgements.length > 0 ? (
+			{detail.acknowledgements.length > 0 ? (
 				<ul className="space-y-1 text-muted-foreground text-xs">
-					{item.acknowledgements.map((record) => (
+					{detail.acknowledgements.map((record) => (
 						<li key={record.id} className="tabular-nums">
 							{t(
 								"settings.contracts.reviews.maternitySundayHoliday.acknowledgement",
@@ -208,7 +203,7 @@ function SundayHolidayExceptionListItem({
 					))}
 				</ul>
 			) : null}
-			{item.acknowledgementStatus === "current" || item.withoutSubstituteDay ? null : open ? (
+			{!item.acknowledgeable || item.acknowledgementStatus === "current" ? null : open ? (
 				<SundayHolidayExceptionForm
 					organizationId={organizationId}
 					item={item}
@@ -360,7 +355,7 @@ function SundayHolidayExceptionForm({
 	onClose,
 }: {
 	organizationId: string;
-	item: SundayHolidayExceptionItem;
+	item: ExceptionItem;
 	onClose: () => void;
 }) {
 	const { t } = useTranslate();
@@ -391,11 +386,8 @@ function SundayHolidayExceptionForm({
 		// Also after a refusal (changed, or no substitute day): the list then shows what changed.
 		onSettled: () =>
 			Promise.all([
-				queryClient.invalidateQueries({
-					queryKey: sundayHolidayExceptionsQueryKey(organizationId),
-				}),
 				queryClient.invalidateQueries({ queryKey: queryKeys.compliance.all }),
-				invalidateStatutoryReviewViews(queryClient, organizationId),
+				invalidateStatutoryReviewViews(queryClient, organizationId, "maternity_protection"),
 			]),
 	});
 	const form = useForm({

@@ -13,8 +13,6 @@ import {
 	absenceEntry,
 	employee,
 	employeeVacationAllowance,
-	type VacationAdjustmentKind,
-	vacationAdjustment,
 	vacationAllowance,
 } from "@/db/schema";
 import {
@@ -24,6 +22,10 @@ import {
 	mondayToFriday,
 } from "@/lib/absences/absence-days";
 import { getAbsenceDaysByAbsenceId, loadWorkingDays } from "@/lib/absences/absence-days-resolver";
+import {
+	canonicalVacationAllowanceOrder,
+	loadCanonicalVacationAllowance,
+} from "@/lib/absences/canonical-vacation-allowance";
 import { calculateCarryoverExpiryDate } from "@/lib/absences/date-utils";
 import type { DayPeriod } from "@/lib/absences/types";
 import { establishedExpiry } from "@/lib/absences/earning-year-leave";
@@ -264,7 +266,7 @@ export async function getEmployeeVacationAllowance(
 			eq(employeeVacationAllowance.employeeId, employeeId),
 			eq(employeeVacationAllowance.year, year),
 		),
-		orderBy: [desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id)],
+		orderBy: canonicalVacationAllowanceOrder(),
 	});
 
 	return result as EmployeeVacationAllowanceRecord | null;
@@ -313,42 +315,58 @@ export async function getAllEmployeeVacationAllowances(
 }
 
 /**
- * Create or update employee vacation allowance record
+ * Writes the given amounts to the employee's canonical allowance row for the year, or inserts one.
+ *
+ * Serialises with every other allowance writer on the organization-scoped `employee` row lock,
+ * then re-reads the canonical row under it. Only the given fields change, so a concurrent editor's
+ * amount is never copied back from an earlier read. Given no amount, it writes nothing and returns
+ * the canonical row as stored, or null without one.
  */
 export async function upsertEmployeeVacationAllowance(input: {
+	organizationId: string;
 	employeeId: string;
 	year: number;
 	customAnnualDays?: number | null;
 	customCarryoverDays?: number | null;
-}): Promise<EmployeeVacationAllowanceRecord> {
-	const existing = await getEmployeeVacationAllowance(input.employeeId, input.year);
+}): Promise<EmployeeVacationAllowanceRecord | null> {
+	return db.transaction(async (tx) => {
+		const [locked] = await tx
+			.select({ id: employee.id })
+			.from(employee)
+			.where(
+				and(eq(employee.id, input.employeeId), eq(employee.organizationId, input.organizationId)),
+			)
+			.for("update");
+		if (!locked) throw new Error("Employee not found");
 
-	if (existing) {
-		// Update existing record
-		const [updated] = await db
-			.update(employeeVacationAllowance)
-			.set({
-				customAnnualDays: input.customAnnualDays?.toString() ?? existing.customAnnualDays,
-				customCarryoverDays: input.customCarryoverDays?.toString() ?? existing.customCarryoverDays,
-			})
-			.where(eq(employeeVacationAllowance.id, existing.id))
+		const existing = await loadCanonicalVacationAllowance(tx, input);
+
+		const given = {
+			...(input.customAnnualDays != null && {
+				customAnnualDays: input.customAnnualDays.toString(),
+			}),
+			...(input.customCarryoverDays != null && {
+				customCarryoverDays: input.customCarryoverDays.toString(),
+			}),
+		};
+		// An empty update would still bump `updated_at` and so reorder the canonical row.
+		if (Object.keys(given).length === 0) return existing ?? null;
+
+		if (existing) {
+			const [updated] = await tx
+				.update(employeeVacationAllowance)
+				.set(given)
+				.where(eq(employeeVacationAllowance.id, existing.id))
+				.returning();
+			return updated as EmployeeVacationAllowanceRecord;
+		}
+
+		const [created] = await tx
+			.insert(employeeVacationAllowance)
+			.values({ employeeId: input.employeeId, year: input.year, ...given })
 			.returning();
-
-		return updated as EmployeeVacationAllowanceRecord;
-	}
-
-	// Create new record
-	const [created] = await db
-		.insert(employeeVacationAllowance)
-		.values({
-			employeeId: input.employeeId,
-			year: input.year,
-			customAnnualDays: input.customAnnualDays?.toString() ?? null,
-			customCarryoverDays: input.customCarryoverDays?.toString() ?? null,
-		})
-		.returning();
-
-	return created as EmployeeVacationAllowanceRecord;
+		return created as EmployeeVacationAllowanceRecord;
+	});
 }
 
 /**
@@ -808,47 +826,4 @@ export async function getVacationAuditTrail(
 
 	// Sort by date descending
 	return trail.sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, limit);
-}
-
-// ============================================
-// Vacation Adjustment Functions
-// ============================================
-
-export interface VacationAdjustmentRecord {
-	id: string;
-	employeeId: string;
-	year: number;
-	days: string; // decimal from DB
-	reason: string;
-	kind: VacationAdjustmentKind;
-	/** The adjusting employee; null on accrual rows, which the system writes (#1106). */
-	adjustedBy: string | null;
-	createdAt: Date;
-}
-
-/**
- * Create a new vacation adjustment event. The history of manual adjustments is read with
- * `loadManualVacationAdjustments` (`lib/absences/vacation-adjustments.ts`).
- */
-export async function createVacationAdjustment(input: {
-	employeeId: string;
-	year: number;
-	days: string;
-	reason: string;
-	kind: VacationAdjustmentKind;
-	adjustedBy: string | null;
-}): Promise<VacationAdjustmentRecord> {
-	const [created] = await db
-		.insert(vacationAdjustment)
-		.values({
-			employeeId: input.employeeId,
-			year: input.year,
-			days: input.days,
-			reason: input.reason,
-			kind: input.kind,
-			adjustedBy: input.adjustedBy,
-		})
-		.returning();
-
-	return created as VacationAdjustmentRecord;
 }

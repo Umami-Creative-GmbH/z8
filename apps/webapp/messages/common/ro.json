@@ -471,7 +471,7 @@
         "notPublished": "Tura nu este încă publicată. Publicați-o înainte de a documenta acordul angajatului.",
         "reason": "Acordul voluntar al angajatului (§ 12 alin. 3 TzBfG)",
         "reasonRequired": "Descrieți modul în care angajatul a fost de acord cu preavizul scurt.",
-        "scope": "Chemări din scurt, solicitări în afara intervalului de disponibilitate, solicitări sub pragul minim, săptămâni în afara benzii de alocare și condiții de disponibilitate fără interval orar înregistrat în Z8, în ultimele și următoarele patru săptămâni. Pontarea nu este blocată niciodată.",
+        "scope": "Chemări din scurt, solicitări în afara intervalului de disponibilitate, solicitări sub pragul minim, săptămâni în afara benzii de alocare și condiții de disponibilitate fără interval orar înregistrat în Z8, în ultimele patru și următoarele opt săptămâni. Pontarea nu este blocată niciodată.",
         "stale": "Tura s-a modificat după ce acordul a fost documentat. Documentați-l din nou dacă este încă valabil.",
         "termsFrom": "Condiții de la {from}",
         "termsPeriod": "Condiții {period}",

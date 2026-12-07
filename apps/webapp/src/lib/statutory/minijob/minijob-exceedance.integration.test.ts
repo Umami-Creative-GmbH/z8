@@ -8,6 +8,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { integrationAdminPool } from "@/test/integration-database";
 import { statutoryFixture } from "@/test/statutory-fixtures";
+import {
+	type MinijobExceedanceItem,
+	minijobExceedanceItems,
+} from "../__tests__/monthly-review-items";
 import { DEFAULT_STATUTORY_PREFERENCES } from "../preferences";
 import { evaluateStatutoryScheduleFindings } from "../scheduling/evaluate";
 import { acknowledgeMinijobExceedance } from "./acknowledge-minijob-exceedance";
@@ -15,7 +19,6 @@ import { evaluateMinijobEarnings } from "./evaluate-minijob";
 import { minijobFixture } from "./__tests__/minijob-database-fixture";
 import { loadEmployeeMinijobMonitor } from "./minijob-monitor-view";
 import { addMonths } from "./minijob-months";
-import { loadMinijobExceedanceReviews } from "./minijob-reviews";
 import { minijobScheduleContributor } from "./minijob-schedule-contributor";
 
 const NOW = Temporal.Instant.from("2026-11-23T12:00:00Z");
@@ -81,28 +84,54 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 		return acknowledgeMinijobExceedance(db, {
 			organizationId: s.org.id,
 			actorUserId: s.owner.userId,
-			employeeId: s.worker.employeeId,
-			month,
-			reason,
-			expectedFingerprint: figures.fingerprint,
-			expectedTotalCents: figures.totalCents,
 			now: NOW,
+			target: { employeeId: s.worker.employeeId, month },
+			expectedFingerprint: figures.fingerprint,
+			evidence: { reason, shownTotalCents: figures.totalCents },
 		});
 	}
 
-	it("refuses to acknowledge figures that changed since they were shown", async () => {
+	/** The org's acknowledgement rows of the month. */
+	async function acknowledgementRows({ org }: Setup, month: string) {
+		const { rows } = await admin.query<{ id: string }>(
+			"SELECT id FROM contract_review_acknowledgement WHERE organization_id = $1 AND subject_key = $2",
+			[org.id, month],
+		);
+		return rows.length;
+	}
+
+	it("refuses a month that cannot be acknowledged as such, even when its total also changed", async () => {
+		const s = await setup();
+		// 1,183.33 €: below twice the cap when shown.
+		await mj.monthWork(s.org, s.worker, "2026-02", 7100);
+		const shown = await shownFigures(s, "2026-02");
+
+		// Three more hours: 1,213.33 €, past twice the cap and a changed fingerprint too.
+		await mj.work(s.org, s.worker, "2026-02-27", 180);
+
+		await expect(acknowledge(s, "2026-02", "Sick cover", shown)).rejects.toMatchObject({
+			refusal: "minijob_exceedance_not_acknowledgeable",
+			field: "month",
+		});
+		expect(await acknowledgementRows(s, "2026-02")).toBe(0);
+	});
+
+	it("records nothing new for a retry of the same figures", async () => {
 		const s = await setup();
 		await mj.monthWork(s.org, s.worker, "2026-01", 4200);
-		const shown = await shownFigures(s, "2026-01");
+		const first = await acknowledge(s, "2026-01");
 
-		await mj.work(s.org, s.worker, "2026-01-28", 60);
+		// A double click: the same figures, the same acknowledgement.
+		expect((await acknowledge(s, "2026-01")).id).toBe(first.id);
+		expect(await acknowledgementRows(s, "2026-01")).toBe(1);
+	});
 
-		await expect(acknowledge(s, "2026-01", "Sick cover", shown)).rejects.toMatchObject({
-			refusal: "minijob_exceedance_changed",
-		});
-		expect(await monthly(s, "2026-01", "2026-02")).toEqual([
-			["2026-01", "critical", "unacknowledged"],
-		]);
+	it("refuses a malformed month as an invalid subject", async () => {
+		const s = await setup();
+
+		await expect(
+			acknowledge(s, "2026-13", "Sick cover", { fingerprint: "x", totalCents: 1 }),
+		).rejects.toMatchObject({ refusal: "statutory_invalid_subject", field: "month" });
 	});
 
 	it("lets two acknowledged exceedances pass and makes the third critical", async () => {
@@ -199,7 +228,8 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 		await mj.monthWork(s.org, s.worker, "2026-02", 600);
 
 		await expect(acknowledge(s, "2026-02")).rejects.toMatchObject({
-			refusal: "minijob_not_exceeded",
+			refusal: "statutory_finding_not_found",
+			field: "month",
 		});
 	});
 
@@ -319,8 +349,8 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 		const now = Temporal.Instant.from("2026-02-10T12:00:00Z");
 		await mj.monthWork(s.org, s.worker, "2026-01", 4200);
 		await record(s);
-		const january = (reviews: Awaited<ReturnType<typeof loadMinijobExceedanceReviews>>) =>
-			reviews.find((review) => review.month === "2026-01");
+		const january = (reviews: readonly MinijobExceedanceItem[]) =>
+			reviews.find((review) => review.subjectKey === "2026-01");
 		const monitorJanuary = async () => {
 			const view = await loadEmployeeMinijobMonitor(db, {
 				organizationId: s.org.id,
@@ -346,22 +376,21 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			);
 
 		// Reviews & Conflicts (through March) and Employee Detail (through February).
-		const shown = january(
-			await loadMinijobExceedanceReviews(db, { organizationId: s.org.id, now }),
-		);
-		expect(shown?.totalCents).toBe(januaryCents);
+		const shown = january(await minijobExceedanceItems({ organizationId: s.org.id, now }));
+		expect(shown?.detail.totalCents).toBe(januaryCents);
 		expect((await monitorJanuary())?.totalCents).toBe(januaryCents);
 
 		// The acknowledgement re-evaluates January alone and finds what Reviews showed.
 		const acknowledged = await acknowledgeMinijobExceedance(db, {
 			organizationId: s.org.id,
 			actorUserId: s.owner.userId,
-			employeeId: s.worker.employeeId,
-			month: "2026-01",
-			reason: "Covered a sick colleague",
-			expectedFingerprint: shown?.inputFingerprint ?? "",
-			expectedTotalCents: shown?.totalCents ?? 0,
 			now,
+			target: { employeeId: s.worker.employeeId, month: "2026-01" },
+			expectedFingerprint: shown?.inputFingerprint ?? "",
+			evidence: {
+				reason: "Covered a sick colleague",
+				shownTotalCents: shown?.detail.totalCents ?? 0,
+			},
 		});
 		expect(acknowledged.inputFingerprint).toBe(shown?.inputFingerprint);
 		expect(acknowledged.metadata.amountsCents).toMatchObject({ total: januaryCents });
@@ -387,15 +416,15 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 		}
 
 		const after = january(
-			await loadMinijobExceedanceReviews(db, {
+			await minijobExceedanceItems({
 				organizationId: s.org.id,
 				now,
-				includeAcknowledged: true,
+				includeResolved: true,
 			}),
 		);
 		expect(after).toMatchObject({
-			totalCents: januaryCents,
-			acknowledgement: { status: "current" },
+			acknowledgementStatus: "current",
+			detail: { totalCents: januaryCents },
 		});
 		expect((await monitorJanuary())?.exceedance?.status).toBe("acknowledged");
 		// Scheduling weeks ending in January and running into February.
@@ -456,12 +485,12 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 		}
 
 		async function reviewedDecember(s: Setup, now: Temporal.Instant) {
-			const reviews = await loadMinijobExceedanceReviews(db, {
+			const reviews = await minijobExceedanceItems({
 				organizationId: s.org.id,
 				now,
-				includeAcknowledged: true,
+				includeResolved: true,
 			});
-			return reviews.find((review) => review.month === "2026-12");
+			return reviews.find((review) => review.subjectKey === "2026-12");
 		}
 
 		/** Documents December as an org admin was shown it in Reviews & Conflicts. */
@@ -473,12 +502,13 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			return acknowledgeMinijobExceedance(db, {
 				organizationId: s.org.id,
 				actorUserId: s.owner.userId,
-				employeeId: s.worker.employeeId,
-				month: "2026-12",
-				reason: "Christmas cover agreed after a resignation",
-				expectedFingerprint: shown?.inputFingerprint ?? "",
-				expectedTotalCents: shown?.totalCents ?? 0,
 				now,
+				target: { employeeId: s.worker.employeeId, month: "2026-12" },
+				expectedFingerprint: shown?.inputFingerprint ?? "",
+				evidence: {
+					reason: "Christmas cover agreed after a resignation",
+					shownTotalCents: shown?.detail.totalCents ?? 0,
+				},
 			});
 		}
 
@@ -516,7 +546,7 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 				totalCents: detail?.totalCents,
 				evaluated: [severity, status],
 				monitor: detail?.exceedance?.status,
-				reviews: [review?.status, review?.acknowledgement.status],
+				reviews: [review?.detail.exceedance, review?.acknowledgementStatus],
 				scheduling: [scheduled?.severity, scheduled?.acknowledgementStatus],
 			};
 		}
@@ -534,10 +564,10 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			scheduling: ["critical", "stale"],
 		};
 
-		it("turns the acknowledgement stale when a forgotten entry is added for a lapsed shift", async () => {
+		it("turns the acknowledgement stale when a forgotten entry is added for a lapsed shift, and records the new total as a new revision", async () => {
 			const s = await december();
 			// The 1 December shift lapsed unworked: 52 hours, 676 €, documented as such.
-			await acknowledgeDecember(s, AFTER_FIRST_SHIFT);
+			const first = await acknowledgeDecember(s, AFTER_FIRST_SHIFT);
 			expect(await decemberEverywhere(s, AFTER_FIRST_SHIFT)).toEqual({
 				totalCents: 67_600,
 				...documented,
@@ -550,8 +580,16 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 				...outdated,
 			});
 
-			// Documenting the new figures makes the month current again.
-			await acknowledgeDecember(s, AFTER_FIRST_SHIFT);
+			// Documenting the new figures makes the month current again: a second row under the same
+			// fingerprint, told apart by the total it documents.
+			const second = await acknowledgeDecember(s, AFTER_FIRST_SHIFT);
+			expect(second.inputFingerprint).toBe(first.inputFingerprint);
+			expect(second.id).not.toBe(first.id);
+			expect([first.metadata, second.metadata]).toMatchObject([
+				{ documentedTotalCents: 67_600 },
+				{ documentedTotalCents: 78_000 },
+			]);
+			expect(await acknowledgementRows(s, "2026-12")).toBe(2);
 			expect(await decemberEverywhere(s, AFTER_FIRST_SHIFT)).toEqual({
 				totalCents: 78_000,
 				...documented,
@@ -562,7 +600,7 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			const s = await december();
 			// The 1 December shift lapsed unworked: the admin is shown 52 hours, 676 €.
 			const shown = await reviewedDecember(s, AFTER_FIRST_SHIFT);
-			expect(shown?.totalCents).toBe(67_600);
+			expect(shown?.detail.totalCents).toBe(67_600);
 
 			// Before they click, a manager adds the forgotten 8 hours: 780 €, same fingerprint.
 			await mj.work(s.org, s.worker, "2026-12-01", 480);
@@ -571,7 +609,8 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			);
 
 			await expect(acknowledgeShown(s, shown, AFTER_FIRST_SHIFT)).rejects.toMatchObject({
-				refusal: "minijob_exceedance_changed",
+				refusal: "statutory_finding_changed",
+				field: "month",
 			});
 			expect(await decemberEverywhere(s, AFTER_FIRST_SHIFT)).toMatchObject({
 				totalCents: 78_000,
@@ -622,7 +661,7 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			const s = await december();
 			// 15:50 Berlin on 1 December: the started shift still counts in full, 780 €.
 			const shown = await reviewedDecember(s, Temporal.Instant.from("2026-12-01T14:50:00Z"));
-			expect(shown?.totalCents).toBe(78_000);
+			expect(shown?.detail.totalCents).toBe(78_000);
 
 			// They submit at 16:05: the shift lapsed unworked, the server now counts 676 €.
 			const record = await acknowledgeShown(
@@ -647,7 +686,7 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			const s = await december();
 			// The admin is shown 676 € (the 1 December shift lapsed unworked).
 			const shown = await reviewedDecember(s, AFTER_FIRST_SHIFT);
-			expect(shown?.totalCents).toBe(67_600);
+			expect(shown?.detail.totalCents).toBe(67_600);
 
 			// Before they submit, 10 minutes are recorded for that shift: 678.17 €, within one step
 			// (15 min at 13 €/h = 3.25 €), same fingerprint, so the acknowledgement is accepted.
@@ -682,24 +721,25 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 
 		/** December in Reviews & Conflicts at `at`. */
 		async function reviewedAt(s: Setup, at: string) {
-			const reviews = await loadMinijobExceedanceReviews(db, {
+			const reviews = await minijobExceedanceItems({
 				organizationId: s.org.id,
 				now: Temporal.Instant.from(at),
-				includeAcknowledged: true,
+				includeResolved: true,
 			});
-			return reviews.find((review) => review.month === "2026-12");
+			return reviews.find((review) => review.subjectKey === "2026-12");
 		}
 
 		function acknowledgeAt(s: Setup, shown: Awaited<ReturnType<typeof reviewedAt>>, at: string) {
 			return acknowledgeMinijobExceedance(db, {
 				organizationId: s.org.id,
 				actorUserId: s.owner.userId,
-				employeeId: s.worker.employeeId,
-				month: "2026-12",
-				reason: "Christmas cover agreed after a resignation",
-				expectedFingerprint: shown?.inputFingerprint ?? "",
-				expectedTotalCents: shown?.totalCents ?? 0,
 				now: Temporal.Instant.from(at),
+				target: { employeeId: s.worker.employeeId, month: "2026-12" },
+				expectedFingerprint: shown?.inputFingerprint ?? "",
+				evidence: {
+					reason: "Christmas cover agreed after a resignation",
+					shownTotalCents: shown?.detail.totalCents ?? 0,
+				},
 			});
 		}
 
@@ -708,7 +748,7 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			const review = await reviewedAt(s, at);
 			return {
 				sameFingerprint: review?.inputFingerprint === shown?.inputFingerprint,
-				acknowledgement: review?.acknowledgement.status,
+				acknowledgement: review?.acknowledgementStatus,
 			};
 		}
 
@@ -716,7 +756,7 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			const s = await clockedIn();
 			// 10:14 in Berlin: 700 € + 2 h 14 min at 10 €.
 			const shown = await reviewedAt(s, "2026-12-20T09:14:00Z");
-			expect(shown?.totalCents).toBe(72_233);
+			expect(shown?.detail.totalCents).toBe(72_233);
 
 			const record = await acknowledgeAt(s, shown, "2026-12-20T09:16:00Z");
 

@@ -19,6 +19,7 @@
  * an org admin can acknowledge them with a reason (`arbzg_sunday_rest_review`), which documents a
  * review and never counts as a free Sunday.
  */
+import { z } from "zod";
 import { adultArbzgRegulationOn } from "@/lib/contracts/adult-arbzg-regulation";
 import { resolveEmploymentPeriodForDay } from "@/lib/contracts/resolve-contract";
 import type { EffectiveContractOnDay } from "@/lib/contracts/types";
@@ -117,6 +118,31 @@ export interface SundayRestFinding extends StatutoryFinding<SundayRestFindingKin
 export function isSundayRestFindingKind(kind: string): kind is SundayRestFindingKind {
 	return (sundayRestFindingKinds as readonly string[]).includes(kind);
 }
+
+export function isSundayRestFinding(finding: StatutoryFinding): finding is SundayRestFinding {
+	return isSundayRestFindingKind(finding.kind);
+}
+
+/** An annual finding's `adminDetail.facts`. */
+export const annualSundayFacts = z.object({
+	requiredFreeSundays: z.number(),
+	coveredSundays: z.number(),
+	sundaysInYear: z.number(),
+	freeSundays: z.number(),
+	unknownSundays: z.number(),
+	/** The references of the § 12 arrangements it rests on. */
+	arrangements: z.array(z.string()).readonly(),
+});
+
+/** The `adminDetail.facts` of a finding about a worked day's replacement rest day. */
+export const replacementDayFacts = z.object({
+	windowDays: z.number(),
+	/** The days `[windowStart, windowEndExclusive)` that could replace the worked day. */
+	windowStart: z.string(),
+	windowEndExclusive: z.string(),
+	/** The reference of the § 12 arrangement that sets the window, if any. */
+	arrangements: z.array(z.string()).readonly(),
+});
 
 const ANNUAL_REFERENCE = "§ 11 Abs. 1 ArbZG";
 /** Appended where a § 12 collective arrangement sets the free Sundays or the holiday window. */
@@ -360,7 +386,7 @@ function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRest
 				freeSundays: judgement.freeSundays,
 				unknownSundays: judgement.unknownSundays,
 				arrangements: judgement.arrangements,
-			},
+			} satisfies z.infer<typeof annualSundayFacts>,
 		},
 		// What the decision rests on: which Sundays are worked, of how many covered, against which
 		// minimum. An arrangement counts by the requirement it leads to, not by its reference: a new
@@ -410,7 +436,7 @@ function replacementFinding(base: Base, judgement: ReplacementJudgement): Sunday
 				windowStart: judgement.window.start,
 				windowEndExclusive: judgement.window.endExclusive,
 				arrangements: judgement.arrangement ? [judgement.arrangement] : [],
-			},
+			} satisfies z.infer<typeof replacementDayFacts>,
 		},
 		// What the decision rests on: the worked day, its window (an arrangement counts by the days it
 		// sets), and whether a day no roster covers could still replace it. Which free days other worked days took is not documented: a
@@ -470,7 +496,7 @@ function replacementRestFinding(
 				windowStart: judgement.window.start,
 				windowEndExclusive: judgement.window.endExclusive,
 				arrangements: judgement.arrangement ? [judgement.arrangement] : [],
-			},
+			} satisfies z.infer<typeof replacementDayFacts>,
 			replacementDays: days,
 		},
 		// What the decision rests on: the worked day and every day without rest that could replace it, with
@@ -526,6 +552,14 @@ export async function evaluateSundayRestFindings(
 	db: SundayRestReader,
 	request: SundayRestEvaluationRequest,
 ): Promise<SundayRestFinding[]> {
+	return (await evaluateJudgedSundayRestFindings(db, request)).map(({ finding }) => finding);
+}
+
+/** As `evaluateSundayRestFindings`, each finding with what an acknowledgement of it documents. */
+export async function evaluateJudgedSundayRestFindings(
+	db: SundayRestReader,
+	request: SundayRestEvaluationRequest,
+): Promise<JudgedSundayRestFinding[]> {
 	const judged = await judgeSundayRestFindings(db, request);
 	const states = await loadStatutoryAcknowledgementStates(db, {
 		organizationId: request.organizationId,
@@ -536,7 +570,7 @@ export async function evaluateSundayRestFindings(
 	});
 	return judged.map(({ finding, review }) => {
 		const subject = statutoryAcknowledgementSubjectOf(finding);
-		if (!subject) return finding;
+		if (!subject) return { finding, review };
 		const state = states.get(subject);
 		const acknowledgement: StatutoryFindingAcknowledgement = {
 			status: sundayRestAcknowledgementStatus(review, state),
@@ -544,7 +578,7 @@ export async function evaluateSundayRestFindings(
 			acknowledgedBy: state.latest?.acknowledgedBy ?? null,
 			reason: state.latest?.reason ?? null,
 		};
-		return { ...finding, acknowledgement };
+		return { finding: { ...finding, acknowledgement }, review };
 	});
 }
 

@@ -2,20 +2,16 @@
 
 import { IconInfoCircle, IconPhoneCall } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { useId } from "react";
 import { toast } from "sonner";
 import {
 	acknowledgeOnCallOutsideFrameAction,
 	acknowledgeOnCallShortNoticeAction,
-	listOnCallReviewItemsAction,
 } from "@/app/[locale]/(app)/settings/contracts/on-call-actions";
 import { useTimeFormat } from "@/components/providers/user-preferences-provider";
-import {
-	invalidateOnCallViews,
-	onCallReviewsQueryKey,
-} from "@/components/statutory/on-call/on-call-query-keys";
+import { invalidateOnCallViews } from "@/components/statutory/on-call/on-call-query-keys";
 import { onCallFindingText } from "@/components/statutory/on-call/on-call-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,15 +27,15 @@ import {
 	actionErrorMessage,
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
-import type { OnCallAcknowledgementRefusal } from "@/lib/statutory/on-call/acknowledge";
-import {
-	isOnCallAgreementFindingKind,
-	type OnCallAgreementFindingKind,
-	shiftIdOfSubject,
-} from "@/lib/statutory/on-call/finding-subject";
-import type { OnCallReviewCall, OnCallReviewItem } from "@/lib/statutory/on-call/views";
+import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
+import type { OnCallAgreementRefusal } from "@/lib/statutory/on-call/acknowledge";
+import type { OnCallAgreementFindingKind } from "@/lib/statutory/on-call/finding-subject";
+import type { OnCallReviewCall } from "@/lib/statutory/on-call/views";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
+import { useStatutoryReviewDomain } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
@@ -47,12 +43,62 @@ import {
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
 
+type OnCallItem = StatutoryReviewItemWith<"on_call_finding">;
+
+const notPublished = [
+	"common.onCall.reviews.notPublished",
+	"The shift is not published yet. Publish it before documenting the employee's agreement.",
+] as const;
+
+/** Every refusal documenting a short-notice agreement can return, as admins read it. */
+const noticeRefusals = {
+	on_call_shift_not_published: notPublished,
+	statutory_finding_not_found: [
+		"common.onCall.reviews.notOpen",
+		"The shift no longer has a short-notice finding.",
+	],
+	statutory_finding_changed: [
+		"common.onCall.reviews.changed",
+		"The shift changed since this list was loaded. Review it again before documenting the agreement.",
+	],
+	statutory_reason_required: [
+		"common.onCall.reviews.reasonRequired",
+		"Describe how the employee agreed to the short notice.",
+	],
+	statutory_subject_required: [
+		"common.onCall.reviews.notOpen",
+		"The shift no longer has a short-notice finding.",
+	],
+} as const satisfies RefusalMessages<OnCallAgreementRefusal | StatutoryAcknowledgementRefusal>;
+
+/** Every refusal recording an agreement to a call outside the frame can return. */
+const frameRefusals = {
+	on_call_shift_not_published: notPublished,
+	statutory_finding_not_found: [
+		"common.onCall.reviews.frameNotOpen",
+		"The shift is no longer outside the time frame.",
+	],
+	statutory_finding_changed: [
+		"common.onCall.reviews.frameChanged",
+		"The shift or the time frame changed since this list was loaded. Review it again before recording the agreement.",
+	],
+	statutory_reason_required: [
+		"common.onCall.reviews.frameReasonRequired",
+		"Describe how the employee agreed to work outside the time frame.",
+	],
+	statutory_subject_required: [
+		"common.onCall.reviews.frameNotOpen",
+		"The shift is no longer outside the time frame.",
+	],
+} as const satisfies RefusalMessages<OnCallAgreementRefusal | StatutoryAcknowledgementRefusal>;
+
 /** What the agreement form of one finding kind records and how it reads. */
 function useAgreementForm(kind: OnCallAgreementFindingKind) {
 	const { t } = useTranslate();
 	if (kind === "on_call_outside_frame") {
 		return {
 			action: acknowledgeOnCallOutsideFrameAction,
+			refusals: frameRefusals,
 			label: t(
 				"common.onCall.reviews.frameReason",
 				"Employee's voluntary agreement to work outside the time frame (§ 12 Abs. 3 TzBfG)",
@@ -72,6 +118,7 @@ function useAgreementForm(kind: OnCallAgreementFindingKind) {
 	}
 	return {
 		action: acknowledgeOnCallShortNoticeAction,
+		refusals: noticeRefusals,
 		label: t("common.onCall.reviews.reason", "Employee's voluntary agreement (§ 12 Abs. 3 TzBfG)"),
 		reasonRequired: t(
 			"common.onCall.reviews.reasonRequired",
@@ -99,32 +146,6 @@ function EmployeeAgreementForm({
 	const queryClient = useQueryClient();
 	const agreement = useAgreementForm(kind);
 	const hintId = useId();
-	const refusals: RefusalMessages<OnCallAcknowledgementRefusal> = {
-		on_call_notice_shift_not_published: [
-			"common.onCall.reviews.notPublished",
-			"The shift is not published yet. Publish it before documenting the employee's agreement.",
-		],
-		on_call_notice_finding_not_open: [
-			"common.onCall.reviews.notOpen",
-			"The shift no longer has a short-notice finding.",
-		],
-		on_call_notice_finding_changed: [
-			"common.onCall.reviews.changed",
-			"The shift changed since this list was loaded. Review it again before documenting the agreement.",
-		],
-		on_call_frame_shift_not_published: [
-			"common.onCall.reviews.notPublished",
-			"The shift is not published yet. Publish it before documenting the employee's agreement.",
-		],
-		on_call_frame_finding_not_open: [
-			"common.onCall.reviews.frameNotOpen",
-			"The shift is no longer outside the time frame.",
-		],
-		on_call_frame_finding_changed: [
-			"common.onCall.reviews.frameChanged",
-			"The shift or the time frame changed since this list was loaded. Review it again before recording the agreement.",
-		],
-	};
 	const acknowledge = useMutation({
 		mutationFn: async (reason: string) => {
 			const result = await agreement.action({
@@ -132,19 +153,18 @@ function EmployeeAgreementForm({
 				expectedFingerprint: fingerprint,
 				reason,
 			});
-			if (!result.success) throw new Error(actionErrorMessage(t, result, refusals));
+			if (!result.success) throw new Error(actionErrorMessage(t, result, agreement.refusals));
 			return result.data;
 		},
 		onSuccess: () => {
 			toast.success(agreement.recorded);
 			// Reviews & Conflicts and every Employee Detail status show these findings.
 			void invalidateOnCallViews(queryClient, organizationId);
-			void invalidateStatutoryReviewViews(queryClient, organizationId);
 		},
 		onError: (error) => {
 			toast.error(error.message);
 			// A changed or closed finding: show the current one.
-			void queryClient.invalidateQueries({ queryKey: onCallReviewsQueryKey(organizationId) });
+			void invalidateStatutoryReviewViews(queryClient, organizationId, "on_call");
 		},
 	});
 	const form = useForm({
@@ -168,7 +188,8 @@ function EmployeeAgreementForm({
 			<form.Field
 				name="reason"
 				validators={{
-					onSubmit: ({ value }) => (value.trim() ? undefined : agreement.reasonRequired),
+					onSubmit: ({ value }) =>
+						value.trim() ? statutoryFreeTextTooLong(t, value) : agreement.reasonRequired,
 				}}
 			>
 				{(field) => (
@@ -176,7 +197,6 @@ function EmployeeAgreementForm({
 						field={field}
 						name={field.name}
 						rows={2}
-						maxLength={2000}
 						required
 						label={agreement.label}
 					/>
@@ -205,12 +225,13 @@ function EmployeeAgreementForm({
  * recorded, #2133) the terms' own dates. Its judged period is cut to the review window, whose first
  * day moves daily.
  */
-function ReviewPeriod({ item }: { readonly item: OnCallReviewItem }) {
+function ReviewPeriod({ item }: { readonly item: OnCallItem }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const day = (value: string) => formatPlainDate(parsePlainDate(value), locale, "dateMedium");
-	if (!item.terms) return day(item.finding.periodStart);
-	const { validFrom, validUntil } = item.terms;
+	const { terms } = item.detail;
+	if (!terms) return day(item.periodStart);
+	const { validFrom, validUntil } = terms;
 	if (validUntil === null) {
 		return t("common.onCall.reviews.termsFrom", "Terms from {from}", { from: day(validFrom) });
 	}
@@ -251,12 +272,11 @@ function ReviewRow({
 	item,
 }: {
 	readonly organizationId: string;
-	readonly item: OnCallReviewItem;
+	readonly item: OnCallItem;
 }) {
 	const { t } = useTranslate();
-	const { finding } = item;
-	const status = finding.acknowledgement?.status ?? null;
-	const shiftId = shiftIdOfSubject(finding.subjectKey);
+	const { kind, acknowledgementKind, acknowledgementStatus: status } = item;
+	const { agreement, call, documentedReason, figures } = item.detail;
 
 	return (
 		<li className={cn("space-y-1 rounded-lg border p-3", invalidatedItemClassName(status))}>
@@ -267,27 +287,27 @@ function ReviewRow({
 				>
 					{item.employeeName}
 				</Link>
-				<Badge variant={finding.severity === "critical" ? "destructive" : "secondary"}>
+				<Badge variant={item.severity === "critical" ? "destructive" : "secondary"}>
 					<ReviewPeriod item={item} />
 				</Badge>
-				{item.call ? <ReviewCallTimes call={item.call} /> : null}
-				<span>{onCallFindingText(finding, t)}</span>
-				<span className="text-muted-foreground">{finding.legalReference}</span>
+				{call ? <ReviewCallTimes call={call} /> : null}
+				<span>{onCallFindingText({ kind, acknowledgementKind, summary: figures }, t)}</span>
+				<span className="text-muted-foreground">{item.legalReference}</span>
 			</div>
 			{status === "current" ? (
 				<p className="mt-1 text-muted-foreground text-sm">
-					{finding.kind === "on_call_outside_frame"
+					{item.kind === "on_call_outside_frame"
 						? t("common.onCall.reviews.frameDocumented", "Employee agreement recorded: {reason}", {
-								reason: finding.acknowledgement?.reason ?? "",
+								reason: documentedReason ?? "",
 							})
 						: t("common.onCall.reviews.documented", "Agreement documented: {reason}", {
-								reason: finding.acknowledgement?.reason ?? "",
+								reason: documentedReason ?? "",
 							})}
 				</p>
 			) : null}
 			{status === "stale" ? (
 				<InvalidatedAcknowledgementNotice className="mt-1 text-sm">
-					{finding.kind === "on_call_outside_frame"
+					{item.kind === "on_call_outside_frame"
 						? t(
 								"common.onCall.reviews.frameStale",
 								"The shift, its announcement or the time frame changed after the agreement was recorded. Record it again if the employee agrees to the call as it is now.",
@@ -298,33 +318,30 @@ function ReviewRow({
 							)}
 				</InvalidatedAcknowledgementNotice>
 			) : null}
-			{finding.acknowledgementKind ? (
+			{item.acknowledgementKind ? (
 				<StatutoryAcknowledgementHistory
 					organizationId={organizationId}
 					subject={{
 						employeeId: item.employeeId,
-						acknowledgementKind: finding.acknowledgementKind,
-						findingKind: finding.kind,
-						subjectKey: finding.subjectKey,
+						acknowledgementKind: item.acknowledgementKind,
+						findingKind: item.kind,
+						subjectKey: item.subjectKey,
 					}}
-					currentInputFingerprint={finding.inputFingerprint}
+					currentInputFingerprint={item.inputFingerprint}
 					currentStatus={status}
 				/>
 			) : null}
-			{isOnCallAgreementFindingKind(finding.kind) &&
-			finding.acknowledgementKind &&
-			shiftId &&
-			status !== "current" ? (
+			{agreement && item.acknowledgeable && status !== "current" ? (
 				<EmployeeAgreementForm
 					// A reason typed for one state of the call is never sent for another.
-					key={finding.inputFingerprint}
-					kind={finding.kind}
+					key={item.inputFingerprint}
+					kind={agreement.findingKind}
 					organizationId={organizationId}
-					shiftId={shiftId}
-					fingerprint={finding.inputFingerprint}
+					shiftId={agreement.target.shiftId}
+					fingerprint={item.inputFingerprint}
 				/>
 			) : null}
-			{isOnCallAgreementFindingKind(finding.kind) && !finding.acknowledgementKind ? (
+			{agreement && !item.acknowledgementKind ? (
 				// A draft announces no call yet: there is no agreement to document until it is published.
 				<p className="mt-1 text-muted-foreground text-sm">
 					{t(
@@ -338,9 +355,9 @@ function ReviewRow({
 }
 
 /**
- * § 12 TzBfG on-call findings of the last and next four weeks in Settings → Contracts → Reviews &
- * Conflicts (#1992), with the employee's agreements to short-notice calls and to calls outside the
- * on-call frame (#2134). Org admins only.
+ * § 12 TzBfG on-call findings of the last four and the next eight weeks (the planning horizon,
+ * #2195) in Settings → Contracts → Reviews & Conflicts (#1992), with the employee's agreements to
+ * short-notice calls and to calls outside the on-call frame (#2134). Org admins only.
  */
 export function OnCallReviewsSection({
 	organizationId,
@@ -354,19 +371,10 @@ export function OnCallReviewsSection({
 	readonly showWhenEmpty?: boolean;
 }) {
 	const { t } = useTranslate();
-	const items = useQuery({
-		queryKey: onCallReviewsQueryKey(organizationId),
-		queryFn: async () => {
-			const result = await listOnCallReviewItemsAction();
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
-	});
-	const shown = (items.data ?? []).filter(
-		(item) => includeResolved || item.finding.acknowledgement?.status !== "current",
-	);
+	const query = useStatutoryReviewDomain({ organizationId, domain: "on_call", includeResolved });
+	const items = reviewItemsWith(query.data ?? [], "on_call_finding");
 
-	if (items.isPending || (items.isSuccess && shown.length === 0 && !showWhenEmpty)) return null;
+	if (query.isPending || (query.isSuccess && items.length === 0 && !showWhenEmpty)) return null;
 
 	return (
 		<Card>
@@ -378,24 +386,24 @@ export function OnCallReviewsSection({
 				<CardDescription>
 					{t(
 						"common.onCall.reviews.scope",
-						"Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last and next four weeks. Clocking is never blocked.",
+						"Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last four and the next eight weeks. Clocking is never blocked.",
 					)}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{items.isError ? (
+				{query.isError ? (
 					<p role="alert" className="text-destructive text-sm">
-						{items.error.message}
+						{query.error.message}
 					</p>
-				) : shown.length === 0 ? (
+				) : items.length === 0 ? (
 					<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
 						<IconInfoCircle className="size-4" aria-hidden="true" />
 						{t("common.onCall.reviews.empty", "No on-call findings to review.")}
 					</div>
 				) : (
 					<ul className="space-y-2">
-						{shown.map((item) => (
-							<ReviewRow key={item.finding.id} organizationId={organizationId} item={item} />
+						{items.map((item) => (
+							<ReviewRow key={item.id} organizationId={organizationId} item={item} />
 						))}
 					</ul>
 				)}

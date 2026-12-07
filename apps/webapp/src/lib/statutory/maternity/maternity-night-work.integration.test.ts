@@ -26,8 +26,9 @@ import {
 	type FixtureOrganization,
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
-import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../review-inbox";
+import { loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
+import { exceptionReviewsOf } from "./testing/exception-reviews";
 import {
 	recordMaternityLimitsPeriod,
 	recordMaternityWorkBan,
@@ -87,8 +88,10 @@ vi.mock("@/lib/effect/runtime", async () => {
 const { fetchAuditLogs, fetchShifts } = await import("@/lib/export/data-fetchers");
 const { getScheduleComplianceSummary, publishShifts, upsertShift } =
 	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
-const { acknowledgeEveningExceptionAction, listEveningExceptionsAction } =
+const { acknowledgeEveningExceptionAction } =
 	await import("@/app/[locale]/(app)/settings/contracts/maternity-evening-exception-actions");
+const { listStatutoryReviewsAction } =
+	await import("@/app/[locale]/(app)/settings/contracts/statutory-review-actions");
 const { listEveningEndingsAction, recordEveningEndingAction, withdrawEveningEndingAction } =
 	await import("@/app/[locale]/(app)/settings/employees/maternity-protection-actions");
 const { checkWorkRestrictionsAfterClockOut } =
@@ -207,10 +210,13 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 		);
 	};
 
-	const listed = async (includeAcknowledged = false) => {
-		const result = await listEveningExceptionsAction({ includeAcknowledged });
+	const listed = async (includeResolved = false) => {
+		const result = await listStatutoryReviewsAction({
+			domains: ["maternity_protection"],
+			includeResolved,
+		});
 		if (!result.success) throw new Error(result.error);
-		return result.data.items;
+		return exceptionReviewsOf(result.data, "maternity_evening_exception");
 	};
 
 	/** Acknowledges the evening finding listed for `subjectKey`, as the owner was shown it. */
@@ -416,6 +422,7 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 			const inbox = await loadStatutoryReviewInbox(db, {
 				organizationId: org.id,
 				now: parseInstant(clock.now),
+				read: {},
 			});
 			expect(
 				inbox.domains.find((summary) => summary.domain === "maternity_protection"),
@@ -643,32 +650,25 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 		const employee = await limited("review");
 		const id = await shift(employee, "19:00", "23:00");
 		const now = parseInstant(NOW);
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now });
+		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now, read: {} });
 		const items = inbox.items.filter((item) => item.reviewDomain === "maternity_protection");
 		expect(items).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
 					kind: "muschg_evening_work",
 					subjectKey: `shift:${id}`,
-					source: "review",
+					listed: "review",
 					acknowledgeable: true,
 					acknowledgementKind: "maternity_evening_exception",
 					legalReference: "§ 5 Abs. 1 MuSchG",
 				}),
 				expect.objectContaining({
 					kind: "muschg_night_work",
-					source: "monitor",
+					listed: "monitor",
 					acknowledgeable: false,
 				}),
 			]),
 		);
-		const monitor = await loadStatutoryMonitorFindings(db, {
-			organizationId: org.id,
-			timezone: org.timezone,
-			now,
-		});
-		expect(monitor.map((item) => item.kind)).toContain("muschg_night_work");
-		expect(monitor.map((item) => item.kind)).not.toContain("muschg_evening_work");
 		await acknowledge(`shift:${id}`);
 		expect(await listed()).toEqual([]);
 		expect(await listed(true)).toMatchObject([
@@ -781,14 +781,14 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 			caller.membershipRole = "member";
 			caller.employee = { id: who.employeeId, role: "manager" };
 			for (const result of await attempts()) expect(result).toMatchObject({ success: false });
-			expect(await listEveningExceptionsAction({})).toMatchObject({ success: false });
+			expect(await listStatutoryReviewsAction({})).toMatchObject({ success: false });
 		}
 		caller.userId = otherAdmin.userId;
 		caller.organizationId = other.id;
 		caller.membershipRole = "owner";
 		caller.employee = null;
 		for (const result of await attempts()) expect(result).toMatchObject({ success: false });
-		expect(await listEveningExceptionsAction({ includeAcknowledged: true })).toMatchObject({
+		expect(await listStatutoryReviewsAction({ includeResolved: true })).toMatchObject({
 			success: true,
 			data: { items: [] },
 		});

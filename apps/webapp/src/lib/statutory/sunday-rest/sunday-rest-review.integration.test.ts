@@ -6,7 +6,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { ValidationError } from "@/lib/effect/errors";
 import { integrationAdminPool } from "@/test/integration-database";
 import {
 	type FixtureEmployee,
@@ -14,6 +13,7 @@ import {
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
 import { loadStatutoryAcknowledgementHistory } from "../acknowledgement-history";
+import { listStatutoryAcknowledgements } from "../acknowledgements";
 import { redactStatutoryFinding } from "../redaction";
 import { loadStatutoryReviewInbox } from "../review-inbox";
 import { evaluateStatutoryScheduleWindow } from "../scheduling/evaluate";
@@ -21,7 +21,7 @@ import { localInstant, youthSeed } from "../youth/testing/youth-seed";
 import { acknowledgeSundayRestFinding } from "./acknowledge";
 import { sundaysOfYear } from "./annual";
 import { sundayRestScheduleContributor } from "./contributor";
-import { listSundayRestReviewItems } from "./views";
+import { reviewedSundayRestFindings } from "./testing/reviewed-findings";
 
 // Wednesday 2026-11-18, 11:00 in Berlin.
 const NOW = localInstant("2026-11-18", "11:00", "Europe/Berlin");
@@ -41,11 +41,31 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		}
 	}
 
+	/** Documents `shown` in `org` as the review list showed it. */
+	const acknowledge = (
+		org: FixtureOrganization,
+		actor: { userId: string },
+		shown: { employeeId: string; kind: string; subjectKey: string; inputFingerprint: string },
+		{ reason = "Trade fair season agreed with the works council", now = NOW } = {},
+	) =>
+		acknowledgeSundayRestFinding(db, {
+			organizationId: org.id,
+			actorUserId: actor.userId,
+			now,
+			target: {
+				employeeId: shown.employeeId,
+				findingKind: shown.kind,
+				subjectKey: shown.subjectKey,
+			},
+			expectedFingerprint: shown.inputFingerprint,
+			evidence: { reason },
+		});
+
 	async function sundayItems(org: FixtureOrganization) {
 		const inbox = await loadStatutoryReviewInbox(db, {
 			organizationId: org.id,
 			now: NOW,
-			includeResolved: true,
+			read: { includeResolved: true },
 		});
 		return {
 			items: inbox.items.filter((item) => item.reviewDomain === "sunday_holiday_rest"),
@@ -84,10 +104,10 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 
 		const { items, summary } = await sundayItems(org);
 		expect(items.map((item) => [item.employeeName, item.severity])).toEqual([
-			["unscheduled", "critical"],
 			["planned", "warning"],
+			["unscheduled", "critical"],
 		]);
-		expect(items[0]).toMatchObject({
+		expect(items[1]).toMatchObject({
 			domain: "sunday_holiday_rest",
 			kind: "arbzg_free_sundays_annual",
 			subjectKey: "2026",
@@ -95,12 +115,12 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 			acknowledgementKind: "arbzg_sunday_rest_review",
 			acknowledgementStatus: "none",
 			acknowledgeable: true,
-			source: "review",
+			listed: "review",
 			provisional: false,
 		});
 		// 37 of 37 workable Sundays: still reachable, but only if every Sunday after the published
 		// roster (2026-12-06 on) stays free.
-		expect(items[1]).toMatchObject({
+		expect(items[0]).toMatchObject({
 			provisional: true,
 			evidence: { start: "2026-01-01", endExclusive: "2026-12-06" },
 		});
@@ -143,33 +163,34 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		const hr = await fx.user("hr");
 		const worker = await fx.employee(org, "worker");
 		await workSundays(org, worker, 38);
-		const [shown] = await listSundayRestReviewItems(db, {
+		const [shown] = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now: NOW,
 		});
 		if (!shown) throw new Error("no finding shown");
-		const acknowledge = (input: { expectedFingerprint: string; reason: string }) =>
-			acknowledgeSundayRestFinding(db, {
-				organizationId: org.id,
-				timezone: org.timezone,
-				actorUserId: hr.userId,
-				employeeId: worker.employeeId,
-				findingKind: "arbzg_free_sundays_annual",
-				subjectKey: "2026",
-				now: NOW,
-				...input,
-			});
 
-		await expect(
-			acknowledge({ expectedFingerprint: shown.finding.inputFingerprint, reason: "  " }),
-		).rejects.toMatchObject({ refusal: "statutory_reason_required" });
-		await expect(
-			acknowledge({ expectedFingerprint: "something-else", reason: "Season" }),
-		).rejects.toBeInstanceOf(ValidationError);
-		await acknowledge({
-			expectedFingerprint: shown.finding.inputFingerprint,
+		const record = await acknowledge(org, hr, shown);
+		// The worked Sundays it documents, as judged now.
+		expect(record).toMatchObject({
+			findingKind: "arbzg_free_sundays_annual",
+			subjectKey: "2026",
+			inputFingerprint: shown.inputFingerprint,
 			reason: "Trade fair season agreed with the works council",
+			metadata: {
+				subjectKey: "2026",
+				severity: "critical",
+				provisional: false,
+				workedSundays: 38,
+				workableSundays: 37,
+				legalReference: "§ 11 Abs. 1 ArbZG",
+				arrangements: [],
+				workedSundayDates: sundaysOfYear(2026)
+					.slice(0, 38)
+					.map((sunday) => sunday.toString()),
+				coveredSundays: 52,
+				requiredFreeSundays: 15,
+			},
 		});
 
 		const documented = (await sundayItems(org)).items[0];
@@ -182,6 +203,11 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		// Another Sunday worked: the acknowledgement documents other figures now.
 		await seed.work(org, worker, "2026-11-15", "10:00", 240);
 		expect((await sundayItems(org)).items[0]).toMatchObject({ acknowledgementStatus: "stale" });
+		// Documenting the figures shown before is refused: the finding changed.
+		await expect(acknowledge(org, hr, shown)).rejects.toMatchObject({
+			refusal: "statutory_finding_changed",
+			field: "expectedFingerprint",
+		});
 	});
 
 	it("keeps a finding documented when a planned Sunday is not worked, until a new one is", async () => {
@@ -201,44 +227,34 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 				status: "published",
 			});
 		await publishSunday("2026-11-22");
-		const [shown] = await listSundayRestReviewItems(db, {
+		const [shown] = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now: NOW,
 		});
 		if (!shown) throw new Error("no finding shown");
-		expect(shown.finding.summary.used).toMatchObject({ value: 39 });
-		await acknowledgeSundayRestFinding(db, {
-			organizationId: org.id,
-			timezone: org.timezone,
-			actorUserId: hr.userId,
-			employeeId: worker.employeeId,
-			findingKind: "arbzg_free_sundays_annual",
-			subjectKey: "2026",
-			expectedFingerprint: shown.finding.inputFingerprint,
-			reason: "Trade fair season agreed with the works council",
-			now: NOW,
-		});
+		expect(shown.summary.used).toMatchObject({ value: 39 });
+		await acknowledge(org, hr, shown);
 
 		// The planned Sunday passed without work (the employee was sick): fewer worked Sundays.
 		const nextWeek = localInstant("2026-11-25", "11:00", "Europe/Berlin");
 		const status = async () =>
 			(
-				await listSundayRestReviewItems(db, {
+				await reviewedSundayRestFindings(db, {
 					organizationId: org.id,
 					timezone: org.timezone,
 					now: nextWeek,
 				})
-			).map((item) => [item.finding.summary.used?.value, item.finding.acknowledgement?.status]);
+			).map((finding) => [finding.summary.used?.value, finding.acknowledgement?.status]);
 		expect(await status()).toEqual([[38, "current"]]);
 		// The history agrees: the one review still documents the finding, under its new figures.
-		const [shrunk] = await listSundayRestReviewItems(db, {
+		const [shrunk] = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now: nextWeek,
 		});
-		if (!shrunk?.finding.acknowledgement) throw new Error("no documented finding");
-		expect(shrunk.finding.inputFingerprint).not.toBe(shown.finding.inputFingerprint);
+		if (!shrunk?.acknowledgement) throw new Error("no documented finding");
+		expect(shrunk.inputFingerprint).not.toBe(shown.inputFingerprint);
 		const history = await loadStatutoryAcknowledgementHistory(db, {
 			organizationId: org.id,
 			subject: {
@@ -247,8 +263,8 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 				findingKind: "arbzg_free_sundays_annual",
 				subjectKey: "2026",
 			},
-			currentInputFingerprint: shrunk.finding.inputFingerprint,
-			currentStatus: shrunk.finding.acknowledgement.status,
+			currentInputFingerprint: shrunk.inputFingerprint,
+			currentStatus: shrunk.acknowledgement.status,
 		});
 		expect(history).toEqual([
 			expect.objectContaining({
@@ -262,36 +278,60 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		expect(await status()).toEqual([[39, "stale"]]);
 	});
 
+	it("refuses another organization's finding as not found, recording nothing", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const other = await fx.organization("b");
+		const elsewhere = await fx.employee(other, "elsewhere");
+		await workSundays(other, elsewhere, 38);
+		const foreignItems = () =>
+			reviewedSundayRestFindings(db, {
+				organizationId: other.id,
+				timezone: other.timezone,
+				now: NOW,
+			});
+		const [shown] = await foreignItems();
+		if (!shown) throw new Error("no finding shown");
+
+		await expect(acknowledge(org, hr, shown)).rejects.toMatchObject({
+			_tag: "NotFoundError",
+			entityType: "employee",
+		});
+
+		expect((await foreignItems()).map((finding) => finding.acknowledgement?.status)).toEqual([
+			"none",
+		]);
+		expect(await listStatutoryAcknowledgements(db, { organizationId: org.id })).toEqual([]);
+		expect(await listStatutoryAcknowledgements(db, { organizationId: other.id })).toEqual([]);
+	});
+
 	it("refuses to document a finding the monitor no longer reports", async () => {
 		const org = await fx.organization("a");
 		const hr = await fx.user("hr");
 		const worker = await fx.employee(org, "worker");
+		// Nothing to review: no Sunday worked.
 		await expect(
-			acknowledgeSundayRestFinding(db, {
-				organizationId: org.id,
-				timezone: org.timezone,
-				actorUserId: hr.userId,
+			acknowledge(org, hr, {
 				employeeId: worker.employeeId,
-				findingKind: "arbzg_free_sundays_annual",
+				kind: "arbzg_free_sundays_annual",
 				subjectKey: "2026",
-				expectedFingerprint: "x",
-				reason: "Reviewed",
-				now: NOW,
+				inputFingerprint: "x",
 			}),
-		).rejects.toMatchObject({ refusal: "sunday_rest_finding_not_open" });
+		).rejects.toMatchObject({ refusal: "statutory_finding_not_found", field: "subjectKey" });
+		expect(await listStatutoryAcknowledgements(db, { organizationId: org.id })).toEqual([]);
 	});
 
 	it("shows restricted readers days and dates only", async () => {
 		const org = await fx.organization("a");
 		const worker = await fx.employee(org, "worker");
 		await workSundays(org, worker, 38);
-		const [item] = await listSundayRestReviewItems(db, {
+		const [finding] = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now: NOW,
 		});
-		if (!item) throw new Error("no finding");
-		const redacted = redactStatutoryFinding(item.finding, "restricted");
+		if (!finding) throw new Error("no finding");
+		const redacted = redactStatutoryFinding(finding, "restricted");
 		expect(redacted).toMatchObject({
 			adminDetail: null,
 			inputFingerprint: null,
@@ -313,35 +353,19 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		const hr = await fx.user("hr");
 		const worker = await fx.employee(org, "worker");
 		await workSundays(org, worker, 38);
-		const listed = async (now: typeof NOW) =>
-			(
-				await listSundayRestReviewItems(db, {
-					organizationId: org.id,
-					timezone: org.timezone,
-					now,
-				})
-			).map((item) => item.finding);
+		const listed = (now: typeof NOW) =>
+			reviewedSundayRestFindings(db, { organizationId: org.id, timezone: org.timezone, now });
 
 		// Mid-February 2027: the 2026 finding is still listed and can be documented.
 		const february = localInstant("2027-02-15", "11:00", "Europe/Berlin");
 		const [shown] = await listed(february);
 		expect(shown).toMatchObject({ subjectKey: "2026", severity: "critical" });
 		if (!shown) throw new Error("no finding shown");
-		await acknowledgeSundayRestFinding(db, {
-			organizationId: org.id,
-			timezone: org.timezone,
-			actorUserId: hr.userId,
-			employeeId: worker.employeeId,
-			findingKind: "arbzg_free_sundays_annual",
-			subjectKey: "2026",
-			expectedFingerprint: shown.inputFingerprint,
-			reason: "Reviewed after year end",
-			now: february,
-		});
+		await acknowledge(org, hr, shown, { reason: "Reviewed after year end", now: february });
 		const inbox = await loadStatutoryReviewInbox(db, {
 			organizationId: org.id,
 			now: february,
-			includeResolved: true,
+			read: { includeResolved: true },
 		});
 		expect(
 			inbox.items
@@ -353,7 +377,12 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		expect(
 			(await listed(localInstant("2027-03-31", "23:00", "Europe/Berlin"))).map((f) => f.subjectKey),
 		).toEqual(["2026"]);
-		expect(await listed(localInstant("2027-04-01", "00:30", "Europe/Berlin"))).toEqual([]);
+		const april = localInstant("2027-04-01", "00:30", "Europe/Berlin");
+		expect(await listed(april)).toEqual([]);
+		// Nor can it be documented any more.
+		await expect(acknowledge(org, hr, shown, { now: april })).rejects.toMatchObject({
+			refusal: "statutory_finding_not_found",
+		});
 	});
 
 	it("judges an employee on a policy with regulations disabled against the baseline of 15", async () => {
@@ -382,12 +411,12 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		);
 		await workSundays(org, worker, 38);
 
-		const [item] = await listSundayRestReviewItems(db, {
+		const [finding] = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now: NOW,
 		});
-		expect(item?.finding).toMatchObject({
+		expect(finding).toMatchObject({
 			severity: "critical",
 			summary: { used: { value: 38 }, limit: { value: 37 } },
 			adminDetail: { facts: { requiredFreeSundays: 15, coveredSundays: 52 } },

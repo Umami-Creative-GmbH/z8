@@ -100,6 +100,20 @@ current acknowledgement documents a finding only while the finding still qualifi
 never softens one that has turned critical.
 _Avoid_: dismissal, resolution
 
+**Documenting a finding**:
+An org admin recording a statutory acknowledgement for a finding they were shown. The finding is
+judged again at that moment, by its review projection, and the acknowledgement is refused when the
+finding no longer exists, is not acknowledgeable now, or its input fingerprint differs from the one
+shown; it records the finding and fingerprint as judged, never as the request describes them.
+_Avoid_: acknowledging the warning (the planner's publish acknowledgement), dismissing
+
+**Review projection**:
+How a monitor judges a subject for org-admin review: which work, shifts and window count, and
+whether the finding is acknowledgeable now. The review inbox lists findings by it and documenting a
+finding judges by it, so what the inbox offers to acknowledge is what an admin can document. Each
+monitor has one beside its Scheduling projection (see **Projections**).
+_Avoid_: review list (one review domain's part of the review inbox, which judges by the projection), documentable (say acknowledgeable)
+
 **Breach depth**:
 How far a finding goes past its visible limit: `used` and `limit` in the same unit once past it
 (above a ceiling, below a floor), and the work it covers (`coveredMinutes`). Only what restricted
@@ -120,21 +134,33 @@ _Avoid_: input fingerprint (that one documents an org admin's acknowledgement)
 **Review inbox**:
 Settings → Contracts → Reviews & Conflicts and the Compliance Command Center's workforce card
 (`review-inbox.ts`), org admins only. Per **review domain** (Minijob, short-term, working student,
-on-call, youth & apprentice: JArbSchG and BBiG share one, Sunday & holiday rest, and the § 3 ArbZG
-working-time average, `arbzg_working_time`) it holds the **open** findings (not
+on-call, youth & apprentice: JArbSchG and BBiG share one, Sunday & holiday rest, maternity protection
+(MuSchG, `maternity_protection`), and the § 3 ArbZG working-time average, `arbzg_working_time`) it holds the **open** findings (not
 documented by an acknowledgement, as the monitor judges it: a Minijob month acknowledged before it
 became a third exceedance or went above twice the cap stays open and critical, its acknowledgement
-**no longer applies**), the **pending** acknowledgements (acknowledgeable, none recorded) and the
+**no longer applies**, as that of maternity Sunday or holiday work does while its week has no substitute
+day), the **pending** acknowledgements (acknowledgeable, none recorded) and the
 **stale** ones (acknowledgeable again, but invalidated by newer work, shifts or figures; a finding
-that can no longer be acknowledged never counts as stale). What needs review is each monitor's own
-review list's decision; findings that cannot be acknowledged (Minijob tiers and rolling cap,
-short-term limits, JArbSchG hard limits, apprentice release conflicts) come from the monitors over
-the planning horizon (the last week to eight weeks ahead, `review-window.ts`). Every review list
-covers the whole horizon (the Minijob list every month it touches) except the working-time average's,
-which judges completed work only: the current week and the seven before it. One load evaluates each
-of the Minijob and JArbSchG/BBiG monitors once for both. The Command Center shows counts only and
-reads no names; an acknowledgement's history (who, when, reason, legal note, current /
-invalidated / no longer applies / earlier) is read per subject and never carries fingerprints.
+that can no longer be acknowledged never counts as stale). Each review domain contributes one
+**review list** (`review-list.ts`, registered in `review-lists.ts`), the monitor's own decision of
+what needs review: it judges its subjects, and whether each is acknowledgeable comes from its
+**review projection**, the rule documenting it applies. Findings that cannot be acknowledged
+(Minijob tiers and rolling cap, short-term limits, JArbSchG hard limits, apprentice release
+conflicts, maternity work bans and limits) are listed beside them, as `monitor` subjects, over the
+planning horizon (the last week to eight weeks ahead, `review-window.ts`). Every review list covers
+the whole horizon (the Minijob list every month it touches, short-term every calendar year) except
+the working-time average's, which judges completed work only: the current week and the seven before
+it; the weeks it could not judge are notices, never counted, as is the on-call notice of terms
+without a frame. Callers read either counts (the Command Center: no names, no detail) or items of
+all or chosen domains; either read evaluates each monitor once. For items each review list also
+**presents** its subjects: typed detail by finding id, which neither adds nor drops one; a domain
+that misses a subject is shown as unavailable, its counts unaffected. Reviews & Conflicts reads the
+limits to act on and every review domain's sections this way (`statutoryReviewPageDomains`). A
+documented total (Minijob, short-term) is the figure shown there, which the item's detail
+carries; documenting it judges the month again and decides whether that figure still covers it. An
+acknowledgement's history (who,
+when, reason, legal note, current / invalidated / no longer applies / earlier) is read per subject
+and never carries fingerprints.
 _Avoid_: queue (the migration & departure reviews), dismissed
 
 **Minor contractor** (youth protection):
@@ -261,20 +287,25 @@ Minors may work only from 06:00 to 20:00 (§ 14 Abs. 1). An org admin's sector e
 night work only inside the union of the hours § 14 lets the employer use for the minor's age
 without the supervisory authority's approval: from 15 05:00 to 21:00 (a minor still in full-time compulsory schooling gets none, § 2 Abs. 3, except in a school-holiday job of at most four weeks per calendar year, § 5 Abs. 4: the admin confirms it; a child under 15 gets none here: § 7 S. 2 would extend § 14 to a child past full-time schooling, which Z8 deliberately does not support, so that case stays blocked) (Abs. 5 S. 1: until 21:00
 where the usual working time ends after 20:00 for transport reasons, after notice to the
-authority; Abs. 6: from 05:00 in the warm season in workplaces with extraordinary heat); from the
-16th birthday 05:00 to 23:30 (Abs. 2: hospitality and fairgrounds until 22:00, multi-shift
-operations until 23:00, agriculture from 05:00 or until 21:00, bakeries from 05:00; Abs. 5 S. 2:
-multi-shift operations from 05:30 or until 23:30 after notice); from the 17th birthday also from
-04:00 (Abs. 3, bakeries). The evening is judged by the age that day, the early morning by the age
-that morning. Night work outside them cannot be acknowledged, as a span over 11 hours cannot:
-the finding stays and blocks publication like a hard limit, and the planner names only its
-minutes outside the hours (`beyondSectorHours`). Abs. 5 needs only a notice to the authority,
-which the admin confirms; Abs. 7 (performances until 23:00) needs the authority's approval and is
+authority, where it spares the minor unnecessary waiting; Abs. 6: from 05:00 in the warm season in
+workplaces with extraordinary heat); from the 16th birthday 05:00 to 23:30 (Abs. 2: hospitality
+and fairgrounds until 22:00, multi-shift operations until 23:00, agriculture from 05:00 or until
+21:00, bakeries and pastry shops from 05:00; Abs. 5 S. 2: multi-shift operations from 05:30 or
+until 23:30 after notice, where it spares the minor unnecessary waiting); from the 17th birthday
+also from 04:00 (Abs. 3, bakeries). The evening is judged by the age that day, the early morning
+by the age that morning. Night work outside them cannot be acknowledged, as a span over 11 hours
+cannot: the finding stays and blocks publication like a hard limit, and the planner names only its
+minutes outside the hours (`beyondSectorHours`). Abs. 5 needs only a notice to the authority and
+that the hours spare the minor unnecessary waiting, which the admin confirms; Abs. 7 (performances until 23:00) needs the authority's approval and is
 out of scope. Which permission applies, and that § 14 Abs. 4 does not exclude it (no Abs. 2
 Nr. 1–3 work after 20:00 on the day before a vocational school day whose lessons start before
 09:00), is what the acknowledgement confirms: lesson start times of school days are optional, block
 weeks carry none and minors at school need not be recorded as apprentices, so Abs. 4 is not
-judged automatically.
+judged automatically. The admin names the permission from the fixed list (Abs. 2 Nr. 1–4, Abs. 3,
+Abs. 5 S. 1 and S. 2, Abs. 6), and the acknowledgement records it (`section14Permission`, #2221),
+so the history shows what it relied on; another permission is another acknowledgement. One
+recorded before the permission was asked names none and stays valid; Saturday, Sunday, holiday
+and shift-span exceptions name none. Which one is named does not change what lifts the block.
 _Avoid_: one acknowledgement lifting night work at any hour or age
 
 ## Relationships
@@ -850,8 +881,8 @@ willingness and that no unacceptable danger from working alone exists, and names
 allows the work (a fixed list). No note or reason is taken. Its fingerprint is the shift's exact times,
 its hours on restricted days and the restricted work outside it in started quarters of an hour. It covers
 only while each week with restricted hours of the work has a **substitute day**, judged anew each time and
-not in the fingerprint: without one the acknowledgement documents nothing, with one it applies again, and
-none is given meanwhile.
+not in the fingerprint: without one the acknowledgement documents nothing (for review it no longer
+applies, and is never stale), with one it applies again, and none is given meanwhile.
 - The **week** is the compliance week, Monday to Sunday, that holds the Sunday or holiday worked: for a
   Sunday, the six days before it. A free day of another week is none of this one's.
 - The **substitute day** is a whole local day of that week without any work, that is no Sunday and no
@@ -968,10 +999,11 @@ projection refuses them.
 0378. The acknowledgement kind `maternity_evening_exception` is stored like every statutory one (its
 conditions in `metadata`), the endings in `employee_maternity_evening_ending` (migration 0378). The
 contributor attaches the state itself (`maternity/evening-exception.ts`), because endings count beyond
-the fingerprint; `evening-exception-review.ts` lists and acknowledges for Reviews & Conflicts,
+the fingerprint; `evening-exception-review.ts` presents and acknowledges for Reviews & Conflicts,
 `evening-exception-endings.ts` records and withdraws on the employee's page. Both write through
 `record-write.ts` (lock, audit with an opaque id, value-free failure), so a publication sees an ending
-whole or comes before it.
+whole or comes before it; documenting an exception, evening or Sunday and holiday, does so as the
+documenting command's maternity write policy (`maternity-write-policy.ts`), auditing only a row it created.
 **Sunday and holiday work** (#2120): the pure rule is `maternity/sunday-holiday-work.ts`, holidays are read by
 `loadPublicHolidayDateKeys` (`holiday-days.ts`). The kind `maternity_sunday_holiday_exception` is stored like
 the evening one; no table and no ending. `sunday-holiday-exception.ts` attaches its state: work outside the
@@ -979,7 +1011,7 @@ judged days is reported only where its week takes the exception from it, and the
 takes part in that week. It names what takes the day (`substituteDayTakenBy`) and withholds the acknowledged
 work (`subjectWithheld`) or, of work done, its block (`blocksForSubstituteDayAlone`); `documentedBy` matches what is acknowledged to recorded work whatever shift it belongs to now; `onTakingWork` (`work-restriction.ts`) attributes it, and the projection of a withheld one is opaque.
 `exceptionUnavailable` on the finding tells `causedBlockingFindings` that a breach
-whose block was lifted is caused by the change. `sunday-holiday-exception-review.ts` lists and acknowledges.
+whose block was lifted is caused by the change. `sunday-holiday-exception-review.ts` presents and acknowledges.
 **Authorizations** (#2121) are stored in `employee_maternity_authorization` (migration 0379, void-only) and
 written by `maternity/authorization-records.ts` through `record-write.ts`. `authorization.ts` (pure) says whether
 they cover days; the § 4 and night rules attach it as a `current` acknowledgement state to a finding without

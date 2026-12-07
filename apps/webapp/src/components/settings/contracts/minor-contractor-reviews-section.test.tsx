@@ -4,15 +4,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TolgeeProvider } from "@tolgee/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MinorContractorReview } from "@/lib/statutory/youth/minor-contractor-review";
+import type { StatutoryReviewItemWith } from "@/lib/statutory/review-items";
+import type { MinorContractorReviewDetail } from "@/lib/statutory/youth/minor-contractor-review";
 import { createTestTolgee } from "@/test/render-with-translations";
 import deCatalog from "../../../../messages/settings/workPolicies/de.json";
 import enCatalog from "../../../../messages/settings/workPolicies/en.json";
+import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
+import { reviewInboxPage } from "./statutory-review-inbox.test-utils";
 
 // #2022: minor contractor engagements in Reviews & Conflicts (Youth & Apprentice).
 
 const mocks = vi.hoisted(() => ({
-	listMinorContractorReviewsAction: vi.fn(),
+	listStatutoryReviewsAction: vi.fn(),
 	acknowledgeMinorContractorReviewAction: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
@@ -22,8 +25,12 @@ vi.mock("sonner", () => ({
 	toast: { success: mocks.toastSuccess, error: mocks.toastError },
 }));
 
+vi.mock("@/app/[locale]/(app)/settings/contracts/statutory-review-actions", () => ({
+	listStatutoryAcknowledgementHistoryAction: vi.fn(),
+	listStatutoryReviewsAction: mocks.listStatutoryReviewsAction,
+}));
+
 vi.mock("@/app/[locale]/(app)/settings/contracts/minor-contractor-review-actions", () => ({
-	listMinorContractorReviewsAction: mocks.listMinorContractorReviewsAction,
 	acknowledgeMinorContractorReviewAction: mocks.acknowledgeMinorContractorReviewAction,
 }));
 
@@ -42,22 +49,50 @@ function flatten(value: unknown, prefix = ""): Record<string, string> {
 const de = flatten(deCatalog);
 const en = flatten(enCatalog);
 
-const review: MinorContractorReview = {
-	findingId: "jarbschg_minor_contractor:e1:engagement:p1",
+type MinorContractorItem = StatutoryReviewItemWith<"jarbschg_minor_contractor">;
+
+const review: MinorContractorItem = {
+	id: "jarbschg_minor_contractor:e1:engagement:p1",
+	reviewDomain: "youth_apprentice",
+	domain: "youth_protection",
 	employeeId: "11111111-1111-4111-8111-111111111111",
 	employeeName: "Mia Klein",
+	kind: "jarbschg_minor_contractor",
+	severity: "warning",
 	subjectKey: "engagement:p1",
 	periodStart: "2027-01-04",
 	periodEnd: "2027-04-01",
-	contractorAfterEnd: false,
-	contractorBeforeStart: false,
 	legalReference: "§ 1 Abs. 1 Nr. 3 JArbSchG",
+	acknowledgementKind: "jarbschg_minor_contractor_review",
 	acknowledgementStatus: "none",
+	acknowledgeable: true,
+	listed: "review",
 	inputFingerprint: "v1:shown",
+	detail: {
+		type: "jarbschg_minor_contractor",
+		target: {
+			employeeId: "11111111-1111-4111-8111-111111111111",
+			subjectKey: "engagement:p1",
+		},
+		engagementStart: "2027-01-04",
+		engagementEnd: "2027-04-01",
+		contractorAfterEnd: false,
+		contractorBeforeStart: false,
+	},
 };
 
-function show(locale = "en", shown: MinorContractorReview[] = [review], showWhenEmpty = false) {
-	mocks.listMinorContractorReviewsAction.mockResolvedValue({ success: true, data: shown });
+/** The engagement with another detail; `other`: as a second person's. */
+const engagement = (
+	detail: Partial<MinorContractorReviewDetail>,
+	other = false,
+): MinorContractorItem => ({
+	...review,
+	...(other ? { id: "f2", employeeName: "Ben Roth" } : {}),
+	detail: { ...review.detail, ...detail },
+});
+
+function show(locale = "en", shown: MinorContractorItem[] = [review], showWhenEmpty = false) {
+	mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage(shown));
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return render(
 		<TolgeeProvider tolgee={createTestTolgee(locale, locale === "de" ? de : {})}>
@@ -84,37 +119,48 @@ describe("MinorContractorReviewsSection (#2022)", () => {
 		expect(screen.getByText("Engaged Jan 4, 2027 – Mar 31, 2027")).toBeTruthy();
 	});
 
+	it("offers the assessment exactly while the engagement is acknowledgeable and undocumented", async () => {
+		show("en", [
+			review,
+			{ ...review, id: "f2", employeeName: "Ben Roth", acknowledgeable: false },
+			{ ...review, id: "f3", employeeName: "Lea Brandt", acknowledgementStatus: "current" },
+		]);
+
+		expect(await screen.findByText("Lea Brandt")).toBeTruthy();
+		expect(screen.getAllByRole("button", { name: "Record assessment…" })).toHaveLength(1);
+	});
+
 	it("names a one-day engagement by its single date, also when it ended before it started", async () => {
 		show("en", [
-			{ ...review, periodStart: "2027-03-10", periodEnd: "2027-03-11" },
-			{
-				...review,
-				findingId: "f2",
-				employeeName: "Ben Roth",
-				periodStart: "2027-03-10",
-				periodEnd: "2027-03-10",
-				contractorAfterEnd: true,
-			},
+			engagement({ engagementStart: "2027-03-10", engagementEnd: "2027-03-11" }),
+			engagement(
+				{
+					engagementStart: "2027-03-10",
+					engagementEnd: "2027-03-10",
+					contractorAfterEnd: true,
+				},
+				true,
+			),
 		]);
 
 		expect(await screen.findAllByText("Engaged on Mar 10, 2027")).toHaveLength(2);
 		expect(screen.getByText(/^After the engagement ends on Mar 10, 2027,/)).toBeTruthy();
 		cleanup();
 
-		show("de", [{ ...review, periodStart: "2027-03-10", periodEnd: "2027-03-11" }]);
+		show("de", [engagement({ engagementStart: "2027-03-10", engagementEnd: "2027-03-11" })]);
 		expect(await screen.findByText("Im Einsatz am 10. März 2027")).toBeTruthy();
 	});
 
 	it("names an open-ended engagement by its start, in German", async () => {
-		show("de", [{ ...review, periodEnd: null }]);
+		show("de", [engagement({ engagementEnd: null })]);
 
 		expect(await screen.findByText("Eingesetzt seit 4. Jan. 2027")).toBeTruthy();
 	});
 
 	it("says an engagement's start was not recorded instead of showing a date", async () => {
 		show("en", [
-			{ ...review, periodStart: null, periodEnd: null },
-			{ ...review, findingId: "f2", employeeName: "Ben Roth", periodStart: null },
+			engagement({ engagementStart: null, engagementEnd: null }),
+			engagement({ engagementStart: null }, true),
 		]);
 
 		expect(await screen.findByText("Engagement start not recorded")).toBeTruthy();
@@ -124,8 +170,8 @@ describe("MinorContractorReviewsSection (#2022)", () => {
 
 	it("says an engagement's start was not recorded, in German", async () => {
 		show("de", [
-			{ ...review, periodStart: null, periodEnd: null },
-			{ ...review, findingId: "f2", employeeName: "Ben Roth", periodStart: null },
+			engagement({ engagementStart: null, engagementEnd: null }),
+			engagement({ engagementStart: null }, true),
 		]);
 
 		expect(await screen.findByText("Einsatzbeginn nicht erfasst")).toBeTruthy();
@@ -136,8 +182,8 @@ describe("MinorContractorReviewsSection (#2022)", () => {
 	// name the day instead of saying the engagement has ended or not started yet.
 	it("says from which day the person is on the roster as a contractor outside the engagement", async () => {
 		show("en", [
-			{ ...review, contractorAfterEnd: true },
-			{ ...review, findingId: "f2", employeeName: "Ben Roth", contractorBeforeStart: true },
+			engagement({ contractorAfterEnd: true }),
+			engagement({ contractorBeforeStart: true }, true),
 		]);
 
 		expect(
@@ -155,8 +201,8 @@ describe("MinorContractorReviewsSection (#2022)", () => {
 
 	it("says it in German", async () => {
 		show("de", [
-			{ ...review, contractorAfterEnd: true },
-			{ ...review, findingId: "f2", employeeName: "Ben Roth", contractorBeforeStart: true },
+			engagement({ contractorAfterEnd: true }),
+			engagement({ contractorBeforeStart: true }, true),
 		]);
 
 		expect(
@@ -221,9 +267,25 @@ describe("MinorContractorReviewsSection (#2022)", () => {
 		await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("Assessment recorded"));
 	});
 
+	it("takes 2000 characters of reason and legal note once trimmed, refusing more inline (#2219)", async () => {
+		mocks.acknowledgeMinorContractorReviewAction.mockResolvedValue({
+			success: true,
+			data: { id: "ack-1", acknowledgedAt: new Date() },
+		});
+		show();
+
+		fireEvent.click(await screen.findByRole("button", { name: "Record assessment…" }));
+		await expectStatutoryFreeTextLimits({
+			reason: screen.getByLabelText("Your assessment of the engagement"),
+			legalNote: screen.getByLabelText("Legal note (optional)"),
+			submit: () => fireEvent.click(screen.getByRole("button", { name: "Record assessment" })),
+			action: mocks.acknowledgeMinorContractorReviewAction,
+		});
+	});
+
 	it("shows nothing without engagements, unless its domain is selected", async () => {
 		show("en", []);
-		await waitFor(() => expect(mocks.listMinorContractorReviewsAction).toHaveBeenCalled());
+		await waitFor(() => expect(mocks.listStatutoryReviewsAction).toHaveBeenCalled());
 		expect(screen.queryByText("Youth protection: contractors under 18")).toBeNull();
 		cleanup();
 

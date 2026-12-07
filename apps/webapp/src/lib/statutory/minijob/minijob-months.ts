@@ -141,6 +141,9 @@ export interface JudgedMinijobMonth extends MinijobMonth {
 	} | null;
 }
 
+/** A calendar month as a request names it, `YYYY-MM`. */
+export const MONTH_KEY_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 function monthOf(value: string): Temporal.PlainYearMonth {
 	return Temporal.PlainYearMonth.from(value);
 }

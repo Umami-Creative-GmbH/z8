@@ -471,7 +471,7 @@
         "notPublished": "Smjena još nije objavljena. Objavite je prije evidentiranja suglasnosti zaposlenika.",
         "reason": "Dobrovoljna suglasnost zaposlenika (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Opišite kako je zaposlenik pristao na kratki rok obavijesti.",
-        "scope": "Kratkoročni pozivi na rad, pozivi izvan vremenskog okvira pripravnosti, pozivi ispod minimuma, tjedni izvan raspona poziva na rad i uvjeti pripravnosti bez zabilježenog vremenskog okvira u sustavu Z8 u posljednja i sljedeća četiri tjedna. Evidentiranje radnog vremena nikada nije blokirano.",
+        "scope": "Kratkoročni pozivi na rad, pozivi izvan vremenskog okvira pripravnosti, pozivi ispod minimuma, tjedni izvan raspona poziva na rad i uvjeti pripravnosti bez zabilježenog vremenskog okvira u sustavu Z8 u posljednja četiri i sljedećih osam tjedana. Evidentiranje radnog vremena nikada nije blokirano.",
         "stale": "Smjena se promijenila nakon evidentiranja suglasnosti. Ponovno je evidentirajte ako i dalje vrijedi.",
         "termsFrom": "Uvjeti od {from}",
         "termsPeriod": "Uvjeti: {period}",

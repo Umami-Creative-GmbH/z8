@@ -25,12 +25,9 @@ import {
 	DEFAULT_STATUTORY_PREFERENCES,
 	saveOrganizationStatutoryPreferences,
 } from "../preferences";
+import { loadStatutoryReviewInbox } from "../review-inbox";
 import { evaluateWorkingStudents } from "./monitor";
-import {
-	acknowledgeWorkingStudentFinding,
-	listWorkingStudentReviewItems,
-	loadWorkingStudentMonitor,
-} from "./views";
+import { acknowledgeWorkingStudentFinding, loadWorkingStudentMonitor } from "./views";
 import { weekdays, workingStudentFixture } from "./working-student.test.fixture";
 
 vi.mock("@/lib/calendar/work-policy-requirements", async () => {
@@ -114,11 +111,12 @@ describe("working-student daytime band per organization (PostgreSQL)", () => {
 
 		const reviews = async (org: FixtureOrganization) =>
 			(
-				await listWorkingStudentReviewItems(db, {
+				await loadStatutoryReviewInbox(db, {
 					organizationId: org.id,
 					now: Temporal.Instant.from("2026-03-09T12:00:00Z"),
+					read: { domains: ["working_student"] },
 				})
-			).map((item) => item.finding.kind);
+			).items.map((item) => item.kind);
 		expect(await reviews(late)).toEqual([]);
 		expect(await reviews(standard)).toEqual(["working_student_lecture_week"]);
 
@@ -145,12 +143,14 @@ describe("working-student daytime band per organization (PostgreSQL)", () => {
 		await acknowledgeWorkingStudentFinding(db, {
 			organizationId: org.id,
 			actorUserId: admin.userId,
-			employeeId: student.employeeId,
-			findingKind: "working_student_lecture_week",
-			weekStart: W10,
-			expectedInputFingerprint: before.finding?.inputFingerprint ?? "",
-			reason: "Exam preparation agreed with the university",
 			now: LATER,
+			target: {
+				employeeId: student.employeeId,
+				findingKind: "working_student_lecture_week",
+				weekStart: W10,
+			},
+			expectedFingerprint: before.finding?.inputFingerprint ?? "",
+			evidence: { reason: "Exam preparation agreed with the university" },
 		});
 		const status = async () => {
 			const card = await loadWorkingStudentMonitor(db, {

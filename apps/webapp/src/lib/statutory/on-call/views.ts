@@ -1,8 +1,8 @@
 /**
- * Read models for the § 12 TzBfG on-call surfaces (#1992): the org-admin Reviews & Conflicts list,
- * the per-employee status (Employee Detail, the employee's own profile, Absences) and the payroll
- * preparation list. Everything here is minutes and days only; findings are redacted for the
- * restricted audience before they leave the server.
+ * Read models for the § 12 TzBfG on-call surfaces (#1992): the review list's findings and how
+ * Reviews & Conflicts shows them (org admins), the per-employee status (Employee Detail, the
+ * employee's own profile, Absences) and the payroll preparation list. Everything here is minutes and
+ * days only; findings are redacted for the restricted audience before they leave the server.
  */
 import { and, asc, eq, inArray, lt } from "drizzle-orm";
 import { employeeEmploymentHistory, shift } from "@/db/schema";
@@ -11,6 +11,7 @@ import { resolveEffectiveContractOnDay } from "@/lib/contracts/resolve-contract"
 import {
 	comparePlainDates,
 	type Instant,
+	type PlainDate,
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
@@ -18,17 +19,20 @@ import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { shiftCalendarDate } from "@/lib/scheduling/shift-date";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
-import { attachAcknowledgementStates } from "../acknowledgements";
+import { attachAcknowledgementStates, documentedReasonOf } from "../acknowledgements";
 import { employeeDisplayNames } from "../employee-display-names";
 import { loadEmployeeInOrganization } from "../employee-scope";
+import type { StatutoryFinding, StatutoryFindingSummary } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import {
 	type RedactedStatutoryFinding,
 	redactStatutoryFindings,
 	type StatutoryAudience,
 } from "../redaction";
+import { statutoryReviewWindow } from "../review-window";
 import {
 	isOnCallAgreementFindingKind,
+	type OnCallAgreementFindingKind,
 	shiftIdOfSubject,
 	shiftSubjectKey,
 	termsIdOfSubject,
@@ -46,9 +50,11 @@ import {
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
-/** Days before and after today the review and status surfaces judge. */
+/** Days before today the review list judges; ahead it judges the planning horizon. */
 export const ON_CALL_REVIEW_LOOKBACK_DAYS = 28;
-export const ON_CALL_REVIEW_LOOKAHEAD_DAYS = 28;
+/** Days before and after today the employee's status card judges. */
+export const ON_CALL_STATUS_LOOKBACK_DAYS = 28;
+export const ON_CALL_STATUS_LOOKAHEAD_DAYS = 28;
 /** Sick leave and holidays listed on the status card: the last ~3 months up to today. */
 export const ON_CALL_EVENT_LOOKBACK_DAYS = 92;
 
@@ -62,10 +68,22 @@ export interface OnCallTermsView {
 
 export type OnCallFindingView = OnCallFinding | RedactedStatutoryFinding<OnCallFindingKind>;
 
-export interface OnCallReviewItem {
-	readonly employeeId: string;
-	readonly employeeName: string;
-	readonly finding: OnCallFinding;
+/** An on-call finding as Reviews & Conflicts shows it. */
+export interface OnCallReviewDetail {
+	readonly type: "on_call_finding";
+	/**
+	 * The employee agreement a short-notice or outside-frame call needs, and what its form submits;
+	 * null for findings nobody agrees to. A draft call has one too, but is not acknowledgeable yet.
+	 */
+	readonly agreement: {
+		readonly findingKind: OnCallAgreementFindingKind;
+		readonly target: { readonly shiftId: string };
+	} | null;
+	/**
+	 * What was judged against what is allowed: full days of notice, minutes outside the frame, a
+	 * call's minutes or a week's minutes against the band. Empty for terms with no frame recorded.
+	 */
+	readonly figures: Pick<StatutoryFindingSummary, "tier" | "used" | "limit">;
 	/**
 	 * The terms period a `terms:<employment history id>` finding is about, `validUntil` exclusive
 	 * (null: open-ended); null for findings on a shift, call or week.
@@ -76,6 +94,8 @@ export interface OnCallReviewItem {
 	 * shown in the organization timezone), to tell calls of one day apart; null for other findings.
 	 */
 	readonly call: OnCallReviewCall | null;
+	/** Why the current acknowledgement documents the finding; null while none does. */
+	readonly documentedReason: string | null;
 }
 
 export interface OnCallReviewCall {
@@ -88,8 +108,8 @@ export interface OnCallReviewCall {
 async function termsPeriodsBySubject(
 	db: Reader,
 	organizationId: string,
-	findings: readonly OnCallFinding[],
-): Promise<ReadonlyMap<string, OnCallReviewItem["terms"]>> {
+	findings: readonly StatutoryFinding[],
+): Promise<ReadonlyMap<string, OnCallReviewDetail["terms"]>> {
 	const ids = findings
 		.map((finding) => termsIdOfSubject(finding.subjectKey))
 		.filter((id) => id !== null);
@@ -114,7 +134,7 @@ async function termsPeriodsBySubject(
 async function callsBySubject(
 	db: Reader,
 	input: { readonly organizationId: string; readonly timezone: string },
-	findings: readonly OnCallFinding[],
+	findings: readonly StatutoryFinding[],
 ): Promise<ReadonlyMap<string, OnCallReviewCall>> {
 	const ids = [
 		...new Set(
@@ -149,39 +169,40 @@ async function callsBySubject(
 	);
 }
 
-function reviewWindow(now: Instant, timezone: string) {
-	const today = plainDateAt(now, timezone);
+/**
+ * The review list's days: from {@link ON_CALL_REVIEW_LOOKBACK_DAYS} back (finished weeks under
+ * the band need them) to the end of the planning horizon, as every review list (#2195).
+ */
+function reviewWindow(today: PlainDate) {
 	return {
 		start: today.subtract({ days: ON_CALL_REVIEW_LOOKBACK_DAYS }).toString(),
-		endExclusive: today.add({ days: ON_CALL_REVIEW_LOOKAHEAD_DAYS + 1 }).toString(),
+		endExclusive: statutoryReviewWindow(today).endExclusive,
 	};
 }
 
 /**
- * Open on-call findings of the organization for Settings → Contracts → Reviews & Conflicts (org
- * admins: full detail). Informational under-band weeks still running are left out, but the notice of
- * terms with no on-call frame recorded is listed (it cannot be acknowledged); short-notice and
- * outside-frame findings carry their acknowledgement state.
+ * The organization's on-call findings in the review list's days (`reviewWindow`), with their
+ * acknowledgement states: informational under-band weeks still running are left out, the notice of
+ * terms with no on-call frame recorded is kept.
  */
-export async function listOnCallReviewItems(
+export async function judgeOnCallReviewFindings(
 	db: Reader,
 	input: {
 		readonly organizationId: string;
 		readonly timezone: string;
+		readonly today: PlainDate;
 		readonly now: Instant;
-		/** False: leave names, terms dates and call times out (counts only). */
-		readonly withNames?: boolean;
 	},
-): Promise<OnCallReviewItem[]> {
+): Promise<OnCallFinding[]> {
 	const preferences = await loadOrganizationStatutoryPreferences(db, input.organizationId);
-	const findings = await attachAcknowledgementStates(
+	return attachAcknowledgementStates(
 		db,
 		input.organizationId,
 		(
 			await evaluateOnCallFindings(db, {
 				organizationId: input.organizationId,
 				timezone: input.timezone,
-				window: reviewWindow(input.now, input.timezone),
+				window: reviewWindow(input.today),
 				preferences,
 				now: input.now,
 			})
@@ -189,40 +210,57 @@ export async function listOnCallReviewItems(
 			(finding) => finding.severity !== "info" || finding.kind === "on_call_frame_unrecorded",
 		),
 	);
-	const names =
-		input.withNames === false
-			? new Map<string, string>()
-			: await employeeDisplayNames(db, input.organizationId, [
-					...new Set(findings.map((finding) => finding.employeeId)),
-				]);
-	const terms =
-		input.withNames === false
-			? new Map<string, OnCallReviewItem["terms"]>()
-			: await termsPeriodsBySubject(db, input.organizationId, findings);
-	const calls =
-		input.withNames === false
-			? new Map<string, OnCallReviewCall>()
-			: await callsBySubject(
-					db,
-					input,
-					findings.filter((finding) => isOnCallAgreementFindingKind(finding.kind)),
-				);
-	return findings
-		.map((finding) => ({
-			employeeId: finding.employeeId,
-			employeeName: names.get(finding.employeeId) || finding.employeeId,
-			finding,
-			terms: terms.get(finding.subjectKey) ?? null,
-			call: isOnCallAgreementFindingKind(finding.kind)
-				? (calls.get(finding.subjectKey) ?? null)
-				: null,
-		}))
-		.toSorted(
-			(a, b) =>
-				a.finding.periodStart.localeCompare(b.finding.periodStart) ||
-				a.employeeName.localeCompare(b.employeeName) ||
-				a.finding.id.localeCompare(b.finding.id),
-		);
+}
+
+/** The status card's days: the last and next four weeks, as the card says. */
+function statusWindow(now: Instant, timezone: string) {
+	const today = plainDateAt(now, timezone);
+	return {
+		start: today.subtract({ days: ON_CALL_STATUS_LOOKBACK_DAYS }).toString(),
+		endExclusive: today.add({ days: ON_CALL_STATUS_LOOKAHEAD_DAYS + 1 }).toString(),
+	};
+}
+
+/**
+ * The on-call review list's findings as Reviews & Conflicts shows them, by finding id; none for a
+ * finding whose shift or terms no longer exist.
+ */
+export async function presentOnCallReviewFindings(
+	db: Reader,
+	input: { readonly organizationId: string; readonly timezone: string },
+	findings: readonly StatutoryFinding[],
+): Promise<ReadonlyMap<string, OnCallReviewDetail>> {
+	const [terms, calls] = await Promise.all([
+		termsPeriodsBySubject(db, input.organizationId, findings),
+		callsBySubject(
+			db,
+			input,
+			findings.filter((finding) => isOnCallAgreementFindingKind(finding.kind)),
+		),
+	]);
+	const details = new Map<string, OnCallReviewDetail>();
+	for (const finding of findings) {
+		const { id, kind, subjectKey } = finding;
+		const { tier, used, limit } = finding.summary;
+		const shiftId = shiftIdOfSubject(subjectKey);
+		const agreement =
+			isOnCallAgreementFindingKind(kind) && shiftId
+				? { findingKind: kind, target: { shiftId } }
+				: null;
+		const call = agreement ? (calls.get(subjectKey) ?? null) : null;
+		const termsPeriod = terms.get(subjectKey) ?? null;
+		// The shift or the terms are gone since they were judged: nothing to show or agree to.
+		if ((agreement && !call) || (termsIdOfSubject(subjectKey) && !termsPeriod)) continue;
+		details.set(id, {
+			type: "on_call_finding",
+			agreement,
+			figures: { tier, used, limit },
+			terms: termsPeriod,
+			call,
+			documentedReason: documentedReasonOf(finding),
+		});
+	}
+	return details;
 }
 
 export interface OnCallEmployeeStatus {
@@ -238,7 +276,7 @@ export interface OnCallEmployeeStatus {
 	readonly timezone: string;
 }
 
-/** The employee's on-call findings in the review window, with their acknowledgement states. */
+/** The employee's on-call findings in the status window, with their acknowledgement states. */
 async function loadOnCallStatusFindings(
 	db: Reader,
 	input: {
@@ -257,7 +295,7 @@ async function loadOnCallStatusFindings(
 		await evaluateOnCallFindings(db, {
 			organizationId: input.organizationId,
 			timezone: input.timezone,
-			window: reviewWindow(input.now, input.timezone),
+			window: statusWindow(input.now, input.timezone),
 			employeeIds: [input.employeeId],
 			publishedShiftsOnly: input.selfView && input.audience === "restricted",
 			preferences,

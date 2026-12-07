@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { absenceEntry, approvalRequest, approvalWorkflow, workPeriod } from "@/db/schema";
 import { dateFromInstant, type Instant, instantFromDate } from "@/lib/datetime/temporal-core";
-import { findTimeCorrectionsListedInMyRequests } from "@/lib/self-service-requests/get-self-service-requests";
+import { findOwnPendingTimeCorrections } from "@/lib/approvals/server/own-time-corrections";
 import { workTouchesInstantRange } from "@/lib/time-tracking/closed-months/rules";
 import type { PeriodSubmissionDatabase } from "./submission-store";
 
@@ -138,12 +138,15 @@ export async function findPeriodSubmissionBlockers(
 		if (kind) workBlockers.push({ kind, ...base });
 	}
 
+	// Which pending corrections My Requests lists, where the employee can cancel them: Approvals'
+	// targeted read on this transaction, by the rule My Requests lists corrections by (#2238).
 	const corrections = workBlockers.filter((blocker) => blocker.kind === "time_correction");
-	const listed = await findTimeCorrectionsListedInMyRequests(database, {
+	const pending = await findOwnPendingTimeCorrections(database, {
 		organizationId: period.organizationId,
 		employeeId: period.employeeId,
 		workPeriodIds: corrections.map((blocker) => blocker.workPeriodId),
 	});
+	const listed = new Set(pending.map((correction) => correction.facts.workPeriodId));
 	const blockers: PeriodSubmissionBlocker[] = workBlockers.map((blocker) =>
 		blocker.kind === "time_correction"
 			? {
