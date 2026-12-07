@@ -229,7 +229,10 @@ function sqlText(checker: Checker, node: ts.Node): SqlText | undefined {
 	return named && table && !isAuditLogTable(checker, table) ? undefined : { text, values };
 }
 
-/** The value of a column in `insert into audit_log (columns) values (values)`; null for several rows or a call. */
+/**
+ * The value of a column in `insert into audit_log (columns) values (values)`. Null for a statement with
+ * anything more: several rows, a call such as `now()` in the row, a second statement.
+ */
 function sqlValues(checker: Checker, { text, values }: SqlText, column: string): string[] | null {
 	const start = SQL_INSERT.exec(text)?.index ?? 0;
 	const statement = /\(([^)]*)\)\s*values\s*\(([^)]*)\)/i.exec(text.slice(start));
@@ -237,9 +240,7 @@ function sqlValues(checker: Checker, { text, values }: SqlText, column: string):
 	const index = columns.split(",").findIndex((name) => name.trim().replaceAll('"', "") === column);
 	const value = row.split(",")[index]?.trim();
 	if (!statement || value === undefined) return null;
-	// A call in the row, such as `now()`, hides where the row ends.
-	const after = text.slice(start + statement.index + statement[0].length);
-	if (row.includes("(") || /^\s*,/.test(after)) return null;
+	if (!/^\s*;?\s*$/.test(text.slice(start + statement.index + statement[0].length))) return null;
 	const literal = /^'([^']*)'$/.exec(value);
 	if (literal?.[1] !== undefined) return [literal[1]];
 	if (value !== HOLE) return null;
