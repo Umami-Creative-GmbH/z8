@@ -12,6 +12,7 @@ import { organization } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
+import { shareLifecycleOrganization } from "@/lib/employee-lifecycle/locks";
 import { createLogger } from "@/lib/logger";
 import {
 	getCarryoverBalance,
@@ -340,6 +341,7 @@ export async function calculateAnnualCarryover(
 			// Store carryover in new year's allowance
 			if (carryoverApplied > 0) {
 				await auditedTransaction(db, async (tx, audit) => {
+					await shareLifecycleOrganization(tx, organizationId);
 					await upsertEmployeeVacationAllowance({
 						organizationId,
 						employeeId: emp.id,
