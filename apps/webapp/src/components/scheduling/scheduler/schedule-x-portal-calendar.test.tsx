@@ -159,7 +159,8 @@ describe("ScheduleXPortalCalendar", () => {
 			"[data-event-id]",
 		);
 		if (!wrapper) throw new Error("No Schedule-X event wrapper");
-		expect(mounted).toBe(1);
+		// The title can render before React runs CountedEvent's mount effect.
+		await waitFor(() => expect(mounted).toBe(1));
 
 		actPreact(() => {
 			fireEvent.mouseDown(wrapper, { clientX: 250, clientY: 10 });
