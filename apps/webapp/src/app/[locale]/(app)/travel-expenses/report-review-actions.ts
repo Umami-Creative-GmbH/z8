@@ -10,7 +10,6 @@ import { isEligibleManagerForApprovalRequest } from "@/lib/approvals/policies/ma
 import { returnTravelExpenseReport } from "@/lib/approvals/server/travel-expense-report-return";
 import { withdrawTravelExpenseReport } from "@/lib/approvals/server/travel-expense-report-withdrawal";
 import type { ApprovalDbService, CurrentApprover } from "@/lib/approvals/server/types";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { getAbility, getAuthContext } from "@/lib/auth-helpers";
 import { canAccessApprovalInbox } from "@/lib/authorization";
 import {
@@ -66,18 +65,6 @@ export async function withdrawTravelExpenseReportAction(input: {
 				return { success: true, data: { status: "not_pending" } };
 			case "withdrawn":
 				break;
-		}
-		if (!result.replayed) {
-			logAudit({
-				action: AuditAction.TRAVEL_EXPENSE_WITHDRAWN,
-				actorId: owner.userId,
-				employeeId: owner.employeeId,
-				targetId: parsed.data.reportId,
-				targetType: "approval",
-				organizationId: owner.organizationId,
-				metadata: { model: "report", submissionCycle: result.submissionCycle },
-				timestamp: new Date(),
-			}).catch((error) => logger.error({ error }, "Failed to log expense report withdrawal"));
 		}
 		revalidatePath("/travel-expenses");
 		return { success: true, data: { status: "withdrawn" } };
@@ -157,7 +144,7 @@ export async function returnTravelExpenseReportAction(input: {
 			with: { user: true },
 		});
 		if (!actor) return { success: false, error: "Approval not found" };
-		const outcome = await returnTravelExpenseReport(
+		await returnTravelExpenseReport(
 			{ db, query },
 			{
 				organizationId,
@@ -173,22 +160,6 @@ export async function returnTravelExpenseReportAction(input: {
 				canManageOrganizationApproval: async () => canManageApprovals,
 			},
 		);
-		if (outcome.kind === "returned") {
-			logAudit({
-				action: AuditAction.TRAVEL_EXPENSE_RETURNED,
-				actorId: authContext.user.id,
-				employeeId: actorEmployee.id,
-				targetId: target.entityId,
-				targetType: "approval",
-				organizationId,
-				metadata: {
-					model: "report",
-					approvalRequestId: target.id,
-					submissionCycle: outcome.submissionCycle,
-				},
-				timestamp: new Date(),
-			}).catch((error) => logger.error({ error }, "Failed to log expense report return"));
-		}
 		revalidatePath("/approvals/inbox");
 		return { success: true, data: { status: "returned" } };
 	} catch (error) {

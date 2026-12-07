@@ -1,9 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { db as appDb } from "@/db";
 import { travelExpenseReport, travelExpenseReportItem } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
+import type { AuditTrail } from "@/lib/audit-trail";
 import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { overriddenMileageView } from "./allowance-override";
 import { loadOrganizationReimbursementCurrency } from "./conversion-read";
+import { auditedTransaction, expenseAuditEntry } from "./expense-audit";
 import {
 	type MileageItemDraft,
 	type MileageItemView,
@@ -71,9 +74,10 @@ function newMileageItem(
 	};
 }
 
-/** Inserts a standalone report holding one (empty or pre-filled) mileage item. */
+/** Inserts and audits a standalone report holding one (empty or pre-filled) mileage item. */
 export async function insertStandaloneMileageReport(
 	tx: Transaction,
+	audit: AuditTrail,
 	owner: ReportOwner,
 	at: Date,
 	prefill?: MileageItemPrefill,
@@ -100,6 +104,15 @@ export async function insertStandaloneMileageReport(
 		.values(newMileageItem(owner, report.id, 0, at, prefill))
 		.returning({ id: travelExpenseReportItem.id });
 	if (!item) throw new Error("Failed to create travel expense report item");
+	await audit.record(
+		tx,
+		expenseAuditEntry(owner, AuditAction.TRAVEL_EXPENSE_DRAFT_CREATED, report.id, {
+			model: "report",
+			kind: "standalone",
+			itemType: "mileage",
+			...(prefill ? { sourceWorkPeriodId: prefill.sourceWorkPeriodId } : {}),
+		}),
+	);
 	return { reportId: report.id, itemId: item.id };
 }
 
@@ -110,7 +123,9 @@ export async function createStandaloneMileageReport(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<{ reportId: string; itemId: string }> {
 	const at = dateFromInstant(now);
-	return database.transaction((tx) => insertStandaloneMileageReport(tx, owner, at));
+	return auditedTransaction(database, (tx, audit) =>
+		insertStandaloneMileageReport(tx, audit, owner, at),
+	);
 }
 
 export type AddTripMileageItemResult =

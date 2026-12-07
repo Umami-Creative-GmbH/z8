@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { logger } from "@/lib/logger";
 import {
@@ -43,16 +42,6 @@ export async function saveCardChargeConversionAction(
 		if (!parsed.success) return { success: false, error: "Invalid card charge" };
 		const result = await saveCardChargeConversion(db, owner, parsed.data);
 		if (result.kind === "saved") {
-			logAudit({
-				action: AuditAction.TRAVEL_EXPENSE_CONVERSION_RECORDED,
-				actorId: owner.userId,
-				employeeId: owner.employeeId,
-				targetId: parsed.data.reportId,
-				targetType: "approval",
-				organizationId: owner.organizationId,
-				metadata: { itemId: parsed.data.itemId, basis: "card_charge" },
-				timestamp: new Date(),
-			}).catch((error) => logger.error({ error }, "Failed to log card charge conversion"));
 			revalidatePath("/travel-expenses");
 		}
 		return { success: true, data: result };
@@ -72,16 +61,6 @@ export async function removeCardChargeConversionAction(
 		if (!parsed.success) return { success: false, error: "Invalid expense" };
 		const result = await removeCardChargeConversion(db, owner, parsed.data);
 		if (result.kind === "removed") {
-			logAudit({
-				action: AuditAction.TRAVEL_EXPENSE_CONVERSION_REMOVED,
-				actorId: owner.userId,
-				employeeId: owner.employeeId,
-				targetId: parsed.data.reportId,
-				targetType: "approval",
-				organizationId: owner.organizationId,
-				metadata: { itemId: parsed.data.itemId, basis: "card_charge" },
-				timestamp: new Date(),
-			}).catch((error) => logger.error({ error }, "Failed to log card charge removal"));
 			revalidatePath("/travel-expenses");
 		}
 		return { success: true, data: result };

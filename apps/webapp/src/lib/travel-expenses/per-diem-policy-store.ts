@@ -121,6 +121,7 @@ export function activatePerDiemPolicyVersion(
 		actor,
 		"per_diem",
 		input,
+		{ rates: input.rates },
 		async (tx, versionId) => {
 			// Domestic amounts, plus the foreign amounts of an adopted verified table (#611).
 			const areas: [PerDiemArea, PerDiemRates][] = [

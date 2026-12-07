@@ -660,10 +660,11 @@ describe("travel expense export batches (#613)", () => {
 		);
 		expect(stale[0]).toMatchObject({ id: created.batchId, status: "queued", retryable: true });
 
-		const retried = await store.retryTravelExpenseExportBatch(db, scope, minutesLater(1));
+		const retry = { ...scope, actorUserId: "t613-finance" };
+		const retried = await store.retryTravelExpenseExportBatch(db, retry, minutesLater(1));
 		expect(retried).toMatchObject({ status: "queued", batch: { attempt: 2, retryable: false } });
 		// The fresh attempt is not stale again right away: a double retry changes nothing.
-		expect(await store.retryTravelExpenseExportBatch(db, scope, minutesLater(2))).toMatchObject({
+		expect(await store.retryTravelExpenseExportBatch(db, retry, minutesLater(2))).toMatchObject({
 			status: "not_retryable",
 			batch: { attempt: 2 },
 		});

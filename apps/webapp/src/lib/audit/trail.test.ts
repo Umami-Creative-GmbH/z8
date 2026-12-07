@@ -20,6 +20,13 @@ const record = {
 };
 const client = (values: () => Promise<unknown>) => ({ insert: () => ({ values }) });
 const stores = client(async () => undefined);
+/**
+ * The database pool logs a failed query with PostgreSQL's detail, except inside a transaction, so a
+ * standalone insert may only run in one.
+ */
+const database = (tx: ReturnType<typeof client>) => ({
+	transaction: (run: (inner: typeof tx) => Promise<void>) => run(tx),
+});
 
 describe("audit trail failures (#2209)", () => {
 	beforeEach(() => logged.mockReset());
@@ -31,7 +38,7 @@ describe("audit trail failures (#2209)", () => {
 			throw new Error(`Failed query with params ${SECRET}`);
 		});
 		try {
-			expect(await recordStandalone(failing, record, { onFailure: "report" })).toBeNull();
+			expect(await recordStandalone(database(failing), record, { onFailure: "report" })).toBeNull();
 		} finally {
 			restore();
 		}
@@ -41,6 +48,12 @@ describe("audit trail failures (#2209)", () => {
 		expect(sink.entries).toEqual([]);
 	});
 
+	it("stores a standalone entry in a transaction of its own", async () => {
+		const values = vi.fn(async () => undefined);
+		const id = await recordStandalone(database(client(values)), record, { onFailure: "throw" });
+		expect(values).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id }));
+	});
+
 	it("raises a forbidden standalone entry instead of reporting it", async () => {
 		const forbidden = {
 			...record,
@@ -48,9 +61,9 @@ describe("audit trail failures (#2209)", () => {
 			targetType: "statutory_context" as const,
 			employeeId: "employee-1",
 		};
-		await expect(recordStandalone(stores, forbidden, { onFailure: "report" })).rejects.toThrow(
-			"must not name the employee",
-		);
+		await expect(
+			recordStandalone(database(stores), forbidden, { onFailure: "report" }),
+		).rejects.toThrow("must not name the employee");
 	});
 
 	it.each([

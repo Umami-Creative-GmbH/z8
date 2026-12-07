@@ -22,6 +22,8 @@ import {
 	travelExpenseReport,
 } from "@/db/schema";
 import { loadTravelExpenseReportSubmittedRevision } from "@/lib/approvals/evidence/travel-expense-report-store";
+import { AuditAction } from "@/lib/audit-logger";
+import type { AuditTrail } from "@/lib/audit-trail";
 import {
 	dateFromInstant,
 	type Instant,
@@ -29,6 +31,7 @@ import {
 	instantToCanonicalString,
 	systemClock,
 } from "@/lib/datetime/temporal-core";
+import { auditedTransaction } from "./expense-audit";
 import {
 	sortManifestRevisions,
 	storedTravelExpenseExportManifest,
@@ -305,6 +308,29 @@ function batchTotals(
 		}));
 }
 
+/** Export entries name the batch, never an employee. */
+function auditExport(
+	tx: Transaction,
+	audit: AuditTrail,
+	input: {
+		action:
+			| AuditAction.TRAVEL_EXPENSE_EXPORT_CREATED
+			| AuditAction.TRAVEL_EXPENSE_EXPORT_RETRIED
+			| AuditAction.TRAVEL_EXPENSE_EXPORT_CANCELLED;
+		organizationId: string;
+		actorUserId: string;
+		batchId: string;
+		metadata: Record<string, unknown>;
+	},
+): Promise<string> {
+	const { batchId, ...entry } = input;
+	return audit.record(tx, {
+		...entry,
+		targetType: "travel_expense_export",
+		targetId: batchId,
+	});
+}
+
 export type CreateTravelExpenseExportBatchResult =
 	| {
 			status: "created";
@@ -367,7 +393,7 @@ export async function createTravelExpenseExportBatch(
 		return { status: "invalid_selection" };
 	}
 	const fingerprint = travelExpenseExportSelectionFingerprint(selection);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const existing = await findBatchByKey(
 			tx,
 			actor.organizationId,
@@ -576,6 +602,17 @@ export async function createTravelExpenseExportBatch(
 		);
 		const batch = await loadBatchView(tx, actor.organizationId, batchId, now);
 		if (!batch) throw new Error("Created export batch not readable");
+		await auditExport(tx, audit, {
+			action: AuditAction.TRAVEL_EXPENSE_EXPORT_CREATED,
+			organizationId: actor.organizationId,
+			actorUserId: actor.userId,
+			batchId,
+			metadata: {
+				revisionCount: batch.revisionCount,
+				reportIds: batch.reports.map((report) => report.reportId),
+				manifestDigest: batch.manifestDigest,
+			},
+		});
 		return { status: "created", replayed: false, batch } as const;
 	});
 }
@@ -758,10 +795,10 @@ export type RetryTravelExpenseExportBatchResult =
  */
 export async function retryTravelExpenseExportBatch(
 	database: Database,
-	input: { organizationId: string; batchId: string },
+	input: { organizationId: string; batchId: string; actorUserId: string },
 	now: Instant = systemClock.nowInstant(),
 ): Promise<RetryTravelExpenseExportBatchResult> {
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const row = await lockBatch(tx, input.organizationId, input.batchId);
 		if (!row) return { status: "not_found" } as const;
 		if (isRetryable(row, now)) {
@@ -780,9 +817,16 @@ export async function retryTravelExpenseExportBatch(
 		}
 		const batch = await loadBatchView(tx, input.organizationId, row.id, now);
 		if (!batch) throw new Error("Export batch vanished");
-		return isRetryable(row, now)
-			? ({ status: "queued", batch } as const)
-			: ({ status: "not_retryable", batch } as const);
+		if (!isRetryable(row, now))
+			return { status: "not_retryable", batch } as const;
+		await auditExport(tx, audit, {
+			action: AuditAction.TRAVEL_EXPENSE_EXPORT_RETRIED,
+			organizationId: input.organizationId,
+			actorUserId: input.actorUserId,
+			batchId: row.id,
+			metadata: { attempt: batch.attempt },
+		});
+		return { status: "queued", batch } as const;
 	});
 }
 
@@ -837,16 +881,24 @@ export async function cancelTravelExpenseExportBatch(
 		organizationId: string;
 		batchId: string;
 		reason: TravelExpenseExportCancelReason;
-		cancelledByUserId: string | null;
+		cancelledByUserId: string;
 	},
 	now: Instant = systemClock.nowInstant(),
 ): Promise<CancelTravelExpenseExportBatchResult> {
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const row = await lockBatch(tx, input.organizationId, input.batchId);
 		if (!row) return { status: "not_found" } as const;
 		const replayed = row.status === "cancelled";
-		if (row.status !== "completed" && !replayed)
+		if (row.status !== "completed" && !replayed) {
 			await cancelLockedBatch(tx, row, input, now);
+			await auditExport(tx, audit, {
+				action: AuditAction.TRAVEL_EXPENSE_EXPORT_CANCELLED,
+				organizationId: input.organizationId,
+				actorUserId: input.cancelledByUserId,
+				batchId: row.id,
+				metadata: {},
+			});
+		}
 		const batch = await loadBatchView(tx, input.organizationId, row.id, now);
 		if (!batch) throw new Error("Export batch vanished");
 		return row.status === "completed"

@@ -9,6 +9,7 @@ import {
 	travelExpenseReportReceipt,
 	travelExpenseSettings,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { conversionFromRow } from "./conversion-row";
 import {
@@ -20,6 +21,7 @@ import {
 	parseCardChargeAmount,
 	parseManualRateInput,
 } from "./currency-conversion";
+import { auditedTransaction, expenseAuditEntry } from "./expense-audit";
 import { resolveReportConversions } from "./reference-rate-read";
 import { EDITABLE_REPORT_STATUSES, isEditableReportStatus } from "./report-return";
 import { lockOwnDraftReport, type ReportOwner, touchReport } from "./report-store";
@@ -41,24 +43,36 @@ type Reader = Database | Transaction;
 /** Sets the currency of the organization's new reports; existing reports keep theirs. */
 export async function saveOrganizationReimbursementCurrency(
 	database: Database,
-	input: { organizationId: string; userId: string; currency: string },
+	actor: ConversionAdministrator,
+	input: { currency: string },
 	now: Instant = systemClock.nowInstant(),
 ): Promise<{ kind: "saved"; currency: string } | { kind: "unsupported" }> {
 	const currency = input.currency.trim().toUpperCase();
 	if (!isReimbursementCurrencySupported(currency)) return { kind: "unsupported" };
 	const at = dateFromInstant(now);
-	await database
-		.insert(travelExpenseSettings)
-		.values({
-			organizationId: input.organizationId,
-			reimbursementCurrency: currency,
-			updatedAt: at,
-			updatedBy: input.userId,
-		})
-		.onConflictDoUpdate({
-			target: travelExpenseSettings.organizationId,
-			set: { reimbursementCurrency: currency, updatedAt: at, updatedBy: input.userId },
+	await auditedTransaction(database, async (tx, audit) => {
+		await tx
+			.insert(travelExpenseSettings)
+			.values({
+				organizationId: actor.organizationId,
+				reimbursementCurrency: currency,
+				updatedAt: at,
+				updatedBy: actor.userId,
+			})
+			.onConflictDoUpdate({
+				target: travelExpenseSettings.organizationId,
+				set: { reimbursementCurrency: currency, updatedAt: at, updatedBy: actor.userId },
+			});
+		await audit.record(tx, {
+			action: AuditAction.TRAVEL_EXPENSE_REIMBURSEMENT_CURRENCY_UPDATED,
+			organizationId: actor.organizationId,
+			actorUserId: actor.userId,
+			employeeId: actor.employeeId,
+			targetType: "organization",
+			targetId: actor.organizationId,
+			metadata: { currency },
 		});
+	});
 	return { kind: "saved", currency };
 }
 
@@ -225,7 +239,7 @@ export async function saveCardChargeConversion(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<SaveConversionResult> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit): Promise<SaveConversionResult> => {
 		const report = await lockOwnDraftReport(tx, owner, input.reportId);
 		if (report.status !== "draft") return { kind: report.status };
 		const found = await draftItem(tx, { organizationId: owner.organizationId, ...input });
@@ -265,6 +279,13 @@ export async function saveCardChargeConversion(
 		// react-doctor-disable-next-line react-doctor/server-sequential-independent-await
 		const itemVersion = await bumpItemVersion(tx, item, owner.userId, at);
 		await touchReport(tx, owner, input.reportId, at);
+		await audit.record(
+			tx,
+			expenseAuditEntry(owner, AuditAction.TRAVEL_EXPENSE_CONVERSION_RECORDED, input.reportId, {
+				itemId: input.itemId,
+				basis: "card_charge",
+			}),
+		);
 		return { kind: "saved", itemVersion, conversion };
 	});
 }
@@ -285,7 +306,7 @@ export async function removeCardChargeConversion(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<RemoveConversionResult> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit): Promise<RemoveConversionResult> => {
 		const report = await lockOwnDraftReport(tx, owner, input.reportId);
 		if (report.status !== "draft") return { kind: report.status };
 		const found = await draftItem(tx, { organizationId: owner.organizationId, ...input });
@@ -297,6 +318,13 @@ export async function removeCardChargeConversion(
 		await deleteConversion(tx, found.item);
 		const itemVersion = await bumpItemVersion(tx, found.item, owner.userId, at);
 		await touchReport(tx, owner, input.reportId, at);
+		await audit.record(
+			tx,
+			expenseAuditEntry(owner, AuditAction.TRAVEL_EXPENSE_CONVERSION_REMOVED, input.reportId, {
+				itemId: input.itemId,
+				basis: "card_charge",
+			}),
+		);
 		return { kind: "removed", itemVersion };
 	});
 }
@@ -394,7 +422,7 @@ export async function authorizeManualConversionRate(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<AuthorizeRateResult> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit): Promise<AuthorizeRateResult> => {
 		const report = await lockOrganizationDraftReport(tx, actor.organizationId, input.reportId);
 		if (report.kind !== "draft") return report;
 		// Like project exceptions (#605) and allowance overrides (#610).
@@ -447,6 +475,13 @@ export async function authorizeManualConversionRate(
 		// react-doctor-disable-next-line react-doctor/server-sequential-independent-await
 		const itemVersion = await bumpItemVersion(tx, item, actor.userId, at);
 		await touchReportAsAdministrator(tx, actor, input.reportId, at);
+		await audit.record(
+			tx,
+			expenseAuditEntry(actor, AuditAction.TRAVEL_EXPENSE_CONVERSION_RECORDED, input.reportId, {
+				itemId: input.itemId,
+				basis: "manual_rate",
+			}),
+		);
 		return { kind: "saved", itemVersion, conversion };
 	});
 }
@@ -459,7 +494,7 @@ export async function clearItemConversion(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<Exclude<RemoveConversionResult, { kind: "not_allowed" }>> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx) => {
+	return auditedTransaction(database, async (tx, audit) => {
 		const report = await lockOrganizationDraftReport(tx, actor.organizationId, input.reportId);
 		if (report.kind !== "draft") return report;
 		const found = await draftItem(tx, { organizationId: actor.organizationId, ...input });
@@ -468,6 +503,12 @@ export async function clearItemConversion(
 		if (removed.length === 0) return { kind: "not_found" };
 		const itemVersion = await bumpItemVersion(tx, found.item, actor.userId, at);
 		await touchReportAsAdministrator(tx, actor, input.reportId, at);
+		await audit.record(
+			tx,
+			expenseAuditEntry(actor, AuditAction.TRAVEL_EXPENSE_CONVERSION_REMOVED, input.reportId, {
+				itemId: input.itemId,
+			}),
+		);
 		return { kind: "removed", itemVersion };
 	});
 }

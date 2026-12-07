@@ -7,10 +7,13 @@ import {
 	travelExpenseReport,
 	travelExpenseReportCycleClosure,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
+import { withAuditTrail } from "@/lib/audit-trail";
 import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import { onTravelExpenseReportReturned } from "@/lib/notifications/triggers";
 import { loadAdjustmentLink } from "@/lib/travel-expenses/adjustment-link";
+import { expenseAuditEntry } from "@/lib/travel-expenses/expense-audit";
 import {
 	cancelUncompletedTravelExpenseExportsForReport,
 	loadTravelExpenseReportExportState,
@@ -333,8 +336,8 @@ export async function reopenTravelExpenseReport(
 	const { organizationId, reportId, actor } = input;
 	const at = dateFromInstant(now);
 	let deliveryIntent = false;
-	const result = await database.transaction(
-		async (tx): Promise<ReopenTravelExpenseReportResult> => {
+	const result = await withAuditTrail((audit) =>
+		database.transaction(async (tx): Promise<ReopenTravelExpenseReportResult> => {
 			const dbService: ApprovalDbService = {
 				db: tx,
 				query: <T>(_name: string, fn: () => Promise<T>) => Effect.promise(fn),
@@ -435,6 +438,20 @@ export async function reopenTravelExpenseReport(
 				revision: revision.legacy,
 				event: "withdrawn",
 			});
+			await audit.record(
+				tx,
+				expenseAuditEntry(
+					{ organizationId, userId: actor.userId, employeeId: actor.employeeId },
+					AuditAction.TRAVEL_EXPENSE_REOPENED,
+					reportId,
+					{
+						model: "report",
+						submissionCycle: revision.submissionCycle,
+						closureId,
+						cancelledExportBatchIds: exports.cancelledBatchIds,
+					},
+				),
+			);
 			return {
 				kind: "reopened",
 				submissionCycle: revision.submissionCycle,
@@ -442,7 +459,7 @@ export async function reopenTravelExpenseReport(
 				replayed: false,
 				cancelledExportBatchIds: exports.cancelledBatchIds,
 			};
-		},
+		}),
 	);
 	if (result.kind === "reopened" && !result.replayed) {
 		if (deliveryIntent) {

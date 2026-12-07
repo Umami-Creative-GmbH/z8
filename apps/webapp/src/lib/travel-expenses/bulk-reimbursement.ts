@@ -1,6 +1,5 @@
 import type { db as appDb } from "@/db";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
-import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
+import { type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { logger } from "@/lib/logger";
 import { latestCalendarDate } from "./future-dates";
 import type { OfficerScope } from "./officer-scope";
@@ -21,7 +20,7 @@ import {
  * Bulk "Mark as reimbursed" (#754): one reimbursement of the full outstanding
  * amount per account, in the account's currency, with a shared payment date,
  * reference and note. Every account goes through `recordSettlementEntry` in
- * its own transaction (row lock, idempotency key, expected balance), so
+ * its own transaction (row lock, idempotency key, expected balance, audit entry), so
  * partial success is expected and each account reports its own outcome. The
  * export-batch action (#755) reuses this with the batch's accounts.
  */
@@ -178,10 +177,6 @@ export async function recordBulkReimbursement(
 				continue;
 			}
 			rows.push(row(account.source, "reimbursed", result));
-			// After the row: the money is recorded whatever happens to its audit entry.
-			if (!result.replayed) {
-				await auditReimbursement(actor, account.source, result, input.exportBatchId ?? null, now);
-			}
 		} catch (error) {
 			logger.error(
 				{ error, organizationId: actor.organizationId, source: account.source },
@@ -191,35 +186,4 @@ export async function recordBulkReimbursement(
 		}
 	}
 	return { status: "processed", rows };
-}
-
-/**
- * Audited here, not in the action, so every caller (the queue, #755's export
- * batch) audits each new entry exactly once. Never throws.
- */
-async function auditReimbursement(
-	actor: SettlementActor,
-	source: SettlementSource,
-	result: Extract<RecordSettlementResult, { status: "recorded" }>,
-	exportBatchId: string | null,
-	now: Instant,
-): Promise<void> {
-	await logAudit({
-		action: AuditAction.TRAVEL_EXPENSE_REIMBURSEMENT_RECORDED,
-		actorId: actor.userId,
-		employeeId: result.account.employeeId,
-		targetId: source.id,
-		targetType: "approval",
-		organizationId: actor.organizationId,
-		metadata: {
-			sourceType: source.type,
-			entryId: result.entry.id,
-			amount: result.entry.amount,
-			currency: result.entry.currency,
-			occurredOn: result.entry.occurredOn,
-			bulk: true,
-			...(exportBatchId ? { exportBatchId } : {}),
-		},
-		timestamp: dateFromInstant(now),
-	}).catch((error) => logger.error({ error }, "Failed to audit a bulk reimbursement"));
 }

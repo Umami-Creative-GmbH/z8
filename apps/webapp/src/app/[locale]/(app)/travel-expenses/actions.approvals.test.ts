@@ -19,14 +19,6 @@ vi.mock("@/lib/auth-helpers", () => ({
 	getAuthContext: mockState.getAuthContext,
 }));
 
-vi.mock("@/lib/audit-logger", () => ({
-	AuditAction: {
-		TRAVEL_EXPENSE_DRAFT_CREATED: "travel_expense.draft_created",
-		TRAVEL_EXPENSE_SUBMITTED: "travel_expense.submitted",
-	},
-	logAudit: vi.fn().mockResolvedValue(undefined),
-}));
-
 // Every expense decision goes through the single decision owner (#296); its
 // replay, holds, evidence and delivery run against PostgreSQL in
 // lib/travel-expenses/expense-review-decision.integration.test.ts.

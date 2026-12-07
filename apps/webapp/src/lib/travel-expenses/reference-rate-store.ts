@@ -7,12 +7,14 @@ import {
 	travelExpenseReferenceRateProviderState,
 	travelExpenseReferenceRatePublication,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
 import {
 	dateFromInstant,
 	type Instant,
 	instantFromDate,
 	systemClock,
 } from "@/lib/datetime/temporal-core";
+import { auditedTransaction } from "./expense-audit";
 import {
 	ECB_REFERENCE_RATES,
 	parseEcbReferenceRateXml,
@@ -127,6 +129,13 @@ export async function refreshReferenceRates(
 	return { ok: true, feed, ...counts };
 }
 
+/** The expense administrator who approves or revokes a source, as its audit entry names them. */
+export interface ReferenceRateAdministrator {
+	organizationId: string;
+	userId: string;
+	employeeId: string;
+}
+
 /**
  * Records an expense administrator's explicit approval of a reference source
  * for the organization (the caller checks the permission), with the versioned
@@ -135,46 +144,65 @@ export async function refreshReferenceRates(
  */
 export async function approveReferenceRatePolicy(
 	database: Database,
-	input: {
-		organizationId: string;
-		userId: string;
-		provider: ReferenceRateProvider;
-		acknowledgement: ReferenceRateAcknowledgement;
-	},
+	actor: ReferenceRateAdministrator,
+	input: { provider: ReferenceRateProvider; acknowledgement: ReferenceRateAcknowledgement },
 	now: Instant = systemClock.nowInstant(),
 ): Promise<ReferenceRatePolicyView | null> {
 	const [approver] = await database
 		.select({ name: user.name })
 		.from(user)
-		.where(eq(user.id, input.userId))
+		.where(eq(user.id, actor.userId))
 		.limit(1);
 	if (!approver) return null;
 	const at = dateFromInstant(now);
 	const values = {
 		provider: input.provider,
-		approvedBy: input.userId,
+		approvedBy: actor.userId,
 		approvedByName: approver.name,
 		approvedAt: at,
 		acknowledgement: input.acknowledgement,
 		acknowledgedAt: at,
 	};
-	await database
-		.insert(travelExpenseReferenceRatePolicy)
-		.values({ organizationId: input.organizationId, ...values })
-		.onConflictDoUpdate({ target: travelExpenseReferenceRatePolicy.organizationId, set: values });
-	return loadReferenceRatePolicy(database, input.organizationId);
+	return auditedTransaction(database, async (tx, audit) => {
+		await tx
+			.insert(travelExpenseReferenceRatePolicy)
+			.values({ organizationId: actor.organizationId, ...values })
+			.onConflictDoUpdate({ target: travelExpenseReferenceRatePolicy.organizationId, set: values });
+		await audit.record(tx, {
+			action: AuditAction.TRAVEL_EXPENSE_REFERENCE_RATE_APPROVED,
+			organizationId: actor.organizationId,
+			actorUserId: actor.userId,
+			employeeId: actor.employeeId,
+			targetType: "organization",
+			targetId: actor.organizationId,
+			metadata: { provider: input.provider, acknowledgement: input.acknowledgement },
+		});
+		return loadReferenceRatePolicy(tx, actor.organizationId);
+	});
 }
 
 /** Turns reference conversion off for the organization's drafts; submissions keep theirs. */
 export async function revokeReferenceRatePolicy(
 	database: Database,
-	organizationId: string,
+	actor: ReferenceRateAdministrator,
 ): Promise<boolean> {
-	const removed = await database
-		.delete(travelExpenseReferenceRatePolicy)
-		.where(eq(travelExpenseReferenceRatePolicy.organizationId, organizationId))
-		.returning({ provider: travelExpenseReferenceRatePolicy.provider });
-	return removed.length > 0;
+	return auditedTransaction(database, async (tx, audit) => {
+		const removed = await tx
+			.delete(travelExpenseReferenceRatePolicy)
+			.where(eq(travelExpenseReferenceRatePolicy.organizationId, actor.organizationId))
+			.returning({ provider: travelExpenseReferenceRatePolicy.provider });
+		if (removed.length === 0) return false;
+		await audit.record(tx, {
+			action: AuditAction.TRAVEL_EXPENSE_REFERENCE_RATE_REVOKED,
+			organizationId: actor.organizationId,
+			actorUserId: actor.userId,
+			employeeId: actor.employeeId,
+			targetType: "organization",
+			targetId: actor.organizationId,
+			metadata: {},
+		});
+		return true;
+	});
 }
 
 /** Stores a parsed feed in one transaction; the provider state row serializes runs. */
