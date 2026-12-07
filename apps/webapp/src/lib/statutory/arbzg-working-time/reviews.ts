@@ -1,40 +1,25 @@
 /**
  * The § 3 ArbZG working-time average for org admins' review (#2128): the current roster's current
  * compliance week and the seven before it, completed work only. The review inbox's review list
- * (`review-list.ts`) and Settings → Contracts → Reviews & Conflicts judge the same weeks.
+ * (`review-list.ts`) judges them and presents each exceeded one.
  */
-import { type Instant, type PlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
+import { type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { attachAcknowledgementStates } from "../acknowledgements";
-import { employeeDisplayNames } from "../employee-display-names";
-import { loadCurrentRosterIds } from "../employee-scope";
+import type { StatutoryFinding } from "../finding";
 import { mondayOf } from "../working-student/weeks";
-import { type ArbzgWorkingTimeFinding, evaluateArbzgWorkingTime } from "./monitor";
+import {
+	type ArbzgWorkingTimeAverage,
+	type ArbzgWorkingTimeFinding,
+	type ArbzgWorkingTimeTarget,
+	evaluateArbzgWorkingTime,
+	isArbzgWorkingTimeFinding,
+} from "./monitor";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
 /** Weeks before the current one the review judges. */
 const REVIEW_PAST_WEEKS = 7;
-
-export interface ArbzgWorkingTimeReviewItem {
-	readonly employeeName: string;
-	readonly finding: ArbzgWorkingTimeFinding;
-}
-
-/** An employee with reviewed weeks left unjudged as `unresolvable_records`. */
-export interface ArbzgWorkingTimeUnjudgedEmployee {
-	readonly employeeId: string;
-	readonly employeeName: string;
-	/** ISO weeks in date order, e.g. `2026-W48`. */
-	readonly weeks: readonly string[];
-}
-
-export interface ArbzgWorkingTimeReviews {
-	readonly items: readonly ArbzgWorkingTimeReviewItem[];
-	/** Not findings: what could not be judged until the recorded work is corrected. */
-	readonly unjudged: readonly ArbzgWorkingTimeUnjudgedEmployee[];
-}
 
 /** The reviewed weeks' findings with acknowledgement states, and the weeks left unjudged. */
 export interface JudgedArbzgWorkingTimeReviewWeeks {
@@ -78,42 +63,33 @@ export async function judgeArbzgWorkingTimeReviewWeeks(
 	return { findings, unjudged };
 }
 
-/**
- * ArbZG working-time reviews for Settings → Contracts → Reviews & Conflicts (org admins): the
- * current roster's current compliance week and the seven before it, the most recent first, with
- * the employees and weeks that could not be judged.
- */
-export async function listArbzgWorkingTimeReviews(
-	db: Reader,
-	input: { readonly organizationId: string; readonly now: Instant },
-): Promise<ArbzgWorkingTimeReviews> {
-	const timezone = await loadOrganizationTimezone(db, input.organizationId);
-	const { findings, unjudged } = await judgeArbzgWorkingTimeReviewWeeks(db, {
-		organizationId: input.organizationId,
-		today: plainDateAt(input.now, timezone),
-		employeeIds: await loadCurrentRosterIds(db, input.organizationId, input.now),
-	});
-	const names = await employeeDisplayNames(db, input.organizationId, [
-		...new Set([...findings, ...unjudged].map(({ employeeId }) => employeeId)),
-	]);
+/** An exceeded week as Reviews & Conflicts shows it. */
+export interface ArbzgWorkingTimeReviewDetail {
+	readonly type: "arbzg_working_time_average";
+	/** What the acknowledgement form submits. */
+	readonly target: ArbzgWorkingTimeTarget;
+	readonly average: ArbzgWorkingTimeAverage;
+	/** Why the latest acknowledgement documented the week; null without one. */
+	readonly acknowledgementReason: string | null;
+}
+
+/** The judged week is the window's last one (`periodStart` is the window's first day). */
+export function arbzgWorkingTimeTargetOf(finding: ArbzgWorkingTimeFinding): ArbzgWorkingTimeTarget {
 	return {
-		items: findings
-			.map((finding) => ({ employeeName: names.get(finding.employeeId) ?? "", finding }))
-			.sort(
-				(a, b) =>
-					b.finding.subjectKey.localeCompare(a.finding.subjectKey) ||
-					a.employeeName.localeCompare(b.employeeName),
-			),
-		unjudged: unjudged
-			.map((entry) => ({ ...entry, employeeName: names.get(entry.employeeId) ?? "" }))
-			.sort((a, b) => a.employeeName.localeCompare(b.employeeName)),
+		employeeId: finding.employeeId,
+		weekStart: parsePlainDate(finding.average.windowEnd).subtract({ days: 6 }).toString(),
 	};
 }
 
-/** The findings alone. */
-export async function listArbzgWorkingTimeReviewItems(
-	db: Reader,
-	input: { readonly organizationId: string; readonly now: Instant },
-): Promise<readonly ArbzgWorkingTimeReviewItem[]> {
-	return (await listArbzgWorkingTimeReviews(db, input)).items;
+/** Null when the finding is not a working-time average's. */
+export function arbzgWorkingTimeReviewDetail(
+	finding: StatutoryFinding,
+): ArbzgWorkingTimeReviewDetail | null {
+	if (!isArbzgWorkingTimeFinding(finding)) return null;
+	return {
+		type: "arbzg_working_time_average",
+		target: arbzgWorkingTimeTargetOf(finding),
+		average: finding.average,
+		acknowledgementReason: finding.acknowledgement?.reason ?? null,
+	};
 }

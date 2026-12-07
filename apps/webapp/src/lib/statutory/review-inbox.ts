@@ -150,7 +150,7 @@ export interface StatutoryReviewInbox {
 	 * is listed, so the page shows them as unavailable. Empty for counts.
 	 */
 	readonly unpresentedDomains: readonly StatutoryReviewDomain[];
-	/** Empty for counts; never counted. */
+	/** Empty for counts; never counted. By domain, each by name. */
 	readonly notices: readonly StatutoryReviewInboxNotice[];
 }
 
@@ -390,10 +390,18 @@ export async function loadStatutoryReviewInbox(
 				});
 			})
 			.sort(statutoryReviewLists[domain].compare ?? compareReviewItems);
+	const noticesOf = (domain: StatutoryReviewDomain) =>
+		notices
+			.filter((notice) => notice.reviewDomain === domain)
+			.map((notice) => ({ ...notice, employeeName: nameOf(notice.employeeId) }))
+			.sort(
+				(a, b) =>
+					a.employeeName.localeCompare(b.employeeName) || a.employeeId.localeCompare(b.employeeId),
+			);
 	return {
 		...base,
 		items: selected.filter((domain) => !unpresented.has(domain)).flatMap(itemsOf),
 		unpresentedDomains: selected.filter((domain) => unpresented.has(domain)),
-		notices: notices.map((notice) => ({ ...notice, employeeName: nameOf(notice.employeeId) })),
+		notices: selected.flatMap(noticesOf),
 	};
 }

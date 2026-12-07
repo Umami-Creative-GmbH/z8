@@ -179,6 +179,8 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 			on_call: [1],
 			maternity_protection: [1],
 			youth_apprentice: [1, 1, 1],
+			sunday_holiday_rest: [1],
+			arbzg_working_time: [1],
 		});
 	});
 

@@ -13,6 +13,7 @@
  */
 import type { PlainDate } from "@/lib/datetime/temporal-core";
 import type { StatutoryAcknowledgementReviewStatus } from "./acknowledgement-history";
+import type { ArbzgWorkingTimeReviewDetail } from "./arbzg-working-time/reviews";
 import { acknowledgeabilityOf, type JudgedFinding } from "./documenting/define-documentation";
 import type { StatutoryFinding, StatutorySeverity } from "./finding";
 import type { EveningExceptionDetail } from "./maternity/evening-exception-review";
@@ -32,6 +33,7 @@ import type {
 } from "./review-projection";
 import { toStatutoryComplianceFinding } from "./scheduling/evaluate";
 import type { ShortTermBerufsmaessigkeitDetail } from "./short-term/monitor";
+import type { SundayRestReviewDetail } from "./sunday-rest/views";
 import type { WorkingStudentReviewDetail } from "./working-student/views";
 import type { MinorContractorReviewDetail } from "./youth/minor-contractor-review";
 import type { YouthSectorExceptionDetail } from "./youth/sector-exception-review";
@@ -108,7 +110,9 @@ export type StatutoryReviewDetail =
 	| OnCallReviewDetail
 	| WorkingStudentReviewDetail
 	| YouthSectorExceptionDetail
-	| MinorContractorReviewDetail;
+	| MinorContractorReviewDetail
+	| SundayRestReviewDetail
+	| ArbzgWorkingTimeReviewDetail;
 
 /** An unjudged subject a review list shows beside its findings: never counted. */
 export interface StatutoryReviewNotice {
@@ -137,8 +141,7 @@ export interface StatutoryReviewList {
 	judge(ctx: StatutoryReviewListContext): Promise<StatutoryReviewJudgement>;
 	/**
 	 * The typed detail of each subject, by finding id, for the page only. It neither adds nor drops
-	 * subjects: a subject without an entry makes the domain's presentation unavailable. Missing while
-	 * no section of the domain reads the inbox (until #2229).
+	 * subjects: a subject without an entry makes the domain's presentation unavailable.
 	 */
 	present?(
 		ctx: StatutoryReviewListContext,

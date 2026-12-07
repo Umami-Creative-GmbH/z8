@@ -20,8 +20,7 @@ export const statutoryReviewDomains = [
 export type StatutoryReviewDomain = (typeof statutoryReviewDomains)[number];
 
 /**
- * The domains Reviews & Conflicts reads through the inbox's page action. The other sections still
- * load their own lists, until #2229 (Sunday rest, ArbZG).
+ * The domains Reviews & Conflicts reads through the inbox's page action: all of them.
  */
 export const statutoryReviewPageDomains = [
 	"minijob",
@@ -30,6 +29,8 @@ export const statutoryReviewPageDomains = [
 	"on_call",
 	"youth_apprentice",
 	"maternity_protection",
+	"sunday_holiday_rest",
+	"arbzg_working_time",
 ] as const satisfies readonly StatutoryReviewDomain[];
 export type StatutoryReviewPageDomain = (typeof statutoryReviewPageDomains)[number];
 

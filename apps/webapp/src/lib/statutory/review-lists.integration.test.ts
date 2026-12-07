@@ -8,6 +8,8 @@
  *   acknowledgeability), so what the inbox offers to acknowledge is what documenting it accepts.
  * - The horizon: every `planning_horizon` list lists and counts a finding in the subject holding the
  *   horizon's first day and its last day, and none in the first subject past its window.
+ * - Completed work only: the working-time average lists and counts the current week and the seven
+ *   before it, and no week before or after them.
  * - Protected values: whatever read fails while maternity protection is among the domains read,
  *   neither the failure nor a log names a protected employee or a value of hers.
  */
@@ -22,6 +24,7 @@ import {
 	STATUTORY_DOMAINS_NOW as now,
 	statutoryDomainsFixture,
 } from "./__tests__/statutory-domains-fixture";
+import { evaluateArbzgWorkingTime } from "./arbzg-working-time/monitor";
 import { recordStatutoryAcknowledgement } from "./acknowledgements";
 import { acknowledgeabilityOf } from "./documenting/define-documentation";
 import {
@@ -179,6 +182,7 @@ describe("every review list (PostgreSQL)", () => {
 				(subject) => subject.acknowledgeability.status === "acknowledgeable",
 			);
 			for (const subject of acknowledgeable) agreedKinds.add(subject.evaluation.finding.kind);
+
 			// Every domain is exercised: the fixture has a finding to document in each.
 			expect(acknowledgeable.length, domain).toBeGreaterThan(0);
 			for (const subject of acknowledgeable) {
@@ -220,6 +224,93 @@ describe("every review list (PostgreSQL)", () => {
 				"arbzg_working_time_average",
 			]),
 		);
+	});
+
+	// The horizon cases below leave the working-time average out: its window is its own.
+	describe("arbzg_working_time covers the current week and the seven before it", () => {
+		async function nightWorker(org: OnCallOrganization, key: string) {
+			const who = await fx.employee(org, key, { birthday: "1990-01-01" });
+			await domains.onCall.regularTerms(org, who);
+			await admin.query(
+				`UPDATE employee_employment_history SET arbzg_night_worker = true WHERE employee_id = $1`,
+				[who.employeeId],
+			);
+			return who;
+		}
+		const readAverage = (org: OnCallOrganization) =>
+			loadStatutoryReviewInbox(db, {
+				organizationId: org.id,
+				now,
+				read: { domains: ["arbzg_working_time"] },
+			});
+		const exceeded = async (who: FixtureEmployee, org: OnCallOrganization, monday: string) => {
+			const [evaluation] = await evaluateArbzgWorkingTime(db, {
+				organizationId: org.id,
+				employeeIds: [who.employeeId],
+				weeks: {
+					from: monday,
+					toExclusive: parsePlainDate(monday).add({ weeks: 1 }).toString(),
+				},
+			});
+			return evaluation?.findings.map((finding) => finding.subjectKey);
+		};
+
+		// Ten-hour nights, Monday to Saturday, in the week and the three before it: only this week's
+		// four-week window is exceeded (11,520 minutes). From today, Wednesday of W47, they are
+		// published shifts: planned, not completed, so W47 has 20 of its 24 nights.
+		it.each([
+			{ monday: "2026-09-21", week: "2026-W39", listed: false, workedMinutes: 14_400 },
+			{ monday: "2026-09-28", week: "2026-W40", listed: true, workedMinutes: 14_400 },
+			{ monday: "2026-11-16", week: "2026-W47", listed: true, workedMinutes: 12_000 },
+		])("$week is listed and counted: $listed", async ({ monday, week, listed, workedMinutes }) => {
+			const key = `average-${week.toLowerCase()}`;
+			const org = await domains.onCall.organization(key);
+			const nights = await nightWorker(org, `${key}-nights`);
+			const first = parsePlainDate(monday).subtract({ weeks: 3 }).toString();
+			const last = parsePlainDate(monday).add({ days: 5 }).toString();
+			for (const date of datesOf(first, last, [1, 2, 3, 4, 5, 6])) {
+				const night = { date, startTime: "21:00", endTime: "07:00" };
+				if (date < today.toString()) await domains.onCall.work(org, nights, night);
+				else await domains.shift(org, { employeeId: nights.employeeId, ...night });
+			}
+			expect(await exceeded(nights, org, monday)).toEqual([week]);
+
+			const inbox = await readAverage(org);
+
+			expect(inbox.items.map((item) => [item.subjectKey, item.detail])).toEqual(
+				listed
+					? [
+							[
+								week,
+								expect.objectContaining({
+									type: "arbzg_working_time_average",
+									target: { employeeId: nights.employeeId, weekStart: monday },
+									average: expect.objectContaining({ workedMinutes }),
+								}),
+							],
+						]
+					: [],
+			);
+			expect(inbox.domains).toEqual([
+				expect.objectContaining({ status: "loaded", critical: listed ? 1 : 0, warning: 0 }),
+			]);
+		});
+
+		it("leaves next week out, though completed work already exceeds its window", async () => {
+			const org = await domains.onCall.organization("average-next");
+			const nights = await nightWorker(org, "average-next-nights");
+			// Fourteen 14-hour nights from 2 November to yesterday: 11,760 minutes, in the windows of
+			// W47 and W48 alike.
+			for (const date of datesOf("2026-11-02", "2026-11-17", [1, 2, 3, 4, 5, 6])) {
+				await domains.onCall.work(org, nights, { date, startTime: "18:00", endTime: "08:00" });
+			}
+			expect(await exceeded(nights, org, "2026-11-23")).toEqual(["2026-W48"]);
+
+			const inbox = await readAverage(org);
+
+			expect(inbox.items.map((item) => item.subjectKey)).toEqual(["2026-W47"]);
+			expect(inbox.domains).toEqual([expect.objectContaining({ critical: 1, warning: 0 })]);
+		});
 	});
 
 	describe("with maternity protection among the domains read", () => {

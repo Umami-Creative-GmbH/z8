@@ -17,10 +17,6 @@ export const statutoryReviewInboxQueryKeys = {
 		[...statutoryReviewInboxQueryKeys.domain(organizationId, domain), includeResolved] as const,
 };
 
-/** The ArbZG § 11 Sunday and holiday rest review list (#2123). */
-export const sundayRestReviewQueryKey = (organizationId: string) =>
-	["contracts", "sunday-rest-reviews", organizationId] as const;
-
 /** Working-student data (#1991): the monitor cards on Employee Detail. */
 export const workingStudentQueryKeys = {
 	/** Every working-student monitor card of the organization. */
@@ -28,10 +24,6 @@ export const workingStudentQueryKeys = {
 	monitor: (organizationId: string, employeeId: string) =>
 		[...workingStudentQueryKeys.monitorScope(organizationId), employeeId] as const,
 };
-
-/** The § 3 ArbZG working-time average review list (#2128). */
-export const arbzgWorkingTimeReviewsQueryKey = (organizationId: string) =>
-	["contracts", "arbzg-working-time-reviews", organizationId] as const;
 
 export interface StatutoryAcknowledgementHistorySubject {
 	readonly employeeId: string;
@@ -83,7 +75,9 @@ export function invalidateOrganizationStatutoryFindings(
 		queryClient.invalidateQueries({
 			queryKey: workingStudentQueryKeys.monitorScope(organizationId),
 		}),
-		// #2022: judging minor contractors under JArbSchG changes Youth & Apprentice too.
+		// #2022: judging minor contractors under JArbSchG changes Youth & Apprentice too; #2123: the
+		// warning tiers decide which annual free-Sunday findings warn; #2130: the § 7 ArbZG deviation
+		// changes the averages and their acknowledgements.
 		invalidateStatutoryReviewViews(queryClient, organizationId, "all"),
 		queryClient.invalidateQueries({
 			queryKey: queryKeys.compliance.scheduleWarningsScope(organizationId),
@@ -91,10 +85,6 @@ export function invalidateOrganizationStatutoryFindings(
 		queryClient.invalidateQueries({
 			queryKey: queryKeys.shifts.staffingSuggestionsScope(organizationId),
 		}),
-		// #2123: the warning tiers decide which annual free-Sunday findings warn.
-		queryClient.invalidateQueries({ queryKey: sundayRestReviewQueryKey(organizationId) }),
-		// #2130: the § 7 ArbZG deviation changes the averages and their acknowledgements.
-		queryClient.invalidateQueries({ queryKey: arbzgWorkingTimeReviewsQueryKey(organizationId) }),
 	]);
 }
 

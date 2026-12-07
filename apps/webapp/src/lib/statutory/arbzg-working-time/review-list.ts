@@ -4,10 +4,13 @@
  * `arbzgWorkingTimeReviewProjection` judges it. Weeks whose recorded work cannot be allocated to
  * days are notices, never counted.
  */
-import { parsePlainDate } from "@/lib/datetime/temporal-core";
-import { reviewSubject, type StatutoryReviewList } from "../review-list";
+import { presentEach, reviewSubject, type StatutoryReviewList } from "../review-list";
 import { arbzgWorkingTimeReviewProjection } from "./monitor";
-import { judgeArbzgWorkingTimeReviewWeeks } from "./reviews";
+import {
+	arbzgWorkingTimeReviewDetail,
+	arbzgWorkingTimeTargetOf,
+	judgeArbzgWorkingTimeReviewWeeks,
+} from "./reviews";
 
 export const ARBZG_WORKING_TIME_UNJUDGED_NOTICE = "arbzg_working_time_unjudged";
 
@@ -25,12 +28,7 @@ export const arbzgWorkingTimeReviewList: StatutoryReviewList = {
 				reviewSubject({
 					projection: arbzgWorkingTimeReviewProjection,
 					evaluation: { finding },
-					// The judged week is the window's last one, as the section's form submits it
-					// (`periodStart` is the window's first day).
-					target: {
-						employeeId: finding.employeeId,
-						weekStart: parsePlainDate(finding.average.windowEnd).subtract({ days: 6 }).toString(),
-					},
+					target: arbzgWorkingTimeTargetOf(finding),
 				}),
 			),
 			notices: unjudged.map(({ employeeId, weeks }) => ({
@@ -41,4 +39,11 @@ export const arbzgWorkingTimeReviewList: StatutoryReviewList = {
 			})),
 		};
 	},
+	present: async (_ctx, subjects) =>
+		presentEach(subjects, ({ evaluation }) => arbzgWorkingTimeReviewDetail(evaluation.finding)),
+	// The most recent week first.
+	compare: (a, b) =>
+		b.subjectKey.localeCompare(a.subjectKey) ||
+		a.employeeName.localeCompare(b.employeeName) ||
+		a.id.localeCompare(b.id),
 };

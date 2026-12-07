@@ -2,27 +2,17 @@
 
 import { z } from "zod";
 import { systemClock } from "@/lib/datetime/temporal-core";
-import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
+import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import { acknowledgeArbzgWorkingTimeFinding } from "@/lib/statutory/arbzg-working-time/monitor";
-import { listArbzgWorkingTimeReviews } from "@/lib/statutory/arbzg-working-time/reviews";
 import {
 	statutoryLegalNoteSchema,
 	statutoryReasonSchema,
 } from "@/lib/statutory/documenting/free-text-schema";
 
-// § 3 ArbZG working-time average (#2128): reading the review list and acknowledging an exceeded
-// week are for org admins only.
+// § 3 ArbZG working-time average (#2128): acknowledging an exceeded week is for org admins only.
 
 const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date");
-
-export const listArbzgWorkingTimeReviewsAction = organizationAction(
-	{ name: "contracts.listArbzgWorkingTimeReviews", requires: "orgAdmin", schema: noInput },
-	({ organizationId }) =>
-		storeStep("contracts.listArbzgWorkingTimeReviews", (db) =>
-			listArbzgWorkingTimeReviews(db, { organizationId, now: systemClock.nowInstant() }),
-		),
-);
 
 export const acknowledgeArbzgWorkingTimeFindingAction = organizationAction(
 	{

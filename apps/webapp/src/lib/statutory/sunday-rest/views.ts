@@ -6,34 +6,27 @@
  * Through 31 March it also judges the previous calendar year, whose annual finding is final then;
  * replacement rest days are judged over the horizon alone: each is its own finding, dated by its
  * worked day, and drops out of the inbox a week after its window closed, like any other day.
- * Org admins only: the items carry full findings with their input fingerprints.
+ * Org admins only: what it judges are full findings with their input fingerprints.
  */
-import { employee } from "@/db/schema";
 import { type Instant, type PlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
-import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
-import { employeeDisplayNames } from "../employee-display-names";
-import type { StatutoryEvidenceDates, StatutoryQuantity } from "../finding";
+import type { StatutoryFinding, StatutoryQuantity } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import type { StatutoryReviewProjection } from "../review-projection";
 import { statutoryReviewWindow } from "../review-window";
 import type { LocalDays } from "./days";
 import { loadRosterPublishedThrough, type SundayRestReader } from "./facts";
 import {
+	annualSundayFacts,
 	evaluateJudgedSundayRestFindings,
+	isSundayRestFinding,
 	type JudgedSundayRestFinding,
 	judgeSundayRestFindings,
+	replacementDayFacts,
 	type SundayRestEvaluationRequest,
-	type SundayRestFinding,
-	sundayRestArrangementsOf,
+	type SundayRestFindingKind,
 	sundayRestReplacementRestDaysOf,
 } from "./monitor";
 import type { ReplacementRestDay } from "./replacement-rest-day";
-
-export interface SundayRestReviewItem {
-	readonly employeeId: string;
-	readonly employeeName: string;
-	readonly finding: SundayRestFinding;
-}
 
 /** The last month (March) in which the previous calendar year's annual finding is still judged. */
 const ANNUAL_REVIEW_GRACE_LAST_MONTH = 3;
@@ -54,8 +47,7 @@ interface SundayRestReviewInput {
 	readonly now: Instant;
 	/** Today in `timezone`, when the caller knows it (the review inbox); else from `now`. */
 	readonly today?: PlainDate;
-	/** The current roster when null or left out. */
-	readonly employeeIds?: readonly string[] | null;
+	readonly employeeIds: readonly string[];
 }
 
 /** The review projection's findings, without acknowledgement states, with what a review documents. */
@@ -113,15 +105,7 @@ async function sundayRestReviewRequest(
 	db: SundayRestReader,
 	input: SundayRestReviewInput,
 ): Promise<SundayRestEvaluationRequest | null> {
-	const employeeIds =
-		input.employeeIds ??
-		(
-			await db
-				.select({ id: employee.id })
-				.from(employee)
-				.where(onCurrentRoster(input.organizationId, employee, input.now))
-		).map((row) => row.id);
-	if (employeeIds.length === 0) return null;
+	if (input.employeeIds.length === 0) return null;
 	const today = input.today ?? plainDateAt(input.now, input.timezone);
 	const publishedThrough = await loadRosterPublishedThrough(db, input);
 	const coveredEnd =
@@ -133,7 +117,7 @@ async function sundayRestReviewRequest(
 		timezone: input.timezone,
 		window: sundayRestReviewWindow(today),
 		replacementWindow: statutoryReviewWindow(today),
-		employeeIds,
+		employeeIds: input.employeeIds,
 		shiftStatuses: ["published"],
 		coveredFuture: { start: today.toString(), endExclusive: coveredEnd.toString() },
 		preferences: await loadOrganizationStatutoryPreferences(db, input.organizationId),
@@ -141,62 +125,44 @@ async function sundayRestReviewRequest(
 	};
 }
 
-/**
- * Open (and documented) Sunday rest findings for Settings → Contracts → Reviews & Conflicts, with
- * their acknowledgement state, ordered by period and name.
- */
-export async function listSundayRestReviewItems(
-	db: SundayRestReader,
-	input: SundayRestReviewInput,
-): Promise<SundayRestReviewItem[]> {
-	const findings = (await judgeSundayRestReviewList(db, input)).map(({ finding }) => finding);
-	const names = await employeeDisplayNames(db, input.organizationId, [
-		...new Set(findings.map((finding) => finding.employeeId)),
-	]);
-	return findings
-		.map((finding) => ({
-			employeeId: finding.employeeId,
-			employeeName: names.get(finding.employeeId) || finding.employeeId,
-			finding,
-		}))
-		.toSorted(
-			(a, b) =>
-				a.finding.periodStart.localeCompare(b.finding.periodStart) ||
-				a.employeeName.localeCompare(b.employeeName) ||
-				a.finding.id.localeCompare(b.finding.id),
-		);
-}
-
-/** One Sunday rest finding as Reviews & Conflicts shows it to org admins: days and dates only. */
-export interface SundayRestReview {
-	readonly findingId: string;
-	readonly employeeId: string;
-	readonly employeeName: string;
-	readonly kind: SundayRestFinding["kind"];
-	readonly subjectKey: string;
-	readonly severity: SundayRestFinding["severity"];
-	readonly legalReference: string;
-	readonly workedSundays: number;
-	readonly workableSundays: number;
-	readonly requiredFreeSundays: number | null;
-	readonly provisional: boolean;
-	readonly evidence: StatutoryEvidenceDates | null;
-	/** A missing replacement day (#2124): the days `[start, endExclusive)` that could replace it. */
-	readonly window: LocalDays | null;
-	/** Missing rest beside a replacement day (#2126): the rest needed, in minutes; else null. */
-	readonly requiredRestMinutes: number | null;
-	/** The free days that could replace the worked day, with the rest beside them (#2126). */
-	readonly replacementDays: readonly ReplacementRestDay[];
+interface SundayRestDetailBase {
+	/** What the review form submits. */
+	readonly target: SundayRestReviewTarget & { readonly findingKind: SundayRestFindingKind };
 	/** References of the § 12 collective arrangements it rests on (#2125). */
 	readonly arrangements: readonly string[];
-	readonly acknowledgementStatus: "none" | "current" | "stale";
-	readonly inputFingerprint: string;
 }
 
-function factNumber(finding: SundayRestFinding, name: string): number | null {
-	const value = finding.adminDetail?.facts?.[name];
-	return typeof value === "number" ? value : null;
+/** A year's free Sundays at risk or out of reach (#2123). */
+export interface AnnualSundayReviewDetail extends SundayRestDetailBase {
+	readonly type: "arbzg_free_sundays";
+	readonly workedSundays: number;
+	/** The Sundays that may be worked while the minimum stays reachable. */
+	readonly workableSundays: number;
+	readonly requiredFreeSundays: number;
 }
+
+/** A worked Sunday or public holiday without its own replacement rest day (#2124). */
+export interface ReplacementDayReviewDetail extends SundayRestDetailBase {
+	readonly type: "arbzg_replacement_day";
+	/** The days `[start, endExclusive)` that could replace the worked day. */
+	readonly window: LocalDays;
+}
+
+/** A worked day whose replacement rest days have no daily rest beside them (#2126). */
+export interface ReplacementRestReviewDetail extends SundayRestDetailBase {
+	readonly type: "arbzg_replacement_rest";
+	readonly window: LocalDays;
+	/** The rest needed, in minutes; null while no day without it is certain. */
+	readonly requiredRestMinutes: number | null;
+	/** The free days that could replace the worked day, with the rest beside them. */
+	readonly replacementDays: readonly ReplacementRestDay[];
+}
+
+/** A Sunday rest finding as Reviews & Conflicts shows it: days and dates only. */
+export type SundayRestReviewDetail =
+	| AnnualSundayReviewDetail
+	| ReplacementDayReviewDetail
+	| ReplacementRestReviewDetail;
 
 function quantity(
 	of: StatutoryQuantity | undefined,
@@ -205,48 +171,42 @@ function quantity(
 	return of?.unit === unit ? of.value : null;
 }
 
-function replacementWindowOf(finding: SundayRestFinding): SundayRestReview["window"] {
-	const start = finding.adminDetail?.facts?.windowStart;
-	const endExclusive = finding.adminDetail?.facts?.windowEndExclusive;
-	return typeof start === "string" && typeof endExclusive === "string"
-		? { start, endExclusive }
-		: null;
-}
-
-/** The org-admin review list of Settings → Contracts → Reviews & Conflicts. */
-export async function listSundayRestReviews(
-	db: SundayRestReader,
-	input: {
-		readonly organizationId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		/** Also list findings a current acknowledgement documents. */
-		readonly includeAcknowledged?: boolean;
-	},
-): Promise<SundayRestReview[]> {
-	const items = await listSundayRestReviewItems(db, input);
-	return items
-		.filter(
-			(item) => input.includeAcknowledged || item.finding.acknowledgement?.status !== "current",
-		)
-		.map(({ employeeName, finding }) => ({
-			findingId: finding.id,
-			employeeId: finding.employeeId,
-			employeeName,
-			kind: finding.kind,
-			subjectKey: finding.subjectKey,
-			severity: finding.severity,
-			legalReference: finding.legalReference,
-			workedSundays: quantity(finding.summary.used, "days") ?? 0,
-			workableSundays: quantity(finding.summary.limit, "days") ?? 0,
-			requiredFreeSundays: factNumber(finding, "requiredFreeSundays"),
-			provisional: finding.provisional ?? false,
-			evidence: finding.evidence ?? null,
-			window: replacementWindowOf(finding),
-			requiredRestMinutes: quantity(finding.summary.limit, "minutes"),
-			replacementDays: sundayRestReplacementRestDaysOf(finding),
-			arrangements: sundayRestArrangementsOf(finding),
-			acknowledgementStatus: finding.acknowledgement?.status ?? "none",
-			inputFingerprint: finding.inputFingerprint,
-		}));
+/** Null when the finding does not carry a Sunday rest finding's facts. */
+export function sundayRestReviewDetail(finding: StatutoryFinding): SundayRestReviewDetail | null {
+	if (!isSundayRestFinding(finding)) return null;
+	const target = {
+		employeeId: finding.employeeId,
+		findingKind: finding.kind,
+		subjectKey: finding.subjectKey,
+	};
+	if (finding.kind === "arbzg_free_sundays_annual") {
+		const facts = annualSundayFacts.safeParse(finding.adminDetail?.facts).data;
+		const workedSundays = quantity(finding.summary.used, "days");
+		const workableSundays = quantity(finding.summary.limit, "days");
+		if (!facts || workedSundays === null || workableSundays === null) return null;
+		return {
+			type: "arbzg_free_sundays",
+			target,
+			arrangements: facts.arrangements,
+			workedSundays,
+			workableSundays,
+			requiredFreeSundays: facts.requiredFreeSundays,
+		};
+	}
+	const facts = replacementDayFacts.safeParse(finding.adminDetail?.facts).data;
+	if (!facts) return null;
+	const replacement = {
+		target,
+		arrangements: facts.arrangements,
+		window: { start: facts.windowStart, endExclusive: facts.windowEndExclusive },
+	};
+	if (finding.kind !== "arbzg_replacement_rest_adjacency") {
+		return { type: "arbzg_replacement_day", ...replacement };
+	}
+	return {
+		type: "arbzg_replacement_rest",
+		...replacement,
+		requiredRestMinutes: quantity(finding.summary.limit, "minutes"),
+		replacementDays: sundayRestReplacementRestDaysOf(finding),
+	};
 }

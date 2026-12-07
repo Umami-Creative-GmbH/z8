@@ -8,7 +8,7 @@ import { db } from "@/db";
 import { evaluateStatutoryScheduleWindow } from "@/lib/statutory/scheduling/evaluate";
 import { sundaysOfYear } from "@/lib/statutory/sunday-rest/annual";
 import { sundayRestScheduleContributor } from "@/lib/statutory/sunday-rest/contributor";
-import { listSundayRestReviewItems } from "@/lib/statutory/sunday-rest/views";
+import { reviewedSundayRestFindings } from "@/lib/statutory/sunday-rest/testing/reviewed-findings";
 import { localInstant, youthSeed } from "@/lib/statutory/youth/testing/youth-seed";
 import {
 	type CollectiveArrangement,
@@ -234,13 +234,13 @@ describe("§ 12 collective arrangements of a work policy (PostgreSQL)", () => {
 		const now = localInstant("2035-11-14", "11:00", org.timezone);
 		const reviewed = async (employeeId: string) =>
 			(
-				await listSundayRestReviewItems(db, {
+				await reviewedSundayRestFindings(db, {
 					organizationId: org.id,
 					timezone: org.timezone,
 					now,
 					employeeIds: [employeeId],
 				})
-			).map(({ finding }) => finding.summary.limit?.value);
+			).map((finding) => finding.summary.limit?.value);
 		const scheduled = async (employeeId: string) =>
 			(
 				await evaluateStatutoryScheduleWindow(

@@ -24,8 +24,8 @@ import {
 import { localInstant, youthSeed } from "../youth/testing/youth-seed";
 import { acknowledgeSundayRestFinding } from "./acknowledge";
 import { sundayRestScheduleContributor } from "./contributor";
+import { reviewedSundayRestFindings } from "./testing/reviewed-findings";
 import { sundayRestSeed } from "./testing/sunday-rest-seed";
-import { listSundayRestReviewItems } from "./views";
 
 // Wednesday 2026-11-18, 11:00 in Berlin. Scheduling judges the two weeks from Monday 2026-11-16.
 const NOW = localInstant("2026-11-18", "11:00", "Europe/Berlin");
@@ -130,13 +130,13 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		return { reader, reads: () => reads };
 	}
 
-	async function reviewItems(org: FixtureOrganization, now: Instant = NOW) {
-		const items = await listSundayRestReviewItems(db, {
+	async function reviewFindings(org: FixtureOrganization, now: Instant = NOW) {
+		const findings = await reviewedSundayRestFindings(db, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now,
 		});
-		return items.filter((item) => REPLACEMENT_KINDS.has(item.finding.kind));
+		return findings.filter((finding) => REPLACEMENT_KINDS.has(finding.kind));
 	}
 
 	it("judges planned drafts in Scheduling and only recorded and published work in the inbox", async () => {
@@ -193,8 +193,8 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 
 		// The inbox ignores the drafts: no roster is published, so the days from today are unknown
 		// and could still hold the replacement day.
-		const items = await reviewItems(org);
-		expect(items.map((item) => item.finding)).toEqual([
+		const findings = await reviewFindings(org);
+		expect(findings).toEqual([
 			expect.objectContaining({
 				organizationId: org.id,
 				employeeId: worker.employeeId,
@@ -206,7 +206,7 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 				acknowledgementKind: "arbzg_sunday_rest_review",
 			}),
 		]);
-		expect(items[0]?.finding.blocksPublication).toBeFalsy();
+		expect(findings[0]?.blocksPublication).toBeFalsy();
 	});
 
 	it("needs a replacement day after a Saturday holiday and a Sunday holiday, never after a company holiday", async () => {
@@ -234,9 +234,9 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 			endDate: "2026-12-31",
 		});
 
-		const items = await reviewItems(org);
+		const findings = await reviewFindings(org);
 		expect(
-			items.map(({ finding }) => [
+			findings.map((finding) => [
 				finding.kind,
 				finding.subjectKey,
 				finding.severity,
@@ -258,11 +258,11 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 			startDate: "2026-10-26",
 			endDate: "2026-11-21",
 		});
-		const [shown] = await reviewItems(org);
-		expect(shown?.finding).toMatchObject({ subjectKey: "2026-11-08", severity: "critical" });
+		const [shown] = await reviewFindings(org);
+		expect(shown).toMatchObject({ subjectKey: "2026-11-08", severity: "critical" });
 		if (!shown) return;
 
-		const redacted = redactStatutoryFinding(shown.finding, "restricted");
+		const redacted = redactStatutoryFinding(shown, "restricted");
 		expect(redacted).toMatchObject({
 			adminDetail: null,
 			inputFingerprint: null,
@@ -280,11 +280,11 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 				findingKind: "arbzg_sunday_replacement_missing",
 				subjectKey: "2026-11-08",
 			},
-			expectedFingerprint: shown.finding.inputFingerprint,
+			expectedFingerprint: shown.inputFingerprint,
 			evidence: { reason: "Replacement day agreed for December with the employee" },
 		});
-		const [documented] = await reviewItems(org);
-		expect(documented?.finding).toMatchObject({
+		const [documented] = await reviewFindings(org);
+		expect(documented).toMatchObject({
 			subjectKey: "2026-11-08",
 			severity: "critical",
 			acknowledgement: { status: "current" },
@@ -308,8 +308,8 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		const subareaId = await seed.subarea(org, planner);
 		// Every day 2026-11-02 … 2026-11-17 worked; the window of Sunday the 15th ends on the 28th.
 		await workEveryDay(org, worker, "2026-11-02", "2026-11-18");
-		const [provisional] = await reviewItems(org);
-		expect(provisional?.finding).toMatchObject({
+		const [provisional] = await reviewFindings(org);
+		expect(provisional).toMatchObject({
 			subjectKey: "2026-11-15",
 			severity: "warning",
 			provisional: true,
@@ -325,7 +325,7 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 				findingKind: "arbzg_sunday_replacement_missing",
 				subjectKey: "2026-11-15",
 			},
-			expectedFingerprint: provisional.finding.inputFingerprint,
+			expectedFingerprint: provisional.inputFingerprint,
 			evidence: { reason: "The roster of the coming week will hold the replacement day" },
 		});
 		const publish = async (dates: readonly string[]) => {
@@ -342,7 +342,7 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		};
 		// Published for the first week only: still provisional, the review still current.
 		await publish(["2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"]);
-		expect((await reviewItems(org)).map(({ finding }) => finding)).toEqual([
+		expect(await reviewFindings(org)).toEqual([
 			expect.objectContaining({
 				subjectKey: "2026-11-15",
 				severity: "warning",
@@ -361,7 +361,7 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 			"2026-11-27",
 			"2026-11-28",
 		]);
-		expect((await reviewItems(org)).map(({ finding }) => finding)).toEqual([
+		expect(await reviewFindings(org)).toEqual([
 			expect.objectContaining({
 				subjectKey: "2026-11-15",
 				severity: "critical",
@@ -464,8 +464,8 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 			endDate: "2027-01-09",
 		});
 
-		const items = await reviewItems(org, localInstant("2027-01-12", "09:00", org.timezone));
-		expect(items.map(({ finding }) => [finding.subjectKey, finding.severity])).toEqual([
+		const findings = await reviewFindings(org, localInstant("2027-01-12", "09:00", org.timezone));
+		expect(findings.map((finding) => [finding.subjectKey, finding.severity])).toEqual([
 			["2026-12-27", "critical"],
 		]);
 	});
@@ -492,8 +492,8 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 			});
 		}
 
-		const items = await reviewItems(org);
-		expect(items.map((item) => item.employeeId)).toEqual([adult.employeeId]);
+		const findings = await reviewFindings(org);
+		expect(findings.map((finding) => finding.employeeId)).toEqual([adult.employeeId]);
 	});
 
 	it("counts published shifts in the inbox and proposals in Staffing, nothing twice", async () => {
@@ -528,7 +528,7 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 			await plan(date, "published");
 		}
 		expect(await schedule(org, [worker.employeeId])).toEqual([]);
-		expect(await reviewItems(org)).toEqual([]);
+		expect(await reviewFindings(org)).toEqual([]);
 
 		// Proposing the last free Werktag leaves the Sunday without a replacement day.
 		const added = await addedStatutoryScheduleFindings(
@@ -553,9 +553,9 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		expect((await schedule(org, [worker.employeeId])).map((f) => f.subjectKey)).toEqual([
 			"2026-11-15",
 		]);
-		expect(await reviewItems(org)).toEqual([]);
+		expect(await reviewFindings(org)).toEqual([]);
 		await admin.query("update shift set status = 'published' where id = $1", [draftId]);
-		expect((await reviewItems(org)).map(({ finding }) => finding)).toEqual([
+		expect(await reviewFindings(org)).toEqual([
 			expect.objectContaining({
 				subjectKey: "2026-11-15",
 				severity: "critical",
@@ -652,7 +652,7 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		await absent("2026-11-16", "2026-11-17");
 
 		const { reader, reads } = countingReader();
-		const items = await listSundayRestReviewItems(reader, {
+		const findings = await reviewedSundayRestFindings(reader, {
 			organizationId: org.id,
 			timezone: org.timezone,
 			now: NOW,
@@ -660,8 +660,7 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		// No roster from today, Wednesday 2026-11-18: what the last Sundays rest on is the same however
 		// many Sundays came before 2026.
 		expect(
-			items
-				.map(({ finding }) => finding)
+			findings
 				.filter(({ kind }) => kind === "arbzg_sunday_replacement_missing")
 				.map(({ subjectKey, provisional, evidence }) => [subjectKey, provisional, evidence]),
 		).toEqual([

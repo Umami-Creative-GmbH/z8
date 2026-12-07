@@ -177,7 +177,7 @@ describe("StatutoryMonitorFindingsSection (#2226)", () => {
 		]);
 	});
 
-	it("reads one domain for a deep link and after an acknowledgement, and none for another list's domain", async () => {
+	it("reads one domain for a deep link and after an acknowledgement, and none for a domain without limits", async () => {
 		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([minijob]));
 		const { client, show } = renderPage({ domain: "minijob" });
 		await screen.findByText("Mia Minijob");
@@ -189,7 +189,7 @@ describe("StatutoryMonitorFindingsSection (#2226)", () => {
 		await invalidateStatutoryReviewViews(client, "org", "youth_apprentice");
 		expect(requests()).toHaveLength(2);
 
-		show({ domain: "on_call" });
+		show({ domain: "arbzg_working_time" });
 		expect(screen.queryByText("Mia Minijob")).toBeNull();
 		expect(requests()).toHaveLength(2);
 	});

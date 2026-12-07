@@ -10,11 +10,9 @@ import {
 } from "@/lib/statutory/documenting/free-text-schema";
 import { acknowledgeSundayRestFinding } from "@/lib/statutory/sunday-rest/acknowledge";
 import { sundayRestFindingKinds } from "@/lib/statutory/sunday-rest/monitor";
-import { listSundayRestReviews, type SundayRestReview } from "@/lib/statutory/sunday-rest/views";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 
-// Adult ArbZG § 11 Sunday rest findings in Settings → Contracts → Reviews & Conflicts (#2123). Org
-// admins only: the list carries the input fingerprints an acknowledgement must match.
+// Documenting an adult ArbZG § 11 Sunday rest finding in Settings → Contracts → Reviews & Conflicts
+// (#2123). Org admins only.
 
 const acknowledgeSchema = z.strictObject({
 	employeeId: z.uuid("Invalid selection."),
@@ -26,24 +24,6 @@ const acknowledgeSchema = z.strictObject({
 });
 
 export type AcknowledgeSundayRestFindingInput = z.input<typeof acknowledgeSchema>;
-
-export const listSundayRestReviewsAction = organizationAction(
-	{
-		name: "statutory.sundayRestReviews.list",
-		requires: "orgAdmin",
-		// "Show resolved" in Reviews & Conflicts also lists documented findings.
-		schema: z.strictObject({ includeAcknowledged: z.boolean().optional() }),
-	},
-	({ organizationId, input }) =>
-		storeStep("statutory.sundayRestReviews.list", async (db): Promise<SundayRestReview[]> =>
-			listSundayRestReviews(db, {
-				organizationId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
-				now: systemClock.nowInstant(),
-				includeAcknowledged: input.includeAcknowledged ?? false,
-			}),
-		),
-);
 
 export const acknowledgeSundayRestFindingAction = organizationAction(
 	{

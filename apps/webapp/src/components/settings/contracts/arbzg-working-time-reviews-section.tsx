@@ -9,13 +9,10 @@ import {
 	IconLoader2,
 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { toast } from "sonner";
-import {
-	acknowledgeArbzgWorkingTimeFindingAction,
-	listArbzgWorkingTimeReviewsAction,
-} from "@/app/[locale]/(app)/settings/contracts/arbzg-working-time-actions";
+import { acknowledgeArbzgWorkingTimeFindingAction } from "@/app/[locale]/(app)/settings/contracts/arbzg-working-time-actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,24 +29,22 @@ import {
 } from "@/lib/organization-action/action-error-message";
 import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
 import type { ArbzgWorkingTimeAcknowledgementRefusal } from "@/lib/statutory/arbzg-working-time/monitor";
-import type {
-	ArbzgWorkingTimeReviewItem,
-	ArbzgWorkingTimeUnjudgedEmployee,
-} from "@/lib/statutory/arbzg-working-time/reviews";
+import type { StatutoryReviewInboxNotice } from "@/lib/statutory/review-inbox";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { exactHoursAndMinutes } from "./arbzg-working-time-format";
 import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
+import { useStatutoryReviewDomainWithNotices } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
-import {
-	arbzgWorkingTimeReviewsQueryKey,
-	invalidateStatutoryReviewViews,
-} from "./statutory-review-query-keys";
+import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
 	InvalidatedAcknowledgementNotice,
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
 import { AcknowledgementBadge } from "./working-student-monitor-card";
+
+type ArbzgWorkingTimeItem = StatutoryReviewItemWith<"arbzg_working_time_average">;
 
 const ACKNOWLEDGE_REFUSALS = {
 	statutory_reason_required: [
@@ -76,30 +71,21 @@ const ACKNOWLEDGE_REFUSALS = {
 	StatutoryAcknowledgementRefusal | ArbzgWorkingTimeAcknowledgementRefusal
 >;
 
-function invalidate(queryClient: ReturnType<typeof useQueryClient>, organizationId: string) {
-	return Promise.all([
-		queryClient.invalidateQueries({ queryKey: arbzgWorkingTimeReviewsQueryKey(organizationId) }),
-		invalidateStatutoryReviewViews(queryClient, organizationId, "arbzg_working_time"),
-	]);
-}
-
 function AcknowledgeForm({
 	organizationId,
 	item,
 }: {
 	organizationId: string;
-	item: ArbzgWorkingTimeReviewItem;
+	item: ArbzgWorkingTimeItem;
 }) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const mutation = useMutation({
 		mutationFn: async (value: { reason: string; legalNote: string }) => {
 			const result = await acknowledgeArbzgWorkingTimeFindingAction({
-				employeeId: item.finding.employeeId,
-				// The judged week is the window's last one.
-				weekStart: parsePlainDate(item.finding.average.windowEnd).subtract({ days: 6 }).toString(),
+				...item.detail.target,
 				// Only the figures shown here may be acknowledged; changed ones are refused.
-				expectedInputFingerprint: item.finding.inputFingerprint,
+				expectedInputFingerprint: item.inputFingerprint,
 				reason: value.reason,
 				legalNote: value.legalNote.trim() || null,
 			});
@@ -109,12 +95,12 @@ function AcknowledgeForm({
 			toast.success(
 				t("settings.contracts.arbzgWorkingTime.reviews.acknowledged", "Week acknowledged"),
 			);
-			void invalidate(queryClient, organizationId);
+			void invalidateStatutoryReviewViews(queryClient, organizationId, "arbzg_working_time");
 		},
 		onError: (error) => {
 			toast.error(error.message);
 			// Show the current figures, which a refusal is usually about.
-			void invalidate(queryClient, organizationId);
+			void invalidateStatutoryReviewViews(queryClient, organizationId, "arbzg_working_time");
 		},
 	});
 	const form = useForm({
@@ -214,9 +200,9 @@ function AcknowledgeForm({
  * The window, the applied rule, the § 7 agreement that set its length, the totals and every day
  * above the daily average.
  */
-function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; locale: string }) {
+function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeItem; locale: string }) {
 	const { t } = useTranslate();
-	const { average } = item.finding;
+	const { average } = item.detail;
 	return (
 		<div className="space-y-2 text-sm">
 			<p className="text-muted-foreground">
@@ -290,7 +276,7 @@ function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; loc
  * The employees and weeks that could not be judged because recorded work cannot be allocated to
  * days. No finding: there is nothing to acknowledge, the records need correcting.
  */
-function UnjudgedNotice({ unjudged }: { unjudged: readonly ArbzgWorkingTimeUnjudgedEmployee[] }) {
+function UnjudgedNotice({ unjudged }: { unjudged: readonly StatutoryReviewInboxNotice[] }) {
 	const { t } = useTranslate();
 	return (
 		<Alert role="status">
@@ -309,7 +295,7 @@ function UnjudgedNotice({ unjudged }: { unjudged: readonly ArbzgWorkingTimeUnjud
 					)}
 				</p>
 				<ul className="mt-2 space-y-1">
-					{unjudged.map(({ employeeId, employeeName, weeks }) => (
+					{unjudged.map(({ employeeId, employeeName, subjectKeys }) => (
 						<li key={employeeId}>
 							<Link
 								href={`/settings/employees/${employeeId}`}
@@ -318,7 +304,7 @@ function UnjudgedNotice({ unjudged }: { unjudged: readonly ArbzgWorkingTimeUnjud
 								{employeeName}
 							</Link>
 							{": "}
-							<span className="tabular-nums">{weeks.join(", ")}</span>
+							<span className="tabular-nums">{subjectKeys.join(", ")}</span>
 						</li>
 					))}
 				</ul>
@@ -345,20 +331,15 @@ export function ArbzgWorkingTimeReviewsSection({
 	const { t } = useTranslate();
 	const tolgee = useTolgee(["language"]);
 	const locale = tolgee.getLanguage() ?? "en";
-	const query = useQuery({
-		queryKey: arbzgWorkingTimeReviewsQueryKey(organizationId),
-		queryFn: async () => {
-			const result = await listArbzgWorkingTimeReviewsAction();
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
-		staleTime: 15 * 1000,
+	const query = useStatutoryReviewDomainWithNotices({
+		organizationId,
+		domain: "arbzg_working_time",
+		includeResolved,
 	});
 
-	const unjudged = query.data?.unjudged ?? [];
-	const items = (query.data?.items ?? []).filter(
-		(item) => includeResolved || item.finding.acknowledgement?.status !== "current",
-	);
+	// The domain's only notices: the weeks it could not judge.
+	const unjudged = query.data?.notices ?? [];
+	const items = reviewItemsWith(query.data?.items ?? [], "arbzg_working_time_average");
 	const isEmpty = items.length === 0 && unjudged.length === 0;
 	if (query.isLoading || (query.isSuccess && isEmpty && !showWhenEmpty)) return null;
 
@@ -388,6 +369,11 @@ export function ArbzgWorkingTimeReviewsSection({
 							"Could not load the working-time average reviews.",
 						)}
 					</p>
+				) : isEmpty && query.isPlaceholderData ? (
+					// "Show resolved" starts from the other list: none there says nothing about this one.
+					<p className="text-muted-foreground text-sm" role="status">
+						{t("common.loading", "Loading…")}
+					</p>
 				) : isEmpty ? (
 					<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
 						<IconInfoCircle className="size-4" aria-hidden="true" />
@@ -400,10 +386,10 @@ export function ArbzgWorkingTimeReviewsSection({
 					<ul className="space-y-3">
 						{items.map((item) => (
 							<li
-								key={item.finding.id}
+								key={item.id}
 								className={cn(
 									"space-y-3 rounded-md border p-3",
-									invalidatedItemClassName(item.finding.acknowledgement?.status),
+									invalidatedItemClassName(item.acknowledgementStatus),
 								)}
 							>
 								<div className="flex flex-wrap items-center gap-2 text-sm">
@@ -411,37 +397,37 @@ export function ArbzgWorkingTimeReviewsSection({
 										{t("settings.contracts.arbzgWorkingTime.severity.critical", "Critical")}
 									</Badge>
 									<Link
-										href={`/settings/employees/${item.finding.employeeId}`}
+										href={`/settings/employees/${item.employeeId}`}
 										className="inline-flex items-center gap-1 font-medium hover:underline"
 									>
 										{item.employeeName}
 										<IconExternalLink className="size-3.5" aria-hidden="true" />
 									</Link>
-									<span className="tabular-nums">{item.finding.subjectKey}</span>
-									<AcknowledgementBadge status={item.finding.acknowledgement?.status} />
+									<span className="tabular-nums">{item.subjectKey}</span>
+									<AcknowledgementBadge status={item.acknowledgementStatus} />
 								</div>
 								<WindowFigures item={item} locale={locale} />
-								{item.finding.acknowledgement?.status === "stale" ? (
+								{item.acknowledgementStatus === "stale" ? (
 									<InvalidatedAcknowledgementNotice />
 								) : null}
 								<StatutoryAcknowledgementHistory
 									organizationId={organizationId}
 									subject={{
-										employeeId: item.finding.employeeId,
+										employeeId: item.employeeId,
 										acknowledgementKind: "arbzg_working_time_average_review",
-										findingKind: item.finding.kind,
-										subjectKey: item.finding.subjectKey,
+										findingKind: item.kind,
+										subjectKey: item.subjectKey,
 									}}
-									currentInputFingerprint={item.finding.inputFingerprint}
-									currentStatus={item.finding.acknowledgement?.status}
+									currentInputFingerprint={item.inputFingerprint}
+									currentStatus={item.acknowledgementStatus}
 								/>
-								{item.finding.acknowledgement?.status === "current" ? (
+								{item.acknowledgementStatus === "current" ? (
 									<p className="text-muted-foreground text-xs">
-										{item.finding.acknowledgement.reason}
+										{item.detail.acknowledgementReason}
 									</p>
-								) : (
+								) : item.acknowledgeable ? (
 									<AcknowledgeForm organizationId={organizationId} item={item} />
-								)}
+								) : null}
 							</li>
 						))}
 					</ul>
