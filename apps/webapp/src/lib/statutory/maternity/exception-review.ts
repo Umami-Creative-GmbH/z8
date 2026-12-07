@@ -1,14 +1,12 @@
 /**
  * What the org admin's reviews of the maternity exceptions share (#2119, #2120): the findings as the
- * contributor judges them now, over the current roster, and who acknowledged.
+ * contributor judges them now, and who acknowledged.
  */
 import { inArray } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
-import { employee } from "@/db/schema";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import { type Instant, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
-import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { findingNotFound } from "../documenting/refusals";
 import type { StatutoryFinding } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
@@ -37,18 +35,6 @@ export async function evaluateMaternityFindings(
 		replacesShiftId: null,
 		preferences: await loadOrganizationStatutoryPreferences(db, input.organizationId),
 	});
-}
-
-export async function currentRosterIds(
-	db: Reader,
-	organizationId: string,
-	now: Instant,
-): Promise<string[]> {
-	const roster = await db
-		.select({ id: employee.id })
-		.from(employee)
-		.where(onCurrentRoster(organizationId, employee, now));
-	return roster.map((row) => row.id);
 }
 
 /** Their names; a user without one is named by the id. */

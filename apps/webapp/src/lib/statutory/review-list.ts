@@ -15,7 +15,9 @@ import type { PlainDate } from "@/lib/datetime/temporal-core";
 import type { StatutoryAcknowledgementReviewStatus } from "./acknowledgement-history";
 import { acknowledgeabilityOf, type JudgedFinding } from "./documenting/define-documentation";
 import type { StatutoryFinding, StatutorySeverity } from "./finding";
+import type { EveningExceptionDetail } from "./maternity/evening-exception-review";
 import type { MaternityLimitDetail } from "./maternity/monitor-limits";
+import type { SundayHolidayExceptionDetail } from "./maternity/sunday-holiday-exception-review";
 import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
 import type { StatutoryPreferences } from "./preferences";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
@@ -95,6 +97,8 @@ export interface SchedulingLimitDetail {
 export type StatutoryReviewDetail =
 	| SchedulingLimitDetail
 	| MaternityLimitDetail
+	| EveningExceptionDetail
+	| SundayHolidayExceptionDetail
 	| YouthSectorExceptionDetail
 	| MinorContractorReviewDetail;
 
@@ -134,7 +138,7 @@ export interface StatutoryReviewList {
 	): Promise<ReadonlyMap<string, StatutoryReviewDetail>>;
 	/**
 	 * The subjects `present` covers; all when left out. `monitor` alone while the domain's review
-	 * sections still load their own lists (until #2228 and #2230).
+	 * sections still load their own lists (until #2230).
 	 */
 	readonly presents?: readonly JudgedReviewSubject["listed"][];
 	/** The page's order within the domain; `compareReviewItems` when left out. */
@@ -154,6 +158,24 @@ export function compareReviewItems(
 		a.employeeName.localeCompare(b.employeeName) ||
 		a.id.localeCompare(b.id)
 	);
+}
+
+/**
+ * What to document first, earliest day (`firstDayOf`) first, by name, then by id; then the limits to
+ * act on in the default order.
+ */
+export function compareReviewsFirst(
+	firstDayOf: (item: StatutoryReviewInboxItem) => string = (item) => item.periodStart,
+): (a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem) => number {
+	return (a, b) => {
+		if (a.listed !== b.listed) return a.listed === "review" ? -1 : 1;
+		if (a.listed === "monitor") return compareReviewItems(a, b);
+		return (
+			firstDayOf(a).localeCompare(firstDayOf(b)) ||
+			a.employeeName.localeCompare(b.employeeName) ||
+			a.id.localeCompare(b.id)
+		);
+	};
 }
 
 /** The details `detailOf` gives, by finding id; none for a subject it cannot present. */

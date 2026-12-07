@@ -20,8 +20,10 @@ const { recordMaternityAuthorization, voidMaternityAuthorization } =
 	await import("@/lib/statutory/maternity/authorization-records");
 const { recordEveningEnding, withdrawEveningEnding } =
 	await import("@/lib/statutory/maternity/evening-exception-endings");
-const { acknowledgeEveningException, listEveningExceptions } =
+const { acknowledgeEveningException } =
 	await import("@/lib/statutory/maternity/evening-exception-review");
+const { loadExceptionReviews } =
+	await import("@/lib/statutory/maternity/testing/exception-reviews");
 const { youthSeed } = await import("@/lib/statutory/youth/testing/youth-seed");
 const { attestWillingness, recordOwnWillingness } =
 	await import("@/lib/statutory/maternity/willingness-events");
@@ -207,10 +209,11 @@ describe("personal data export: audit rows on maternity protection (#2116)", () 
 			"18:00",
 			180,
 		);
-		const { items } = await listEveningExceptions(db, {
-			organizationId: employee.organizationId,
-			now: systemClock.nowInstant(),
-		});
+		const items = await loadExceptionReviews(
+			db,
+			{ organizationId: employee.organizationId, now: systemClock.nowInstant() },
+			"maternity_evening_exception",
+		);
 		await admin.query("delete from audit_log where organization_id = $1", [
 			employee.organizationId,
 		]);

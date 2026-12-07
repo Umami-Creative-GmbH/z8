@@ -8,14 +8,11 @@ import {
 	IconShieldCheck,
 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-	acknowledgeEveningExceptionAction,
-	listEveningExceptionsAction,
-} from "@/app/[locale]/(app)/settings/contracts/maternity-evening-exception-actions";
+import { acknowledgeEveningExceptionAction } from "@/app/[locale]/(app)/settings/contracts/maternity-evening-exception-actions";
 import { useTimeFormat } from "@/components/providers/user-preferences-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,19 +25,17 @@ import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { queryKeys } from "@/lib/query/keys";
-import type {
-	EveningExceptionConditions,
-	EveningExceptionItem,
-} from "@/lib/statutory/maternity/evening-exception-review";
+import type { EveningExceptionConditions } from "@/lib/statutory/maternity/evening-exception-review";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { eveningExceptionRefusals } from "./maternity-evening-exception-refusals";
+import { useStatutoryReviewDomain } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
-import {
-	eveningExceptionsQueryKey,
-	invalidateStatutoryReviewViews,
-} from "./statutory-review-query-keys";
+import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import { InvalidatedAcknowledgementNotice } from "./statutory-review-shared";
+
+type ExceptionItem = StatutoryReviewItemWith<"maternity_evening_exception">;
 
 /**
  * Work from 20:00 to 22:00 of employees in a limits period (#2119). An org admin confirms the conditions
@@ -49,25 +44,25 @@ import { InvalidatedAcknowledgementNotice } from "./statutory-review-shared";
  */
 export function MaternityEveningExceptionsSection({
 	organizationId,
+	organizationTimezone,
 	includeResolved = false,
 	showWhenEmpty = false,
 }: {
 	organizationId: string;
+	/** The work and its acknowledgements are shown in it, never in the viewer's. */
+	organizationTimezone: string;
 	/** Also list findings a current exception covers. */
 	includeResolved?: boolean;
 	/** Show the card with an empty note instead of nothing (the domain filter is selected). */
 	showWhenEmpty?: boolean;
 }) {
 	const { t } = useTranslate();
-	const query = useQuery({
-		queryKey: [...eveningExceptionsQueryKey(organizationId), includeResolved],
-		queryFn: async () => {
-			const result = await listEveningExceptionsAction({ includeAcknowledged: includeResolved });
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
+	const query = useStatutoryReviewDomain({
+		organizationId,
+		domain: "maternity_protection",
+		includeResolved,
 	});
-	const items = query.data?.items ?? [];
+	const items = reviewItemsWith(query.data ?? [], "maternity_evening_exception");
 	if (query.isLoading || (items.length === 0 && !query.isError && !showWhenEmpty)) return null;
 
 	return (
@@ -104,10 +99,9 @@ export function MaternityEveningExceptionsSection({
 					<ul className="divide-y rounded-md border">
 						{items.map((item) => (
 							<EveningExceptionListItem
-								key={item.findingId}
+								key={item.id}
 								organizationId={organizationId}
-								timezone={query.data?.timezone ?? "UTC"}
-								today={query.data?.today ?? item.periodStart}
+								timezone={organizationTimezone}
 								item={item}
 							/>
 						))}
@@ -121,18 +115,17 @@ export function MaternityEveningExceptionsSection({
 function EveningExceptionListItem({
 	organizationId,
 	timezone,
-	today,
 	item,
 }: {
 	organizationId: string;
 	timezone: string;
-	today: string;
-	item: EveningExceptionItem;
+	item: ExceptionItem;
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const timeFormat = useTimeFormat();
 	const [open, setOpen] = useState(false);
+	const { detail } = item;
 	const context = { locale, timezone, timeFormat };
 	const day = (value: string) => formatPlainDate(parsePlainDate(value), locale, "dateMedium");
 	return (
@@ -153,8 +146,8 @@ function EveningExceptionListItem({
 				<span className="text-muted-foreground text-sm tabular-nums">{day(item.periodStart)}</span>
 				<span className="text-muted-foreground text-sm tabular-nums">
 					{t("settings.contracts.reviews.maternityEvening.hours", "{from} to {until}", {
-						from: formatInstant(instantFromDate(item.from), context, "time"),
-						until: formatInstant(instantFromDate(item.until), context, "time"),
+						from: formatInstant(instantFromDate(detail.from), context, "time"),
+						until: formatInstant(instantFromDate(detail.until), context, "time"),
 					})}
 				</span>
 				{item.acknowledgementStatus === "current" ? (
@@ -164,7 +157,7 @@ function EveningExceptionListItem({
 				) : null}
 				<span className="text-muted-foreground text-xs">{item.legalReference}</span>
 			</div>
-			{item.ended ? (
+			{detail.ended ? (
 				<InvalidatedAcknowledgementNotice>
 					{t(
 						"settings.contracts.reviews.maternityEvening.ended",
@@ -174,9 +167,9 @@ function EveningExceptionListItem({
 			) : item.acknowledgementStatus === "stale" ? (
 				<InvalidatedAcknowledgementNotice />
 			) : null}
-			{item.acknowledgements.length > 0 ? (
+			{detail.acknowledgements.length > 0 ? (
 				<ul className="space-y-1 text-muted-foreground text-xs">
-					{item.acknowledgements.map((record) => (
+					{detail.acknowledgements.map((record) => (
 						<li key={record.id} className="tabular-nums">
 							{t(
 								"settings.contracts.reviews.maternityEvening.acknowledgement",
@@ -195,10 +188,9 @@ function EveningExceptionListItem({
 					))}
 				</ul>
 			) : null}
-			{item.acknowledgementStatus === "current" ? null : open ? (
+			{!item.acknowledgeable || item.acknowledgementStatus === "current" ? null : open ? (
 				<EveningExceptionForm
 					organizationId={organizationId}
-					latestDay={item.periodStart < today ? item.periodStart : today}
 					item={item}
 					onClose={() => setOpen(false)}
 				/>
@@ -241,13 +233,11 @@ function conditionLabel(
 
 function EveningExceptionForm({
 	organizationId,
-	latestDay,
 	item,
 	onClose,
 }: {
 	organizationId: string;
-	latestDay: string;
-	item: EveningExceptionItem;
+	item: ExceptionItem;
 	onClose: () => void;
 }) {
 	const { t } = useTranslate();
@@ -275,7 +265,6 @@ function EveningExceptionForm({
 		// Also after a refusal (changed or ended): the list then shows what changed.
 		onSettled: () =>
 			Promise.all([
-				queryClient.invalidateQueries({ queryKey: eveningExceptionsQueryKey(organizationId) }),
 				queryClient.invalidateQueries({ queryKey: queryKeys.compliance.all }),
 				invalidateStatutoryReviewViews(queryClient, organizationId, "maternity_protection"),
 			]),
@@ -359,7 +348,7 @@ function EveningExceptionForm({
 							<Input
 								type="date"
 								className="w-48"
-								max={latestDay}
+								max={item.detail.latestApplicationDay}
 								name={field.name}
 								value={field.state.value}
 								onBlur={field.handleBlur}

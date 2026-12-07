@@ -9,7 +9,7 @@
 import { apprenticeReleaseScheduleContributor } from "../apprenticeship/release-conflict-contributor";
 import type { StatutoryReviewInboxItem } from "../review-inbox";
 import {
-	compareReviewItems,
+	compareReviewsFirst,
 	isMonitorOnlyFinding,
 	monitorSubject,
 	presentEach,
@@ -91,16 +91,7 @@ export const youthApprenticeReviewList: StatutoryReviewList = {
 				? youthSectorExceptionDetail(finding)
 				: minorContractorReviewDetail(finding);
 		}),
-	// What to document first, earliest day first; then the limits to act on, most severe first.
-	compare: (a, b) => {
-		if (a.listed !== b.listed) return a.listed === "review" ? -1 : 1;
-		if (a.listed === "monitor") return compareReviewItems(a, b);
-		return (
-			firstDayOf(a).localeCompare(firstDayOf(b)) ||
-			a.employeeName.localeCompare(b.employeeName) ||
-			a.id.localeCompare(b.id)
-		);
-	},
+	compare: compareReviewsFirst(firstDayOf),
 };
 
 /** An engagement whose start was not recorded comes first: it may be the earliest. */

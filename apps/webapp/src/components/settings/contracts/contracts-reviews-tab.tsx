@@ -187,6 +187,7 @@ export function ContractsReviewsTab({
 			{shows("maternity_protection") && (
 				<MaternityEveningExceptionsSection
 					organizationId={organizationId}
+					organizationTimezone={organizationTimezone}
 					includeResolved={includeResolved}
 					showWhenEmpty={domain === "maternity_protection"}
 				/>
@@ -194,6 +195,7 @@ export function ContractsReviewsTab({
 			{shows("maternity_protection") && (
 				<MaternitySundayHolidayExceptionsSection
 					organizationId={organizationId}
+					organizationTimezone={organizationTimezone}
 					includeResolved={includeResolved}
 					showWhenEmpty={domain === "maternity_protection"}
 				/>

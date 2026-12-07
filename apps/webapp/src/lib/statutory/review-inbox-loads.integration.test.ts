@@ -14,9 +14,7 @@ import {
 } from "./__tests__/statutory-domains-fixture";
 import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
 import { evaluateArbzgWorkingTime } from "./arbzg-working-time/monitor";
-import { listEveningExceptions } from "./maternity/evening-exception-review";
 import { maternityScheduleContributor } from "./maternity/maternity-contributor";
-import { listSundayHolidayExceptions } from "./maternity/sunday-holiday-exception-review";
 import { evaluateMinijobEarnings } from "./minijob/evaluate-minijob";
 import { loadMinijobExceedanceReviews } from "./minijob/minijob-reviews";
 import { evaluateOnCallFindings } from "./on-call/monitor";
@@ -196,16 +194,13 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 		await loadStatutoryReviewInbox(db, { ...input, read: { domains: statutoryReviewPageDomains } });
 		await loadMinijobExceedanceReviews(db, input);
 		await listShortTermBerufsmaessigkeitReviews(db, { ...input, timezone });
-		await listEveningExceptions(db, { ...input, timezone });
-		await listSundayHolidayExceptions(db, { ...input, timezone });
 
 		expect(evaluations()).toMatchObject({
 			// 2 until #2230, then 1.
 			minijob: [2],
 			short_term: [2],
-			// 3 until #2228, then 1.
-			maternity_protection: [3],
-			// Every section moved: JArbSchG, apprentice release and minor contractors once each.
+			// Every section moved: once each, as JArbSchG, apprentice release and minor contractors.
+			maternity_protection: [1],
 			youth_apprentice: [1, 1, 1],
 		});
 	});

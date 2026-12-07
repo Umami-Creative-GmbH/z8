@@ -104,8 +104,8 @@ export function useStatutoryReviewDomain(
 
 /**
  * The same entries for several domains, for the limits to act on. These are never resolved, so
- * "Show resolved" reads only the domains again whose own sections read it here: Youth & Apprentice,
- * the others as their sections move (#2228, #2230).
+ * "Show resolved" reads only the domains again whose own sections read it here: all but Minijob and
+ * short-term, until theirs move (#2230).
  */
 export function useStatutoryLimitsToActOn(
 	input: ReviewReadScope & { readonly domains: readonly StatutoryReviewPageDomain[] },
@@ -119,7 +119,7 @@ export function useStatutoryLimitsToActOn(
 				t,
 				{
 					organizationId: input.organizationId,
-					includeResolved: input.includeResolved && domain === "youth_apprentice",
+					includeResolved: input.includeResolved && domain !== "minijob" && domain !== "short_term",
 				},
 				domain,
 			),

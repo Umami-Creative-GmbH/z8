@@ -194,7 +194,10 @@ describe("StatutoryMonitorFindingsSection (#2226)", () => {
 
 		expect(screen.getByText("Mia Minijob")).toBeTruthy();
 		await waitFor(() => expect(requests()).toHaveLength(2));
-		expect(requests()[1]).toEqual({ domains: ["youth_apprentice"], includeResolved: true });
+		expect(requests()[1]).toEqual({
+			domains: ["youth_apprentice", "maternity_protection"],
+			includeResolved: true,
+		});
 	});
 
 	it("names a domain that could not be judged or presented, beside the others' limits", async () => {

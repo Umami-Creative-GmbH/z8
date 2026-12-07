@@ -4,16 +4,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TolgeeProvider } from "@tolgee/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { createTestTolgee } from "@/test/render-with-translations";
+import { reviewInboxPage } from "./statutory-review-inbox.test-utils";
 
 const mocks = vi.hoisted(() => ({
 	acknowledgeSundayHolidayExceptionAction: vi.fn(),
-	listSundayHolidayExceptionsAction: vi.fn(),
 }));
 vi.mock(
 	"@/app/[locale]/(app)/settings/contracts/maternity-sunday-holiday-exception-actions",
 	() => mocks,
 );
+const inbox = vi.hoisted(() => ({ listStatutoryReviewsAction: vi.fn() }));
+vi.mock("@/app/[locale]/(app)/settings/contracts/statutory-review-actions", () => inbox);
 vi.mock("@/navigation", () => ({
 	Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
 		<a href={href}>{children}</a>
@@ -25,32 +28,45 @@ vi.mock("sonner", () => ({ toast }));
 const { MaternitySundayHolidayExceptionsSection } =
 	await import("./maternity-sunday-holiday-exceptions-section");
 
-const item = {
-	findingId: "finding-1",
+const item: StatutoryReviewItemWith<"maternity_sunday_holiday_exception"> = {
+	id: "finding-1",
+	reviewDomain: "maternity_protection",
+	domain: "maternity_protection",
 	employeeId: "employee-1",
 	employeeName: "Ada",
+	kind: "muschg_sunday_holiday_work",
+	severity: "critical",
 	subjectKey: "shift:a",
 	periodStart: "2027-03-07",
-	minutes: 480,
-	from: new Date("2027-03-07T08:00:00Z"),
-	until: new Date("2027-03-07T16:00:00Z"),
+	periodEnd: "2027-03-08",
 	legalReference: "§ 6 Abs. 1 MuSchG",
+	acknowledgementKind: "maternity_sunday_holiday_exception",
 	acknowledgementStatus: "none",
-	withoutSubstituteDay: false,
+	acknowledgeable: true,
+	listed: "review",
 	inputFingerprint: "v1:fingerprint",
-	acknowledgements: [],
+	detail: {
+		type: "maternity_sunday_holiday_exception",
+		minutes: 480,
+		from: new Date("2027-03-07T08:00:00Z"),
+		until: new Date("2027-03-07T16:00:00Z"),
+		withoutSubstituteDay: false,
+		acknowledgements: [],
+	},
 };
-const listing = (...items: readonly object[]) => ({
-	success: true,
-	data: { timezone: "Europe/Berlin", items },
-});
+const list = (...items: readonly (typeof item)[]) =>
+	inbox.listStatutoryReviewsAction.mockImplementation(reviewInboxPage(items));
 
 function renderSection() {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return render(
 		<TolgeeProvider tolgee={createTestTolgee()} fallback={null}>
 			<QueryClientProvider client={client}>
-				<MaternitySundayHolidayExceptionsSection organizationId="org" showWhenEmpty />
+				<MaternitySundayHolidayExceptionsSection
+					organizationId="org"
+					organizationTimezone="Europe/Berlin"
+					showWhenEmpty
+				/>
 			</QueryClientProvider>
 		</TolgeeProvider>,
 	);
@@ -66,7 +82,7 @@ describe("MaternitySundayHolidayExceptionsSection (#2120)", () => {
 	beforeEach(() => vi.resetAllMocks());
 
 	it("acknowledges only with every condition confirmed and a ground chosen", async () => {
-		mocks.listSundayHolidayExceptionsAction.mockResolvedValue(listing(item));
+		list(item);
 		mocks.acknowledgeSundayHolidayExceptionAction.mockResolvedValue({
 			success: true,
 			data: { id: "x" },
@@ -105,11 +121,21 @@ describe("MaternitySundayHolidayExceptionsSection (#2120)", () => {
 	});
 
 	it("says that the week has no substitute day, and offers no acknowledgement then", async () => {
-		mocks.listSundayHolidayExceptionsAction.mockResolvedValue(
-			listing({
-				...item,
-				acknowledgementStatus: "stale",
-				withoutSubstituteDay: true,
+		const lost = { ...item.detail, withoutSubstituteDay: true };
+		list({ ...item, acknowledgeable: false, detail: lost });
+		renderSection();
+		await screen.findByText(/^The week of this work has no work-free substitute day/);
+		expect(screen.queryByText(/no longer applies/)).toBeNull();
+		expect(screen.queryByRole("button", { name: "Acknowledge exception…" })).toBeNull();
+		cleanup();
+
+		// Acknowledged before the day was lost (#2228).
+		list({
+			...item,
+			acknowledgeable: false,
+			acknowledgementStatus: "no_longer_applies",
+			detail: {
+				...lost,
 				acknowledgements: [
 					{
 						id: "a1",
@@ -119,16 +145,16 @@ describe("MaternitySundayHolidayExceptionsSection (#2120)", () => {
 						covers: false,
 					},
 				],
-			}),
-		);
+			},
+		});
 		renderSection();
-		await screen.findByText(/no work-free substitute day, so no exception covers it/);
+		await screen.findByText(/^Acknowledgement no longer applies: .*no work-free substitute day/);
 		expect(screen.getByText(/Conditions confirmed by Olga.*§ 10 Abs. 1 Nr. 4/)).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Acknowledge exception…" })).toBeNull();
 	});
 
 	it("shows a refusal and lists again", async () => {
-		mocks.listSundayHolidayExceptionsAction.mockResolvedValue(listing(item));
+		list(item);
 		mocks.acknowledgeSundayHolidayExceptionAction.mockResolvedValue({
 			success: false,
 			error: "no day",
@@ -141,6 +167,10 @@ describe("MaternitySundayHolidayExceptionsSection (#2120)", () => {
 		await chooseGround();
 		fireEvent.click(screen.getByRole("button", { name: "Acknowledge exception" }));
 		await waitFor(() => expect(toast.error).toHaveBeenCalled());
-		expect(mocks.listSundayHolidayExceptionsAction).toHaveBeenCalledTimes(2);
+		await waitFor(() => expect(inbox.listStatutoryReviewsAction).toHaveBeenCalledTimes(2));
+		expect(inbox.listStatutoryReviewsAction).toHaveBeenLastCalledWith({
+			domains: ["maternity_protection"],
+			includeResolved: false,
+		});
 	});
 });

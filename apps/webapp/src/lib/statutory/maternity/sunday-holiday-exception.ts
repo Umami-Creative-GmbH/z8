@@ -5,12 +5,14 @@
  *
  * An acknowledgement covers the finding it was given for, by its input fingerprint, like every
  * statutory acknowledgement. The substitute day is judged each time (`sunday-holiday-work.ts`): while it
- * is missing the acknowledgement documents nothing, as a stale one, and it applies again with the day.
+ * is missing the acknowledgement documents nothing, and it applies again with the day. Scheduling is told
+ * only whether one is current; for review it then no longer applies (`sundayHolidayReviewStatus`).
  *
  * Recorded work belongs to the shift it matches now, which may be deleted, edited away, or saved over it
  * later, and with it changes the finding's subject. What was acknowledged for that work goes with it.
  */
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import type { StatutoryAcknowledgementReviewStatus } from "../acknowledgement-history";
 import type { StatutoryAcknowledgementKind } from "../acknowledgement-kinds";
 import {
 	listStatutoryAcknowledgements,
@@ -28,6 +30,18 @@ export const MATERNITY_SUNDAY_HOLIDAY_EXCEPTION =
 /** Whether a Sunday or holiday exception may be acknowledged for a finding. */
 export const isSundayHolidayExceptionFinding = (finding: StatutoryFinding) =>
 	finding.acknowledgementKind === MATERNITY_SUNDAY_HOLIDAY_EXCEPTION;
+
+/**
+ * Whether an acknowledgement documents the finding, for org-admin review. While its week has no
+ * substitute day nothing can be acknowledged, so an earlier one no longer applies and is never
+ * `stale`, which asks to acknowledge again (#2196).
+ */
+export function sundayHolidayReviewStatus(
+	finding: StatutoryFinding,
+): StatutoryAcknowledgementReviewStatus {
+	const status = finding.acknowledgement?.status ?? "none";
+	return finding.exceptionUnavailable && status !== "none" ? "no_longer_applies" : status;
+}
 
 const sameSubject = (record: StatutoryAcknowledgementRecord, finding: StatutoryFinding) =>
 	record.employeeId === finding.employeeId &&

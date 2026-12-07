@@ -11,7 +11,7 @@
  * fingerprint change, as the Sunday rest monitor does when worked Sundays only shrink), `stale` the newest row once newer work, shifts or figures invalidated it,
  * `no_longer_applies` the row recorded for that fingerprint (or else the newest row) when the
  * finding no longer qualifies for an acknowledgement (a Minijob month that became a third
- * exceedance or went above twice the cap), and every other row is `superseded`. Fingerprints never leave the server in the result.
+ * exceedance or went above twice the cap, maternity Sunday work without a substitute day), and every other row is `superseded`. Fingerprints never leave the server in the result.
  */
 import { inArray } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
