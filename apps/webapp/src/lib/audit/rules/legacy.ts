@@ -1,9 +1,10 @@
-import { AuditAction } from "@/lib/audit-logger";
+import { AuditAction, type AuditActionPair } from "@/lib/audit-logger";
 import type { AuditForwarding, AuditRule, EntriesCheck } from "./types";
 
 /**
  * The rules of every action that existed when declarations replaced the export collector's lists
- * (#2207). A context moves its rules beside its own code the next time it is touched.
+ * (#2207), and of those written without being in `AuditAction` until #2208. A context moves its
+ * rules beside its own code the next time it is touched.
  *
  * `forward` is `"allow"` for the actions `logAudit` or `AuditTrail.record` hands to the external
  * audit service today. Actions written only by a raw insert, or no longer written, are `"never"`,
@@ -77,6 +78,13 @@ export const legacyActionRules = {
 	[AuditAction.ABSENCE_CANCELLED]: shown("allow"),
 	[AuditAction.ABSENCE_SICK_DETAIL_CHANGED]: shown("never"),
 	[AuditAction.ABSENCE_DEPUTY_CHANGED]: shown("allow"),
+	// The employee's own request (#1190): the absence, the proposal and the request's reason.
+	[AuditAction.ABSENCE_CHANGE_SUBMITTED]: shown("never"),
+	[AuditAction.ABSENCE_CHANGE_APPROVED]: shown("never"),
+	[AuditAction.ABSENCE_CHANGE_REJECTED]: shown("never"),
+	[AuditAction.ABSENCE_CHANGE_WITHDRAWN]: shown("never"),
+	[AuditAction.ABSENCE_CHANGE_OBSOLETE]: shown("never"),
+	[AuditAction.ABSENCE_CHANGE_EXPIRED]: shown("never"),
 
 	[AuditAction.BALANCE_ADJUSTMENT_RECORDED]: shown("allow"),
 	[AuditAction.BALANCE_ADJUSTMENT_CANCELLED]: shown("allow"),
@@ -84,6 +92,7 @@ export const legacyActionRules = {
 	[AuditAction.APPROVAL_SUBMITTED]: shown("never"),
 	[AuditAction.APPROVAL_APPROVED]: shown("never"),
 	[AuditAction.APPROVAL_REJECTED]: shown("never"),
+	[AuditAction.APPROVAL_WORKFLOW_ROLLOUT_MODE_CHANGED]: withheld("never"),
 	[AuditAction.TRAVEL_EXPENSE_DRAFT_CREATED]: shown("allow"),
 	[AuditAction.TRAVEL_EXPENSE_DRAFT_DELETED]: shown("allow"),
 	[AuditAction.TRAVEL_EXPENSE_SUBMITTED]: shown("allow"),
@@ -140,6 +149,9 @@ export const legacyActionRules = {
 	[AuditAction.VACATION_POLICY_ASSIGNMENT_UPDATED]: shown("allow"),
 	[AuditAction.VACATION_LEAVE_LOSS_REVIEWED]: shown("never"),
 	[AuditAction.VACATION_CARRYOVER_EXPIRY_REVERSED]: shown("never"),
+	// The employee's previously taken vacation; their export holds the adjustment and its reason.
+	[AuditAction.VACATION_HISTORICAL_USAGE_REVIEWED]: shown("never"),
+	[AuditAction.VACATION_HISTORICAL_USAGE_RECONCILED]: withheld("never"),
 
 	[AuditAction.LOGIN_SUCCESS]: shown("never"),
 	[AuditAction.LOGIN_FAILED]: shown("never"),
@@ -147,6 +159,15 @@ export const legacyActionRules = {
 	[AuditAction.PASSWORD_CHANGED]: shown("never"),
 	[AuditAction.TWO_FACTOR_ENABLED]: shown("never"),
 	[AuditAction.TWO_FACTOR_DISABLED]: shown("never"),
+
+	[AuditAction.MFA_POLICY_CHANGED]: withheld("never"),
+	[AuditAction.MFA_ACTIVATION_ACKNOWLEDGED]: withheld("never"),
+	[AuditAction.MFA_DEADLINE_ASSIGNED]: withheld("never"),
+	[AuditAction.MFA_ACCESS_ALLOWED]: withheld("never"),
+	[AuditAction.MFA_ACCESS_DENIED]: withheld("never"),
+	[AuditAction.MFA_QUALIFYING_AUTHENTICATION]: withheld("never"),
+	[AuditAction.MFA_BACKUP_CODE_RECOVERY]: withheld("never"),
+	[AuditAction.MFA_AUTHENTICATION_INVALIDATED]: withheld("never"),
 
 	[AuditAction.PAYROLL_ACCESS_GRANT_CREATED]: withheld("never"),
 	[AuditAction.PAYROLL_ACCESS_GRANT_CHANGED]: withheld("never"),
@@ -156,6 +177,17 @@ export const legacyActionRules = {
 	[AuditAction.PAYROLL_RUN_DISCARDED]: withheld("never"),
 	[AuditAction.PAYROLL_DAYS_SETTLED]: withheld("never"),
 	[AuditAction.PAYROLL_DAYS_UNSETTLED]: withheld("never"),
+
+	[AuditAction.PAYROLL_BASELINE_LIST]: withheld("never"),
+	[AuditAction.PAYROLL_BASELINE_INSPECT]: withheld("never"),
+	[AuditAction.PAYROLL_COMPARISON_PREPARE]: withheld("never"),
+	[AuditAction.PAYROLL_COMPARISON_VIEW]: withheld("never"),
+	[AuditAction.PAYROLL_COMPARISON_DOWNLOAD]: withheld("never"),
+
+	[AuditAction.WORK_POLICY_RETIRED]: withheld("never"),
+	// Left out like other changes of the employment terms (#2061).
+	[AuditAction.EMPLOYEE_ON_CALL_FRAME_CHANGED]: withheld("never"),
+	[AuditAction.IMPORT_CSV_MAPPING_CHANGED]: withheld("never"),
 
 	[AuditAction.POSITION_CAPTURE_SETTINGS_CHANGED]: withheld("never"),
 	[AuditAction.POSITION_CAPTURE_ASSIGNMENT_SET]: shown("never"),
@@ -427,16 +459,24 @@ export const legacyActionRules = {
 } satisfies Partial<Record<AuditAction, AuditRule>>;
 
 /** Generic verbs of older writers, declared only per entity type (`entity_type:action`). */
-export const legacyPairRules: Readonly<Record<`${string}:${string}`, AuditRule>> = {
+export const legacyPairRules: Readonly<Record<AuditActionPair, AuditRule>> = {
 	"work_period:update": shown("never"),
 	"shift_request:cancel": shown("never"),
+	// A deputy's decision names the absence it covered for, which is a colleague's.
+	"approval_request:approve": withheld("never"),
+	"approval_request:cancel": withheld("never"),
+	"approval_request:escalate": withheld("never"),
+	"approval_request:reject": withheld("never"),
+	"approval_request:return": withheld("never"),
+	"membership:reject": withheld("never"),
 };
 
 /**
- * Event names of the approval chain, which are not in `AuditAction`: every action with this prefix
- * that has no rule of its own.
+ * The approval chain's events, whose stored rows include names no longer written. Its actions in
+ * `AuditAction` take their rule from here, so no row changes its meaning; `rules.test.ts` pins them,
+ * so none joins.
  */
-export const legacyPrefixRules: Readonly<Record<`${string}.`, AuditRule>> = {
+export const legacyPrefixRules = {
 	"approval_chain.": actorInEmployeeId(withheld("never")),
 	"approval_policy.": actorInEmployeeId(withheld("never")),
-};
+} satisfies Record<`${string}.`, AuditRule>;

@@ -29,6 +29,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | `approval_escalation_transfer` | other |  |
 | `approval_request` | owned-record |  |
 | `approval_setting` | other |  |
+| `approval_workflow_rollout` | other |  |
 | `audit_pack_request` | other |  |
 | `balance_adjustment` | other |  |
 | `billable_rate` | other |  |
@@ -130,6 +131,12 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `absence.rejected` | shown |  | both exports | never |  |
 | any | `absence.requested` | shown |  | both exports | never |  |
 | any | `absence.sick_detail_changed` | shown |  | both exports | never |  |
+| any | `absence_change.approved` | shown |  | both exports | never |  |
+| any | `absence_change.expired` | shown |  | both exports | never |  |
+| any | `absence_change.obsolete` | shown |  | both exports | never |  |
+| any | `absence_change.rejected` | shown |  | both exports | never |  |
+| any | `absence_change.submitted` | shown |  | both exports | never |  |
+| any | `absence_change.withdrawn` | shown |  | both exports | never |  |
 | any | `app_access.denied` | shown |  | both exports | never |  |
 | any | `app_access.granted` | shown |  | both exports | never |  |
 | any | `app_access.revoked` | shown |  | both exports | never |  |
@@ -243,6 +250,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `vacation.carryover_applied` | shown |  | both exports | allow |  |
 | any | `vacation.carryover_expired` | shown |  | both exports | never |  |
 | any | `vacation.carryover_expiry_reversed` | shown |  | both exports | never |  |
+| any | `vacation.historical_usage_reviewed` | shown |  | both exports | never |  |
 | any | `vacation.leave_loss_reviewed` | shown |  | both exports | never |  |
 | any | `vacation.policy_assignment_updated` | shown |  | both exports | allow |  |
 | any | `work_period.project_assigned` | shown |  | both exports | never |  |
@@ -285,6 +293,8 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `approval_policy.*` | withheld |  | both exports | never | actor |
 | any | `approval_setting.deputy_decisions_changed` | withheld |  | both exports | allow |  |
 | any | `approval_setting.triage_changed` | withheld |  | both exports | allow |  |
+| any | `approval_workflow.rollout_mode_changed` | withheld |  | both exports | never |  |
+| `approval_request` | `approve` | withheld |  | both exports | never |  |
 | any | `audit_pack.created` | withheld |  | both exports | allow |  |
 | any | `audit_pack.downloaded` | withheld |  | both exports | allow |  |
 | any | `audit_pack.retry_requested` | withheld |  | both exports | never |  |
@@ -306,6 +316,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `billable_time.invoiced_work_mark_resolved` | withheld |  | both exports | never |  |
 | any | `billable_time.rate_ended` | withheld |  | both exports | never |  |
 | any | `billable_time.rate_set` | withheld |  | both exports | never |  |
+| `approval_request` | `cancel` | withheld |  | both exports | never |  |
 | any | `chat_installation.candidate_prepared` | withheld |  | both exports | allow |  |
 | any | `chat_installation.cleanup_exhausted` | withheld |  | both exports | allow |  |
 | any | `chat_installation.credentials_rotated` | withheld |  | both exports | allow |  |
@@ -348,10 +359,12 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `employee.personnel_number_dropped` | withheld |  | both exports | allow |  |
 | any | `employee.planned_engagement_end_not_applied` | withheld |  | both exports | allow |  |
 | any | `employee.tracking_date_changed` | withheld |  | both exports | allow |  |
+| any | `employee_on_call_frame.changed` | withheld |  | both exports | never |  |
 | any | `equipment.item_updated` | withheld |  | both exports | never |  |
 | any | `equipment.photo_added` | withheld |  | both exports | never |  |
 | any | `equipment.photo_cover_chosen` | withheld |  | both exports | never |  |
 | any | `equipment.photo_removed` | withheld |  | both exports | never |  |
+| `approval_request` | `escalate` | withheld |  | both exports | never |  |
 | any | `expense_officer.grant_changed` | withheld |  | both exports | never |  |
 | any | `expense_officer.grant_created` | withheld |  | both exports | never |  |
 | any | `expense_officer.grant_revoked` | withheld |  | both exports | never |  |
@@ -360,6 +373,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `go_live.group_teams_changed` | withheld |  | both exports | allow |  |
 | any | `implementation_checklist.item_confirmed` | withheld |  | both exports | allow |  |
 | any | `implementation_checklist.item_unconfirmed` | withheld |  | both exports | allow |  |
+| any | `import_csv_mapping_changed` | withheld |  | both exports | never |  |
 | any | `kiosk.created` | withheld |  | both exports | allow |  |
 | any | `kiosk.paired` | withheld |  | both exports | allow |  |
 | any | `kiosk.pairing_code_issued` | withheld |  | both exports | allow |  |
@@ -369,11 +383,24 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `location.created` | withheld |  | both exports | allow |  |
 | any | `location.deleted` | withheld |  | both exports | allow |  |
 | any | `location.updated` | withheld |  | both exports | allow |  |
+| any | `mfa.access_allowed` | withheld |  | both exports | never |  |
+| any | `mfa.access_denied` | withheld |  | both exports | never |  |
+| any | `mfa.activation_acknowledged` | withheld |  | both exports | never |  |
+| any | `mfa.authentication_invalidated` | withheld |  | both exports | never |  |
+| any | `mfa.backup_code_recovery` | withheld |  | both exports | never |  |
+| any | `mfa.deadline_assigned` | withheld |  | both exports | never |  |
+| any | `mfa.policy_changed` | withheld |  | both exports | never |  |
+| any | `mfa.qualifying_authentication` | withheld |  | both exports | never |  |
 | any | `organization.created` | withheld |  | both exports | never |  |
 | any | `organization.tracking_dates_changed` | withheld |  | both exports | allow |  |
 | any | `payroll_access.grant_changed` | withheld |  | both exports | never |  |
 | any | `payroll_access.grant_created` | withheld |  | both exports | never |  |
 | any | `payroll_access.grant_revoked` | withheld |  | both exports | never |  |
+| any | `payroll_baseline.inspect` | withheld |  | both exports | never |  |
+| any | `payroll_baseline.list` | withheld |  | both exports | never |  |
+| any | `payroll_comparison.download` | withheld |  | both exports | never |  |
+| any | `payroll_comparison.prepare` | withheld |  | both exports | never |  |
+| any | `payroll_comparison.view` | withheld |  | both exports | never |  |
 | any | `payroll_export.days_settled` | withheld |  | both exports | never |  |
 | any | `payroll_export.days_unsettled` | withheld |  | both exports | never |  |
 | any | `payroll_export.expense_wage_type_changed` | withheld |  | both exports | never |  |
@@ -412,9 +439,12 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `project_template.created` | withheld |  | both exports | allow |  |
 | any | `project_template.deleted` | withheld |  | both exports | allow |  |
 | any | `project_template.updated` | withheld |  | both exports | allow |  |
+| `approval_request` | `reject` | withheld |  | both exports | never |  |
+| `membership` | `reject` | withheld |  | both exports | never |  |
 | any | `report_share_link.auto_revoked` | withheld |  | both exports | allow |  |
 | any | `report_share_link.created` | withheld |  | both exports | allow | actor |
 | any | `report_share_link.revoked` | withheld |  | both exports | allow |  |
+| `approval_request` | `return` | withheld |  | both exports | never |  |
 | any | `scheduled_export.created` | withheld |  | both exports | allow |  |
 | any | `scheduled_export.deleted` | withheld |  | both exports | allow |  |
 | any | `scheduled_export.delivered` | withheld |  | both exports | allow |  |
@@ -451,6 +481,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `travel_expense.reference_rate_approved` | withheld |  | both exports | allow | actor |
 | any | `travel_expense.reference_rate_revoked` | withheld |  | both exports | allow | actor |
 | any | `travel_expense.reimbursement_channel_changed` | withheld |  | both exports | never |  |
+| any | `vacation.historical_usage_reconciled` | withheld |  | both exports | never |  |
 | any | `vehicle.archived` | withheld |  | both exports | never |  |
 | any | `vehicle.created` | withheld |  | both exports | never |  |
 | any | `vehicle.deleted` | withheld |  | both exports | never |  |
@@ -461,6 +492,7 @@ Generated from the declarations in this directory; do not edit. To update it, ru
 | any | `vehicle_use.assignment_removed` | withheld |  | both exports | never |  |
 | any | `vehicle_use.assignment_set` | withheld |  | both exports | never |  |
 | any | `vehicle_use.settings_changed` | withheld |  | both exports | never |  |
+| any | `work_policy.retired` | withheld |  | both exports | never |  |
 | any | `works_council.export_failed` | withheld |  | both exports | never |  |
 | any | `works_council.export_requested` | withheld |  | both exports | never |  |
 | any | `works_council.portal_viewed` | withheld |  | both exports | never |  |

@@ -108,7 +108,7 @@ type ChainStageInstanceRecord = {
 type ChainInstanceRecord = {
 	id: string;
 	organizationId: string;
-	entityType: string;
+	entityType: ApprovalPolicyEvaluationContext["entityType"];
 	entityId: string;
 	requesterEmployeeId: string;
 };

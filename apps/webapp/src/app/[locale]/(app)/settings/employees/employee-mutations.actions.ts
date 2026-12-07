@@ -6,7 +6,7 @@ import { z } from "zod";
 import { invitation, user } from "@/db/auth-schema";
 import { employee, employeeInvitationDraft, team } from "@/db/schema";
 import { previewPrimaryTeamMove } from "@/lib/contracts";
-import { AuditAction, type AuditLogEntry, logAudit } from "@/lib/audit-logger";
+import { AuditAction, type LoggedAuditEntry, logAudit } from "@/lib/audit-logger";
 import { toAuthStructuredName } from "@/lib/auth/derived-user-name";
 import { acquireEmployeeIdentityLock } from "@/lib/auth/employee-identity-lock";
 import { isInvitationActionable } from "@/lib/auth/employee-invitation-draft";
@@ -96,7 +96,7 @@ const employeeFormDataSchema = z
  */
 function recordBirthdayChange(entry: {
 	organizationId: string;
-	target: Pick<AuditLogEntry, "targetType" | "targetId" | "employeeId">;
+	target: Pick<LoggedAuditEntry, "targetType" | "targetId" | "employeeId">;
 	change: BirthdayChange;
 }) {
 	return Effect.gen(function* () {

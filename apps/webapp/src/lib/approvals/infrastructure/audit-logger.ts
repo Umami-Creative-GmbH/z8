@@ -6,6 +6,7 @@
 
 import { Context, Effect, Layer } from "effect";
 import { auditLog } from "@/db/schema";
+import type { AuditAction } from "@/lib/audit-logger";
 import type { AnyAppError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import type { ApprovalStatus, ApprovalType } from "../domain/types";
@@ -42,11 +43,11 @@ export interface ApprovalAuditEntry {
 
 export interface ApprovalPolicyAuditEvent {
 	organizationId: string;
-	eventName: string;
+	eventName: Extract<`${AuditAction}`, `approval_chain.${string}` | `approval_policy.${string}`>;
 	policyId?: string;
 	chainId?: string;
 	stageId?: string;
-	entityType: string;
+	entityType: ApprovalType;
 	entityId: string;
 	actorUserId: string;
 	actorEmployeeId?: string;

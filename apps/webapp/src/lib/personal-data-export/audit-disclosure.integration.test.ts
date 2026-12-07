@@ -43,6 +43,8 @@ const ids = {
 	workPeriod: id("f2"),
 	shiftRequest: id("f3"),
 	approvalRequest: id("f4"),
+	absenceChange: id("f5"),
+	vacationAdjustment: id("f6"),
 } as const;
 
 const admin = integrationAdminPool();
@@ -272,6 +274,23 @@ const ROWS: SeededRow[] = [
 		id: ids.bob,
 		action: "personnel_file.document_uploaded",
 	},
+	// Declared as shown in #2208: Bob's absence change request and his previously taken vacation.
+	{
+		at: at(26),
+		by: ADA,
+		type: "absence_change_request",
+		id: ids.absenceChange,
+		action: "absence_change.approved",
+		employeeId: ids.bob,
+	},
+	{
+		at: at(27),
+		by: ADA,
+		type: "vacation_adjustment",
+		id: ids.vacationAdjustment,
+		action: "vacation.historical_usage_reviewed",
+		employeeId: ids.bob,
+	},
 ];
 
 async function seed() {
@@ -378,6 +397,26 @@ const entry = (
 	metadata: metadata && JSON.stringify(metadata),
 });
 
+/** Bob's entries #2208 declared as shown. */
+const declaredLater = () => [
+	entry(
+		26,
+		"absence_change.approved",
+		"absence_change_request",
+		ids.absenceChange,
+		"Ada Actor",
+		false,
+	),
+	entry(
+		27,
+		"vacation.historical_usage_reviewed",
+		"vacation_adjustment",
+		ids.vacationAdjustment,
+		"Ada Actor",
+		false,
+	),
+];
+
 /** A complete `actions_on_others` row. */
 const action = (day: number, recordKind: string, name: string, otherPerson: string | null) => ({
 	record_kind: recordKind,
@@ -414,6 +453,7 @@ describe("personal data export: what the audit log discloses (#2207)", () => {
 			entry(16, "update", "work_period", ids.workPeriod, "Ada Actor", false),
 			entry(17, "cancel", "shift_request", ids.shiftRequest, "Bob Builder", true),
 			entry(25, "personnel_file.document_uploaded", "employee", ids.bob, "Ada Actor", false),
+			...declaredLater(),
 		]);
 		expect(actionsOnOthers).toEqual([
 			action(9, "statutory_context", "statutory.protection_declaration_recorded", null),
@@ -476,6 +516,7 @@ describe("personal data export: what the audit log discloses (#2207)", () => {
 			entry(18, "cancel", "approval_request", ids.approvalRequest, "Ada Actor", false),
 			entry(22, "employee.t2207_undeclared", "employee", ids.bob, "Ada Actor", false),
 			entry(25, "personnel_file.document_uploaded", "employee", ids.bob, "Ada Actor", false),
+			...declaredLater(),
 		]);
 		expect(actionsOnOthers).toEqual([
 			action(9, "statutory_context", "statutory.protection_declaration_recorded", null),
@@ -500,6 +541,8 @@ describe("personal data export: what the audit log discloses (#2207)", () => {
 		action(21, "time_entry", "approval_policy.t2207_undeclared", null),
 		action(22, "employee", "employee.t2207_undeclared", bob),
 		action(25, "employee", "personnel_file.document_uploaded", bob),
+		action(26, "absence_change_request", "absence_change.approved", bob),
+		action(27, "vacation_adjustment", "vacation.historical_usage_reviewed", bob),
 	];
 
 	it("lists the actor's actions without the colleague's fob or severe disability, in the employee export", async () => {

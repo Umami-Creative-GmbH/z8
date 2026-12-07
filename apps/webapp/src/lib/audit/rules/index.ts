@@ -10,8 +10,11 @@ import type { AuditEntityRule, AuditRule } from "./types";
 
 export type { AuditEntityRule, AuditRule } from "./types";
 
-/** Every action needs a rule: one without fails the type check here. */
-const actionRules = { ...legacyActionRules } satisfies Record<AuditAction, AuditRule>;
+/** Every action needs a rule, its own or its prefix's: one without fails the type check here. */
+const actionRules = { ...legacyActionRules } satisfies Record<
+	Exclude<AuditAction, `${keyof typeof legacyPrefixRules}${string}`>,
+	AuditRule
+>;
 
 const rulesByAction: ReadonlyMap<string, AuditRule> = new Map(Object.entries(actionRules));
 const rulesByPair: ReadonlyMap<string, AuditRule> = new Map(Object.entries(legacyPairRules));
