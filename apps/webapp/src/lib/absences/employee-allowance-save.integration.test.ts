@@ -704,9 +704,12 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 			]);
 			expect(after.audits.map((row) => row.performedBy)).toEqual([manager.userId, manager.userId]);
 
-			expect(
-				await save({ ...given, employeeId: stranger.employeeId, adjustment: adjustment() }),
-			).toMatchObject({ success: false, code: "AuthorizationError" });
+			// The committed adjustment too: a replay refusal would tell the manager that its id exists.
+			for (const resent of [adjustment(), given.adjustment])
+				expect(
+					await save({ ...given, employeeId: stranger.employeeId, adjustment: resent }),
+				).toMatchObject({ success: false, code: "AuthorizationError" });
+			expect(await stored()).toEqual(after);
 			expect(await stored(stranger.employeeId)).toMatchObject({
 				allowances: [],
 				adjustments: [],
