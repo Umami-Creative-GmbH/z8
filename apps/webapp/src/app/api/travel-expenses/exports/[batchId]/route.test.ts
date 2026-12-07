@@ -13,7 +13,10 @@ vi.mock("next/server", async (original) => ({
 	...(await original<typeof import("next/server")>()),
 	connection: async () => {},
 }));
-vi.mock("@/db", () => ({ db: { insert: () => ({ values: mocks.insertAudit }) } }));
+vi.mock("@/db", () => {
+	const tx = { insert: () => ({ values: mocks.insertAudit }) };
+	return { db: { transaction: (run: (inner: typeof tx) => Promise<void>) => run(tx) } };
+});
 vi.mock("@/lib/logger", () => ({
 	createLogger: () => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() }),
 }));
