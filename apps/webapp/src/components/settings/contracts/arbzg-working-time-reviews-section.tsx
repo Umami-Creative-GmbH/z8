@@ -313,6 +313,112 @@ function UnjudgedNotice({ unjudged }: { unjudged: readonly StatutoryReviewInboxN
 	);
 }
 
+function WorkingTimeReviewRow({
+	item,
+	locale,
+	organizationId,
+}: {
+	item: ArbzgWorkingTimeItem;
+	locale: string;
+	organizationId: string;
+}) {
+	const { t } = useTranslate();
+	return (
+		<li
+			className={cn(
+				"space-y-3 rounded-md border p-3",
+				invalidatedItemClassName(item.acknowledgementStatus),
+			)}
+		>
+			<div className="flex flex-wrap items-center gap-2 text-sm">
+				<Badge variant="destructive">
+					{t("settings.contracts.arbzgWorkingTime.severity.critical", "Critical")}
+				</Badge>
+				<Link
+					href={`/settings/employees/${item.employeeId}`}
+					className="inline-flex items-center gap-1 font-medium hover:underline"
+				>
+					{item.employeeName}
+					<IconExternalLink className="size-3.5" aria-hidden="true" />
+				</Link>
+				<span className="tabular-nums">{item.subjectKey}</span>
+				<AcknowledgementBadge status={item.acknowledgementStatus} />
+			</div>
+			<WindowFigures item={item} locale={locale} />
+			{item.acknowledgementStatus === "stale" ? (
+				<InvalidatedAcknowledgementNotice />
+			) : null}
+			<StatutoryAcknowledgementHistory
+				organizationId={organizationId}
+				subject={{
+					employeeId: item.employeeId,
+					acknowledgementKind: "arbzg_working_time_average_review",
+					findingKind: item.kind,
+					subjectKey: item.subjectKey,
+				}}
+				currentInputFingerprint={item.inputFingerprint}
+				currentStatus={item.acknowledgementStatus}
+			/>
+			{item.acknowledgementStatus === "current" ? (
+				<p className="text-muted-foreground text-xs">
+					{item.detail.acknowledgementReason}
+				</p>
+			) : item.acknowledgeable ? (
+				<AcknowledgeForm organizationId={organizationId} item={item} />
+			) : null}
+		</li>
+	);
+}
+
+function WorkingTimeReviewResults({
+	items,
+	unjudged,
+	isPlaceholder,
+	organizationId,
+}: {
+	items: readonly ArbzgWorkingTimeItem[];
+	unjudged: readonly StatutoryReviewInboxNotice[];
+	isPlaceholder: boolean;
+	organizationId: string;
+}) {
+	const { t } = useTranslate();
+	const tolgee = useTolgee(["language"]);
+	const locale = tolgee.getLanguage() ?? "en";
+	if (items.length === 0 && unjudged.length === 0) {
+		// The other list is a placeholder until the "Show resolved" request completes.
+		return isPlaceholder ? (
+			<p className="text-muted-foreground text-sm" role="status">
+				{t("common.loading", "Loading…")}
+			</p>
+		) : (
+			<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
+				<IconInfoCircle className="size-4" aria-hidden="true" />
+				{t(
+					"settings.contracts.arbzgWorkingTime.reviews.empty",
+					"No week above the working-time average to review.",
+				)}
+			</div>
+		);
+	}
+	return (
+		<>
+			{unjudged.length > 0 && <UnjudgedNotice unjudged={unjudged} />}
+			{items.length > 0 && (
+				<ul className="space-y-3">
+					{items.map((item) => (
+						<WorkingTimeReviewRow
+							key={item.id}
+							item={item}
+							locale={locale}
+							organizationId={organizationId}
+						/>
+					))}
+				</ul>
+			)}
+		</>
+	);
+}
+
 /**
  * § 3 ArbZG working-time average findings in Settings → Contracts → Reviews & Conflicts (#2128).
  * Org admins acknowledge an exceeded week with a reason; the acknowledgement goes stale when the
@@ -329,8 +435,6 @@ export function ArbzgWorkingTimeReviewsSection({
 	showWhenEmpty?: boolean;
 }) {
 	const { t } = useTranslate();
-	const tolgee = useTolgee(["language"]);
-	const locale = tolgee.getLanguage() ?? "en";
 	const query = useStatutoryReviewDomainWithNotices({
 		organizationId,
 		domain: "arbzg_working_time",
@@ -361,7 +465,6 @@ export function ArbzgWorkingTimeReviewsSection({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-3">
-				{!query.isError && unjudged.length > 0 ? <UnjudgedNotice unjudged={unjudged} /> : null}
 				{query.isError ? (
 					<p className="text-destructive text-sm" role="alert">
 						{t(
@@ -369,69 +472,14 @@ export function ArbzgWorkingTimeReviewsSection({
 							"Could not load the working-time average reviews.",
 						)}
 					</p>
-				) : isEmpty && query.isPlaceholderData ? (
-					// "Show resolved" starts from the other list: none there says nothing about this one.
-					<p className="text-muted-foreground text-sm" role="status">
-						{t("common.loading", "Loading…")}
-					</p>
-				) : isEmpty ? (
-					<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
-						<IconInfoCircle className="size-4" aria-hidden="true" />
-						{t(
-							"settings.contracts.arbzgWorkingTime.reviews.empty",
-							"No week above the working-time average to review.",
-						)}
-					</div>
-				) : items.length > 0 ? (
-					<ul className="space-y-3">
-						{items.map((item) => (
-							<li
-								key={item.id}
-								className={cn(
-									"space-y-3 rounded-md border p-3",
-									invalidatedItemClassName(item.acknowledgementStatus),
-								)}
-							>
-								<div className="flex flex-wrap items-center gap-2 text-sm">
-									<Badge variant="destructive">
-										{t("settings.contracts.arbzgWorkingTime.severity.critical", "Critical")}
-									</Badge>
-									<Link
-										href={`/settings/employees/${item.employeeId}`}
-										className="inline-flex items-center gap-1 font-medium hover:underline"
-									>
-										{item.employeeName}
-										<IconExternalLink className="size-3.5" aria-hidden="true" />
-									</Link>
-									<span className="tabular-nums">{item.subjectKey}</span>
-									<AcknowledgementBadge status={item.acknowledgementStatus} />
-								</div>
-								<WindowFigures item={item} locale={locale} />
-								{item.acknowledgementStatus === "stale" ? (
-									<InvalidatedAcknowledgementNotice />
-								) : null}
-								<StatutoryAcknowledgementHistory
-									organizationId={organizationId}
-									subject={{
-										employeeId: item.employeeId,
-										acknowledgementKind: "arbzg_working_time_average_review",
-										findingKind: item.kind,
-										subjectKey: item.subjectKey,
-									}}
-									currentInputFingerprint={item.inputFingerprint}
-									currentStatus={item.acknowledgementStatus}
-								/>
-								{item.acknowledgementStatus === "current" ? (
-									<p className="text-muted-foreground text-xs">
-										{item.detail.acknowledgementReason}
-									</p>
-								) : item.acknowledgeable ? (
-									<AcknowledgeForm organizationId={organizationId} item={item} />
-								) : null}
-							</li>
-						))}
-					</ul>
-				) : null}
+				) : (
+					<WorkingTimeReviewResults
+						items={items}
+						unjudged={unjudged}
+						isPlaceholder={query.isPlaceholderData}
+						organizationId={organizationId}
+					/>
+				)}
 			</CardContent>
 		</Card>
 	);

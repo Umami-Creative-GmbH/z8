@@ -348,10 +348,10 @@ export async function loadStatutoryReviewInbox(
 		now: input.now,
 	});
 	const read = input.read;
-	const selected =
-		read === "counts" || !read.domains
-			? statutoryReviewDomains
-			: statutoryReviewDomains.filter((domain) => read.domains?.includes(domain));
+	const requested = read !== "counts" && read.domains ? new Set(read.domains) : null;
+	const selected = requested
+		? statutoryReviewDomains.filter((domain) => requested.has(domain))
+		: statutoryReviewDomains;
 	const { judgements, unavailable } = await judgeDomains(ctx, selected);
 	const subjects = uniqueSubjects(
 		selected.flatMap((reviewDomain) =>

@@ -76,6 +76,7 @@ async function lockOnCallCall(tx: OnCallDocumentationTx, organizationId: string,
 		.from(employee)
 		.where(and(eq(employee.id, assigned.employeeId), eq(employee.organizationId, organizationId)))
 		.for("key share");
+	// react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- Employee lifecycle writers lock the employee before the shift. Preserve that order.
 	const [row] = await tx
 		.select({ employeeId: shift.employeeId, date: shift.date, status: shift.status })
 		.from(shift)

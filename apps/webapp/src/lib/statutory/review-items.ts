@@ -13,7 +13,8 @@ export function reviewItemsWith<Type extends StatutoryReviewDetail["type"]>(
 	items: readonly StatutoryReviewInboxItem[],
 	...types: readonly Type[]
 ): StatutoryReviewItemWith<Type>[] {
+	const selected = new Set<StatutoryReviewDetail["type"]>(types);
 	return items.filter((item): item is StatutoryReviewItemWith<Type> & StatutoryReviewInboxItem =>
-		(types as readonly string[]).includes(item.detail.type),
+		selected.has(item.detail.type),
 	);
 }

@@ -68,11 +68,25 @@ export async function listExpenseReportOwnRequests(
 		limit: REPORT_LIMIT,
 	});
 	if (rows.length === 0) return [];
-	// One after another: a caller's transaction shares one PostgreSQL connection.
-	const returnNotes = await readReturnNotes(database, scope.organizationId, rows);
-	const rejectionReasons = await readRejectionReasons(database, scope.organizationId, rows);
-	const expenses = await readStandaloneExpenses(database, scope.organizationId, rows);
-	const adjustmentLinks = await readAdjustmentLinks(database, scope.organizationId, rows);
+	const returnNotesForRows = () => readReturnNotes(database, scope.organizationId, rows);
+	const rejectionReasonsForRows = () => readRejectionReasons(database, scope.organizationId, rows);
+	const expensesForRows = () => readStandaloneExpenses(database, scope.organizationId, rows);
+	const linksForRows = () => readAdjustmentLinks(database, scope.organizationId, rows);
+	// Independent reads can overlap on the pool. A transaction shares one connection.
+	const [returnNotes, rejectionReasons, expenses, adjustmentLinks] =
+		database === db
+			? await Promise.all([
+					returnNotesForRows(),
+					rejectionReasonsForRows(),
+					expensesForRows(),
+					linksForRows(),
+				])
+			: [
+					await returnNotesForRows(),
+					await rejectionReasonsForRows(),
+					await expensesForRows(),
+					await linksForRows(),
+				];
 	const adjusted = await nameAdjustedReports(database, scope, rows, expenses, adjustmentLinks);
 
 	return rows.map((row) => {

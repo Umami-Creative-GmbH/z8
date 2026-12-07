@@ -18,8 +18,11 @@ export function reviewInboxPage(
 		readonly notices?: readonly StatutoryReviewInboxNotice[];
 	} = {},
 ) {
+	const unavailable = new Set(input.unavailable);
+	const unpresented = new Set(input.unpresented);
 	return async (request: PageRequest): Promise<{ success: true; data: StatutoryReviewInbox }> => {
 		const domains = request.domains ?? statutoryReviewDomains;
+		const selected = new Set(domains);
 		return {
 			success: true,
 			data: {
@@ -27,15 +30,15 @@ export function reviewInboxPage(
 				today: "2027-03-02",
 				domains: domains.map((domain) => ({
 					domain,
-					status: input.unavailable?.includes(domain) ? "unavailable" : "loaded",
+					status: unavailable.has(domain) ? "unavailable" : "loaded",
 					critical: 0,
 					warning: 0,
 					pendingAcknowledgements: 0,
 					staleAcknowledgements: 0,
 				})),
-				items: items.filter((item) => domains.includes(item.reviewDomain)),
-				unpresentedDomains: domains.filter((domain) => input.unpresented?.includes(domain)),
-				notices: (input.notices ?? []).filter((notice) => domains.includes(notice.reviewDomain)),
+				items: items.filter((item) => selected.has(item.reviewDomain)),
+				unpresentedDomains: domains.filter((domain) => unpresented.has(domain)),
+				notices: (input.notices ?? []).filter((notice) => selected.has(notice.reviewDomain)),
 			},
 		};
 	};

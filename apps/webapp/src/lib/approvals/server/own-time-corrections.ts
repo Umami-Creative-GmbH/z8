@@ -72,11 +72,17 @@ async function listOwnTimeCorrectionsIn(
 	selection: Selection,
 ): Promise<TimeCorrectionOwnRequest[]> {
 	const scope = { organizationId: input.organizationId, employeeId: input.employeeId };
-	const rollout = await readApprovalAuthoritySnapshot(database, {
-		organizationId: scope.organizationId,
-		workflowType: "time_correction",
-	});
-	const legacy = await listLegacyTimeCorrections(database, scope, selection);
+	const readRollout = () =>
+		readApprovalAuthoritySnapshot(database, {
+			organizationId: scope.organizationId,
+			workflowType: "time_correction",
+		});
+	const readLegacy = () => listLegacyTimeCorrections(database, scope, selection);
+	// A transaction shares one connection. Independent pool reads can overlap.
+	const [rollout, legacy] =
+		database === db
+			? await Promise.all([readRollout(), readLegacy()])
+			: [await readRollout(), await readLegacy()];
 	if (rollout.authority === "legacy") return legacy.items;
 
 	// While compatibility requests are written they show every current request; a cancellation
