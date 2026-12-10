@@ -8162,6 +8162,25 @@ describe("finalizeTimeCorrectionTerminalInTransaction", () => {
 		expect(mutations).toEqual([]);
 	});
 
+	it.each(["system_target_user_setting", "csv_import"] as const)(
+		"accepts %s timezone-source evidence during finalization",
+		async (timezoneSource) => {
+			const { dbService, mutations } = createFinalizerDb({
+				entries: [
+					originalIn,
+					{ ...originalOut, timezoneSource },
+					correctionIn,
+					correctionOut,
+				],
+			});
+
+			await expect(
+				finalizeTimeCorrectionTerminalInTransaction(approveInput(dbService)),
+			).resolves.toBeDefined();
+			expect(mutations.length).toBeGreaterThan(0);
+		},
+	);
+
 	it("commits finalization once and leaves durable state unchanged on a duplicate attempt", async () => {
 		const harness = createStatefulFinalizerTransaction();
 

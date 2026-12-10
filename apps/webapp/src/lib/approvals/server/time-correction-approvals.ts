@@ -66,7 +66,10 @@ import {
 	type TimeCorrectionTemporalEndpoint,
 	validateTimeCorrectionTimezoneEvidence,
 } from "@/lib/time-tracking/time-correction-temporal";
-import type { TimeEntryTimezoneCapture } from "@/lib/time-tracking/timezone-capture";
+import {
+	isTimeEntryTimezoneSource,
+	type TimeEntryTimezoneCapture,
+} from "@/lib/time-tracking/timezone-capture";
 import {
 	sameWorkVehicleUse,
 	vehicleUseColumns,
@@ -1527,14 +1530,6 @@ interface TimeCorrectionTerminalDetailedResult
 	period: WorkPeriodRecord;
 }
 
-const TIME_CORRECTION_TIMEZONE_SOURCES = new Set([
-	"browser",
-	"user_setting",
-	"manager_target_user_setting",
-	"historical_inference",
-	"backfill",
-]);
-
 function timeCorrectionFinalizationConflict(
 	reason = "unclassified_finalization_conflict",
 	diagnostics: Record<string, unknown> = {},
@@ -1867,10 +1862,7 @@ async function validatePersistedTimeCorrectionEvidence(input: {
 function temporalEndpoint(
 	entry: LockedTimeCorrectionEntry,
 ): TimeCorrectionTemporalEndpoint {
-	if (
-		!entry.timezone ||
-		!TIME_CORRECTION_TIMEZONE_SOURCES.has(entry.timezoneSource)
-	) {
+	if (!entry.timezone || !isTimeEntryTimezoneSource(entry.timezoneSource)) {
 		throw timeCorrectionFinalizationConflict("invalid_entry_timezone_source");
 	}
 	const endpoint = {

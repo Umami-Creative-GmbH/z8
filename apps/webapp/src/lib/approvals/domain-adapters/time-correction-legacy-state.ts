@@ -9,6 +9,7 @@ import {
 	parseInstant,
 } from "@/lib/datetime/temporal-core";
 import {
+	isTimeEntryTimezoneSource,
 	isValidIanaTimezone,
 	type TimeEntryTimezoneSource,
 } from "@/lib/time-tracking/timezone-capture";
@@ -136,14 +137,6 @@ interface CanonicalWorkSnapshot {
 	workCategoryId: string | null;
 }
 
-const TIMEZONE_SOURCES = new Set<TimeEntryTimezoneSource>([
-	"csv_import",
-	"browser",
-	"user_setting",
-	"manager_target_user_setting",
-	"historical_inference",
-	"backfill",
-]);
 const UUID =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -464,7 +457,7 @@ function decodeEntry(value: unknown): EntrySnapshot {
 		utcOffsetMinutes <= -1440 ||
 		utcOffsetMinutes >= 1440 ||
 		!isValidIanaTimezone(timezone) ||
-		!TIMEZONE_SOURCES.has(timezoneSource as TimeEntryTimezoneSource)
+		!isTimeEntryTimezoneSource(timezoneSource)
 	) {
 		return fail();
 	}

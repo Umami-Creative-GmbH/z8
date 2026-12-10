@@ -968,6 +968,15 @@ describe("time correction approval adapter", () => {
 		});
 	});
 
+	it.each(["system_target_user_setting", "csv_import"] as const)(
+		"accepts %s timezone-source evidence",
+		async (timezoneSource) => {
+			const fixture = createFixture();
+			required(fixture.value.entries[1]).timezoneSource = timezoneSource;
+			await expect(loadSource(fixture)).resolves.toBeDefined();
+		},
+	);
+
 	it.each([
 		{},
 		{ timeCorrection: { ...correction, unexpected: true } },

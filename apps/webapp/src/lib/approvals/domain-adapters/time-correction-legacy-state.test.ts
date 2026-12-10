@@ -2139,6 +2139,22 @@ describe("captureTimeCorrectionLegacyApprovalState", () => {
 		}
 	});
 
+	it.each(["system_target_user_setting", "csv_import"] as const)(
+		"accepts %s timezone source on a current endpoint",
+		async (timezoneSource) => {
+			await expect(
+				capture(
+					envelope({
+						currentEntries: [
+							original("clock_in"),
+							original("clock_out", { timezoneSource }),
+						],
+					}),
+				),
+			).resolves.toBeDefined();
+		},
+	);
+
 	it("rejects offset-zone disagreement on an original endpoint", async () => {
 		await expect(
 			capture(
