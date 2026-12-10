@@ -37,6 +37,7 @@ import {
 	parsePlainTimeMinute,
 } from "@/lib/datetime/temporal-core";
 import { isValidIanaTimeZone } from "@/lib/timezone/validation";
+import type { TimeEntryTimezoneSource } from "./timezone-capture";
 import {
 	vehicleUseFromColumns,
 	vehicleUseIdentity,
@@ -324,12 +325,21 @@ const CREATING_OPERATION_KINDS: ReadonlySet<CompletedWorkOperationKind> = new Se
 	"create_completed_work",
 ]);
 
-/** Capture sources recorded at the event; the others were inferred later. */
-const CONTEMPORANEOUS_CAPTURE_SOURCES: ReadonlySet<string> = new Set([
-	"browser",
-	"user_setting",
-	"manager_target_user_setting",
-]);
+/** Capture sources recorded at the event; the others were inferred or imported later. */
+const CONTEMPORANEOUS_CAPTURE_SOURCE_MAP: Record<TimeEntryTimezoneSource, boolean> = {
+	browser: true,
+	user_setting: true,
+	manager_target_user_setting: true,
+	system_target_user_setting: true,
+	historical_inference: false,
+	backfill: false,
+	csv_import: false,
+};
+const CONTEMPORANEOUS_CAPTURE_SOURCES: ReadonlySet<string> = new Set(
+	(Object.entries(CONTEMPORANEOUS_CAPTURE_SOURCE_MAP) as [TimeEntryTimezoneSource, boolean][])
+		.filter(([, contemporaneous]) => contemporaneous)
+		.map(([source]) => source),
+);
 
 /** Largest local-day offsets from UTC; every zone's calendar date fits inside. */
 const EARLIEST_OFFSET = { hours: 14 };

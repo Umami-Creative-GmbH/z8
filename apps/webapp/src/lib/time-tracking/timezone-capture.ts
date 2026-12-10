@@ -2,14 +2,27 @@ import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { offsetMinutesToTimeZoneId } from "@/lib/datetime/temporal-format";
 import { isValidIanaTimeZone } from "@/lib/timezone/validation";
 
-export type TimeEntryTimezoneSource =
-	| "browser"
-	| "user_setting"
-	| "manager_target_user_setting"
-	| "system_target_user_setting"
-	| "historical_inference"
-	| "backfill"
-	| "csv_import";
+export const TIME_ENTRY_TIMEZONE_SOURCES = [
+	"browser",
+	"user_setting",
+	"manager_target_user_setting",
+	"system_target_user_setting",
+	"historical_inference",
+	"backfill",
+	"csv_import",
+] as const;
+
+export type TimeEntryTimezoneSource = (typeof TIME_ENTRY_TIMEZONE_SOURCES)[number];
+
+const TIME_ENTRY_TIMEZONE_SOURCE_SET: ReadonlySet<string> = new Set(
+	TIME_ENTRY_TIMEZONE_SOURCES,
+);
+
+export function isTimeEntryTimezoneSource(
+	value: string | null | undefined,
+): value is TimeEntryTimezoneSource {
+	return typeof value === "string" && TIME_ENTRY_TIMEZONE_SOURCE_SET.has(value);
+}
 
 export interface TimeEntryTimezoneCapture {
 	utcOffsetMinutes: number;

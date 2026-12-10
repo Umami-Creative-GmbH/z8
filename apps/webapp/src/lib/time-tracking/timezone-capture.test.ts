@@ -3,9 +3,11 @@ import {
 	formatUtcOffset,
 	getBrowserTimezone,
 	getUtcOffsetMinutesForZone,
+	isTimeEntryTimezoneSource,
 	isValidIanaTimezone,
 	resolveFallbackTimezoneCapture,
 	resolveTimeEntryTimezoneCapture,
+	TIME_ENTRY_TIMEZONE_SOURCES,
 	type TimeEntryTimezoneCapture,
 } from "./timezone-capture";
 
@@ -166,5 +168,17 @@ describe("timezone capture utilities", () => {
 				timezoneSource: "backfill",
 			}),
 		).toEqual({ timezone: "UTC", timezoneSource: "backfill", utcOffsetMinutes: 0 });
+	});
+
+	it("validates every canonical TimeEntryTimezoneSource and rejects unknown values", () => {
+		for (const source of TIME_ENTRY_TIMEZONE_SOURCES) {
+			expect(isTimeEntryTimezoneSource(source)).toBe(true);
+		}
+		expect(isTimeEntryTimezoneSource("system_target_user_setting")).toBe(true);
+		expect(isTimeEntryTimezoneSource("csv_import")).toBe(true);
+		expect(isTimeEntryTimezoneSource("viewer")).toBe(false);
+		expect(isTimeEntryTimezoneSource("")).toBe(false);
+		expect(isTimeEntryTimezoneSource(null)).toBe(false);
+		expect(isTimeEntryTimezoneSource(undefined)).toBe(false);
 	});
 });
