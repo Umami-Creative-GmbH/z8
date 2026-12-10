@@ -21,6 +21,7 @@ import {
 } from "@/lib/time-tracking/time-correction-temporal";
 import type { TimeCorrectionLifecycleReference } from "@/lib/time-tracking/correction-lifecycle-work";
 import { assertCorrectionWorkCoordinated } from "@/lib/time-tracking/correction-work-fence";
+import { isTimeEntryTimezoneSource } from "@/lib/time-tracking/timezone-capture";
 import { normalizeWorkLocationType } from "@/lib/time-tracking/work-location";
 import type {
 	CancelledTimeCorrectionSourceEvidence,
@@ -51,14 +52,6 @@ import type {
 	ApprovalTerminalAdapterInput,
 	ApprovalTerminalFinalizationResult,
 } from "./types";
-
-const TIMEZONE_SOURCES = new Set([
-	"browser",
-	"user_setting",
-	"manager_target_user_setting",
-	"historical_inference",
-	"backfill",
-]);
 
 type OvertimeRisk = "none" | "warning" | "violation";
 
@@ -374,7 +367,7 @@ function validateCurrentEndpoint(
 }
 
 function validateEntryTimezone(entry: PersistedEntry): Instant {
-	if (!entry.timezone || !TIMEZONE_SOURCES.has(entry.timezoneSource)) {
+	if (!entry.timezone || !isTimeEntryTimezoneSource(entry.timezoneSource)) {
 		return fail();
 	}
 	try {

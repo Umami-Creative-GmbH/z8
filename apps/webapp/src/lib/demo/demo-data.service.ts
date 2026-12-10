@@ -94,7 +94,10 @@ import {
 	admitTimeEntryAppend,
 	type TimeEntryAppend,
 } from "@/lib/time-tracking/time-entry-append";
-import type { TimeEntryTimezoneCapture } from "@/lib/time-tracking/timezone-capture";
+import {
+	isTimeEntryTimezoneSource,
+	type TimeEntryTimezoneCapture,
+} from "@/lib/time-tracking/timezone-capture";
 import { normalizeWorkLocationType } from "@/lib/time-tracking/work-location";
 import { parseIanaTimeZone } from "@/lib/timezone/validation";
 import {
@@ -123,14 +126,6 @@ class DemoCorrectionHeldForReviewError extends Error {
 	}
 }
 
-const DEMO_CORRECTION_TIMEZONE_SOURCES = new Set<TimeEntryTimezoneCapture["timezoneSource"]>([
-	"browser",
-	"user_setting",
-	"manager_target_user_setting",
-	"historical_inference",
-	"backfill",
-]);
-
 function sameDemoInstant(left: Date | null, right: Date | null): boolean {
 	if (left === null || right === null) return left === right;
 	try {
@@ -148,7 +143,7 @@ function sameDemoInstant(left: Date | null, right: Date | null): boolean {
 function validDemoTimezoneSource(
 	value: string,
 ): value is TimeEntryTimezoneCapture["timezoneSource"] {
-	return DEMO_CORRECTION_TIMEZONE_SOURCES.has(value as TimeEntryTimezoneCapture["timezoneSource"]);
+	return isTimeEntryTimezoneSource(value);
 }
 
 /**

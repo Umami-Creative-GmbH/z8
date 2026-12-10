@@ -40,6 +40,7 @@ import {
 } from "@/lib/notifications/types";
 import type { ClosedLiveWork } from "../clocking/follow-ups";
 import { parsePolicyClockOutSurchargeSnapshot } from "../policy-clock-out-surcharge-snapshot";
+import { TIME_ENTRY_TIMEZONE_SOURCES } from "../timezone-capture";
 import { deriveWorkDurationMinutes } from "../work-duration";
 import { type AutoClockOutFollowUpEffects, runAutoClockOutFollowUps } from "./follow-ups";
 import { buildAutoClockOutNotification, planAutoClockOutChannels } from "./notifications";
@@ -54,14 +55,7 @@ const logger = createLogger("AutomaticClockOutDelivery");
 const capture = z.object({
 	timezone: z.string().nullable(),
 	utcOffsetMinutes: z.number().int().min(-840).max(840),
-	timezoneSource: z.enum([
-		"browser",
-		"user_setting",
-		"manager_target_user_setting",
-		"system_target_user_setting",
-		"historical_inference",
-		"backfill",
-	]),
+	timezoneSource: z.enum(TIME_ENTRY_TIMEZONE_SOURCES),
 });
 const closureSchema = z.object({
 	version: z.literal(1),
