@@ -506,6 +506,16 @@ function dedupeRisks(risks: readonly CoverageRisk[]): CoverageRisk[] {
 
 function readShiftInterval(shift: CoverageShiftEvidence, timezone: string): ShiftInterval | null {
 	try {
+		// A DST gap can move the start past a later end; that is no shift into the next day.
+		if (
+			Temporal.PlainTime.compare(shift.startTime, shift.endTime) < 0 &&
+			compareInstants(
+				wallClock(shift.date, shift.startTime, timezone),
+				wallClock(shift.date, shift.endTime, timezone),
+			) >= 0
+		) {
+			return null;
+		}
 		return shiftInterval(
 			{ date: parsePlainDate(shift.date), startTime: shift.startTime, endTime: shift.endTime },
 			timezone,

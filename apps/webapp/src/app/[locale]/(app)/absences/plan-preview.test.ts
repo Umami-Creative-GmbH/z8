@@ -285,7 +285,12 @@ describe("getAbsencePlanPreview", () => {
 		});
 		expect(mockState.shiftFindMany).toHaveBeenCalledWith({
 			where: expect.anything(),
-			with: { subarea: { columns: { name: true } } },
+			with: {
+				subarea: {
+					columns: { name: true },
+					with: { location: { columns: { organizationId: true } } },
+				},
+			},
 		});
 		expect(mockState.eq).toHaveBeenCalledWith(
 			expect.objectContaining({ name: "employee_id" }),

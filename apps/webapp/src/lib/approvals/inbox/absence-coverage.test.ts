@@ -239,6 +239,14 @@ it("names missing and partial rules, unreadable times and unverified leave apart
 		"published_shifts_not_verified",
 	]);
 });
+it("keeps a shortfall the roster alone proves when leave could not be read", () => {
+	const rule = { ...required(input.rules[0]), minimumStaffCount: 2 };
+	expect(evaluateAbsenceCoverage({ ...input, rules: [rule], leaveUnread: true })).toMatchObject({
+		complete: false,
+		shortfalls: [{ staffCount: 1, minimumStaffCount: 2 }],
+		limitations: ["colleague_absence_coverage_unverified"],
+	});
+});
 it("finds the same shortfall as the requester's preview for the same evidence", () => {
 	const friday = "2026-10-23";
 	const staff = ["requester", "a", "b", "c"].map((employeeId) => ({

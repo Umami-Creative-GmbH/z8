@@ -639,6 +639,30 @@ describe("evaluateAbsenceCoverage with coworkers' leave (#2275)", () => {
 		).toEqual({ status: "complete", gaps: [], risks: [] });
 	});
 
+	it("does not stretch a shift that a DST gap inverts into the next day", () => {
+		// Berlin skips 02:00-03:00 on Sunday 2026-03-29, so 02:30 falls after 03:15.
+		const sunday = "2026-03-29";
+		const result = evaluate({
+			request: { ...fullDay, startDate: sunday, endDate: sunday },
+			requesterShifts: [shift({ id: "own", date: sunday })],
+			colleagueShifts: [
+				shift({
+					id: "gap",
+					employeeId: "emp-a",
+					date: sunday,
+					startTime: "02:30",
+					endTime: "03:15",
+				}),
+			],
+			rules: [rule({ dayOfWeek: "sunday", minimumStaffCount: 1 })],
+		});
+		expect(result.coverage).toEqual({
+			status: "incomplete",
+			gaps: ["unsupported"],
+			risks: [expect.objectContaining({ startTime: "09:00", endTime: "17:00" })],
+		});
+	});
+
 	it("exposes nothing about who is on leave", () => {
 		const serialized = JSON.stringify(friday([hours(FRIDAY, "14:00", "15:30")]));
 		expect(serialized).not.toContain("emp-a");

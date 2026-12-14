@@ -12,6 +12,7 @@ import {
 	shiftCalendarDate,
 	shiftDateRangeBounds,
 } from "@/lib/scheduling/shift-date";
+import { createLogger } from "@/lib/logger";
 import type { ApprovalDatabase } from "../server/types";
 import type {
 	CoverageAbsence,
@@ -19,10 +20,14 @@ import type {
 	CoverageShift,
 } from "./absence-coverage";
 
+const logger = createLogger("StaffingEvidence");
+
 interface StaffingEvidence {
 	shifts: CoverageShift[];
 	rules: CoverageRule[];
 	absences: CoverageAbsence[];
+	/** Colleagues' leave could not be read, so `absences` proves nothing. */
+	leaveUnread?: true;
 }
 /** Published staffing evidence whose employees, areas and parent locations belong to this organization. */
 export async function readOrganizationStaffingEvidence(
@@ -33,12 +38,15 @@ export async function readOrganizationStaffingEvidence(
 		startDate,
 		endDate,
 		timezone,
+		keepRosterWithoutLeave = false,
 	}: {
 		organizationId: string;
 		employeeId: string;
 		startDate: string;
 		endDate: string;
 		timezone: string;
+		/** Report a failed leave read as `leaveUnread` instead of throwing. */
+		keepRosterWithoutLeave?: boolean;
 	},
 ): Promise<StaffingEvidence> {
 	const result: StaffingEvidence = { shifts: [], rules: [], absences: [] };
@@ -146,11 +154,17 @@ export async function readOrganizationStaffingEvidence(
 			published.flatMap((own) => (own.employeeId ? [own.employeeId] : [])),
 		),
 	];
-	result.absences = await loadCoworkerLeave(database, {
-		organizationId,
-		employeeIds,
-		startDate,
-		endDate,
-	});
+	try {
+		result.absences = await loadCoworkerLeave(database, {
+			organizationId,
+			employeeIds,
+			startDate,
+			endDate,
+		});
+	} catch (error) {
+		if (!keepRosterWithoutLeave) throw error;
+		logger.error({ error, organizationId }, "Failed to read colleagues' leave for staffing evidence");
+		result.leaveUnread = true;
+	}
 	return result;
 }

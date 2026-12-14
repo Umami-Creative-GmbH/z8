@@ -41,6 +41,7 @@ export interface AbsenceCoverageSnapshot {
 	shifts: CoverageShift[];
 	rules: CoverageRule[];
 	absences: CoverageAbsence[];
+	leaveUnread?: true;
 }
 export interface AbsenceCoverageOptions {
 	database?: ApprovalDatabase;
@@ -136,6 +137,7 @@ export async function loadAbsenceCoverageTriageEvidence(
 		shifts: snapshot.shifts,
 		rules: snapshot.rules,
 		absences: snapshot.absences,
+		leaveUnread: snapshot.leaveUnread,
 	});
 	const evidence: ApprovalTriageEvidence[] = result.shortfalls.map(
 		(shortfall) => ({

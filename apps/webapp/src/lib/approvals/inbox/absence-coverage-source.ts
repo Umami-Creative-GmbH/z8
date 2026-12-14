@@ -187,6 +187,7 @@ export async function readAbsenceCoverageSnapshot(
 			startDate: range.startDate,
 			endDate: range.endDate,
 			timezone: snapshot.timezone,
+			keepRosterWithoutLeave: true,
 		}),
 	);
 	return snapshot;

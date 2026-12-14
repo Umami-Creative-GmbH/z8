@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	absenceCategory,
 	absenceEntry,
@@ -423,6 +423,50 @@ describe("a coworker's leave of 14:00-16:00 on a Friday staffed with exactly the
 		const request = await legacyRequest({ kind: "full_day", startDate: FRIDAY, endDate: FRIDAY });
 		expect((await preview()).coverage).toEqual({ status: "complete", gaps: [], risks: [] });
 		expect((await inbox(request.target)).evidence).toMatchObject([{ state: "clear" }]);
+	});
+});
+
+it("keeps the inbox's proven shortage when only the leave read fails", async () => {
+	coworkers = coworkers.slice(0, 2);
+	await roster("09:00", "17:00");
+	await rule("friday", "09:00", "17:00");
+	const { target } = await legacyRequest({
+		kind: "full_day",
+		startDate: FRIDAY,
+		endDate: FRIDAY,
+	});
+	const { absenceEntry: entries } = fixture.db.query;
+	const failure = vi.spyOn(entries, "findMany").mockImplementation((() => {
+		throw new Error("leave unavailable");
+	}) as never);
+	try {
+		expect((await inbox(target)).evidence).toMatchObject([
+			{ state: "finding", facts: { staffCount: 2, minimumStaffCount: 3 } },
+			{ state: "unknown", facts: { limitation: "colleague_absence_coverage_unverified" } },
+		]);
+	} finally {
+		failure.mockRestore();
+	}
+});
+
+it("never shows the requester a subarea of another organization", async () => {
+	await roster("09:00", "17:00");
+	await rule("friday", "09:00", "17:00");
+	const foreign = await fixture.createOrganization();
+	const foreignSite = one(
+		await fixture.db
+			.insert(location)
+			.values({ organizationId: foreign, name: "Elsewhere", createdBy: fixture.ownerUserId })
+			.returning(),
+	);
+	await fixture.db
+		.update(locationSubarea)
+		.set({ locationId: foreignSite.id, name: "Private foreign area" })
+		.where(eq(locationSubarea.id, areaId));
+	const evidence = await preview();
+	expect(evidence).toEqual({
+		affectedShifts: [],
+		coverage: { status: "incomplete", gaps: ["read_failed"], risks: [] },
 	});
 });
 
