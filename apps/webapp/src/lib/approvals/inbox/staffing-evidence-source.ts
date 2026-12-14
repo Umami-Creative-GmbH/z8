@@ -1,18 +1,18 @@
-import { and, eq, gte, inArray, lt, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import {
-	absenceCategory,
-	absenceEntry,
 	coverageRule,
 	employee,
 	location,
 	locationSubarea,
 	shift,
 } from "@/db/schema";
+import { loadCoworkerLeave } from "@/lib/absences/coworker-leave.server";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import {
 	shiftCalendarDate,
 	shiftDateRangeBounds,
 } from "@/lib/scheduling/shift-date";
+import { createLogger } from "@/lib/logger";
 import type { ApprovalDatabase } from "../server/types";
 import type {
 	CoverageAbsence,
@@ -20,10 +20,16 @@ import type {
 	CoverageShift,
 } from "./absence-coverage";
 
+const logger = createLogger("StaffingEvidence");
+
 interface StaffingEvidence {
 	shifts: CoverageShift[];
 	rules: CoverageRule[];
 	absences: CoverageAbsence[];
+	/** Colleagues' leave could not be read, so `absences` proves nothing. */
+	leaveUnread?: true;
+	/** The employee also has shifts in areas outside this organization, which were left out. */
+	rosterIncomplete?: true;
 }
 /** Published staffing evidence whose employees, areas and parent locations belong to this organization. */
 export async function readOrganizationStaffingEvidence(
@@ -34,12 +40,18 @@ export async function readOrganizationStaffingEvidence(
 		startDate,
 		endDate,
 		timezone,
+		keepPartialEvidence = false,
 	}: {
 		organizationId: string;
 		employeeId: string;
 		startDate: string;
 		endDate: string;
 		timezone: string;
+		/**
+		 * Keep what could be read and flag the rest, instead of returning nothing for an area outside
+		 * the organization and throwing on a failed leave read.
+		 */
+		keepPartialEvidence?: boolean;
 	},
 ): Promise<StaffingEvidence> {
 	const result: StaffingEvidence = { shifts: [], rules: [], absences: [] };
@@ -70,7 +82,12 @@ export async function readOrganizationStaffingEvidence(
 			),
 		)
 		.where(inArray(locationSubarea.id, subareas));
-	if (allowedAreas.length !== subareas.length) return result;
+	const areaIds = allowedAreas.map((area) => area.id);
+	if (areaIds.length !== subareas.length) {
+		if (!keepPartialEvidence) return result;
+		result.rosterIncomplete = true;
+		if (!areaIds.length) return result;
+	}
 	// One after another: `database` may be a transaction, one connection,
 	// and pg@9 refuses a query while another is executing.
 	const rules = await database
@@ -99,7 +116,7 @@ export async function readOrganizationStaffingEvidence(
 		.where(
 			and(
 				eq(coverageRule.organizationId, organizationId),
-				inArray(coverageRule.subareaId, subareas),
+				inArray(coverageRule.subareaId, areaIds),
 			),
 		);
 	const published = await database
@@ -132,7 +149,7 @@ export async function readOrganizationStaffingEvidence(
 			and(
 				eq(shift.organizationId, organizationId),
 				eq(shift.status, "published"),
-				inArray(shift.subareaId, subareas),
+				inArray(shift.subareaId, areaIds),
 				gte(shift.date, bounds.start),
 				lt(shift.date, bounds.endExclusive),
 			),
@@ -147,34 +164,17 @@ export async function readOrganizationStaffingEvidence(
 			published.flatMap((own) => (own.employeeId ? [own.employeeId] : [])),
 		),
 	];
-	if (employeeIds.length)
-		result.absences = await database
-			.select({
-				id: absenceEntry.id,
-				organizationId: absenceCategory.organizationId,
-				employeeId: absenceEntry.employeeId,
-				status: absenceEntry.status,
-				startDate: absenceEntry.startDate,
-				endDate: absenceEntry.endDate,
-				startPeriod: absenceEntry.startPeriod,
-				endPeriod: absenceEntry.endPeriod,
-				requiresWorkTime: absenceCategory.requiresWorkTime,
-			})
-			.from(absenceEntry)
-			.innerJoin(
-				absenceCategory,
-				and(
-					eq(absenceCategory.id, absenceEntry.categoryId),
-					eq(absenceCategory.organizationId, organizationId),
-				),
-			)
-			.where(
-				and(
-					eq(absenceEntry.organizationId, organizationId),
-					inArray(absenceEntry.employeeId, employeeIds),
-					lte(absenceEntry.startDate, endDate),
-					gte(absenceEntry.endDate, startDate),
-				),
-			);
+	try {
+		result.absences = await loadCoworkerLeave(database, {
+			organizationId,
+			employeeIds,
+			startDate,
+			endDate,
+		});
+	} catch (error) {
+		if (!keepPartialEvidence) throw error;
+		logger.error({ error, organizationId }, "Failed to read colleagues' leave for staffing evidence");
+		result.leaveUnread = true;
+	}
 	return result;
 }

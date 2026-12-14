@@ -62,7 +62,7 @@ export interface AbsencePlanPreviewInput {
 	existingAbsences: ExistingAbsenceInput[];
 	/** The requester's own published shifts the absence overlaps (#1341). */
 	affectedShifts: AbsencePlanAffectedShiftPreview[];
-	/** Published-schedule coverage evidence; colleagues' absences are not considered. */
+	/** Staffing while the requester is away; holds headcounts, never who is on leave (#2275). */
 	coverage: CoverageEvaluation;
 	hasManager: boolean;
 	/** The projected work balance, for a category that draws on it. */
