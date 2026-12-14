@@ -67,7 +67,7 @@ function StaffingShortfalls({ shortfalls }: { shortfalls: StaffingShortfallFacts
 					const date = parsePlainDate(shortfall.date);
 					return (
 						<li
-							key={`${shortfall.date}-${shortfall.startTime}-${shortfall.endTime}-${shortfall.subareaName}`}
+							key={`${shortfall.date}-${shortfall.startTime}-${shortfall.endTime}-${shortfall.subareaId}`}
 						>
 							<div>
 								{formatPlainDate(date, locale, "dateMedium")} · {shortfall.subareaName}

@@ -338,6 +338,8 @@ export interface StaffingShortfallFacts {
 	date: string;
 	startTime: string;
 	endTime: string;
+	/** Tells areas of the same name apart; never shown. */
+	subareaId: string;
 	subareaName: string;
 	staffCount: number;
 	minimumStaffCount: number;
@@ -350,12 +352,21 @@ export function staffingShortfallsOf(reason: ApprovalTriageReason): StaffingShor
 	if (reason.code !== "staffing_shortfall") return null;
 	const shortfalls: StaffingShortfallFacts[] = [];
 	for (const facts of reason.supportingFacts ?? (reason.facts ? [reason.facts] : [])) {
-		const { date, startTime, endTime, subareaName, staffCount, minimumStaffCount, shiftHref } =
-			facts;
+		const {
+			date,
+			startTime,
+			endTime,
+			subareaId,
+			subareaName,
+			staffCount,
+			minimumStaffCount,
+			shiftHref,
+		} = facts;
 		if (
 			typeof date !== "string" ||
 			typeof startTime !== "string" ||
 			typeof endTime !== "string" ||
+			typeof subareaId !== "string" ||
 			typeof subareaName !== "string" ||
 			typeof staffCount !== "number" ||
 			typeof minimumStaffCount !== "number"
@@ -365,6 +376,7 @@ export function staffingShortfallsOf(reason: ApprovalTriageReason): StaffingShor
 			date,
 			startTime,
 			endTime,
+			subareaId,
 			subareaName,
 			staffCount,
 			minimumStaffCount,
