@@ -17,6 +17,7 @@ import { markDecidedEarlierStageDetail } from "./covering-marks";
 import { ApprovalInboxBadRequestError } from "./current-actor";
 import { resolveApprovalInboxAccess } from "./inbox-access";
 import { markOwnRequestDetail } from "./own-request";
+import { withPlannerShiftLinks } from "./planner-shift-links";
 import { getApprovalInboxDetail } from "./read-service";
 import { isSupportedInboxType } from "./source-adapters";
 import type { ApprovalInboxDetailResult } from "./types";
@@ -112,7 +113,7 @@ export async function loadAuthorizedApprovalDetail(input: {
 				});
 				return { status: "found", detail: markOwnRequestDetail(limited, currentEmployee.id) };
 			}
-			const detail = await getApprovalInboxDetail({
+			const found = await getApprovalInboxDetail({
 				approvalId: input.approvalId,
 				organizationId: currentEmployee.organizationId,
 				approverId: currentEmployee.id,
@@ -126,6 +127,7 @@ export async function loadAuthorizedApprovalDetail(input: {
 				}),
 				...(complianceExceptionScope ? { complianceExceptionScope } : {}),
 			});
+			const detail = { ...found, item: withPlannerShiftLinks(found.item, currentEmployee) };
 			return { status: "found", detail: markOwnRequestDetail(detail, currentEmployee.id) };
 		}
 		if (input.kind === "canonical") return { status: "not_found" };
@@ -164,11 +166,12 @@ export async function loadAuthorizedApprovalDetail(input: {
 			return { status: "unsupported_type" };
 		}
 
+		const found = await getApprovalInboxDetail({
+			approvalId: input.approvalId,
+			organizationId: currentEmployee.organizationId,
+		});
 		const detail = markOwnRequestDetail(
-			await getApprovalInboxDetail({
-				approvalId: input.approvalId,
-				organizationId: currentEmployee.organizationId,
-			}),
+			{ ...found, item: withPlannerShiftLinks(found.item, currentEmployee) },
 			currentEmployee.id,
 		);
 		return { status: "found", detail: withDeputyMarks(detail, deputyAccess) };

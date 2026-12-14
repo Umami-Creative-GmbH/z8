@@ -1,13 +1,12 @@
-import { and, eq, gte, inArray, lt, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import {
-	absenceCategory,
-	absenceEntry,
 	coverageRule,
 	employee,
 	location,
 	locationSubarea,
 	shift,
 } from "@/db/schema";
+import { loadCoworkerLeave } from "@/lib/absences/coworker-leave.server";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import {
 	shiftCalendarDate,
@@ -147,34 +146,11 @@ export async function readOrganizationStaffingEvidence(
 			published.flatMap((own) => (own.employeeId ? [own.employeeId] : [])),
 		),
 	];
-	if (employeeIds.length)
-		result.absences = await database
-			.select({
-				id: absenceEntry.id,
-				organizationId: absenceCategory.organizationId,
-				employeeId: absenceEntry.employeeId,
-				status: absenceEntry.status,
-				startDate: absenceEntry.startDate,
-				endDate: absenceEntry.endDate,
-				startPeriod: absenceEntry.startPeriod,
-				endPeriod: absenceEntry.endPeriod,
-				requiresWorkTime: absenceCategory.requiresWorkTime,
-			})
-			.from(absenceEntry)
-			.innerJoin(
-				absenceCategory,
-				and(
-					eq(absenceCategory.id, absenceEntry.categoryId),
-					eq(absenceCategory.organizationId, organizationId),
-				),
-			)
-			.where(
-				and(
-					eq(absenceEntry.organizationId, organizationId),
-					inArray(absenceEntry.employeeId, employeeIds),
-					lte(absenceEntry.startDate, endDate),
-					gte(absenceEntry.endDate, startDate),
-				),
-			);
+	result.absences = await loadCoworkerLeave(database, {
+		organizationId,
+		employeeIds,
+		startDate,
+		endDate,
+	});
 	return result;
 }

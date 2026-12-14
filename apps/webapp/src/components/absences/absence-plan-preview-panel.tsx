@@ -15,6 +15,7 @@ import { formatDays } from "@/lib/absences/date-utils";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate, formatPlainDateRange } from "@/lib/datetime/temporal-format";
 import { formatSignedWorkBalance } from "@/lib/work-balance/format";
+import { Link } from "@/navigation";
 import { noWorkingDaysMessage } from "./absence-plan-preview-messages";
 import { VacationYearBalances } from "./vacation-year-balances";
 
@@ -219,8 +220,8 @@ function CoverageSection({ preview }: { preview: AbsencePlanPreview }) {
 				)}
 				<p className="text-muted-foreground text-xs">
 					{t(
-						"absences.planPreview.coverageLimits",
-						"Based on published shifts and configured coverage rules. Colleagues' absences and unpublished schedule changes are not considered, so no warning does not guarantee staffing or approval.",
+						"absences.planPreview.coverageLimitsWithLeave",
+						"Based on published shifts, approved leave and configured coverage rules. Unpublished schedule changes are not considered, so no warning does not guarantee staffing or approval.",
 					)}
 				</p>
 			</div>
@@ -241,6 +242,7 @@ function CoverageSummary({
 	formatDate: (date: string) => string;
 }) {
 	const { t } = useTranslate();
+	const locale = useLocale();
 	const coverageRiskCount = risks.length;
 
 	if (coverageRiskCount > 0) {
@@ -260,16 +262,29 @@ function CoverageSummary({
 								{formatDate(risk.date)} · {risk.subareaName ?? unknownSubarea(t)}
 							</div>
 							<div className="text-muted-foreground text-xs tabular-nums">
-								{risk.startTime}-{risk.endTime} ·{" "}
 								{t(
-									"absences.planPreview.coverageStaffAfterRequest",
-									"{after}/{minimum} staff after request",
+									"absences.planPreview.coverageShortfallInterval",
+									"{weekday}, {startTime}–{endTime} · {available} available · {required} required",
 									{
-										after: risk.staffCountAfterAbsence,
-										minimum: risk.minimumStaffCount,
+										weekday: formatPlainDate(parsePlainDate(risk.date), locale, "weekdayLong"),
+										startTime: risk.startTime,
+										endTime: risk.endTime,
+										available: risk.staffCountAfterAbsence,
+										required: risk.minimumStaffCount,
 									},
 								)}
 							</div>
+							{risk.shiftHref ? (
+								// A new tab keeps the request being written.
+								<Link
+									href={risk.shiftHref}
+									target="_blank"
+									rel="noopener"
+									className="text-primary text-xs underline-offset-4 hover:underline focus-visible:underline"
+								>
+									{t("absences.planPreview.openAffectedShift", "Open affected shift")}
+								</Link>
+							) : null}
 						</li>
 					))}
 				</ul>
@@ -451,6 +466,11 @@ function coverageGapMessage(gap: CoverageEvidenceGap, t: TranslateFn) {
 			return t(
 				"absences.planPreview.coverageGap.unsupported",
 				"Some request or schedule times could not be evaluated.",
+			);
+		case "leave_unverified":
+			return t(
+				"absences.planPreview.coverageGap.leaveUnverified",
+				"Some colleagues' leave is undecided or its times could not be verified.",
 			);
 	}
 }

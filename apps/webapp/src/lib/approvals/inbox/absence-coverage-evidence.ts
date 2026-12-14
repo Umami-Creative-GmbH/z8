@@ -131,6 +131,7 @@ export async function loadAbsenceCoverageTriageEvidence(
 	const result = evaluateAbsenceCoverage({
 		organizationId: snapshot.organizationId,
 		employeeId: snapshot.live.employeeId,
+		timezone: snapshot.timezone,
 		coverage: revision.facts.coverage,
 		shifts: snapshot.shifts,
 		rules: snapshot.rules,

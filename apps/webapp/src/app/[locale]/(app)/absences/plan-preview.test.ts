@@ -367,10 +367,85 @@ describe("getAbsencePlanPreview", () => {
 						endTime: "17:00",
 						minimumStaffCount: 2,
 						staffCountAfterAbsence: 1,
+						shiftDate: "2026-05-04",
 					},
 				],
 			});
 		}
+	});
+
+	it.each([
+		["manager", "/scheduling?employeeId=emp-current&date=2026-05-04"],
+		["employee", undefined],
+	])("links an understaffed shift only for a planner: %s (#2275)", async (role, shiftHref) => {
+		mockState.getCurrentEmployee.mockResolvedValue({
+			...(await mockState.getCurrentEmployee()),
+			role,
+		});
+		const own = {
+			id: "shift-current",
+			employeeId: "emp-current",
+			subareaId: "subarea-1",
+			date: new Date("2026-05-04T00:00:00.000Z"),
+			startTime: "09:00",
+			endTime: "17:00",
+			status: "published",
+		};
+		mockState.shiftFindMany.mockResolvedValueOnce([own]).mockResolvedValueOnce([own]);
+		mockState.coverageRuleFindMany.mockResolvedValue([
+			{
+				subareaId: "subarea-1",
+				dayOfWeek: "monday",
+				startTime: "09:00",
+				endTime: "17:00",
+				minimumStaffCount: 1,
+				subarea: { name: "Front Desk" },
+			},
+		]);
+
+		const result = await getAbsencePlanPreview(previewRequest);
+
+		if (!result.success) throw new Error(result.error);
+		expect(result.data.coverage.risks).toHaveLength(1);
+		expect(result.data.coverage.risks[0]?.shiftHref).toBe(shiftHref);
+	});
+
+	it("keeps a shortage the roster alone proves when colleagues' leave cannot be read", async () => {
+		const own = {
+			id: "shift-current",
+			employeeId: "emp-current",
+			subareaId: "subarea-1",
+			date: new Date("2026-05-04T00:00:00.000Z"),
+			startTime: "09:00",
+			endTime: "17:00",
+			status: "published",
+		};
+		mockState.shiftFindMany
+			.mockResolvedValueOnce([own])
+			.mockResolvedValueOnce([own, { ...own, id: "shift-peer", employeeId: "emp-peer" }]);
+		mockState.coverageRuleFindMany.mockResolvedValue([
+			{
+				subareaId: "subarea-1",
+				dayOfWeek: "monday",
+				startTime: "09:00",
+				endTime: "17:00",
+				minimumStaffCount: 2,
+				subarea: { name: "Front Desk" },
+			},
+		]);
+		// The requester's own absences are read first.
+		mockState.absenceFindMany
+			.mockResolvedValueOnce([])
+			.mockRejectedValueOnce(new Error("database unavailable"));
+
+		const result = await getAbsencePlanPreview(previewRequest);
+
+		if (!result.success) throw new Error(result.error);
+		expect(result.data.coverage).toMatchObject({
+			status: "incomplete",
+			gaps: ["leave_unverified"],
+			risks: [{ minimumStaffCount: 2, staffCountAfterAbsence: 1 }],
+		});
 	});
 
 	it("adds a coverage risk with clamped times when every affected segment is understaffed", async () => {
@@ -444,6 +519,7 @@ describe("getAbsencePlanPreview", () => {
 						endTime: "17:00",
 						minimumStaffCount: 2,
 						staffCountAfterAbsence: 1,
+						shiftDate: "2026-05-04",
 					},
 				],
 			});
@@ -521,6 +597,7 @@ describe("getAbsencePlanPreview", () => {
 						endTime: "17:00",
 						minimumStaffCount: 2,
 						staffCountAfterAbsence: 1,
+						shiftDate: "2026-05-04",
 					},
 				],
 			});
@@ -781,6 +858,7 @@ describe("getAbsencePlanPreview", () => {
 					endTime: "06:00",
 					minimumStaffCount: 1,
 					staffCountAfterAbsence: 0,
+					shiftDate: "2026-05-03",
 				},
 			],
 		});

@@ -6,6 +6,11 @@ import type { AbsencePlanPreview } from "@/lib/absences/absence-plan-preview";
 import { AbsencePlanPreviewPanel } from "./absence-plan-preview-panel";
 
 vi.mock("next-intl", () => ({ useLocale: () => "en-GB" }));
+vi.mock("@/navigation", () => ({
+	Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+		<a href={href}>{children}</a>
+	),
+}));
 vi.mock("@/hooks/use-display-context", () => ({
 	useDisplayContext: () => ({ locale: "en-GB", timezone: "Europe/Berlin", timeFormat: "24h" }),
 }));
@@ -63,6 +68,7 @@ const riskyPreview: AbsencePlanPreview = {
 				endTime: "17:00",
 				minimumStaffCount: 2,
 				staffCountAfterAbsence: 1,
+				shiftDate: "2026-05-15",
 			},
 		],
 		status: "complete",
@@ -150,7 +156,7 @@ describe("AbsencePlanPreviewPanel", () => {
 
 		const coverage = screen.getByRole("region", { name: "Coverage" });
 		expect(coverage.textContent).toContain(
-			"Based on published shifts and configured coverage rules. Colleagues' absences and unpublished schedule changes are not considered, so no warning does not guarantee staffing or approval.",
+			"Based on published shifts, approved leave and configured coverage rules. Unpublished schedule changes are not considered, so no warning does not guarantee staffing or approval.",
 		);
 	});
 
@@ -177,7 +183,43 @@ describe("AbsencePlanPreviewPanel", () => {
 		render(<AbsencePlanPreviewPanel preview={riskyPreview} />);
 
 		expect(screen.getByText("15 May 2026 · Front desk")).toBeTruthy();
-		expect(screen.getByText("09:00-17:00 · 1/2 staff after request")).toBeTruthy();
+		expect(screen.getByText("Friday, 09:00–17:00 · 1 available · 2 required")).toBeTruthy();
+	});
+
+	it("links an understaffed shift only when the response carries the planner's link", () => {
+		const { rerender } = render(<AbsencePlanPreviewPanel preview={riskyPreview} />);
+		expect(screen.queryByRole("link", { name: "Open affected shift" })).toBeNull();
+
+		const shiftHref = "/scheduling?employeeId=me&date=2026-05-15";
+		rerender(
+			<AbsencePlanPreviewPanel
+				preview={{
+					...riskyPreview,
+					coverage: {
+						...riskyPreview.coverage,
+						risks: riskyPreview.coverage.risks.map((risk) => ({ ...risk, shiftHref })),
+					},
+				}}
+			/>,
+		);
+		expect(screen.getByRole("link", { name: "Open affected shift" }).getAttribute("href")).toBe(
+			shiftHref,
+		);
+	});
+
+	it("says that colleagues' leave is uncertain without naming anyone", () => {
+		render(
+			<AbsencePlanPreviewPanel
+				preview={{
+					...riskyPreview,
+					coverage: { ...riskyPreview.coverage, status: "incomplete", gaps: ["leave_unverified"] },
+				}}
+			/>,
+		);
+		expect(
+			screen.getByText("Some colleagues' leave is undecided or its times could not be verified."),
+		).toBeTruthy();
+		expect(screen.getByText("Friday, 09:00–17:00 · 1 available · 2 required")).toBeTruthy();
 	});
 
 	it("renders affected published shifts without coverage risk", () => {
@@ -229,7 +271,7 @@ describe("AbsencePlanPreviewPanel", () => {
 			/>,
 		);
 
-		expect(screen.getByText("09:00-17:00 · 1/2 staff after request")).toBeTruthy();
+		expect(screen.getByText("Friday, 09:00–17:00 · 1 available · 2 required")).toBeTruthy();
 		expect(screen.getByText("Some request or schedule times could not be evaluated.")).toBeTruthy();
 	});
 
@@ -237,7 +279,7 @@ describe("AbsencePlanPreviewPanel", () => {
 		render(<AbsencePlanPreviewPanel preview={affectedShiftWithRiskPreview} />);
 
 		expect(screen.getByText("15 May 2026 · Front desk")).toBeTruthy();
-		expect(screen.getByText("09:00-17:00 · 1/2 staff after request")).toBeTruthy();
+		expect(screen.getByText("Friday, 09:00–17:00 · 1 available · 2 required")).toBeTruthy();
 		expect(screen.getByText("16 May 2026 · Kitchen")).toBeTruthy();
 		expect(screen.getByText("12:00-18:00 · whole shift affected")).toBeTruthy();
 	});

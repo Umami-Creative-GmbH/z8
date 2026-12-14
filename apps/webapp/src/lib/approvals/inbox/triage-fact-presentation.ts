@@ -214,6 +214,14 @@ const VALUES: Record<string, ApprovalInboxLocalizedText> = {
 		key: "approvals:triage.values.coverage_rule_gap",
 		fallback: "A staffing rule does not cover the entire interval",
 	},
+	coverage_rule_missing: {
+		key: "approvals:triage.values.coverage_rule_missing",
+		fallback: "No staffing rule applies to some of the affected work",
+	},
+	staffing_times_unsupported: {
+		key: "approvals:triage.values.staffing_times_unsupported",
+		fallback: "Some shift or staffing rule times could not be evaluated",
+	},
 	payroll_period_unavailable: {
 		key: "approvals:triage.values.payroll_period_unavailable",
 		fallback: "No explicit payroll period is available",
@@ -325,6 +333,47 @@ export function presentTriageFacts(
 		return [{ key, label: text(LABELS[key]), value: rendered }];
 	});
 }
+/** One staffing shortage of an absence request, as the inbox lists it. */
+export interface StaffingShortfallFacts {
+	date: string;
+	startTime: string;
+	endTime: string;
+	subareaName: string;
+	staffCount: number;
+	minimumStaffCount: number;
+	/** Only in a planner's response. */
+	shiftHref: string | null;
+}
+
+/** The shortages of an absence request's staffing reason; null when its facts are not shortages. */
+export function staffingShortfallsOf(reason: ApprovalTriageReason): StaffingShortfallFacts[] | null {
+	if (reason.code !== "staffing_shortfall") return null;
+	const shortfalls: StaffingShortfallFacts[] = [];
+	for (const facts of reason.supportingFacts ?? (reason.facts ? [reason.facts] : [])) {
+		const { date, startTime, endTime, subareaName, staffCount, minimumStaffCount, shiftHref } =
+			facts;
+		if (
+			typeof date !== "string" ||
+			typeof startTime !== "string" ||
+			typeof endTime !== "string" ||
+			typeof subareaName !== "string" ||
+			typeof staffCount !== "number" ||
+			typeof minimumStaffCount !== "number"
+		)
+			return null;
+		shortfalls.push({
+			date,
+			startTime,
+			endTime,
+			subareaName,
+			staffCount,
+			minimumStaffCount,
+			shiftHref: typeof shiftHref === "string" ? shiftHref : null,
+		});
+	}
+	return shortfalls.length ? shortfalls : null;
+}
+
 /** Dates interpolated into a reason use the same locale formatting as its supporting facts. */
 export function presentTriageReasonText(
 	reason: ApprovalTriageReason,

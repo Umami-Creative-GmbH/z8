@@ -29,6 +29,7 @@ import {
 	parsePlainDate,
 	systemClock,
 } from "@/lib/datetime/temporal-core";
+import { plannerShiftHref } from "@/lib/scheduling/planner-access";
 import { resolveOrganizationTimezone } from "@/lib/timezone/resolve-timezone";
 import { getCurrentEmployee } from "./current-employee";
 import { getHolidays } from "./queries";
@@ -236,7 +237,16 @@ async function evaluateAbsencePlanPreview(
 			categoryName: absence.category.name,
 		})) satisfies ExistingAbsenceInput[],
 		affectedShifts: coverageEvidence.affectedShifts,
-		coverage: coverageEvidence.coverage,
+		coverage: {
+			...coverageEvidence.coverage,
+			risks: coverageEvidence.coverage.risks.map((risk) => {
+				const shiftHref = plannerShiftHref(currentEmployee, {
+					employeeId: currentEmployee.id,
+					date: risk.shiftDate,
+				});
+				return shiftHref ? { ...risk, shiftHref } : risk;
+			}),
+		},
 		hasManager: Boolean(managerId),
 		workBalance,
 	});
