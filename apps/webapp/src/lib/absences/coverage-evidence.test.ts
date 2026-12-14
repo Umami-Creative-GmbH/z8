@@ -663,6 +663,26 @@ describe("evaluateAbsenceCoverage with coworkers' leave (#2275)", () => {
 		});
 	});
 
+	it("keeps a night shift whole when a DST gap moves its end past its start", () => {
+		// 02:45 does not exist on that Sunday in Berlin and reads as 03:45, after the 03:15 start.
+		const sunday = "2026-03-29";
+		const result = evaluate({
+			request: { ...fullDay, startDate: sunday, endDate: sunday },
+			requesterShifts: [shift({ id: "own", date: sunday })],
+			colleagueShifts: [
+				shift({
+					id: "night",
+					employeeId: "emp-a",
+					date: sunday,
+					startTime: "03:15",
+					endTime: "02:45",
+				}),
+			],
+			rules: [rule({ dayOfWeek: "sunday", minimumStaffCount: 1 })],
+		});
+		expect(result.coverage).toEqual({ status: "complete", gaps: [], risks: [] });
+	});
+
 	it("exposes nothing about who is on leave", () => {
 		const serialized = JSON.stringify(friday([hours(FRIDAY, "14:00", "15:30")]));
 		expect(serialized).not.toContain("emp-a");

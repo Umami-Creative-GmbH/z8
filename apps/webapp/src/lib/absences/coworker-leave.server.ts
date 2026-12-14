@@ -3,7 +3,10 @@ import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import type { db } from "@/db";
 import { absenceEntry, timeRecord } from "@/db/schema";
 import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
+import { createLogger } from "@/lib/logger";
 import { hasAmbiguousLeaveTimes, type StoredCoworkerLeave } from "./coworker-leave";
+
+const logger = createLogger("CoworkerLeave");
 
 type LeaveDatabase = Pick<typeof db, "query">;
 
@@ -60,15 +63,7 @@ export async function loadCoworkerLeave(
 			: [],
 	);
 	const records = recordIds.length
-		? await database.query.timeRecord.findMany({
-				where: and(
-					eq(timeRecord.organizationId, organizationId),
-					inArray(timeRecord.id, recordIds),
-					eq(timeRecord.recordKind, "absence"),
-					eq(timeRecord.approvalState, "approved"),
-				),
-				columns: { id: true, employeeId: true, startAt: true, endAt: true, origin: true },
-			})
+		? await loadAbsenceRecords(database, organizationId, recordIds)
 		: [];
 	const recordById = new Map(records.map((record) => [record.id, record]));
 
@@ -88,4 +83,26 @@ export async function loadCoworkerLeave(
 					: null,
 		};
 	});
+}
+
+/** A failed read only leaves the hours unconfirmed; the stored absences still stand. */
+async function loadAbsenceRecords(
+	database: LeaveDatabase,
+	organizationId: string,
+	recordIds: string[],
+) {
+	try {
+		return await database.query.timeRecord.findMany({
+			where: and(
+				eq(timeRecord.organizationId, organizationId),
+				inArray(timeRecord.id, recordIds),
+				eq(timeRecord.recordKind, "absence"),
+				eq(timeRecord.approvalState, "approved"),
+			),
+			columns: { id: true, employeeId: true, startAt: true, endAt: true, origin: true },
+		});
+	} catch (error) {
+		logger.error({ error, organizationId }, "Failed to read the recorded hours of leave");
+		return [];
+	}
 }

@@ -449,6 +449,83 @@ it("keeps the inbox's proven shortage when only the leave read fails", async () 
 	}
 });
 
+it("keeps a verified day off when only the recorded hours of other leave cannot be read", async () => {
+	await roster("09:00", "17:00");
+	await rule("friday", "09:00", "17:00");
+	await fixture.db.insert(absenceEntry).values({
+		organizationId: fixture.organizationId,
+		employeeId: coworkers[0] ?? "",
+		categoryId,
+		startDate: FRIDAY,
+		endDate: FRIDAY,
+		status: "approved",
+	});
+	await leaveHours(coworkers[1] ?? "", `${FRIDAY}T14:00`, `${FRIDAY}T16:00`);
+	const { target } = await legacyRequest({
+		kind: "full_day",
+		startDate: FRIDAY,
+		endDate: FRIDAY,
+	});
+	const failure = vi.spyOn(fixture.db.query.timeRecord, "findMany").mockImplementation((() => {
+		throw new Error("records unavailable");
+	}) as never);
+	try {
+		expect((await inbox(target)).evidence).toMatchObject([
+			{ state: "finding", facts: { startTime: "09:00", endTime: "17:00", staffCount: 2 } },
+			{ state: "unknown", facts: { limitation: "colleague_absence_coverage_unverified" } },
+		]);
+	} finally {
+		failure.mockRestore();
+	}
+});
+
+it("keeps shortages of the organization's own areas beside a shift in a foreign one", async () => {
+	coworkers = coworkers.slice(0, 2);
+	await roster("09:00", "17:00");
+	await rule("friday", "09:00", "17:00");
+	const foreign = await fixture.createOrganization();
+	const foreignSite = one(
+		await fixture.db
+			.insert(location)
+			.values({ organizationId: foreign, name: "Elsewhere", createdBy: fixture.ownerUserId })
+			.returning(),
+	);
+	const foreignArea = one(
+		await fixture.db
+			.insert(locationSubarea)
+			.values({
+				locationId: foreignSite.id,
+				name: "Private foreign area",
+				createdBy: fixture.ownerUserId,
+			})
+			.returning(),
+	);
+	await fixture.db.insert(shift).values({
+		organizationId: fixture.organizationId,
+		employeeId: fixture.employeeId,
+		subareaId: foreignArea.id,
+		date: shiftStoredDate("2026-10-22", ZONE),
+		startTime: "09:00",
+		endTime: "17:00",
+		status: "published",
+		createdBy: fixture.ownerUserId,
+	});
+	const range = { startDate: "2026-10-22", endDate: FRIDAY };
+	const { target } = await legacyRequest({ kind: "full_day", ...range });
+	const requester = await preview(range.startDate, range.endDate);
+	const approver = await inbox(target);
+	expect(requester.coverage).toMatchObject({
+		status: "incomplete",
+		gaps: ["read_failed"],
+		risks: [{ date: FRIDAY, staffCountAfterAbsence: 2 }],
+	});
+	expect(approver.evidence).toMatchObject([
+		{ state: "finding", facts: { date: FRIDAY, staffCount: 2 } },
+		{ state: "unknown", facts: { limitation: "published_shifts_not_verified" } },
+	]);
+	expect(JSON.stringify([requester, approver])).not.toContain("Private foreign area");
+});
+
 it("never shows the requester a subarea of another organization", async () => {
 	await roster("09:00", "17:00");
 	await rule("friday", "09:00", "17:00");

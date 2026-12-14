@@ -11,7 +11,7 @@ import {
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
-import { type ShiftInterval, shiftInterval } from "@/lib/scheduling/shift-occasion";
+import type { ShiftInterval } from "@/lib/scheduling/shift-occasion";
 import { intervalsOverlap } from "@/lib/scheduling/staffing/staffing-blockers";
 import type { CoverageLeaveEvidence } from "./coworker-leave";
 import {
@@ -504,27 +504,22 @@ function dedupeRisks(risks: readonly CoverageRisk[]): CoverageRisk[] {
 	);
 }
 
+/**
+ * A shift as instants, or null when its times cannot be evaluated. The wall-clock times decide
+ * whether it ends the next day: a DST gap can reorder the instants, but not turn a day shift into a
+ * night shift or the reverse.
+ */
 function readShiftInterval(shift: CoverageShiftEvidence, timezone: string): ShiftInterval | null {
 	try {
-		// A DST gap can move the start past a later end; that is no shift into the next day.
-		if (
-			Temporal.PlainTime.compare(shift.startTime, shift.endTime) < 0 &&
-			compareInstants(
-				wallClock(shift.date, shift.startTime, timezone),
-				wallClock(shift.date, shift.endTime, timezone),
-			) >= 0
-		) {
-			return null;
-		}
-		return shiftInterval(
-			{ date: parsePlainDate(shift.date), startTime: shift.startTime, endTime: shift.endTime },
-			timezone,
-		);
+		const endsNextDay = Temporal.PlainTime.compare(shift.endTime, shift.startTime) <= 0;
+		const endDate = parsePlainDate(shift.date).add({ days: endsNextDay ? 1 : 0 });
+		const start = wallClock(shift.date, shift.startTime, timezone);
+		const end = wallClock(endDate.toString(), shift.endTime, timezone);
+		return compareInstants(start, end) < 0 ? { start, end } : null;
 	} catch {
 		return null;
 	}
 }
-
 function intersect(left: ShiftInterval, right: ShiftInterval): ShiftInterval | null {
 	if (!intervalsOverlap(left, right)) return null;
 	return { start: laterInstant(left.start, right.start), end: earlierInstant(left.end, right.end) };

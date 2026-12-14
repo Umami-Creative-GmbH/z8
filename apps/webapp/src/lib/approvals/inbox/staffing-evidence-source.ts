@@ -28,6 +28,8 @@ interface StaffingEvidence {
 	absences: CoverageAbsence[];
 	/** Colleagues' leave could not be read, so `absences` proves nothing. */
 	leaveUnread?: true;
+	/** The employee also has shifts in areas outside this organization, which were left out. */
+	rosterIncomplete?: true;
 }
 /** Published staffing evidence whose employees, areas and parent locations belong to this organization. */
 export async function readOrganizationStaffingEvidence(
@@ -38,15 +40,18 @@ export async function readOrganizationStaffingEvidence(
 		startDate,
 		endDate,
 		timezone,
-		keepRosterWithoutLeave = false,
+		keepPartialEvidence = false,
 	}: {
 		organizationId: string;
 		employeeId: string;
 		startDate: string;
 		endDate: string;
 		timezone: string;
-		/** Report a failed leave read as `leaveUnread` instead of throwing. */
-		keepRosterWithoutLeave?: boolean;
+		/**
+		 * Keep what could be read and flag the rest, instead of returning nothing for an area outside
+		 * the organization and throwing on a failed leave read.
+		 */
+		keepPartialEvidence?: boolean;
 	},
 ): Promise<StaffingEvidence> {
 	const result: StaffingEvidence = { shifts: [], rules: [], absences: [] };
@@ -77,7 +82,12 @@ export async function readOrganizationStaffingEvidence(
 			),
 		)
 		.where(inArray(locationSubarea.id, subareas));
-	if (allowedAreas.length !== subareas.length) return result;
+	const areaIds = allowedAreas.map((area) => area.id);
+	if (areaIds.length !== subareas.length) {
+		if (!keepPartialEvidence) return result;
+		result.rosterIncomplete = true;
+		if (!areaIds.length) return result;
+	}
 	// One after another: `database` may be a transaction, one connection,
 	// and pg@9 refuses a query while another is executing.
 	const rules = await database
@@ -106,7 +116,7 @@ export async function readOrganizationStaffingEvidence(
 		.where(
 			and(
 				eq(coverageRule.organizationId, organizationId),
-				inArray(coverageRule.subareaId, subareas),
+				inArray(coverageRule.subareaId, areaIds),
 			),
 		);
 	const published = await database
@@ -139,7 +149,7 @@ export async function readOrganizationStaffingEvidence(
 			and(
 				eq(shift.organizationId, organizationId),
 				eq(shift.status, "published"),
-				inArray(shift.subareaId, subareas),
+				inArray(shift.subareaId, areaIds),
 				gte(shift.date, bounds.start),
 				lt(shift.date, bounds.endExclusive),
 			),
@@ -162,7 +172,7 @@ export async function readOrganizationStaffingEvidence(
 			endDate,
 		});
 	} catch (error) {
-		if (!keepRosterWithoutLeave) throw error;
+		if (!keepPartialEvidence) throw error;
 		logger.error({ error, organizationId }, "Failed to read colleagues' leave for staffing evidence");
 		result.leaveUnread = true;
 	}

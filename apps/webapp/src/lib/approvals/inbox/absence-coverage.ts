@@ -41,6 +41,8 @@ export interface AbsenceCoverageInput {
 	absences: readonly CoverageAbsence[];
 	/** Colleagues' leave could not be read; shortages on the roster alone still hold. */
 	leaveUnread?: boolean;
+	/** Some of the requester's shifts were left out; shortages on the others still hold. */
+	rosterIncomplete?: boolean;
 }
 export interface CoverageShortfall {
 	subareaName: string;
@@ -118,6 +120,7 @@ export function evaluateAbsenceCoverage(input: AbsenceCoverageInput): AbsenceCov
 		rules,
 		leave: toCoverageLeave(input.absences.filter(ofOrganization)),
 	});
+	if (input.rosterIncomplete) limitations.add("published_shifts_not_verified");
 	if (input.leaveUnread) limitations.add(LIMITATIONS.leave_unverified);
 	for (const gap of coverage.gaps) limitations.add(LIMITATIONS[gap]);
 	if (
