@@ -46,6 +46,7 @@
 - **Scheduled Exports → Payroll Exports**: a scheduled payroll export to a payroll connector fails when its delivery has failed records, and one to a withdrawn connector is paused
 - **Download link ≠ report share link**: a Scheduled Exports download link hands one run's file to an approved external recipient; a Projects report share link shows a frozen report snapshot to whoever holds the URL
 - **Organization → Time Tracking**: an employee records the organization vehicle or their own vehicle they drove during a work period; Organization owns the vehicles
+- **Vehicle reservations (confirmed design, #2283)** — Organization holds a vehicle and employee while Approvals reviews the request. Time Tracking can offer a confirmed reservation at clock-in. The employee chooses what to record.
 - **Time Tracking → Travel Expenses**: distance driven in an own vehicle can pre-fill a mileage item; only the mileage item is reimbursed, after its own submission and approval
 - **Every context → Notifications**: a context decides who must hear about one of its events and supplies the text as translation keys with English defaults; Notifications picks the recipient language and delivers over each channel
 - **Scheduled Exports → Notifications**: an approved external recipient has no Z8 user, so their emails use the organization's default language
