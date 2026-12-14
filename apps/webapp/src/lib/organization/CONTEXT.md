@@ -230,6 +230,24 @@ _Avoid_: fleet car, company car, pool car
 An employee, or every member of a team, for whom an organization vehicle is the one usually driven, so it is suggested first. Anyone may still pick any active vehicle.
 _Avoid_: vehicle owner, vehicle holder
 
+### Vehicle reservations (confirmed design, #2283)
+
+**Bookable vehicle**:
+An active organization vehicle an admin has made available for reservations. An active employee has access through a direct grant or membership in any team granted access to that vehicle, independently of assigned drivers.
+
+**Vehicle reservation**:
+An employee's confirmed claim on one bookable vehicle from pickup up to, but excluding, return in the organization's timezone. It grants no driving authorization and says nothing about which vehicle the employee actually drove.
+_Avoid_: vehicle assignment, vehicle use
+
+**Vehicle reservation request**:
+An employee's request to reserve a vehicle for themselves. It requires approval by default, unless an organization admin has enabled automatic confirmation for available slots.
+
+**Reservation hold**:
+A pending request's exclusive claim on both the vehicle and the employee for the requested interval. Approval converts the hold into a reservation, while rejection, withdrawal or reaching pickup without approval releases it.
+
+**Vehicle booking conflict**:
+A reservation attempt refused before pickup because the vehicle already has an overlapping hold or reservation. An overlap involving only the employee does not count towards the organization's vehicle booking conflicts.
+
 ### Driving licence control (confirmed design)
 
 The following terms describe the confirmed extension; see the
@@ -434,6 +452,7 @@ _Avoid_: rehearsal record, test data
 
 ## Confirmed design references
 
+- [Vehicle reservation holds](./docs/adr/0019-vehicle-reservation-holds.md) explains why a pending request ties up both the vehicle and the employee and why clock-in still needs a choice.
 - [Personal data export contents](../../../../../docs/refs/personal-data-export.md): which empty files are omitted from employee and admin exports, and how retained contents are described.
 - [Organization profile and AVV](../../../../../docs/refs/organization-profile.md): profile editing, persistence and authenticated actions are implemented in #1566; AVV settings, country-aware readiness and current-profile PDF downloads are implemented in #1567.
 - [AVVs use the current organization profile](./docs/adr/0009-avv-uses-current-organization-profile.md): why downloads use current master data rather than a stored agreement version.
