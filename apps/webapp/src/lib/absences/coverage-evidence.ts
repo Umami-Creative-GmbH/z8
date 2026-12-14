@@ -69,6 +69,8 @@ export interface CoverageEvaluation {
 	gaps: CoverageEvidenceGap[];
 	/** Known warnings; kept even when the evidence is incomplete. */
 	risks: CoverageRisk[];
+	/** The category requires work time, as home office does: the requester still counts as staff. */
+	requesterStaysOnDuty?: true;
 }
 
 /** One of the requester's own published shifts that the absence overlaps. */

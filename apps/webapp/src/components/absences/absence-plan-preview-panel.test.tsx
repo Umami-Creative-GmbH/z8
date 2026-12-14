@@ -207,6 +207,22 @@ describe("AbsencePlanPreviewPanel", () => {
 		);
 	});
 
+	it("says that home office changes no staffing instead of denying affected shifts", () => {
+		render(
+			<AbsencePlanPreviewPanel
+				preview={{
+					...riskyPreview,
+					affectedShifts: [],
+					coverage: { status: "complete", gaps: [], risks: [], requesterStaysOnDuty: true },
+				}}
+			/>,
+		);
+		expect(
+			screen.getByText("You still work during this absence, so it does not change staffing."),
+		).toBeTruthy();
+		expect(screen.queryByText("None of your published shifts overlap this absence.")).toBeNull();
+	});
+
 	it("says that colleagues' leave is uncertain without naming anyone", () => {
 		render(
 			<AbsencePlanPreviewPanel

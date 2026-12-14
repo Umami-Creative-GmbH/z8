@@ -191,6 +191,19 @@ function CoverageSection({ preview }: { preview: AbsencePlanPreview }) {
 	const hasAffectedShifts = preview.affectedShifts.length > 0;
 	const isCoverageIncomplete = preview.coverage.status === "incomplete";
 
+	if (preview.coverage.requesterStaysOnDuty) {
+		return (
+			<PreviewSection title={t("absences.planPreview.coverage", "Coverage")}>
+				<p className="text-muted-foreground text-sm">
+					{t(
+						"absences.planPreview.staysOnDuty",
+						"You still work during this absence, so it does not change staffing.",
+					)}
+				</p>
+			</PreviewSection>
+		);
+	}
+
 	return (
 		<PreviewSection title={t("absences.planPreview.coverage", "Coverage")}>
 			<div className="space-y-2">

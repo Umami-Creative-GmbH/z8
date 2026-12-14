@@ -11,7 +11,10 @@ import {
 	buildAbsencePlanPreview,
 	type ExistingAbsenceInput,
 } from "@/lib/absences/absence-plan-preview";
-import { loadAbsenceCoverageEvidence } from "@/lib/absences/coverage-evidence.server";
+import {
+	type AbsenceCoverageEvidence,
+	loadAbsenceCoverageEvidence,
+} from "@/lib/absences/coverage-evidence.server";
 import {
 	findAbsenceDurationIssue,
 	normalizeAbsenceDurationInput,
@@ -60,6 +63,12 @@ type ExistingAbsenceRow = Pick<
 type CurrentEmployee = NonNullable<Awaited<ReturnType<typeof getCurrentEmployee>>>;
 type ActiveCategory = NonNullable<Awaited<ReturnType<typeof findActiveCategory>>>;
 type PreviewRange = NonNullable<ReturnType<typeof parsePreviewRange>>;
+
+/** An absence such as home office takes nobody off their shifts (#2275). */
+const STAYS_ON_DUTY: AbsenceCoverageEvidence = {
+	affectedShifts: [],
+	coverage: { status: "complete", gaps: [], risks: [], requesterStaysOnDuty: true },
+};
 
 const NO_ACTIVE_EMPLOYEE = { success: false, error: "No active employee found" } as const;
 const CATEGORY_NOT_FOUND = "Absence category not found";
@@ -188,12 +197,14 @@ async function evaluateAbsencePlanPreview(
 				with: { category: true },
 			}),
 			// Isolated: failed coverage reads become incomplete evidence (#1341).
-			loadAbsenceCoverageEvidence({
-				organizationId: currentEmployee.organizationId,
-				employeeId: currentEmployee.id,
-				timezone,
-				request,
-			}),
+			category.requiresWorkTime
+				? STAYS_ON_DUTY
+				: loadAbsenceCoverageEvidence({
+						organizationId: currentEmployee.organizationId,
+						employeeId: currentEmployee.id,
+						timezone,
+						request,
+					}),
 			getPrimaryEligibleManagerIdForRequester({
 				db,
 				requesterEmployeeId: currentEmployee.id,

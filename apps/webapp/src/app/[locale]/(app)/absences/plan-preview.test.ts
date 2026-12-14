@@ -415,6 +415,25 @@ describe("getAbsencePlanPreview", () => {
 		expect(result.data.coverage.risks[0]?.shiftHref).toBe(shiftHref);
 	});
 
+	it("finds no shortage when the requested category keeps the requester at work (#2275)", async () => {
+		mockState.categoryFindFirst.mockResolvedValue({
+			...(await mockState.categoryFindFirst()),
+			requiresWorkTime: true,
+		});
+
+		const result = await getAbsencePlanPreview(previewRequest);
+
+		if (!result.success) throw new Error(result.error);
+		expect(mockState.shiftFindMany).not.toHaveBeenCalled();
+		expect(result.data.affectedShifts).toEqual([]);
+		expect(result.data.coverage).toEqual({
+			status: "complete",
+			gaps: [],
+			risks: [],
+			requesterStaysOnDuty: true,
+		});
+	});
+
 	it("keeps a shortage the roster alone proves when colleagues' leave cannot be read", async () => {
 		const own = {
 			id: "shift-current",
