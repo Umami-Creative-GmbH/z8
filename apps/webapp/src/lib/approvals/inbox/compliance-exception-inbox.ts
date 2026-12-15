@@ -3,13 +3,15 @@ import { type AnyPgColumn, alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { complianceException } from "@/db/schema";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
-import { awaitingComplianceExceptionDecision } from "@/lib/compliance/pending-compliance-exception";
+import {
+	awaitingComplianceExceptionDecision,
+	complianceExceptionExpired,
+	complianceExceptionInstant,
+} from "@/lib/compliance/pending-compliance-exception";
 import {
 	type Clock,
-	compareInstants,
 	dateFromInstant,
 	type Instant,
-	instantFromDate,
 	parseInstant,
 	systemClock,
 } from "@/lib/datetime/temporal-core";
@@ -358,6 +360,18 @@ function closedStatusOf(status: string): "approved" | "rejected" | "expired" {
 	return status === "expired" ? "expired" : status === "rejected" ? "rejected" : "approved";
 }
 
+/**
+ * Whether a pending exception's validity window has closed at `now`, from its `valid_until` as
+ * stored, to the microsecond (`complianceExceptionInstant`): the rule of the "awaiting a
+ * decision" predicate the inbox lists it and the decision writes it by (#2250).
+ */
+function pendingExceptionExpired(validUntil: unknown, now: Instant): boolean {
+	return complianceExceptionExpired(
+		{ status: "pending", validUntil: parseInstant(String(validUntil)) },
+		now,
+	);
+}
+
 function exceptionTypeOf(value: unknown): ComplianceExceptionType {
 	return value === "rest_period" || value === "overtime_weekly" || value === "overtime_monthly"
 		? value
@@ -612,14 +626,14 @@ async function lostDecision(input: {
 }): Promise<ConflictError | NotFoundError> {
 	const [current] = resultRows(
 		await input.database.execute(sql`
-			select status, valid_until as "validUntil" from compliance_exception
+			select status, ${complianceExceptionInstant(complianceException.validUntil)} as "validUntil"
+			from compliance_exception
 			where organization_id = ${input.organizationId} and id = ${input.exceptionId}::uuid
 		`),
 	);
 	if (!current) return notFound(input.exceptionId);
 	if (current.status !== "pending") return stale(closedStatusOf(String(current.status)));
-	const validUntil = instantFromDate(decodeApprovalDatabaseTimestamptz(current.validUntil));
-	if (compareInstants(validUntil, input.at) <= 0) return stale("expired");
+	if (pendingExceptionExpired(current.validUntil, input.at)) return stale("expired");
 	// Still pending and open: the actor's scope no longer holds it, answered as an unknown id.
 	return notFound(input.exceptionId);
 }
@@ -694,7 +708,9 @@ export async function decideComplianceExceptionFromInbox(input: {
 	const [target] = resultRows(
 		await database.execute(sql`
 			select exception.id, exception.employee_id as "employeeId", exception.status,
-				exception.valid_until as "validUntil", exception.exception_type as "exceptionType",
+				exception.valid_until as "validUntil",
+				${complianceExceptionInstant(exceptionAlias.validUntil)} as "validUntilInstant",
+				exception.exception_type as "exceptionType",
 				requester.user_id as "employeeUserId", requester_user.first_name as "firstName",
 				requester_user.last_name as "lastName", requester_user.name as "name",
 				requester_user.email as "email"
@@ -723,7 +739,9 @@ export async function decideComplianceExceptionFromInbox(input: {
 	}
 	const validUntil = decodeApprovalDatabaseTimestamptz(target.validUntil);
 	if (target.status !== "pending") throw stale(closedStatusOf(String(target.status)));
-	if (compareInstants(instantFromDate(validUntil), now) <= 0) throw stale("expired");
+	// Judged to the microsecond PostgreSQL stores, by the rule the inbox lists it with: a `Date`
+	// drops the microseconds, and would refuse a deadline still open in its final millisecond.
+	if (pendingExceptionExpired(target.validUntilInstant, now)) throw stale("expired");
 	const reason = input.reason?.trim();
 	if (input.action === "reject" && !reason) {
 		throw new ValidationError({ message: "Rejection reason is required", field: "reason" });
