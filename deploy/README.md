@@ -255,6 +255,16 @@ kubectl apply -f migration.yaml
 kubectl wait --for=condition=complete job/z8-migration -n z8 --timeout=300s
 ```
 
+Every successful run ends with one summary line on stdout. Failures still print the error to
+stderr and exit 1.
+
+```text
+[migration] boundary engine: up to date, 0 migrations applied
+[migration] boundary engine: applied 2 migrations (0331_x, 0332_y) in 1 stage (post_0327); indexes: none; backfill: none; stopped at gate: none
+[migration] boundary engine: applied 0 migrations; indexes: none; backfill: 0 rows in 0 chunks; stopped at gate: drain_gate_1 (DB_ALLOW_CONTRACT_CONSTRAINTS is not 'true')
+[migration] custom command (DRIZZLE_MIGRATE_COMMAND) completed; boundary engine skipped
+```
+
 ### After Migration 0234: Attach Missing Canonical Work Records (once)
 
 Migration 0234 (spec #1212) adds a `NOT VALID` check that every completed work period has a

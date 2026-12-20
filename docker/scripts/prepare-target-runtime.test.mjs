@@ -388,6 +388,7 @@ test("collectTarget lists traced migration runtime files and packages", async ()
   assert.ok(result.files.includes("scripts/migrate-with-lock.js"));
   // Traced (not listed) files use platform separators.
   assert.ok(result.files.map((file) => file.replaceAll("\\", "/")).includes("scripts/drizzle-migrate-command.js"));
+  assert.ok(result.files.map((file) => file.replaceAll("\\", "/")).includes("scripts/migration-run-summary.js"));
   assert.ok(result.files.includes("drizzle.config.ts"));
   assert.ok(result.packages.includes("drizzle-kit"));
   assert.ok(result.packages.includes("pg"));
