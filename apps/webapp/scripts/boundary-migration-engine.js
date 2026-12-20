@@ -2098,6 +2098,11 @@ export async function runBoundaryAwareMigrations(options) {
 		const stages = buildMigrationStagePlan(pending);
 
 		const appliedStages = [];
+		const appliedMigrations = [];
+		const recordAppliedStage = (stage) => {
+			appliedStages.push(stage.id);
+			for (const migration of stage.migrations) appliedMigrations.push(migration.tag);
+		};
 		const indexActions = [];
 		let backfillStats = null;
 		let stoppedAtGate = null;
@@ -2122,7 +2127,7 @@ export async function runBoundaryAwareMigrations(options) {
 				retryOptions,
 				onStageCommitted,
 			});
-			appliedStages.push(historicalStage.id);
+			recordAppliedStage(historicalStage);
 		}
 
 		// 2. Pre-0318 concurrent unique indexes + Phase 1 Expand (0318-0321)
@@ -2142,7 +2147,7 @@ export async function runBoundaryAwareMigrations(options) {
 				retryOptions,
 				onStageCommitted,
 			});
-			appliedStages.push(phase1Stage.id);
+			recordAppliedStage(phase1Stage);
 		}
 
 		// 3. Post-0321 crash-safe resumable chunked backfill + completeness verification gate.
@@ -2198,6 +2203,7 @@ export async function runBoundaryAwareMigrations(options) {
 			);
 			return {
 				appliedStages,
+				appliedMigrations,
 				indexActions,
 				backfillStats,
 				stoppedAtGate,
@@ -2213,6 +2219,7 @@ export async function runBoundaryAwareMigrations(options) {
 				);
 				return {
 					appliedStages,
+					appliedMigrations,
 					indexActions,
 					backfillStats,
 					stoppedAtGate,
@@ -2253,11 +2260,12 @@ export async function runBoundaryAwareMigrations(options) {
 				retryOptions,
 				onStageCommitted,
 			});
-			appliedStages.push(stage.id);
+			recordAppliedStage(stage);
 		}
 
 		return {
 			appliedStages,
+			appliedMigrations,
 			indexActions,
 			backfillStats,
 			stoppedAtGate,
