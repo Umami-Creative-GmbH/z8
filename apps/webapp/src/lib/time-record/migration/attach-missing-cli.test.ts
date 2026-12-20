@@ -66,7 +66,7 @@ describe("attach missing work records CLI (deploy backfill of 0234)", () => {
 		await runAttachMissingWorkRecordsCli(["--help"], {}, { loadDatabase, output });
 
 		expect(loadDatabase).not.toHaveBeenCalled();
-		expect(lines.join("\n")).toContain("pnpm work-records:attach-missing");
+		expect(lines.join("\n")).toContain("bun run work-records:attach-missing");
 		expect(lines.join("\n")).toContain("Run right after migrate");
 	});
 

@@ -7,7 +7,7 @@
  * not select here gets the same neutral answer, the reader switch is enforced
  * on the server, and each organization's fobs select only its own employees.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * Real kiosk authentication, PIN verification and lockout, fob store, kiosk
  * settings, coordinated work transactions and Clocking. Only the rate

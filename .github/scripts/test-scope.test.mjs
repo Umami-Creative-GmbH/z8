@@ -8,6 +8,9 @@ const none = { webapp: false, workspace: false, docker: false };
 test("desktop-only changes do not launch web-app or PostgreSQL tests", () => {
   assert.deepEqual(selectTestScopes(["apps/desktop/src/App.tsx"]), { ...none, workspace: true });
 });
+test("mobile store-app changes select only workspace tests", () => {
+  assert.deepEqual(selectTestScopes(["apps/mobile/shell-config.ts"]), { ...none, workspace: true });
+});
 test("web-app changes include Docker import tracing", () => {
   assert.deepEqual(selectTestScopes(["apps/webapp/src/lib/clocking.ts"]), { ...none, webapp: true, docker: true });
 });
@@ -15,7 +18,7 @@ test("Docker-only changes select only runtime tests", () => {
   assert.deepEqual(selectTestScopes(["docker/Dockerfile.worker", "docker/targets/worker/package.json"]), { ...none, docker: true });
 });
 test("shared and unknown inputs retain full coverage", () => {
-  for (const file of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "packages/new/src/index.ts", "scripts/test.mjs", ".github/workflows/tests.yml", ".github/scripts/test-scope.mjs", "unknown.ts"]) {
+  for (const file of ["package.json", "bun.lock", "bunfig.toml", "patches/next@16.4.6.patch", "turbo.json", "packages/new/src/index.ts", "scripts/test.mjs", ".github/workflows/tests.yml", ".github/scripts/test-scope.mjs", "unknown.ts"]) {
     assert.deepEqual(selectTestScopes([file]), all, file);
   }
 });

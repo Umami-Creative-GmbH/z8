@@ -2,7 +2,7 @@
  * #306 / T42 runtime evidence: privileged and tenant cleanup across every adopted
  * lifecycle of one organization.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Two organizations are populated through the real callers: adopted demo work

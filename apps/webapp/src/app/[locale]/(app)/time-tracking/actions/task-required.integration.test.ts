@@ -2,7 +2,7 @@
  * #1294 runtime evidence: a project's active task requirement (#884, Projects
  * ADR 0002) refuses bookings without a task where someone can pick one.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real public server actions run against PostgreSQL in a legacy and an

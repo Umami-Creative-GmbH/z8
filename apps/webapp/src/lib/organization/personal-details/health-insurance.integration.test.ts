@@ -5,7 +5,7 @@
  * new picks; hidden for External Contractors; the mandatory notice and the
  * audit never name the insurer.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/organization/personal-details
+ * Local contract: bun run --filter webapp test:integration src/lib/organization/personal-details
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

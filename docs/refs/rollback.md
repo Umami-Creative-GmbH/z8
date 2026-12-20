@@ -17,7 +17,7 @@ authorized operator step. Record its evidence on the T66 operations tracker, #46
 ## Readiness report
 
 ```bash
-pnpm rollout:rollback-readiness --organization-id <org-id> [--json]
+bun run rollout:rollback-readiness --organization-id <org-id> [--json]
 ```
 
 The report reads one repeatable-read, read-only snapshot, and it needs the server's
@@ -120,9 +120,9 @@ Record those separately. A `ready` verdict never implies them.
 
 Expansion stays per combination and uses the existing pilot reports:
 
-- `pnpm approvals:pilot-readiness` for card combinations by kind, authority and
+- `bun run approvals:pilot-readiness` for card combinations by kind, authority and
   provider ([approval-pilot.md](approval-pilot.md));
-- `pnpm time:pilot-readiness` for append adoption, time approvals, imports and
+- `bun run time:pilot-readiness` for append adoption, time approvals, imports and
   follow-up work ([time-pilot.md](time-pilot.md)).
 
 Expand only a combination that both reports show as `ready` and whose deployment,

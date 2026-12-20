@@ -568,7 +568,7 @@ deactivation), `pending` or `withdrawn`.
 
 **Backfill of earlier deactivations (#1442).** Employees deactivated before
 #1440 get its consequences once, through the one-off script
-`pnpm employees:backfill-deactivations` (`apps/webapp/scripts/backfill-former-employees.ts`,
+`bun run employees:backfill-deactivations` (`apps/webapp/scripts/backfill-former-employees.ts`,
 library `deactivation/backfill.ts`; deploy steps in `deploy/README.md`). It is a
 dry run unless `--apply` is given. The real run applies each employee through
 the non-interactive deactivation; the dry run plans with
@@ -965,7 +965,7 @@ release-gate verification) against a real PostgreSQL 16 database migrated via
   `billable-seat-count.integration.test.ts`, `final-payout.integration.test.ts`,
   `employee-departures.integration.test.ts`, Drain Gate 1 & 2 matrix, and
   10k-employee + 1,000+-policy latency benchmarks), `oxlint`, `oxfmt`,
-  `tsc --noEmit`, and `CI=true pnpm --filter webapp build`.
+  `tsc --noEmit`, and `CI=true bun run --filter webapp build`.
 - Live headless Chromium browser verification passed in both English (`/en/...`)
   and German (`/de/...`) with zero console errors, zero uncaught page errors,
   and zero HTTP 500s across:
@@ -1040,7 +1040,7 @@ in strict drain-gate order:
 - If a local database was created with `drizzle-kit push`, install the access
   functions before running setup. See [schema push and repair](database-schema.md#commands).
 
-- Real-PostgreSQL suites: `pnpm --filter webapp test:approval-workflow-repository:integration`
+- Real-PostgreSQL suites: `bun run --filter webapp test:approval-workflow-repository:integration`
   (includes `acceptance.integration.test.ts` with the ten cross-system scenarios).
 - A departure stuck *pending* past its cutoff already denies access and the paid
   seat; the next `cron:employee-departures` run materializes it.

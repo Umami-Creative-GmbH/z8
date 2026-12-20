@@ -20,8 +20,8 @@ says so.
 ## Readiness report
 
 ```bash
-pnpm approvals:pilot-readiness --organization-id <org-id>
-pnpm approvals:pilot-readiness --organization-id <org-id> --json
+bun run approvals:pilot-readiness --organization-id <org-id>
+bun run approvals:pilot-readiness --organization-id <org-id> --json
 ```
 
 It uses the same database configuration and operator access as

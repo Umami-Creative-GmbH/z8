@@ -6,7 +6,7 @@
  * Someone else's change tells the employee, without values; audits hold no
  * names or phone numbers.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/organization/emergency-contacts
+ * Local contract: bun run --filter webapp test:integration src/lib/organization/emergency-contacts
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RESERVED_EMAIL_DOMAIN } from "@/lib/auth/reserved-email";

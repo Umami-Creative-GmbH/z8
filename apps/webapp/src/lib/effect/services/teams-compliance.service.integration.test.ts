@@ -3,7 +3,7 @@
  * Approval inbox it links to lists, so one whose validity window has passed is left out, and a
  * manager sees those of the employees they are an eligible manager of, as in that inbox.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { Effect, Layer } from "effect";

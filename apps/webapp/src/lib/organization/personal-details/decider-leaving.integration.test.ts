@@ -6,7 +6,7 @@
  * to a current decider when the leaver was its last assignee, and an
  * offboarding review surfaces a request no one is left to decide.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/organization/personal-details
+ * Local contract: bun run --filter webapp test:integration src/lib/organization/personal-details
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

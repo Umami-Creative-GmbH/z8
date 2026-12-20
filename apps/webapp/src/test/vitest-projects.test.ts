@@ -69,11 +69,11 @@ describe("vitest projects", () => {
 		);
 	});
 
-	it("keeps pnpm test database-free and routes test:integration through the Docker runner", async () => {
+	it("keeps bun run test database-free and routes test:integration through the Docker runner", async () => {
 		const scripts = await readPackageScripts();
 
 		expect(scripts.test).toBe(
-			"pnpm run i18n:metadata && vitest run --project unit",
+			"bun run i18n:metadata && vitest run --project unit",
 		);
 		expect(scripts["test:integration"]).toBe(
 			"bash ./scripts/run-approval-workflow-repository-integration.sh",

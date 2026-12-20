@@ -9,8 +9,8 @@ import {
 
 const HELP = `Approval maintenance (server operator access and database credentials required)
 
-  pnpm approvals:list --organization-id <org-id>
-  pnpm approvals:delete --organization-id <org-id> --id <approval-id>
+  bun run approvals:list --organization-id <org-id>
+  bun run approvals:delete --organization-id <org-id> --id <approval-id>
 
 List includes legacy requests and canonical workflows in all statuses.
 Delete permanently removes the approval and its explicitly linked approval lifecycle.

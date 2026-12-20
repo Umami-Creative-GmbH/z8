@@ -8,24 +8,39 @@ Never revert, overwrite, discard, or clean up changes you did not make unless th
 
 ## Package Manager
 
-Use **pnpm**. Do not use npm or bun.
+Use **Bun** (`bun@1.5.0`, pinned in the root `packageManager`). Do not use npm,
+pnpm, or yarn; `bun.lock` is the only lockfile.
+
+- Install and add dependencies from the repository root only:
+  `bun install --frozen-lockfile`, `bun add <pkg> --filter <workspace>`. Bun reads
+  `bunfig.toml` from the working directory and does not walk upward, so running
+  it inside `apps/*` would skip the isolated linker and the 24-hour
+  `minimumReleaseAge` policy.
+- Run workspace scripts with `bun run <script>` or
+  `bun run --filter <workspace> <script>`. `bun test` is Bun's own test runner, not
+  the `test` script.
+- Use `bunx <bin>` where pnpm used `exec` or `dlx`. Plain `bun run` and `bunx`
+  honor Node shebangs, so tools still run on Node 26; never add `--bun` until
+  the runtime migration says so.
+- Lifecycle scripts run only for the packages in the root `trustedDependencies`.
+  Audit new build scripts with `bun pm untrusted` before trusting them.
 
 ## Commands
 
 ```bash
-pnpm dev              # Start dev server
-CI=true pnpm build    # Production build (CI=true is required to pass)
-pnpm test             # Unit tests (vitest `unit` project, no database)
-pnpm test:integration # PostgreSQL suites in a disposable Docker database (run from apps/webapp)
-pnpm drizzle-kit push # Push schema to database
+bun run dev              # Start dev server
+CI=true bun run build    # Production build (CI=true is required to pass)
+bun run test             # Unit tests (vitest `unit` project, no database)
+bun run test:integration # PostgreSQL suites in a disposable Docker database (run from apps/webapp)
+bunx drizzle-kit push    # Push schema to database (run from apps/webapp)
 ```
 
 ## Linting and Formatting
 
 Use oxlint and oxfmt with the root `.oxlintrc.json` and `.oxfmtrc.json`. The root
 `lint`, `lint:fix`, `format`, and `format:check` scripts cover webapp and marketing
-source. For focused checks, run `pnpm exec oxlint <files>` and
-`pnpm exec oxfmt --check <files>` from the root. Existing source has lint and
+source. For focused checks, run `bunx oxlint <files>` and
+`bunx oxfmt --check <files>` from the root. Existing source has lint and
 formatting debt; report it separately from findings in changed code.
 
 The general code-quality workflow remains manual-only, matching its prior
@@ -34,9 +49,9 @@ checks and CSS linting have no direct replacement in this configuration. Oxfmt
 does not sort imports. Preserve meaningful suppression explanations when a rule
 has no equivalent.
 
-The Bun feasibility assessment is in [Bun adoption](bun-adoption.md). Node and
-pnpm remain the supported runtime and package manager until that migration is
-implemented and verified.
+Bun is the package manager. Node 26 remains the container and script runtime
+until the later phases of spec #2320 move it to Bun; the feasibility assessment is
+in [Bun adoption](bun-adoption.md).
 
 ## Opening Files and URLs in WSL
 

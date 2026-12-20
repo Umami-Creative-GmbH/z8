@@ -1,5 +1,5 @@
 /**
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner owns the disposable PostgreSQL 16 database used by this suite.
  */
 

@@ -2,7 +2,7 @@
  * #2136: on an accrual policy, a minor's available balance is floored at the youth minimum
  * (§ 19 Abs. 2 JArbSchG) on read, against PostgreSQL, without writing any adjustment.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { and, eq } from "drizzle-orm";

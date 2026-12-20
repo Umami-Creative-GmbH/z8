@@ -66,7 +66,7 @@ describe("backfill member employees CLI (#1671)", () => {
 		const { lines, output } = captureOutput();
 		await runBackfillMemberEmployeesCli(["--help"], {}, { loadDatabase, output });
 		expect(loadDatabase).not.toHaveBeenCalled();
-		expect(lines.join("\n")).toContain("pnpm employees:backfill-joining");
+		expect(lines.join("\n")).toContain("bun run employees:backfill-joining");
 
 		await expect(runBackfillMemberEmployeesCli([], {}, { loadDatabase })).rejects.toThrow(
 			"Missing required environment variable POSTGRES_HOST",

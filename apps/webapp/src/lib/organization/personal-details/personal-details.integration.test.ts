@@ -4,7 +4,7 @@
  * date-effective bank account history, direct changes and ends, the mandatory
  * "personal details changed" notice and its value-free audit.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/organization/personal-details
+ * Local contract: bun run --filter webapp test:integration src/lib/organization/personal-details
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

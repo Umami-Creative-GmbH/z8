@@ -2,7 +2,7 @@
  * #1977: the `/compliance` command center counts the pending compliance exceptions the Approval
  * inbox it links to lists, so one whose validity window has passed is not counted.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

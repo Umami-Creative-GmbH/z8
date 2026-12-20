@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,7 @@ const TARGETS_ROOT = path.join(REPO_ROOT, "docker", "targets");
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs", ".cjs", ".json"];
 const IMPORT_PATTERN = /(?:import|export)\s+(?:[^\"']+?\s+from\s+)?[\"']([^\"']+)[\"']|import\(\s*[\"']([^\"']+)[\"']\s*\)|require\(\s*[\"']([^\"']+)[\"']\s*\)/g;
 const NON_WEB_OVERRIDE_EXCLUSIONS = new Set(["@types/react", "@types/react-dom"]);
+const SYNC_COMMAND = "bun run docker:sync:non-web-targets";
 
 function toPackageName(specifier) {
   if (specifier.startsWith("node:")) return null;
@@ -16,6 +18,11 @@ function toPackageName(specifier) {
     return name ? `${scope}/${name}` : specifier;
   }
   return specifier.split("/")[0];
+}
+
+/** `drizzle-kit@0.31.11` -> `drizzle-kit`, `@scope/pkg@1.0.0` -> `@scope/pkg`. */
+function patchedPackageName(patchKey) {
+  return patchKey.slice(0, patchKey.lastIndexOf("@"));
 }
 
 async function readJson(filePath) {
@@ -31,90 +38,25 @@ async function pathExists(filePath) {
   }
 }
 
-function parseWorkspacePnpmConfig(configText) {
-  const config = { allowBuilds: {}, minimumReleaseAgeExclude: [], overrides: {} };
-  let section = null;
-
-  for (const line of configText.split("\n")) {
-    if (/^allowBuilds:\s*$/.test(line)) {
-      section = "allowBuilds";
-      continue;
-    }
-
-    if (/^overrides:\s*$/.test(line)) {
-      section = "overrides";
-      continue;
-    }
-
-    if (/^minimumReleaseAgeExclude:\s*$/.test(line)) {
-      section = "minimumReleaseAgeExclude";
-      continue;
-    }
-
-    if (/^\S/.test(line)) {
-      section = null;
-      continue;
-    }
-
-    if (!section) continue;
-
-    if (section === "minimumReleaseAgeExclude") {
-      const match = line.match(/^\s{2}-\s*(.+?)\s*$/);
-      if (match) {
-        config.minimumReleaseAgeExclude.push(match[1].replace(/^['\"]|['\"]$/g, ""));
-      }
-      continue;
-    }
-
-    const match = line.match(/^\s{2}(.+?):\s*(.+?)\s*$/);
-    if (!match) continue;
-
-    const [, rawKey, rawValue] = match;
-    const key = rawKey.replace(/^['\"]|['\"]$/g, "");
-    const value = rawValue.replace(/^['\"]|['\"]$/g, "");
-    config[section][key] = section === "allowBuilds" ? value === "true" : value;
-  }
-
-  return config;
-}
-
-function stringifyTargetPnpmWorkspaceConfig(config) {
-  const lines = ["allowBuilds:"];
-
-  for (const [packageName, allowed] of Object.entries(config.allowBuilds ?? {})) {
-    lines.push(`  ${JSON.stringify(packageName)}: ${allowed ? "true" : "false"}`);
-  }
-
-  if (config.minimumReleaseAgeExclude?.length) {
-    lines.push("", "minimumReleaseAgeExclude:");
-    for (const packageName of config.minimumReleaseAgeExclude) {
-      lines.push(`  - ${JSON.stringify(packageName)}`);
-    }
-  }
-
-  lines.push("", "overrides:");
-  for (const [packageName, version] of Object.entries(config.overrides ?? {})) {
-    lines.push(`  ${JSON.stringify(packageName)}: ${JSON.stringify(version)}`);
-  }
-
-  return `${lines.join("\n")}\n`;
-}
-
 async function ensureDir(dirPath) {
   await fs.mkdir(dirPath, { recursive: true });
 }
 
-function buildTargetPnpmConfig(rootPnpm) {
-  const overrides = Object.fromEntries(
-    Object.entries(rootPnpm.overrides ?? {}).filter(
+function targetOverrides(rootPackage) {
+  return Object.fromEntries(
+    Object.entries(rootPackage.overrides ?? {}).filter(
       ([packageName]) => !NON_WEB_OVERRIDE_EXCLUSIONS.has(packageName),
     ),
   );
+}
 
-  return {
-    ...rootPnpm,
-    ...(Object.keys(overrides).length > 0 ? { overrides } : {}),
-  };
+/** Root patches whose package the target installs directly. */
+function targetPatchedDependencies(rootPackage, dependencies) {
+  return Object.fromEntries(
+    Object.entries(rootPackage.patchedDependencies ?? {}).filter(([patchKey]) =>
+      Object.hasOwn(dependencies, patchedPackageName(patchKey)),
+    ),
+  );
 }
 
 async function readIncludeManifest(target) {
@@ -220,11 +162,13 @@ export async function collectTarget(target) {
   };
 }
 
-async function writeTargetPackage(target) {
+/**
+ * Every generated file of a target except its lockfile, relative to the target directory.
+ * The lockfile is produced by `bun install --lockfile-only` from these files.
+ */
+async function generateTargetFiles(target) {
   const rootPackage = await readJson(path.join(REPO_ROOT, "package.json"));
-  const rootPnpmWorkspaceConfig = parseWorkspacePnpmConfig(
-    await fs.readFile(path.join(REPO_ROOT, "pnpm-workspace.yaml"), "utf8"),
-  );
+  const rootBunfig = await fs.readFile(path.join(REPO_ROOT, "bunfig.toml"), "utf8");
   const webappPackage = await readJson(path.join(WEBAPP_ROOT, "package.json"));
   const { packages } = await collectTarget(target);
   const dependencyEntries = packages.map((packageName) => {
@@ -237,67 +181,93 @@ async function writeTargetPackage(target) {
 
     return [packageName, version];
   });
+  const dependencies = Object.fromEntries(dependencyEntries);
+  const overrides = targetOverrides(rootPackage);
+  const patchedDependencies = targetPatchedDependencies(rootPackage, dependencies);
 
   const targetPackage = {
     name: `@z8-target/${target}`,
     private: true,
     type: "module",
     packageManager: rootPackage.packageManager,
-    dependencies: Object.fromEntries(dependencyEntries),
+    dependencies,
+    trustedDependencies: rootPackage.trustedDependencies ?? [],
+    ...(Object.keys(overrides).length > 0 ? { overrides } : {}),
+    ...(Object.keys(patchedDependencies).length > 0 ? { patchedDependencies } : {}),
   };
 
-  const outputPath = path.join(TARGETS_ROOT, target, "package.json");
-  await fs.writeFile(outputPath, `${JSON.stringify(targetPackage, null, "\t")}\n`);
-  await fs.writeFile(
-    path.join(TARGETS_ROOT, target, "pnpm-workspace.yaml"),
-    stringifyTargetPnpmWorkspaceConfig(buildTargetPnpmConfig(rootPnpmWorkspaceConfig)),
-  );
-  console.log(`wrote ${path.relative(REPO_ROOT, outputPath)}`);
+  const files = new Map([
+    ["package.json", `${JSON.stringify(targetPackage, null, "\t")}\n`],
+    ["bunfig.toml", rootBunfig.replace(/\r\n/g, "\n")],
+  ]);
+  for (const patchPath of Object.values(patchedDependencies)) {
+    const contents = await fs.readFile(path.join(REPO_ROOT, patchPath), "utf8");
+    files.set(patchPath, contents.replace(/\r\n/g, "\n"));
+  }
+  return files;
+}
+
+async function listTargetPatches(target) {
+  const patchesDir = path.join(TARGETS_ROOT, target, "patches");
+  if (!(await pathExists(patchesDir))) return [];
+  return (await fs.readdir(patchesDir)).map((name) => `patches/${name}`);
+}
+
+async function writeTargetPackage(target) {
+  const targetDir = path.join(TARGETS_ROOT, target);
+  const files = await generateTargetFiles(target);
+
+  await fs.rm(path.join(targetDir, "patches"), { recursive: true, force: true });
+  for (const [relativePath, contents] of files) {
+    const outputPath = path.join(targetDir, relativePath);
+    await ensureDir(path.dirname(outputPath));
+    await fs.writeFile(outputPath, contents);
+  }
+  console.log(`wrote ${path.relative(REPO_ROOT, targetDir)}`);
 }
 
 export async function checkTargetPackage(target) {
-  const checkedFiles = [
-    path.join(TARGETS_ROOT, target, "package.json"),
-    path.join(TARGETS_ROOT, target, "pnpm-workspace.yaml"),
-  ];
-  const originalFiles = new Map();
+  const targetDir = path.join(TARGETS_ROOT, target);
+  const expected = await generateTargetFiles(target);
+  const committedPatches = await listTargetPatches(target);
+  const driftedFiles = [];
 
-  for (const filePath of checkedFiles) {
-    originalFiles.set(filePath, await fs.readFile(filePath, "utf8"));
+  for (const relativePath of new Set([...expected.keys(), ...committedPatches])) {
+    const filePath = path.join(targetDir, relativePath);
+    const committed = (await pathExists(filePath)) ? await fs.readFile(filePath, "utf8") : null;
+    if (committed?.replace(/\r\n/g, "\n") !== expected.get(relativePath)) {
+      driftedFiles.push(path.relative(REPO_ROOT, filePath));
+    }
   }
 
-  try {
-    await writeTargetPackage(target);
+  if (driftedFiles.length > 0) {
+    throw new Error(
+      [
+        `Docker target ${target} generated files are stale:`,
+        ...driftedFiles.map((filePath) => `- ${filePath}`),
+        `Run ${SYNC_COMMAND} and commit the generated files.`,
+      ].join("\n"),
+    );
+  }
+}
 
-    const driftedFiles = [];
-    for (const filePath of checkedFiles) {
-      const generated = await fs.readFile(filePath, "utf8");
-      if (
-        generated.replace(/\r\n/g, "\n") !==
-        originalFiles.get(filePath).replace(/\r\n/g, "\n")
-      ) {
-        driftedFiles.push(path.relative(REPO_ROOT, filePath));
-      }
-    }
-
-    if (driftedFiles.length > 0) {
-      throw new Error(
-        [
-          `Docker target ${target} generated files are stale:`,
-          ...driftedFiles.map((filePath) => `- ${filePath}`),
-          "Run pnpm docker:sync:non-web-targets and commit the generated files.",
-        ].join("\n"),
-      );
-    }
-  } finally {
-    for (const [filePath, contents] of originalFiles) {
-      await fs.writeFile(filePath, contents);
-    }
+/** Regenerates a target's manifest files, then resolves its isolated lockfile. */
+async function syncTarget(target) {
+  await writeTargetPackage(target);
+  const bun = process.env.Z8_BUN_BIN || "bun";
+  const result = spawnSync(bun, ["install", "--lockfile-only"], {
+    cwd: path.join(TARGETS_ROOT, target),
+    stdio: "inherit",
+    shell: process.platform === "win32",
+  });
+  if (result.status !== 0) {
+    throw new Error(`bun install --lockfile-only failed for docker/targets/${target}`);
   }
 }
 
 async function copyTargetRuntime(target, outputDirectory) {
   const outputPath = path.resolve(outputDirectory);
+  const targetDir = path.join(TARGETS_ROOT, target);
   const { files } = await collectTarget(target);
 
   await fs.rm(outputPath, { recursive: true, force: true });
@@ -310,25 +280,21 @@ async function copyTargetRuntime(target, outputDirectory) {
     await fs.copyFile(sourcePath, destinationPath);
   }
 
-  await fs.copyFile(
-    path.join(TARGETS_ROOT, target, "package.json"),
-    path.join(outputPath, "package.json"),
-  );
-  await fs.copyFile(
-    path.join(TARGETS_ROOT, target, "pnpm-lock.yaml"),
-    path.join(outputPath, "pnpm-lock.yaml"),
-  );
-  await fs.copyFile(
-    path.join(TARGETS_ROOT, target, "pnpm-workspace.yaml"),
-    path.join(outputPath, "pnpm-workspace.yaml"),
-  );
+  for (const fileName of ["package.json", "bun.lock", "bunfig.toml"]) {
+    await fs.copyFile(path.join(targetDir, fileName), path.join(outputPath, fileName));
+  }
+  // Always present so Dockerfiles can copy it, even for targets without patches.
+  await ensureDir(path.join(outputPath, "patches"));
+  for (const patchPath of await listTargetPatches(target)) {
+    await fs.copyFile(path.join(targetDir, patchPath), path.join(outputPath, patchPath));
+  }
 }
 
 async function main() {
   const [command, target, outputDirectory] = process.argv.slice(2);
 
   if (!command || !target) {
-    throw new Error("Usage: pnpm node docker/scripts/prepare-target-runtime.mjs <list|manifest|copy|check> <target> [outputDir]");
+    throw new Error("Usage: node docker/scripts/prepare-target-runtime.mjs <list|manifest|sync|copy|check> <target> [outputDir]");
   }
 
   if (command === "list") {
@@ -338,6 +304,13 @@ async function main() {
 
   if (command === "manifest") {
     await writeTargetPackage(target);
+    return;
+  }
+
+  if (command === "sync") {
+    for (const targetName of process.argv.slice(3)) {
+      await syncTarget(targetName);
+    }
     return;
   }
 

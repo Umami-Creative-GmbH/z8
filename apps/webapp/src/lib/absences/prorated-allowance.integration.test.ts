@@ -2,7 +2,7 @@
  * #1110: every vacation balance reader shows the same prorated allowance for an employee who
  * joins or leaves during the year, against PostgreSQL. Only the session is replaced.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { randomUUID } from "node:crypto";

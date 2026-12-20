@@ -3,7 +3,7 @@
  * transaction that commits the organization, its guarded owner membership and
  * one legacy approval rollout row per workflow type, or nothing at all.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Both production entry points run against a real Better Auth instance

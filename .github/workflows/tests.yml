@@ -8,6 +8,7 @@ on:
     paths:
       - "apps/webapp/**"
       - "apps/desktop/**"
+      - "apps/mobile/**"
       - "packages/**"
       - "!**/*.md"
       - "docker/scripts/**"
@@ -15,8 +16,9 @@ on:
       - "docker/targets/**"
       - "scripts/**"
       - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
+      - "bun.lock"
+      - "bunfig.toml"
+      - "patches/**"
       - "turbo.json"
       - ".github/scripts/**"
       - ".github/workflows/tests.yml"
@@ -98,13 +100,21 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: Set up pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
       - name: Set up Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: 26
-          cache: pnpm
+      - name: Cache Bun packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-install-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-install-${{ runner.os }}-
       - name: Install selected workspace dependencies
         env:
           WEBAPP_TESTS: ${{ needs.changes.outputs.webapp }}
@@ -112,11 +122,11 @@ jobs:
           DOCKER_TESTS: ${{ matrix.shard == 1 && needs.changes.outputs.docker == 'true' }}
         run: |
           if [[ "$WORKSPACE_TESTS" == true && ( "$WEBAPP_TESTS" == true || "$DOCKER_TESTS" == true ) ]]; then
-            pnpm install --frozen-lockfile
+            bun install --frozen-lockfile
           elif [[ "$WEBAPP_TESTS" == true || "$DOCKER_TESTS" == true ]]; then
-            pnpm --filter webapp... install --frozen-lockfile
+            bun install --filter webapp --frozen-lockfile
           else
-            pnpm --filter '!webapp' install --frozen-lockfile
+            bun install --filter '!webapp' --frozen-lockfile
           fi
       - name: Cache Rust test dependencies
         if: matrix.shard == 1 && needs.changes.outputs.workspace == 'true'
@@ -129,23 +139,23 @@ jobs:
         run: node --test docker/scripts/prepare-target-runtime.test.mjs
       - name: Run other workspace tests
         if: matrix.shard == 1 && needs.changes.outputs.workspace == 'true'
-        run: pnpm --filter '!webapp' --filter '!z8' --recursive --if-present test
+        run: bun --filter '!webapp' --filter '!z8' --if-present test
       - name: Restore Vitest transforms
         if: needs.changes.outputs.webapp == 'true'
         id: vitest-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/webapp-vitest-cache
-          key: webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'apps/webapp/*config*') }}-unit-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-unit-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'apps/webapp/*config*') }}-unit-${{ matrix.shard }}-
+            webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-unit-${{ matrix.shard }}-
       - name: Prepare transform cache directory
         if: needs.changes.outputs.webapp == 'true'
         run: mkdir -p "$RUNNER_TEMP/webapp-vitest-cache"
       - name: Run test shard
         if: needs.changes.outputs.webapp == 'true'
         id: test-run
-        run: pnpm --filter webapp test --shard=${{ matrix.shard }}/4 --fsModuleCache --fsModuleCachePath="$RUNNER_TEMP/webapp-vitest-cache"
+        run: bun run --filter webapp test --shard=${{ matrix.shard }}/4 --fsModuleCache --fsModuleCachePath="$RUNNER_TEMP/webapp-vitest-cache"
 
       - name: Save Vitest transforms
         if: ${{ always() && (steps.test-run.outcome == 'success' || steps.test-run.outcome == 'failure') }}
@@ -188,23 +198,31 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: Set up pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
       - name: Set up Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: 26
-          cache: pnpm
+      - name: Cache Bun packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-install-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-install-${{ runner.os }}-
       - name: Install web-app dependencies
-        run: pnpm --filter webapp... install --frozen-lockfile
+        run: bun install --filter webapp --frozen-lockfile
       - name: Restore Vitest transforms
         id: vitest-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/webapp-vitest-cache
-          key: webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'apps/webapp/*config*') }}-integration-${{ github.run_id }}-${{ github.run_attempt }}
+          key: webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-integration-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'apps/webapp/*config*') }}-integration-
+            webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-integration-
       - name: Prepare transform cache directory
         run: mkdir -p "$RUNNER_TEMP/webapp-vitest-cache"
       - name: Run PostgreSQL integration suites

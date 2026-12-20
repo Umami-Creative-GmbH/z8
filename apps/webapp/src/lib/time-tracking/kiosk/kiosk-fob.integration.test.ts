@@ -5,7 +5,7 @@
  * lockout), replacement, uniqueness within an organization and organization
  * scoping. A fob selects; the PIN proves.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * Real kiosk authentication, PIN verification and lockout, fob store and kiosk
  * settings. Only the rate limiters and the Next request/cache boundaries are

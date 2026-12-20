@@ -3,7 +3,7 @@
  * live work (`create { completing }`) in both admissions, through
  * `applyWorkRecordChange` inside the real work transaction.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * Live work is started through the real web clock-in. Only the request/session,
  * billing provisioning, the Next cache and e-mail, notification and delivery

@@ -35,7 +35,7 @@ import { employee } from "./organization";
 // Constraint and foreign-key names match the migration so `drizzle-kit push` keeps them. What
 // lives in SQL only (baseline seed, guard triggers, `btree_gist`, the overlap exclusions on
 // `statutory_threshold`, study periods and apprentice releases) is re-applied after push by
-// `pnpm run db:install-statutory-foundation`, which `db:push` runs.
+// `bun run db:install-statutory-foundation`, which `db:push` runs.
 
 export const employeeStatutoryOffsetKinds = [
 	"external_minijob_monthly_earnings",

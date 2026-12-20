@@ -2,7 +2,7 @@
  * #1062 runtime evidence: a change to work or absences touching a submitted period sends it back
  * to the employee, inside the writer's transaction, on real rows.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

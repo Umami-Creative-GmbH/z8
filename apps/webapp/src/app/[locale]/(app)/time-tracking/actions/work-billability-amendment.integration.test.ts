@@ -1,7 +1,7 @@
 /**
  * #900 (pass B) runtime evidence: changing billability after recording.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The real web clock-in/out, project-change and billability-change actions run
  * against PostgreSQL in both admissions (legacy and adopted append). A project

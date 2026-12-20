@@ -4,7 +4,7 @@
  * category's name and the inclusive range of plain dates, with their status,
  * actions and decision reason as My Requests has always shown them.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/absences/own-request-source
+ * Local contract: bun run --filter webapp test:integration src/lib/absences/own-request-source
  */
 import { randomUUID } from "node:crypto";
 import { sql, TransactionRollbackError } from "drizzle-orm";

@@ -7,7 +7,7 @@
  * prorated in a start or exit year. Nobody has a work policy, so every employed day is a
  * five-day week.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { randomUUID } from "node:crypto";

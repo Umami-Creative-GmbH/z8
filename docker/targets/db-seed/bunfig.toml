@@ -1,0 +1,5 @@
+[install]
+linker = "isolated"
+publicHoistPattern = ["*pako*", "*@react-pdf*", "@types/react"]
+minimumReleaseAge = 86400
+minimumReleaseAgeExcludes = []

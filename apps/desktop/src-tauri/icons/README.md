@@ -9,7 +9,7 @@ app-icon-android-fg.png and app-icon-android-bg.png (adaptive layers), tied
 together by app-icon.json. Generate app assets with:
 
 ~~~powershell
-pnpm --filter desktop tauri icon src-tauri/icons/app-icon.json
+bun run --filter desktop tauri icon src-tauri/icons/app-icon.json
 ~~~
 
 Tray icons are 32 × 32 PNGs with a transparent background, white clock face and

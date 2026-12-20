@@ -2,7 +2,7 @@
  * #1059 runtime evidence: a period submission is listed, opened and decided in the approval
  * inbox through its canonical read, with no legacy request behind it.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

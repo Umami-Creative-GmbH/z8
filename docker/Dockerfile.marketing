@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1.4
 ARG NODE_VERSION=26
-ARG PNPM_VERSION=12.21.0
-ARG TURBO_VERSION=2.11.12
+ARG BUN_VERSION=1.5.0
+ARG TURBO_VERSION=2.11.13
+
+FROM oven/bun:${BUN_VERSION}-alpine AS bun
 
 FROM node:${NODE_VERSION}-alpine AS base
 
@@ -12,40 +14,35 @@ RUN apk add --no-cache \
     libstdc++ \
     tini
 
-ARG PNPM_VERSION
-RUN npm install --global pnpm@${PNPM_VERSION}
+# Bun installs packages and runs scripts; Node 26 stays the runtime until Phase 2.
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
 
-ENV PNPM_HOME=/pnpm
-ENV PATH=${PNPM_HOME}/bin:${PNPM_HOME}:${PATH}
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     TURBO_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 
-RUN mkdir -p "${PNPM_HOME}"
-
 WORKDIR /app
 
 FROM base AS turbo-source
 
-ARG TURBO_VERSION
-RUN pnpm add -g turbo@${TURBO_VERSION}
-
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml turbo.json ./
+COPY package.json bun.lock bunfig.toml turbo.json ./
 COPY patches ./patches
 COPY apps ./apps
 COPY packages ./packages
 
 FROM turbo-source AS marketing-pruner
-RUN turbo prune marketing --docker
+ARG TURBO_VERSION
+RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
+    bunx turbo@${TURBO_VERSION} prune marketing --docker
 
 FROM base AS marketing-deps
 COPY --from=marketing-pruner /app/out/json/ ./
-COPY --from=marketing-pruner /app/out/pnpm-lock.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --store-dir /root/.local/share/pnpm/store --lockfile-only && \
-    pnpm install --store-dir /root/.local/share/pnpm/store --frozen-lockfile
+COPY --from=marketing-pruner /app/out/bun.lock ./
+RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
 
 FROM marketing-deps AS marketing-workspace
 ENV SKIP_ENV_VALIDATION=1
@@ -54,14 +51,13 @@ COPY --from=marketing-pruner /app/out/full/ ./
 FROM marketing-workspace AS marketing-builder
 RUN mkdir -p /app/apps/marketing/public
 RUN --mount=type=cache,id=next-cache-marketing,target=/app/apps/marketing/.next/cache \
-    pnpm --filter marketing exec next build
+    cd apps/marketing && bunx --no-install next build
 
 FROM base AS marketing-runtime-deps
 COPY --from=marketing-pruner /app/out/json/ ./
-COPY --from=marketing-pruner /app/out/pnpm-lock.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --store-dir /root/.local/share/pnpm/store --lockfile-only && \
-    pnpm install --store-dir /root/.local/share/pnpm/store --frozen-lockfile --prod
+COPY --from=marketing-pruner /app/out/bun.lock ./
+RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --production
 
 FROM node:${NODE_VERSION}-alpine AS marketing-base
 
@@ -88,7 +84,7 @@ COPY --from=marketing-workspace --chown=marketing:nodejs /app/apps/marketing/nex
 COPY --from=marketing-workspace --chown=marketing:nodejs /app/apps/marketing/package.json ./apps/marketing/
 
 COPY --from=marketing-workspace --chown=marketing:nodejs /app/package.json ./
-COPY --from=marketing-workspace --chown=marketing:nodejs /app/pnpm-workspace.yaml ./
+COPY --from=marketing-workspace --chown=marketing:nodejs /app/bunfig.toml ./
 
 WORKDIR /app/apps/marketing
 

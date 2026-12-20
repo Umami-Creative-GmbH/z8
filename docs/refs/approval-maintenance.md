@@ -14,16 +14,16 @@ The UI and CLI share the cleanup implementation in `apps/webapp/src/lib/approval
 
 ```bash
 # List every approval in one organization, including completed and orphaned entries.
-pnpm approvals:list --organization-id <org-id>
+bun run approvals:list --organization-id <org-id>
 
 # Delete a legacy approval request or canonical workflow by its listed ID.
-pnpm approvals:delete --organization-id <org-id> --id <approval-id>
+bun run approvals:delete --organization-id <org-id> --id <approval-id>
 
 # Show usage without database credentials or a database connection.
-pnpm approvals:delete --help
+bun run approvals:delete --help
 
 # Read-only pilot readiness of one organization's approval cards (#328).
-pnpm approvals:pilot-readiness --organization-id <org-id> [--json]
+bun run approvals:pilot-readiness --organization-id <org-id> [--json]
 ```
 
 The readiness report is described in [Approval card pilots](approval-pilot.md).

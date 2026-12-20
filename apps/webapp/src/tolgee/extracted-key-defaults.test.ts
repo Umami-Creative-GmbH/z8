@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import extractor from "../../tolgee-extractor.mjs";
 
 // `tolgee sync` creates a key extracted without a default with no English text, and
-// `pnpm i18n:pull` then omits it from every catalog, so all locales show the code fallback.
+// `bun run i18n:pull` then omits it from every catalog, so all locales show the code fallback.
 // Every key needs a static default at one or more of its call sites (see docs/refs/i18n.md).
 const WEBAPP_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SOURCE_ROOT = join(WEBAPP_ROOT, "src");

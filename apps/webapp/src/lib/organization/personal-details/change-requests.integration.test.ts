@@ -4,7 +4,7 @@
  * it as asked or rejects it with a reason. Routing is fixed by the kind: every
  * org admin and covering payroll access holder but the requester.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/organization/personal-details
+ * Local contract: bun run --filter webapp test:integration src/lib/organization/personal-details
  */
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";

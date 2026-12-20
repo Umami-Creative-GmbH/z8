@@ -3,7 +3,7 @@
  * id and by their employee id, with their uploaded picture, and only inside the
  * organization asked about.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

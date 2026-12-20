@@ -2,7 +2,7 @@
  * #291 / T27 runtime evidence: Telegram initial and status delivery through
  * the approval delivery owner.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * A real canonical absence submission commits its lifecycle intents (the

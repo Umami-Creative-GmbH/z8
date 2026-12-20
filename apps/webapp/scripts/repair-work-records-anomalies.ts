@@ -15,7 +15,7 @@ const ANOMALY_CATEGORIES: readonly AnomalyCategory[] = [
 
 const HELP = `Repair historical canonical work-record anomalies (missing end_at, orphaned pending flags, unlinked residue)
 
-  pnpm time:repair-work-records-anomalies [--apply] [--organization-id <org-id>] [--only <categories>] [--json]
+  bun run time:repair-work-records-anomalies [--apply] [--organization-id <org-id>] [--only <categories>] [--json]
 
 Without --apply this is a dry run: it reports, per organization, every anomaly
 it would repair and changes nothing. Run it on production first, review the

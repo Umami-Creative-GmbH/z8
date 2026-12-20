@@ -5,7 +5,7 @@ import type { InboxDecisionSurchargeRepairReport } from "@/lib/surcharges/inbox-
 
 const HELP = `Repair surcharges the approval inbox skipped (one-time repair, #1690 after #1674)
 
-  pnpm surcharges:repair-inbox-decisions [--apply] [--organization-id <org-id>] [--json]
+  bun run surcharges:repair-inbox-decisions [--apply] [--organization-id <org-id>] [--json]
 
 Without --apply this is a dry run: it reports, per organization, what it would
 change and changes nothing. Run it on production first, review the report,

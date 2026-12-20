@@ -5,7 +5,7 @@
  * real inbox handlers and what the deputy decided from the acting-for record,
  * claims each summary once and hands it to the notifier (recorded here).
  *
- * Run: pnpm --filter webapp test:integration src/lib/approvals/deputy/cover-summaries.integration.test.ts
+ * Run: bun run --filter webapp test:integration src/lib/approvals/deputy/cover-summaries.integration.test.ts
  */
 
 import { randomUUID } from "node:crypto";

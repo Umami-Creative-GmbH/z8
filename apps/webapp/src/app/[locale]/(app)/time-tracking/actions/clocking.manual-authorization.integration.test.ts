@@ -2,7 +2,7 @@
  * #313 / T48 runtime evidence: organization authorization mutations participate
  * in the manual work transaction's configuration/access protocol.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real public `createManualTimeEntry` action races the real settings

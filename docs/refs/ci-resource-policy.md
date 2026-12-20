@@ -59,13 +59,13 @@ This chooses lower wasted computation over the earliest possible passing result 
 
 ## 5. Seed reusable base-branch dependency caches
 
-Seed pnpm stores first, from trusted `dev` code in an independent workflow. Start with one measured warm-up, then seed only after dependency inputs change: the root lockfile, workspace configuration or relevant package manifests. Consolidate rapid updates with concurrency. A matching exact cache hit should avoid a redundant seed install. PR validation must not depend on the seed job succeeding.
+Seed the Bun install cache first, from trusted `dev` code in an independent workflow. Start with one measured warm-up, then seed only after dependency inputs change: the root lockfile, workspace configuration or relevant package manifests. Consolidate rapid updates with concurrency. A matching exact cache hit should avoid a redundant seed install. PR validation must not depend on the seed job succeeding.
 
-Linux warming installs the workspace dependencies; Windows warming installs the desktop dependencies. Match the existing setup-node/pnpm actions, root lockfile selection, platform, architecture and resolved store path. Cache compatibility depends on archive version and paths as well as its displayed key. PRs can restore default/base-branch caches; other PR merge refs cannot share their caches directly.
+Linux warming installs the workspace dependencies; Windows warming installs the desktop dependencies. Match the existing setup-bun/setup-node actions, the `bun.lock` cache key, platform, architecture and the Bun install cache path (`~/.bun/install/cache`). Cache compatibility depends on archive version and paths as well as its displayed key. PRs can restore default/base-branch caches; other PR merge refs cannot share their caches directly.
 
 Keep normal cold-install fallback for changed dependencies, cache misses and eviction. Avoid Windows compilation solely to seed Rust on every push; it could duplicate more work than it saves. Extend warming to Rust only after measuring cold rebuild demand. Do not run frequent scheduled installs simply to keep unused caches alive.
 
-Measure archive restore/upload time, dependency install time, hit rates and added seed runner time. Require a useful net benefit before expanding the warming policy. Separately monitor Vitest generations, whose per-run keys can accumulate despite a shared pnpm seed; closed-PR cleanup remains applicable to them.
+Measure archive restore/upload time, dependency install time, hit rates and added seed runner time. Require a useful net benefit before expanding the warming policy. Separately monitor Vitest generations, whose per-run keys can accumulate despite a shared Bun cache seed; closed-PR cleanup remains applicable to them.
 
 ## Validation before changing CI
 

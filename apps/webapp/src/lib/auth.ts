@@ -420,7 +420,7 @@ export const auth = betterAuth({
 		),
 	),
 	// A plugin that adds tables or fields must also be added to `auth.cli.ts`,
-	// the config `pnpm auth:generate` reads.
+	// the config `bun run auth:generate` reads.
 	plugins: [
 		turnstileAuthGuard(),
 		signInMethodGuard(), // Methods turned off on an organization's sign-in host (#1885)

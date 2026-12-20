@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm test:integration (from apps/webapp).
+ * PostgreSQL contract: bun run test:integration (from apps/webapp).
  *
  * Raw `sql` bucket selections come back from node-postgres as timestamp strings
  * such as `2020-03-08 00:00:00` and `2020-03-08 00:00:00+00`, not ISO strings

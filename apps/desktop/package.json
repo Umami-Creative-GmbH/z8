@@ -7,7 +7,7 @@
 		"build": "tsc && vite build",
 		"preview": "vite preview",
 		"test:clock": "cargo test --manifest-path src-tauri/tests/clock-core/Cargo.toml",
-		"test": "pnpm test:clock && vitest run && node --test scripts/*.test.mjs",
+		"test": "bun run test:clock && vitest run && node --test scripts/*.test.mjs",
 		"tauri": "tauri"
 	},
 	"dependencies": {

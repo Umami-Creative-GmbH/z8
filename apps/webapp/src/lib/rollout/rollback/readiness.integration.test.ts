@@ -2,7 +2,7 @@
  * #331 / T66 runtime evidence: the rollback readiness report, and the
  * compatible pauses it relies on keeping committed work intact.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Real callers write everything the report reads about work, approvals and

@@ -2,7 +2,7 @@
  * #328 / T63, #330 / T65 and #459 runtime evidence: the approval card pilot
  * readiness report (canonical and legacy absence, expense and time kinds).
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Absences are submitted through the real submission caller under canonical

@@ -2,7 +2,7 @@
  * The Clocking module's break (close-and-resume), through `run` only (#480):
  * legacy and append admission × client, derived and server operation identities.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The work transactions are the real coordinated adapter, and follow-ups are
  * recorded. Only billing provisioning and the Next request/cache boundaries are

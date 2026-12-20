@@ -2,7 +2,7 @@
  * #300 / T36 runtime evidence: escalation replacement delivery and old-card
  * retirement through the shared Telegram delivery transport.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * A real canonical absence submission is delivered to its manager by the real

@@ -119,7 +119,7 @@ already-absent schedulers and partial Redis failure/retry. Existing worker-impor
 worker-dispatch and admin-action suites supply adjacent regression coverage.
 
 `legacy-escalation-fencing.integration.test.ts` (PostgreSQL) runs in the
-disposable-database runner `pnpm --filter webapp test:approval-workflow-repository:integration`
+disposable-database runner `bun run --filter webapp test:approval-workflow-repository:integration`
 and in CI. It drives the real worker `processJob` for queued/manual jobs (execution
 record created first) and scheduler-created jobs (execution created by the
 worker), with real execution tracking, gate reads, approval discovery and legacy

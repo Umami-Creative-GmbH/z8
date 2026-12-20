@@ -2,7 +2,7 @@
  * #1058 runtime evidence: a canonical-only approval kind starts in `complete`
  * mode on every path that can create or stand in for its rollout row.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * No kind is canonical-only yet, so compliance exceptions are declared one

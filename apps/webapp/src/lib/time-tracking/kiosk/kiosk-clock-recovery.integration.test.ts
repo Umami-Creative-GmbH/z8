@@ -5,7 +5,7 @@
  * action and its recorded time, a definitive "not recorded" after which the
  * original can never commit, or nothing definitive.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * Real kiosk authentication, PIN checks, coordinated work transactions and
  * Clocking, in both admissions. Only billing provisioning and the Next

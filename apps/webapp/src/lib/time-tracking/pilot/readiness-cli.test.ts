@@ -93,7 +93,7 @@ describe("time pilot readiness CLI", () => {
 		await runTimePilotReadinessCli(["--help"], {}, { loadDatabase, output });
 
 		expect(loadDatabase).not.toHaveBeenCalled();
-		expect(lines.join("\n")).toContain("pnpm time:pilot-readiness --organization-id");
+		expect(lines.join("\n")).toContain("bun run time:pilot-readiness --organization-id");
 	});
 
 	it("requires the database environment before connecting", async () => {

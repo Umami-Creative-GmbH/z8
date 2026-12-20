@@ -2,7 +2,7 @@
 	"name": "@z8-target/db-seed",
 	"private": true,
 	"type": "module",
-	"packageManager": "pnpm@12.21.0",
+	"packageManager": "bun@1.5.0",
 	"dependencies": {
 		"@opentelemetry/api": "^1.10.0",
 		"@t3-oss/env-nextjs": "^0.13.11",
@@ -14,5 +14,25 @@
 		"pino": "^10.4.0",
 		"temporal-polyfill": "1.0.8",
 		"zod": "^4.6.7"
+	},
+	"trustedDependencies": [
+		"@parcel/watcher",
+		"@posthog/cli",
+		"@swc/core",
+		"esbuild",
+		"msgpackr-extract",
+		"msw",
+		"protobufjs",
+		"sharp"
+	],
+	"overrides": {
+		"esbuild": "0.25.12",
+		"pako": "1.0.11",
+		"uuid": "14.0.3",
+		"gcp-metadata@8.1.4>gaxios": "7.3.1",
+		"@ts-morph/common@0.27.0>minimatch": "11.0.9"
+	},
+	"patchedDependencies": {
+		"next@16.4.6": "patches/next@16.4.6.patch"
 	}
 }

@@ -8,7 +8,7 @@ import type {
 
 const HELP = `Give employees deactivated before #1440 a deactivation's consequences (one-time backfill, #1442)
 
-  pnpm employees:backfill-deactivations [--apply] [--organization-id <org-id>] [--json]
+  bun run employees:backfill-deactivations [--apply] [--organization-id <org-id>] [--json]
 
 Without --apply this is a dry run: it reports, per organization, everything it
 would change and changes nothing. Run it on production first, review the

@@ -30,9 +30,9 @@ Do not use just because the work resembles this workflow. Manual skill request i
 ## Required Workflow
 
 1. Inspect state before changing anything: `git status --short`, `git diff --stat`, `git log --oneline -10`, and current branch.
-2. Check lockfiles are current with `pnpm install --lockfile-only`. If docker target manifests changed, also consider `pnpm docker:sync:non-web-targets`.
-3. Build only the webapp with `pnpm build:webapp`. Do not substitute `pnpm build`, `CI=true pnpm build`, or `pnpm --filter web build`.
-4. If the webapp build fails, diagnose the first real error, make the smallest fix, then rerun `pnpm build:webapp`. Repeat until it passes or a Phase/system env secret blocks the build.
+2. Check lockfiles are current with `bun install --lockfile-only`. If docker target manifests changed, also consider `bun run docker:sync:non-web-targets`.
+3. Build only the webapp with `bun run build:webapp`. Do not substitute `bun run build`, `CI=true bun run build`, or `bun run --filter web build`.
+4. If the webapp build fails, diagnose the first real error, make the smallest fix, then rerun `bun run build:webapp`. Repeat until it passes or a Phase/system env secret blocks the build.
 5. Before committing, inspect `git status --short`, `git diff`, and `git diff --check`. Stage only intended files; avoid `git add -A` unless every dirty file is confirmed intended for this branch.
 6. Commit all intended work so the branch is clean. Do not leave generated lockfile or license data changes unstaged if they belong to the build/package update.
 7. Push the branch to origin with upstream tracking if needed.
@@ -46,8 +46,8 @@ Do not use just because the work resembles this workflow. Manual skill request i
 | Goal | Command |
 | --- | --- |
 | Inspect repo | `git status --short` and `git diff --stat` |
-| Check lockfiles | `pnpm install --lockfile-only` |
-| Build webapp only | `pnpm build:webapp` |
+| Check lockfiles | `bun install --lockfile-only` |
+| Build webapp only | `bun run build:webapp` |
 | Inspect CI failure | `gh run view <run-id> --log-failed` |
 | Watch workflow | `gh run watch <run-id> --exit-status` |
 | Create PR | `gh pr create --base main --head <branch>` |
@@ -56,9 +56,9 @@ Do not use just because the work resembles this workflow. Manual skill request i
 
 ## Rules
 
-- Use `pnpm`, never `npm` or `bun`.
+- Use Bun from the repository root, never `npm` or `pnpm`.
 - Use terminal-friendly `gh` commands; do not use `gh pr view --web` for this workflow.
-- Use the Z8 webapp build script: `pnpm build:webapp`.
+- Use the Z8 webapp build script: `bun run build:webapp`.
 - Fix build and GHA errors by root cause, not by disabling checks or weakening validation.
 - Do not use `git reset --hard`, force-push, amend, or destructive cleanup unless the user explicitly requests it.
 - Do not commit secrets. If a command requires unavailable Phase/system env vars, skip that command, state the exact blocker, and do not claim it passed.
@@ -72,8 +72,8 @@ User: `use z8-finish-dev to finish dev and merge it`
 Assistant actions:
 
 1. Inspect repo and branch state.
-2. Run `pnpm install --lockfile-only`.
-3. Run `pnpm build:webapp`; fix and retry until green.
+2. Run `bun install --lockfile-only`.
+3. Run `bun run build:webapp`; fix and retry until green.
 4. Review diff, stage intended files, commit, and verify `git status --short` is clean for intended work.
 5. Push to origin, create PR to `main`, merge with `gh pr merge`, then watch `main` workflows.
 6. If GHA fails, inspect logs, fix on a branch, repeat PR/merge/watch.
@@ -82,9 +82,9 @@ Assistant actions:
 
 | Mistake | Fix |
 | --- | --- |
-| Running the full monorepo build first | Run only `pnpm build:webapp` unless a failing workflow requires more. |
-| Using the wrong filter name | Use `pnpm build:webapp`; the package is `webapp`, not `web`. |
-| Skipping lockfile refresh | Always run `pnpm install --lockfile-only` before the webapp build. |
+| Running the full monorepo build first | Run only `bun run build:webapp` unless a failing workflow requires more. |
+| Using the wrong filter name | Use `bun run build:webapp`; the package is `webapp`, not `web`. |
+| Skipping lockfile refresh | Always run `bun install --lockfile-only` before the webapp build. |
 | Merging and stopping | Watch workflows after merge and handle failures. |
 | Merging without PR checks | Run `gh pr checks <pr> --watch --fail-fast` before `gh pr merge`. |
 | Fixing CI by guessing | Find the failed run id, then read logs with `gh run view <run-id> --log-failed`. |
@@ -98,7 +98,7 @@ Assistant actions:
 | Excuse | Reality |
 | --- | --- |
 | `The user said fast, so skip CI watching` | Fast still means finish; waiting for workflows is part of the requested job. |
-| `The build probably passed in CI` | The required local gate is `pnpm build:webapp`; run it and see. |
+| `The build probably passed in CI` | The required local gate is `bun run build:webapp`; run it and see. |
 | `A full build is safer` | The user asked for webapp only; broaden only when a failing workflow demands it. |
 | `The lockfile is probably fine` | Package changes require an explicit lockfile check. |
 | `Merge now, fix later` | A failed post-merge workflow is still your task to diagnose and fix. |
@@ -106,7 +106,7 @@ Assistant actions:
 
 ## Red Flags
 
-- You are about to run `pnpm build` instead of `pnpm build:webapp`.
+- You are about to run `bun run build` instead of `bun run build:webapp`.
 - You are about to merge before the local webapp build passes.
 - You are about to merge before `gh pr checks <pr> --watch --fail-fast` passes.
 - You are about to stop after `gh pr merge` without checking workflows.

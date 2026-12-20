@@ -6,8 +6,8 @@
  * 1. Download the current file (public, free, published under §§ 95b, 98a SGB IV;
  *    its terms of use apply: https://download.gkv-ag.de/Content/Stammdatendatei_Nutzungsbedingungen.pdf):
  *    https://stammdatendatei.gkv-ag.de/V300/Stammdatendatei300.zip
- * 2. Unzip it and run: pnpm tsx scripts/update-statutory-health-insurers.ts <ESDD0-GES_V300_YYYYMMDD.XML>
- * 3. Format the result: pnpm exec oxfmt -c ../../.oxfmtrc.json src/lib/organization/personal-details/statutory-health-insurers.ts
+ * 2. Unzip it and run: bunx tsx scripts/update-statutory-health-insurers.ts <ESDD0-GES_V300_YYYYMMDD.XML>
+ * 3. Format the result: bunx oxfmt -c ../../.oxfmtrc.json src/lib/organization/personal-details/statutory-health-insurers.ts
  *
  * Every Einzugsstelle of a statutory health insurer (kassenart 14 AOK, 15 BKK,
  * 16 Ersatzkassen, 17 IKK, 18 Knappschaft, 20 LKK) is taken with its Betriebsnummer

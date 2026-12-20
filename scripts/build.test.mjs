@@ -5,7 +5,7 @@ import { createBuildInvocation } from "./build.mjs";
 
 test("ordinary builds retain Turbo cache reuse and CI mode", () => {
 	assert.deepEqual(createBuildInvocation(["--filter=webapp"], {}), {
-		command: ["exec", "turbo", "build", "--filter=webapp"],
+		command: ["x", "turbo", "build", "--filter=webapp"],
 		env: { CI: "true" },
 	});
 });
@@ -17,7 +17,7 @@ test("sourcemap uploads execute even when the build task has a matching cache en
 		POSTHOG_API_KEY: "upload-credential",
 	};
 	assert.deepEqual(createBuildInvocation([], environment).command, [
-		"exec",
+		"x",
 		"turbo",
 		"build",
 		"--force",
@@ -28,7 +28,8 @@ test("sourcemap uploads execute even when the build task has a matching cache en
 		);
 	}
 	assert.deepEqual(createBuildInvocation(["--dir", "apps/webapp"], environment).command, [
-		"--dir",
+		"run",
+		"--cwd",
 		"apps/webapp",
 		"build",
 	]);

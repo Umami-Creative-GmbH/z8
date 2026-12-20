@@ -1,17 +1,15 @@
 {
   "mcpServers": {
     "shadcn": {
-      "command": "pnpm",
+      "command": "bunx",
       "args": [
-        "dlx",
         "shadcn@latest",
         "mcp"
       ]
     },
     "next-devtools": {
-      "command": "pnpm",
+      "command": "bunx",
       "args": [
-        "dlx",
         "next-devtools-mcp@latest"
       ]
     },

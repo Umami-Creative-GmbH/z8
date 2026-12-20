@@ -5,7 +5,7 @@ import type { TimePilotFinding, TimePilotReadiness } from "@/lib/time-tracking/p
 
 const HELP = `Time pilot readiness (server operator access and database credentials required)
 
-  pnpm time:pilot-readiness --organization-id <org-id> [--json]
+  bun run time:pilot-readiness --organization-id <org-id> [--json]
 
 Reports, from one read-only snapshot, whether the organization's completed work,
 append adoption, time approvals, reviewed imports and follow-up work can enter

@@ -54,8 +54,8 @@ describe("installOnCallFrameFunction (PostgreSQL)", () => {
 
 	it("runs before drizzle-kit push, which adds the constraints that call it", () => {
 		const steps = packageJson.scripts["db:push"].split("&&").map((step) => step.trim());
-		expect(steps.indexOf("pnpm run db:install-on-call-frame")).toBeGreaterThanOrEqual(0);
-		expect(steps.indexOf("pnpm run db:install-on-call-frame")).toBeLessThan(
+		expect(steps.indexOf("bun run db:install-on-call-frame")).toBeGreaterThanOrEqual(0);
+		expect(steps.indexOf("bun run db:install-on-call-frame")).toBeLessThan(
 			steps.indexOf("drizzle-kit push"),
 		);
 	});

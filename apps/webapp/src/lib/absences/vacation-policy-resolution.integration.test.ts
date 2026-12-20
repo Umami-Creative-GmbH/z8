@@ -5,7 +5,7 @@
  * view, the admin vacation pages and the proration notice alike. Against PostgreSQL; only the
  * session is replaced.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

@@ -4,7 +4,7 @@
  * typed, private named) from today or later, decided exactly as a bank account
  * request is. External Contractors have no health insurance to request.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/organization/personal-details
+ * Local contract: bun run --filter webapp test:integration src/lib/organization/personal-details
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

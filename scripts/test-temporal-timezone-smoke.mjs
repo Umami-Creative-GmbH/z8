@@ -15,7 +15,7 @@ const testFiles = [
 
 for (const timeZone of ["UTC", "America/Los_Angeles", "Pacific/Kiritimati"]) {
 	console.log(`\nRunning Core timezone smoke tests with TZ=${timeZone}`);
-	execFileSync("pnpm", ["exec", "vitest", "run", ...testFiles], {
+	execFileSync(process.env.Z8_BUN_BIN || "bun", ["x", "vitest", "run", ...testFiles], {
 		cwd: webappDirectory,
 		env: { ...process.env, TZ: timeZone },
 		stdio: "inherit",

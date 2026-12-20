@@ -1,7 +1,7 @@
 /**
  * #1063 runtime evidence: the period submission status overview read from real rows.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

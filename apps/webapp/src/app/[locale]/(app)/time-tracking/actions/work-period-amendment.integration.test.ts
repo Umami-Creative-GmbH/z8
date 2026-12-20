@@ -2,7 +2,7 @@
  * #286 / T22 runtime evidence: direct corrections and attribution changes through
  * the completed-work amendment operation.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real server actions (`updateWorkPeriodTimes`, `editSameDayTimeEntry`,

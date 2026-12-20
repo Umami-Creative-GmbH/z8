@@ -1,7 +1,7 @@
 /**
  * #322 / T57 runtime evidence: scoped payroll work collection and persisted export input.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Work is written by the real legacy `createManualTimeEntry` action (an administrator's

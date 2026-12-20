@@ -5,7 +5,7 @@ import type { RollbackFinding, RollbackReadiness } from "@/lib/rollout/rollback/
 
 const HELP = `Rollback readiness (server operator access and database credentials required)
 
-  pnpm rollout:rollback-readiness --organization-id <org-id> [--json]
+  bun run rollout:rollback-readiness --organization-id <org-id> [--json]
 
 Reports, from one read-only snapshot, what a compatible rollback of the
 organization (#331) must first drain, pause or accept: append adoption,

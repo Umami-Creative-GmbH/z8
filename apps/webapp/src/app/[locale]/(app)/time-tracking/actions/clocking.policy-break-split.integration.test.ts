@@ -4,7 +4,7 @@
  * under the owner's coordinated work transaction, exempting only its own
  * resolving lifecycle from the unresolved-review guard.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real `clockIn`/`clockOut` server actions and the real inbox decision

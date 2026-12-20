@@ -3,7 +3,7 @@
  * never was live work (`create_new`: a manual entry, imported work, demo data) in
  * both admissions, through `applyWorkRecordChange` inside a real work transaction.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { randomUUID } from "node:crypto";

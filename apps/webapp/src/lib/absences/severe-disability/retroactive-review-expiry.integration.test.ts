@@ -3,7 +3,7 @@
  * moved them into a stored German-protected row, where a leave notice or a confirmed continuous
  * incapacity would otherwise date them. Against PostgreSQL.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/absences/severe-disability
+ * Local contract: bun run --filter webapp test:integration src/lib/absences/severe-disability
  */
 
 import { randomUUID } from "node:crypto";

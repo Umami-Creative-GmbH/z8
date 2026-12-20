@@ -1,6 +1,6 @@
 /**
  * Drift test for the committed Public API OpenAPI document (#763). When a
- * route schema changes, regenerate it with `pnpm public-api:openapi`.
+ * route schema changes, regenerate it with `bun run public-api:openapi`.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,10 +13,10 @@ import { buildOpenApiDocument, serializeOpenApiDocument } from "./openapi";
 describe("Public API OpenAPI document", () => {
 	it("matches what the route schemas generate", async () => {
 		const generated = serializeOpenApiDocument(buildOpenApiDocument(PUBLIC_API_ENDPOINTS));
-		// `pnpm public-api:openapi` (vitest -u) rewrites the committed file.
+		// `bun run public-api:openapi` (vitest -u) rewrites the committed file.
 		await expect(
 			generated,
-			"openapi/public-api-v1.json is out of date: run `pnpm public-api:openapi` in apps/webapp",
+			"openapi/public-api-v1.json is out of date: run `bun run public-api:openapi` in apps/webapp",
 		).toMatchFileSnapshot("../../../openapi/public-api-v1.json");
 	});
 
@@ -66,7 +66,7 @@ describe("Public API OpenAPI document", () => {
 	});
 
 	it("has a generated docs reference page for every endpoint", () => {
-		// `pnpm generate:api-reference` in apps/docs writes one page per operation.
+		// `bun run generate:api-reference` in apps/docs writes one page per operation.
 		const reference = join(import.meta.dirname, "../../../../docs/content/docs/api-reference");
 		const meta = JSON.parse(readFileSync(join(reference, "meta.json"), "utf8")) as {
 			pages: string[];

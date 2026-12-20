@@ -2,7 +2,7 @@
  * #302 / T38 runtime evidence: manual time submission and policy clock-out
  * approval lifecycles capture immutable submitted and decision evidence.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real `clockIn`/`clockOut`/`createManualTimeEntry` server actions and the

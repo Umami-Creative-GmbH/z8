@@ -2,7 +2,7 @@
  * #304 / T40 runtime evidence: the web active-session break through the shared
  * close/resume operation.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real `clockIn` and `addBreakToActiveSession` actions (the calendar-facing

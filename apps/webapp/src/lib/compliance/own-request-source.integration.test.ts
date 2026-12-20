@@ -5,7 +5,7 @@
  * expired, by a row-level rule that agrees with the SQL predicate for "awaiting a decision",
  * including exactly at valid-until.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/compliance
+ * Local contract: bun run --filter webapp test:integration src/lib/compliance
  */
 
 import { and, eq } from "drizzle-orm";
