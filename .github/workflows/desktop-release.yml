@@ -24,9 +24,12 @@ jobs:
       Z8_WINDOWS_SIGNER_THUMBPRINT: ${{ vars.Z8_WINDOWS_SIGNER_THUMBPRINT }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      # A per-run install cache: the signing runner never restores caches written elsewhere.
-      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache
     steps:
+      # A per-run install cache: the signing runner never restores caches written elsewhere.
+      # Set from a step because the runner context is unavailable in job-level env.
+      - name: Isolate Bun install cache
+        shell: pwsh
+        run: Add-Content -LiteralPath $env:GITHUB_ENV -Value "BUN_INSTALL_CACHE_DIR=$env:RUNNER_TEMP\bun-install-cache"
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           ref: desktop-v${{ inputs.version }}

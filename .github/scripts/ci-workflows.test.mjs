@@ -108,7 +108,12 @@ test("Bun workflows pin Bun 1.5.0 beside Node 26 and cache the Bun install cache
     assert.match(source, /setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e(?: # v6\.4\.0)?\n\s+with:\n\s+node-version: 26\n/, name);
     // The signing runner keeps an explicit per-run install cache and never restores shared caches.
     if (source === release) {
-      assert.match(source, /BUN_INSTALL_CACHE_DIR: \$\{\{ runner\.temp \}\}\/bun-install-cache/);
+      // The runner context is unavailable in job-level env, so the path is set from a step.
+      assert.doesNotMatch(source, /\$\{\{\s*runner\./);
+      assert.match(
+        source,
+        /steps:\n(?:\s+#.*\n)*\s+- name: Isolate Bun install cache\n\s+shell: pwsh\n\s+run: Add-Content -LiteralPath \$env:GITHUB_ENV -Value "BUN_INSTALL_CACHE_DIR=\$env:RUNNER_TEMP\\bun-install-cache"\n/,
+      );
       assert.doesNotMatch(source, /actions\/cache/);
       continue;
     }
