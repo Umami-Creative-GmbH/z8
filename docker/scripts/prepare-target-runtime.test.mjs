@@ -212,7 +212,7 @@ test("Next.js runtime Dockerfiles start without package-manager dependency statu
 	}
 });
 
-test("migration image applies migrations without invoking pnpm at runtime", async () => {
+test("migration image applies migrations without invoking a package manager at runtime", async () => {
 	const [dockerfile, runner] = await Promise.all([
 		fs.readFile(new URL("../Dockerfile.migration", import.meta.url), "utf8"),
 		fs.readFile(new URL("../../apps/webapp/scripts/migrate-with-lock.js", import.meta.url), "utf8"),

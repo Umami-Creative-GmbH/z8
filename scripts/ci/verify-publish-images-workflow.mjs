@@ -203,6 +203,7 @@ expectPushPathFilters([
 	"scripts/build.mjs",
 	"docker/targets/**",
 	"packages/**",
+	"patches/**",
 	"package.json",
 	"bun.lock",
 	"bunfig.toml",

@@ -146,6 +146,7 @@ expectPushPathFilters([
 	"docker/Dockerfile.docs",
 	"docker/Dockerfile.docs.dockerignore",
 	"packages/**",
+	"patches/**",
 	"package.json",
 	"bun.lock",
 	"bunfig.toml",
