@@ -24,14 +24,19 @@ function formatIndexActions(indexActions) {
 	return [...counts].map(([action, count]) => `${count} ${action}`).join(", ");
 }
 
-function formatBackfill(backfillStats) {
-	if (!backfillStats || backfillStats.length === 0) return "none";
+function backfillTotals(backfillStats) {
 	let rows = 0;
 	let chunks = 0;
-	for (const step of backfillStats) {
+	for (const step of backfillStats ?? []) {
 		rows += step.totalProcessed;
 		chunks += step.chunks;
 	}
+	return { rows, chunks };
+}
+
+function formatBackfill(backfillStats) {
+	if (!backfillStats || backfillStats.length === 0) return "none";
+	const { rows, chunks } = backfillTotals(backfillStats);
 	return `${plural(rows, "row")} in ${plural(chunks, "chunk")}`;
 }
 
@@ -45,10 +50,6 @@ function formatGate(stoppedAtGate) {
 	if (!stoppedAtGate) return "none";
 	const gateSwitch = GATE_SWITCHES[stoppedAtGate];
 	return gateSwitch ? `${stoppedAtGate} (${gateSwitch} is not 'true')` : stoppedAtGate;
-}
-
-function backfilledRows(backfillStats) {
-	return (backfillStats ?? []).reduce((rows, step) => rows + step.totalProcessed, 0);
 }
 
 /**
@@ -69,7 +70,7 @@ export function formatMigrationRunSummary(result) {
 		appliedMigrations.length === 0 &&
 		indexActions.length === 0 &&
 		!stoppedAtGate &&
-		backfilledRows(backfillStats) === 0
+		backfillTotals(backfillStats).rows === 0
 	) {
 		return "[migration] boundary engine: up to date, 0 migrations applied";
 	}
