@@ -146,9 +146,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/webapp-vitest-cache
-          key: webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-unit-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: webapp-vitest-${{ runner.os }}-bun1.5.0-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-unit-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-unit-${{ matrix.shard }}-
+            webapp-vitest-${{ runner.os }}-bun1.5.0-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-unit-${{ matrix.shard }}-
       - name: Prepare transform cache directory
         if: needs.changes.outputs.webapp == 'true'
         run: mkdir -p "$RUNNER_TEMP/webapp-vitest-cache"
@@ -220,9 +220,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/webapp-vitest-cache
-          key: webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-integration-${{ github.run_id }}-${{ github.run_attempt }}
+          key: webapp-vitest-${{ runner.os }}-bun1.5.0-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-integration-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            webapp-vitest-${{ runner.os }}-node26-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-integration-
+            webapp-vitest-${{ runner.os }}-bun1.5.0-${{ hashFiles('bun.lock', 'bunfig.toml', 'apps/webapp/*config*') }}-integration-
       - name: Prepare transform cache directory
         run: mkdir -p "$RUNNER_TEMP/webapp-vitest-cache"
       - name: Run PostgreSQL integration suites

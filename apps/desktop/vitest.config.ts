@@ -1,4 +1,4 @@
 import { defineConfig } from "vitest/config";
 export default defineConfig({
-	test: { include: ["tests/**/*.test.{ts,tsx}"], environment: "jsdom" },
+	test: { include: ["tests/**/*.test.{ts,tsx}"], environment: "jsdom", pool: "threads" },
 });

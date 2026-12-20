@@ -8,14 +8,14 @@
 		"node": ">=24"
 	},
 	"scripts": {
-		"sync": "node scripts/prepare-shell.ts && cap sync",
-		"sync:android": "node scripts/prepare-shell.ts && cap sync android",
-		"sync:ios": "node scripts/prepare-shell.ts && cap sync ios",
-		"build:android": "bun run sync:android && node scripts/gradlew.ts assembleDebug",
+		"sync": "bun scripts/prepare-shell.ts && cap sync",
+		"sync:android": "bun scripts/prepare-shell.ts && cap sync android",
+		"sync:ios": "bun scripts/prepare-shell.ts && cap sync ios",
+		"build:android": "bun run sync:android && bun scripts/gradlew.ts assembleDebug",
 		"build:ios": "bun run sync:ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination \"generic/platform=iOS Simulator\" -derivedDataPath ios/DerivedData CODE_SIGNING_ALLOWED=NO build",
 		"open:android": "cap open android",
 		"open:ios": "cap open ios",
-		"generate-assets": "node scripts/generate-assets.ts",
+		"generate-assets": "bun scripts/generate-assets.ts",
 		"test": "node --test shell-config.test.ts",
 		"typecheck": "tsc --noEmit"
 	},

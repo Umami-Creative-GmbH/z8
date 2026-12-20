@@ -2,13 +2,15 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { nodeExecutable } from "@/test/installed-cli";
 
 // Vitest aliases server-only to a no-op, so exercise plain Node the way the worker runs.
+// Vitest itself runs on Bun, so resolve the real Node rather than reusing process.execPath.
 const preloadUrl = pathToFileURL(path.resolve(__dirname, "worker-preload.mjs")).href;
 
 function runNode(script: string, withPreload: boolean) {
 	return spawnSync(
-		process.execPath,
+		nodeExecutable(),
 		[...(withPreload ? ["--import", preloadUrl] : []), "--input-type=module", "-e", script],
 		{ cwd: path.resolve(__dirname, ".."), encoding: "utf8" },
 	);

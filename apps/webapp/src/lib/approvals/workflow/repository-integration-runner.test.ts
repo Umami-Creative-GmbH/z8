@@ -51,7 +51,7 @@ describe("approval workflow repository integration runner", () => {
 	it("passes the required database safety environment to the migration verifier", async () => {
 		const suites = await readScript(suitesPath);
 		const verifierLine =
-			"SKIP_ENV_VALIDATION=1 bunx tsx ./scripts/verify-approval-migration-recovery.ts";
+			"SKIP_ENV_VALIDATION=1 bun ./scripts/verify-approval-migration-recovery.ts";
 		const beforeVerifier = suites.slice(0, suites.indexOf(verifierLine));
 
 		expect(suites).toContain(verifierLine);
@@ -71,7 +71,7 @@ describe("approval workflow repository integration runner", () => {
 
 	it("runs the whole integration project after the verifier, with no suite list", async () => {
 		const suites = await readScript(suitesPath);
-		const vitestLine = 'bunx vitest run --project integration "$@"';
+		const vitestLine = 'bun --bun vitest run --project integration "$@"';
 
 		expect(suites).toContain(vitestLine);
 		expect(suites.indexOf(vitestLine)).toBeGreaterThan(
