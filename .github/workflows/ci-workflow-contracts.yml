@@ -9,6 +9,10 @@ on:
       - "scripts/ci/**"
       - "docker/Dockerfile.webapp"
       - "docker/scripts/**"
+      - "apps/webapp/package.json"
+      - "apps/desktop/package.json"
+      - "apps/mobile/package.json"
+      - "turbo.json"
   workflow_dispatch:
 permissions:
   contents: read

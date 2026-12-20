@@ -158,6 +158,30 @@ test("web-app typecheck runs on PRs into dev and main, independent of the main-o
   assert.doesNotMatch(source, /continue-on-error|\|\| true/);
 });
 
+test("CLI and CI typechecks run on bun check while typescript stays installed for the editor", () => {
+  const manifest = path => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), "utf8"));
+  const webapp = manifest("apps/webapp/package.json");
+  const desktop = manifest("apps/desktop/package.json");
+  const mobile = manifest("apps/mobile/package.json");
+  // next typegen must still produce the route types before the checker reads .next/types.
+  assert.equal(webapp.scripts.typecheck, "next typegen && bun check -p tsconfig.typecheck.json && bun check -p tsconfig.workflow-contracts.json && bun check -p tsconfig.smoke.json");
+  assert.equal(webapp.scripts["typecheck:navigation"], "bun check -p tsconfig.instant-navigation.json");
+  assert.equal(desktop.scripts.build, "bun check && vite build");
+  assert.equal(mobile.scripts.typecheck, "bun check");
+  for (const [name, pkg] of Object.entries({ webapp, desktop, mobile })) {
+    // `bun check` runs a package's own `check` script instead of the type checker.
+    assert.equal(pkg.scripts.check, undefined, `${name} must not define a check script`);
+    assert.doesNotMatch(Object.values(pkg.scripts).join("\n"), /(^|[\s&;])tsc(\s|$)/m, `${name} scripts must not call tsc`);
+    // VS Code's typescript.tsdk and @capacitor/cli's TS config loading still need it.
+    assert.ok(pkg.devDependencies.typescript, `${name} keeps typescript in devDependencies`);
+  }
+  // Node 26 stays in the typecheck job for next typegen until Phase 2.
+  assert.match(workflow("typecheck"), /uses: actions\/setup-node@[0-9a-f]{40} # v[\d.]+\s+with:\s+node-version: 26\n/);
+  const turbo = manifest("turbo.json");
+  assert.deepEqual(turbo.tasks.typecheck, { dependsOn: ["^typecheck"] });
+  assert.equal(turbo.tasks["check-types"], undefined);
+});
+
 test("work records PostgreSQL suites run on every ready PR into dev, regardless of the global PostgreSQL switch", () => {
   const source = workflow("work-records-integration");
   assert.match(source, /pull_request:\s+types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]\s+branches:\s+- dev\n/);
