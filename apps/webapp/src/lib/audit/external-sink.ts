@@ -31,7 +31,8 @@ function configFromEnvironment(): ExternalAuditConfig {
 export function httpAuditSink(
 	config: () => ExternalAuditConfig = configFromEnvironment,
 	// Looked up per request, so instrumentation that replaces the global applies.
-	request: typeof fetch = (...args) => fetch(...args),
+	request: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> = (input, init) =>
+		fetch(input, init),
 ): ExternalAuditSink {
 	return {
 		async send(entry) {
