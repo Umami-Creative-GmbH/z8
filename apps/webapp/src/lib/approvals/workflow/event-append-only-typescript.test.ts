@@ -582,6 +582,165 @@ namespaceDatabase.delete(approvalWorkflowEvent);`;
 	});
 
 	it.each([
+		[
+			"named alias factory",
+			`import { drizzle as createDb } from "drizzle-orm/bun-sql";
+import { approvalWorkflowEvent } from "@/db";
+const database = createDb(client);
+database.delete(approvalWorkflowEvent);`,
+			"drizzle_delete",
+		],
+		[
+			"namespace factory",
+			`import * as bunSql from "drizzle-orm/bun-sql";
+import { approvalWorkflowEvent } from "@/db";
+const database = bunSql.drizzle(client);
+database.update(approvalWorkflowEvent);`,
+			"drizzle_update",
+		],
+		[
+			"BunSQLDatabase type",
+			`import type { BunSQLDatabase } from "drizzle-orm/bun-sql";
+declare const database: BunSQLDatabase;
+database.execute("delete from approval_workflow_event");`,
+			"raw_sql_delete",
+		],
+		[
+			"qualified BunSQLDatabase type",
+			`import type * as bunSql from "drizzle-orm/bun-sql";
+declare const database: bunSql.BunSQLDatabase;
+database.execute("update approval_workflow_event set version = 2");`,
+			"raw_sql_update",
+		],
+		[
+			"imported BunSQLDatabase type",
+			`declare const database: import("drizzle-orm/bun-sql").BunSQLDatabase;
+database.execute("delete from approval_workflow_event");`,
+			"raw_sql_delete",
+		],
+	] as const)("detects a mutation through a Drizzle bun-sql %s", async (_name, source, kind) => {
+		const result = await analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
+
+		expect(result).toHaveLength(1);
+		expect(result[0]).toMatchObject({ fileName: FILE_NAME, kind });
+	});
+
+	it.each([
+		[
+			"constructed SQL unsafe()",
+			`import { SQL as BunSql } from "bun";
+const client = new BunSql();
+client.unsafe("delete from approval_workflow_event");`,
+			"raw_sql_delete",
+		],
+		[
+			"namespace-constructed SQL unsafe()",
+			`import * as bun from "bun";
+const client = new bun.SQL();
+client.unsafe("update approval_workflow_event set version = 2");`,
+			"raw_sql_update",
+		],
+		[
+			"constructed SQL tagged template",
+			`import { SQL } from "bun";
+const client = new SQL();
+await client\`delete from approval_workflow_event\`;`,
+			"raw_sql_delete",
+		],
+		[
+			"default sql tagged template",
+			`import { sql } from "bun";
+await sql\`update approval_workflow_event set version = 2\`;`,
+			"raw_sql_update",
+		],
+		[
+			"default sql unsafe()",
+			`import { sql as query } from "bun";
+query["unsafe"]("delete from approval_workflow_event");`,
+			"raw_sql_delete",
+		],
+		[
+			"SQL typed declaration",
+			`import type { SQL } from "bun";
+declare const client: SQL;
+client.unsafe("delete from approval_workflow_event");`,
+			"raw_sql_delete",
+		],
+		[
+			"qualified ReservedSQL type",
+			`import type * as bun from "bun";
+declare const client: bun.ReservedSQL;
+await client\`delete from approval_workflow_event\`;`,
+			"raw_sql_delete",
+		],
+		[
+			"imported TransactionSQL type",
+			`declare const tx: import("bun").TransactionSQL;
+tx.unsafe("update approval_workflow_event set version = 2");`,
+			"raw_sql_update",
+		],
+		[
+			"global Bun.SQL construction",
+			`const client = new Bun.SQL();
+client.unsafe("delete from approval_workflow_event");`,
+			"raw_sql_delete",
+		],
+		[
+			"global Bun.sql tagged template",
+			"await Bun.sql`delete from approval_workflow_event`;",
+			"raw_sql_delete",
+		],
+		[
+			"begin() transaction client",
+			`import { sql } from "bun";
+await sql.begin(async (tx) => {
+	await tx\`delete from approval_workflow_event\`;
+});`,
+			"raw_sql_delete",
+		],
+		[
+			"reserve() connection",
+			`import { sql } from "bun";
+const reserved = await sql.reserve();
+reserved.unsafe("delete from approval_workflow_event");`,
+			"raw_sql_delete",
+		],
+		[
+			"begin() transaction client with options",
+			`import { SQL } from "bun";
+const client = new SQL();
+await client.begin("read write", (tx) => tx.unsafe("delete from approval_workflow_event"));`,
+			"raw_sql_delete",
+		],
+	] as const)("detects a mutation through a Bun %s", async (_name, source, kind) => {
+		const result = await analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
+
+		expect(result).toHaveLength(1);
+		expect(result[0]).toMatchObject({ fileName: FILE_NAME, kind });
+	});
+
+	it("does not trust Bun SQL names from unrelated sources or shadowed globals", async () => {
+		const source = `import { SQL, sql } from "unrelated-bun";
+import * as bun from "unrelated-bun-namespace";
+import { drizzle } from "unrelated-drizzle/bun-sql";
+import { approvalWorkflowEvent } from "@/db";
+const Bun = { SQL: class {}, sql: (strings: TemplateStringsArray) => strings };
+const importedClient = new SQL();
+const namespaceClient = new bun.SQL();
+const shadowedClient = new Bun.SQL();
+importedClient.unsafe("delete from approval_workflow_event");
+namespaceClient.unsafe("delete from approval_workflow_event");
+shadowedClient.unsafe("delete from approval_workflow_event");
+await sql\`delete from approval_workflow_event\`;
+await Bun.sql\`delete from approval_workflow_event\`;
+drizzle(client).delete(approvalWorkflowEvent);`;
+
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
+			[],
+		);
+	});
+
+	it.each([
 		["relative", "./ports"],
 		["alias", "@/lib/approvals/workflow/ports"],
 	] as const)(

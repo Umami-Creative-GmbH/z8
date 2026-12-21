@@ -3,7 +3,10 @@ import type {
 	Diagnostic,
 	NativeSymbol as TypeScriptSymbol,
 } from "@/lib/typescript/native-source-analysis";
-import { withNativeSource } from "@/lib/typescript/native-source-analysis";
+import {
+	normalizeNativeSourceFileName,
+	withNativeSource,
+} from "@/lib/typescript/native-source-analysis";
 import {
 	ApprovalWorkflowEventAnalysisLimitError,
 	evaluateConstantSql,
@@ -21,8 +24,17 @@ export interface ApprovalWorkflowEventMutationViolation {
 	line: number;
 }
 
+/*
+ * "drizzle_node_pg_namespace" stands for either Drizzle PostgreSQL driver namespace,
+ * `drizzle-orm/node-postgres` or `drizzle-orm/bun-sql`. A "bun_sql_client" is a Bun.SQL
+ * client from `"bun"` (or the global `Bun`): it runs SQL through `unsafe()`, as a tagged
+ * template, and in the clients its `begin()`/`transaction()`/`savepoint()` callbacks receive.
+ */
 type Provenance =
 	| "approval_db_service"
+	| "bun_namespace"
+	| "bun_sql_client"
+	| "bun_sql_constructor"
 	| "database_namespace"
 	| "database_receiver"
 	| "drizzle_namespace"
@@ -34,6 +46,11 @@ type Provenance =
 	| "pg_pool_constructor"
 	| "schema_namespace"
 	| "sql_raw";
+
+const DRIZZLE_PG_DRIVER_MODULES = new Set(["drizzle-orm/node-postgres", "drizzle-orm/bun-sql"]);
+const DRIZZLE_PG_DATABASE_TYPES = new Set(["NodePgDatabase", "BunSQLDatabase"]);
+const BUN_SQL_CLIENT_TYPES = new Set(["SQL", "ReservedSQL", "TransactionSQL", "SavepointSQL"]);
+const BUN_SQL_SCOPED_CLIENT_METHODS = new Set(["begin", "transaction", "savepoint"]);
 
 interface SymbolWrite {
 	conditional: boolean;
@@ -201,6 +218,12 @@ function applyProperty(
 	if (provenance === "approval_db_service" && propertyName === "db") {
 		return "database_receiver";
 	}
+	if (provenance === "bun_namespace" && propertyName === "SQL") {
+		return "bun_sql_constructor";
+	}
+	if (provenance === "bun_namespace" && propertyName === "sql") {
+		return "bun_sql_client";
+	}
 	return null;
 }
 
@@ -251,7 +274,25 @@ export function analyzeApprovalWorkflowEventMutations(
 				name: ts.BindingName;
 				type: ts.TypeNode;
 			}> = [];
+			const scopedClientCallbacks: Array<{
+				parameter: ts.Identifier;
+				position: number;
+				target: ts.Expression;
+			}> = [];
 
+			/** Bun's global `Bun` namespace: the name, declared nowhere in this file. */
+			const isGlobalBun = (node: ts.Node): boolean => {
+				if (!ts.isIdentifier(node) || node.text !== "Bun") return false;
+				const symbol = checker.getSymbolAtLocation(node);
+				return (
+					!symbol ||
+					symbol.declarations.every(
+						(declaration) =>
+							normalizeNativeSourceFileName(declaration.path) !==
+							normalizeNativeSourceFileName(sourceFile.fileName),
+					)
+				);
+			};
 			const addRoot = (
 				identifier: ts.Identifier,
 				provenance: Provenance,
@@ -486,8 +527,10 @@ export function analyzeApprovalWorkflowEventMutations(
 					if (bindings && ts.isNamespaceImport(bindings)) {
 						if (moduleName === "drizzle-orm") {
 							addRoot(bindings.name, "drizzle_namespace");
-						} else if (moduleName === "drizzle-orm/node-postgres") {
+						} else if (DRIZZLE_PG_DRIVER_MODULES.has(moduleName)) {
 							addRoot(bindings.name, "drizzle_node_pg_namespace");
+						} else if (moduleName === "bun") {
+							addRoot(bindings.name, "bun_namespace");
 						} else if (moduleName === "pg") {
 							addRoot(bindings.name, "pg_namespace");
 						} else if (isDatabaseModule(moduleName, fileName)) {
@@ -509,15 +552,25 @@ export function analyzeApprovalWorkflowEventMutations(
 									addRoot(element.name, "pg_pool_constructor");
 								}
 							} else if (
-								moduleName === "drizzle-orm/node-postgres" &&
+								DRIZZLE_PG_DRIVER_MODULES.has(moduleName) &&
 								importedName === "drizzle"
 							) {
 								addRoot(element.name, "drizzle_factory");
 							} else if (
-								moduleName === "drizzle-orm/node-postgres" &&
-								importedName === "NodePgDatabase"
+								DRIZZLE_PG_DRIVER_MODULES.has(moduleName) &&
+								DRIZZLE_PG_DATABASE_TYPES.has(importedName)
 							) {
 								addKnownType(element.name, "database_receiver");
+							} else if (moduleName === "bun" && importedName === "sql") {
+								addRoot(element.name, "bun_sql_client");
+							} else if (
+								moduleName === "bun" &&
+								BUN_SQL_CLIENT_TYPES.has(importedName)
+							) {
+								addKnownType(element.name, "bun_sql_client");
+								if (importedName === "SQL") {
+									addRoot(element.name, "bun_sql_constructor");
+								}
 							} else if (
 								(isApprovalDbServiceModule(moduleName, fileName) ||
 									isApprovalWorkflowPortsModule(moduleName, fileName)) &&
@@ -567,6 +620,29 @@ export function analyzeApprovalWorkflowEventMutations(
 					node.type
 				) {
 					typedDeclarations.push({ name: node.name, type: node.type });
+				}
+				if (ts.isCallExpression(node)) {
+					const access = accessedProperty(node.expression);
+					const callback = node.arguments.find(
+						(argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument),
+					);
+					const parameter =
+						callback &&
+						(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
+							? callback.parameters[0]?.name
+							: undefined;
+					if (
+						access &&
+						BUN_SQL_SCOPED_CLIENT_METHODS.has(access.name) &&
+						parameter &&
+						ts.isIdentifier(parameter)
+					) {
+						scopedClientCallbacks.push({
+							parameter,
+							position: node.getStart(sourceFile),
+							target: access.target,
+						});
+					}
 				}
 				if (
 					ts.isBinaryExpression(node) &&
@@ -627,9 +703,17 @@ export function analyzeApprovalWorkflowEventMutations(
 						const namespaceSymbol = checker.getSymbolAtLocation(
 							typeNode.typeName.left,
 						);
-						const namespace = namespaceSymbol
-							? roots.get(namespaceSymbol)
-							: null;
+						const namespace = isGlobalBun(typeNode.typeName.left)
+							? "bun_namespace"
+							: namespaceSymbol
+								? roots.get(namespaceSymbol)
+								: null;
+						if (
+							namespace === "bun_namespace" &&
+							BUN_SQL_CLIENT_TYPES.has(typeNode.typeName.right.text)
+						) {
+							return "bun_sql_client";
+						}
 						if (
 							namespace === "pg_namespace" &&
 							(typeNode.typeName.right.text === "Client" ||
@@ -640,7 +724,7 @@ export function analyzeApprovalWorkflowEventMutations(
 						}
 						if (
 							namespace === "drizzle_node_pg_namespace" &&
-							typeNode.typeName.right.text === "NodePgDatabase"
+							DRIZZLE_PG_DATABASE_TYPES.has(typeNode.typeName.right.text)
 						) {
 							return "database_receiver";
 						}
@@ -672,10 +756,19 @@ export function analyzeApprovalWorkflowEventMutations(
 						return "database_receiver";
 					}
 					if (
-						moduleName === "drizzle-orm/node-postgres" &&
-						importedName === "NodePgDatabase"
+						moduleName !== null &&
+						DRIZZLE_PG_DRIVER_MODULES.has(moduleName) &&
+						importedName !== null &&
+						DRIZZLE_PG_DATABASE_TYPES.has(importedName)
 					) {
 						return "database_receiver";
+					}
+					if (
+						moduleName === "bun" &&
+						importedName !== null &&
+						BUN_SQL_CLIENT_TYPES.has(importedName)
+					) {
+						return "bun_sql_client";
 					}
 					if (
 						moduleName &&
@@ -803,21 +896,34 @@ export function analyzeApprovalWorkflowEventMutations(
 					return resolveExpression(candidate.right, usePosition);
 				}
 				if (ts.isIdentifier(candidate)) {
+					if (isGlobalBun(candidate)) return "bun_namespace";
 					const symbol = checker.getSymbolAtLocation(candidate);
 					return symbol ? resolveSymbol(symbol, usePosition) : null;
 				}
 				if (ts.isNewExpression(candidate)) {
-					return resolveExpression(candidate.expression, usePosition) ===
-						"pg_pool_constructor"
-						? "database_receiver"
-						: null;
+					const constructor = resolveExpression(candidate.expression, usePosition);
+					if (constructor === "pg_pool_constructor") return "database_receiver";
+					if (constructor === "bun_sql_constructor") return "bun_sql_client";
+					return null;
 				}
 				if (
 					ts.isCallExpression(candidate) &&
-					resolveExpression(candidate.expression, usePosition) ===
-						"drizzle_factory"
+					resolveExpression(candidate.expression, usePosition) === "drizzle_factory"
 				) {
 					return "database_receiver";
+				}
+				// `await client.reserve()` hands out one of the client's connections.
+				const reserveCall = ts.isAwaitExpression(candidate)
+					? unwrapExpression(candidate.expression)
+					: candidate;
+				if (ts.isCallExpression(reserveCall)) {
+					const callee = accessedProperty(reserveCall.expression);
+					if (
+						callee?.name === "reserve" &&
+						resolveExpression(callee.target, usePosition) === "bun_sql_client"
+					) {
+						return "bun_sql_client";
+					}
 				}
 				const access = accessedProperty(candidate);
 				if (access) {
@@ -828,6 +934,17 @@ export function analyzeApprovalWorkflowEventMutations(
 				}
 				return null;
 			};
+
+			// `client.begin(async (tx) => …)`: the callback's client runs SQL like its parent.
+			for (const callback of scopedClientCallbacks) {
+				const symbol = checker.getSymbolAtLocation(callback.parameter);
+				if (
+					symbol &&
+					resolveExpression(callback.target, callback.position) === "bun_sql_client"
+				) {
+					roots.set(symbol, "bun_sql_client");
+				}
+			}
 
 			const violations: ApprovalWorkflowEventMutationViolation[] = [];
 			const emit = (
@@ -904,6 +1021,17 @@ export function analyzeApprovalWorkflowEventMutations(
 					rethrowAnalysisLimit(node, error);
 				}
 			};
+			const inspectSqlArgument = (node: ts.Node, expression: ts.Expression): void => {
+				const argument = unwrapExpression(expression);
+				if (
+					ts.isTemplateExpression(argument) ||
+					ts.isNoSubstitutionTemplateLiteral(argument)
+				) {
+					inspectTemplateSql(node, argument);
+				} else {
+					inspectConstantSql(node, argument);
+				}
+			};
 			const inspect = (node: ts.Node): void => {
 				if (ts.isCallExpression(node)) {
 					const access = accessedProperty(node.expression);
@@ -935,23 +1063,23 @@ export function analyzeApprovalWorkflowEventMutations(
 						resolveExpression(access.target, node.getStart(sourceFile)) ===
 							"database_receiver"
 					) {
-						const argument = unwrapExpression(node.arguments[0]);
-						if (
-							ts.isTemplateExpression(argument) ||
-							ts.isNoSubstitutionTemplateLiteral(argument)
-						) {
-							inspectTemplateSql(node, argument);
-						} else {
-							inspectConstantSql(node, argument);
-						}
+						inspectSqlArgument(node, node.arguments[0]);
+					}
+					if (
+						access &&
+						access.name === "unsafe" &&
+						node.arguments[0] &&
+						resolveExpression(access.target, node.getStart(sourceFile)) ===
+							"bun_sql_client"
+					) {
+						inspectSqlArgument(node, node.arguments[0]);
 					}
 				}
-				if (
-					ts.isTaggedTemplateExpression(node) &&
-					resolveExpression(node.tag, node.getStart(sourceFile)) ===
-						"drizzle_sql"
-				) {
-					inspectTemplateSql(node, node.template);
+				if (ts.isTaggedTemplateExpression(node)) {
+					const tag = resolveExpression(node.tag, node.getStart(sourceFile));
+					if (tag === "drizzle_sql" || tag === "bun_sql_client") {
+						inspectTemplateSql(node, node.template);
+					}
 				}
 				node.forEachChild(inspect);
 			};
