@@ -1,8 +1,22 @@
+import type { ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API } from "typescript/unstable/async";
-import { closeNativeSourceAnalysis, withNativeSource } from "./native-source-analysis";
+import {
+	abandonNativeSourceAnalysis,
+	closeNativeSourceAnalysis,
+	NativeSourceAnalysisAbandonedError,
+	withNativeSource,
+} from "./native-source-analysis";
+
+/** Whether the child process has exited, waiting up to five seconds. */
+async function exited(child: ChildProcess): Promise<boolean> {
+	for (let attempt = 0; attempt < 50 && child.exitCode === null && child.signalCode === null; attempt++) {
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+	return child.exitCode !== null || child.signalCode !== null;
+}
 
 // Vitest's threads pool runs every test file of a run in one process, so several threads open
 // native source analysis at once. TypeScript 7's synchronous client named a Windows pipe after
@@ -132,26 +146,76 @@ describe("native source analysis across threads of one process", () => {
 		}
 	}, 30_000);
 
-	it("bounds a call that cannot finish and keeps later calls working", async () => {
+	it("abandons a call whose transport stalled at once, and ends its tsgo process", async () => {
 		await closeNativeSourceAnalysis();
-		const updateSnapshot = vi
-			.spyOn(API.prototype, "updateSnapshot")
-			.mockReturnValueOnce(new Promise(() => undefined));
-		try {
-			const stuck = withNativeSource(
-				"export const e = 5;",
-				"/fixture/e.ts",
-				({ sourceFile }) => sourceFile.statements.length,
-				{ timeoutMs: 1_000 },
-			);
-			const queued = withNativeSource("export const f = 6;", "/fixture/f.ts", ({ sourceFile }) => sourceFile.statements.length);
+		const updateSnapshot = vi.spyOn(API.prototype, "updateSnapshot");
+		expect(
+			await withNativeSource("export const e = 5;", "/fixture/e.ts", ({ sourceFile }) => sourceFile.statements.length),
+		).toBe(1);
+		// Test-only reach into the client: the tsgo child it spawned.
+		const child = (updateSnapshot.mock.contexts[0] as unknown as { client: { process: ChildProcess } }).client
+			.process;
+		updateSnapshot.mockRestore();
 
-			await expect(stuck).rejects.toThrowError("Native source analysis did not finish within 1000 ms");
-			expect(await queued).toBe(1);
+		// Stall the transport: tsgo answers, but the reply waits unread in the pipe. API.close()
+		// would wait on it forever, since it releases snapshots by request before ending tsgo.
+		child.stdout?.pause();
+		const stalled = withNativeSource("export const f = 6;", "/fixture/f.ts", ({ sourceFile }) => sourceFile.text);
+		await new Promise((resolve) => setTimeout(resolve, 500));
+
+		abandonNativeSourceAnalysis();
+		await expect(stalled).rejects.toBeInstanceOf(NativeSourceAnalysisAbandonedError);
+		expect(await exited(child)).toBe(true);
+
+		expect(
+			await withNativeSource("export const g = 7;", "/fixture/g.ts", ({ sourceFile }) => sourceFile.statements.length),
+		).toBe(1);
+	}, 15_000);
+
+	it("never runs an abandoned call's callback, even when TypeScript answers it after all", async () => {
+		await closeNativeSourceAnalysis();
+		const originalUpdateSnapshot = API.prototype.updateSnapshot;
+		const updateSnapshot = vi.spyOn(API.prototype, "updateSnapshot");
+		await withNativeSource("export const h = 8;", "/fixture/h.ts", ({ sourceFile }) => sourceFile.text);
+		// Test-only reach into the client: the tsgo child it spawned.
+		const child = (updateSnapshot.mock.contexts[0] as unknown as { client: { process: ChildProcess } }).client
+			.process;
+		// Keep tsgo running through the abandon, so the late answer can arrive and be acted on.
+		const kill = vi.spyOn(child, "kill").mockReturnValue(true);
+		const endStdin = vi.spyOn(child.stdin!, "end").mockReturnValue(child.stdin!);
+		let answer!: () => void;
+		const answered = new Promise<void>((resolve) => {
+			answer = resolve;
+		});
+		updateSnapshot.mockImplementation(async function late(this: API, ...args) {
+			await answered;
+			return originalUpdateSnapshot.apply(this, args);
+		});
+		try {
+			let invoked = false;
+			const abandoned = withNativeSource("export const i = 9;", "/fixture/i.ts", () => {
+				invoked = true;
+				return 1;
+			});
+			while (updateSnapshot.mock.calls.length < 2) await new Promise((resolve) => setTimeout(resolve, 10));
+
+			abandonNativeSourceAnalysis();
+			await expect(abandoned).rejects.toBeInstanceOf(NativeSourceAnalysisAbandonedError);
+			answer();
+			// Without its checks the call would finish its work and run the callback by now.
+			for (let attempt = 0; attempt < 20 && !invoked; attempt++) {
+				await new Promise((resolve) => setTimeout(resolve, 100));
+			}
+			expect(invoked).toBe(false);
 		} finally {
 			updateSnapshot.mockRestore();
+			kill.mockRestore();
+			endStdin.mockRestore();
+			child.kill();
 		}
-	}, 30_000);
+		expect(await exited(child)).toBe(true);
+	}, 15_000);
+
 	it("reopens after closing in the same thread", async () => {
 		for (let round = 0; round < 3; round++) {
 			await closeNativeSourceAnalysis();

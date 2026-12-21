@@ -10,6 +10,7 @@ import {
 	SymbolFlags,
 } from "typescript/unstable/async";
 import { createVirtualFileSystem, type FileSystem } from "typescript/unstable/fs";
+import type { ChildProcess } from "node:child_process";
 import * as nodeTimers from "node:timers";
 
 /*
@@ -30,9 +31,10 @@ import * as nodeTimers from "node:timers";
  * TypeScript 7's asynchronous client schedules its message handling on the global timers.
  * With fake timers in place it waits forever. The `node:timers` exports are the reference:
  * on Node and Bun they are the very functions the globals start as, and fake timers (Vitest's
- * @sinonjs/fake-timers) replace only the globals, never these exports. Comparing against them
- * holds however late or early this module was first imported, and it also catches timers
- * replaced by hand, which carry no fake-timer marker.
+ * @sinonjs/fake-timers) replace only the globals, never these exports. That last part holds
+ * while Vitest's `fakeTimers.fakeNodeBuiltins` keeps its default, false, which no webapp
+ * config changes. Comparing against them holds however late or early this module was first
+ * imported, and it also catches timers replaced by hand, which carry no fake-timer marker.
  */
 
 /** Rejects when the global timers are not the real ones the TypeScript client needs. */
@@ -48,20 +50,41 @@ export function assertRealTimers(user: string): void {
 	}
 }
 
-/**
- * Settles with `work`, or rejects with `message` once `timeoutMs` passed on a real timer that
- * neither fake timers nor a replaced global can stop. The timer does not keep the process alive.
- */
-export function withRealDeadline<T>(work: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-	let timer: ReturnType<typeof nodeTimers.setTimeout> | undefined;
-	const deadline = new Promise<never>((_resolve, reject) => {
-		timer = nodeTimers.setTimeout(() => reject(new Error(message)), timeoutMs);
-		timer.unref?.();
-	});
-	return Promise.race([work, deadline]).finally(() => nodeTimers.clearTimeout(timer));
+/** Rejects a call, or an audit write scan, that teardown abandoned before it settled. */
+export class NativeSourceAnalysisAbandonedError extends Error {
+	constructor(message = "Native source analysis was abandoned before it finished") {
+		super(message);
+		this.name = "NativeSourceAnalysisAbandonedError";
+	}
 }
 
-const CLOSERS = Symbol.for("z8.nativeSourceAnalysis.closers");
+/*
+ * Ends a client's tsgo process at once. `API.close()` cannot: in TypeScript 7.0.2 it first
+ * releases each snapshot with a request and only then ends tsgo's stdin, so a client whose
+ * transport stalled never ends its child. The API exposes no handle on the process, and the
+ * socket option that would let us own the transport drops the virtual file system. So this
+ * reads the client's `process` field; the real-process test in native-api-threads.test.ts
+ * fails if a TypeScript upgrade moves it.
+ */
+export function endTsgo(api: API): void {
+	const child = (api as unknown as { client?: { process?: ChildProcess } }).client?.process;
+	child?.stdin?.end();
+	child?.kill();
+}
+
+/*
+ * Test setup abandons every client a worker opened after each file
+ * (src/test/native-source-analysis-teardown.ts), so no tsgo process outlives the file that
+ * started it, however its calls ended. Only a worker that loaded a user registers anything.
+ */
+const ABANDONERS = Symbol.for("z8.nativeSourceAnalysis.abandoners");
+
+export function registerNativeAbandon(abandon: () => void): void {
+	const registry = globalThis as { [ABANDONERS]?: Set<() => void> };
+	registry[ABANDONERS] ??= new Set();
+	registry[ABANDONERS].add(abandon);
+}
+
 const CONFIG_FILE_NAME = "/__native_source_analysis__/tsconfig.json";
 const CALLBACK_SCOPE_ERROR =
 	"Native source analysis callback results must not escape callback-scoped TypeScript objects or lazy iterators";
@@ -112,12 +135,7 @@ export interface NativeProgramOptions {
 	 * reads the AST passes false and skips that work; its checker then throws.
 	 */
 	checker?: boolean;
-	/** How long one call may take before it is abandoned with an error (default two minutes). */
-	timeoutMs?: number;
 }
-
-const DEFAULT_TIMEOUT_MS = 120_000;
-const CLOSE_TIMEOUT_MS = 30_000;
 
 type DisallowedResult =
 	| PromiseLike<unknown>
@@ -145,6 +163,17 @@ interface NativeRuntime {
 let runtime: NativeRuntime | undefined;
 /** Calls share one runtime and its virtual file system, so they run one after another. */
 let queue: Promise<unknown> = Promise.resolve();
+
+/** A call not yet settled. Once cancelled it touches no shared state and never runs its callback. */
+interface PendingCall {
+	cancelled: boolean;
+	reject(error: Error): void;
+}
+const pendingCalls = new Set<PendingCall>();
+
+function throwIfCancelled(call: PendingCall): void {
+	if (call.cancelled) throw new NativeSourceAnalysisAbandonedError();
+}
 
 export function normalizeNativeSourceFileName(fileName: string): string {
 	const segments: string[] = [];
@@ -455,7 +484,9 @@ async function runNativeProgram<T>(
 	entryFileName: string,
 	callback: SynchronousCallback<T>,
 	{ checker: withChecker = true }: NativeProgramOptions,
+	call: PendingCall,
 ): Promise<T> {
+	throwIfCancelled(call);
 	if (isAsyncFunction(callback)) {
 		throw new Error("Native source analysis callbacks must be synchronous");
 	}
@@ -528,7 +559,9 @@ async function runNativeProgram<T>(
 				const invalidationSnapshot = await currentRuntime.api.updateSnapshot({
 					fileChanges: { invalidateAll: true },
 				});
+				throwIfCancelled(call);
 				await disposeSnapshot(invalidationSnapshot, currentRuntime, false);
+				throwIfCancelled(call);
 			}
 			snapshot = await currentRuntime.api.updateSnapshot({
 				fileChanges: {
@@ -553,8 +586,10 @@ async function runNativeProgram<T>(
 				fileChanges: { invalidateAll: true },
 				openProjects: [CONFIG_FILE_NAME],
 			});
+			throwIfCancelled(call);
 			currentRuntime.projectOpen = true;
 		}
+		throwIfCancelled(call);
 		currentRuntime.api.clearSourceFileCache();
 		const project = snapshot.getProject(CONFIG_FILE_NAME);
 		if (!project) {
@@ -572,6 +607,8 @@ async function runNativeProgram<T>(
 		}
 		setupComplete = true;
 
+		// The last check before the callback: an abandoned call never runs it.
+		throwIfCancelled(call);
 		const result = callback({ checker, program, sourceFile });
 		const resultHasOwnAccessor = hasOwnAccessor(result);
 		if (!resultHasOwnAccessor && isPromiseLike(result)) {
@@ -590,11 +627,12 @@ async function runNativeProgram<T>(
 		return result;
 	} catch (error) {
 		failed = true;
-		if (!setupComplete) await invalidateRuntime(currentRuntime);
+		// An abandoned call's runtime was already dropped and its tsgo ended: nothing to clean up.
+		if (!setupComplete && !call.cancelled) await invalidateRuntime(currentRuntime);
 		throw error;
 	} finally {
 		scope.open = false;
-		if (snapshot) await disposeSnapshot(snapshot, currentRuntime, failed);
+		if (snapshot && !call.cancelled) await disposeSnapshot(snapshot, currentRuntime, failed);
 	}
 }
 
@@ -611,21 +649,17 @@ export function withNativeProgram<T>(
 	callback: SynchronousCallback<T>,
 	options: NativeProgramOptions = {},
 ): Promise<T> {
-	const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-	// A call that cannot finish must not hold the queue: after the deadline it rejects, and its
-	// runtime is abandoned so the next call opens a fresh one.
-	const run = queue.then(() =>
-		withRealDeadline(
-			runNativeProgram(sources, entryFileName, callback, options),
-			timeoutMs,
-			`Native source analysis did not finish within ${timeoutMs} ms`,
-		).catch((error: unknown) => {
-			if (error instanceof Error && error.message.startsWith("Native source analysis did not finish")) {
-				abandonRuntime();
-			}
-			throw error;
-		}),
-	);
+	let call!: PendingCall;
+	const abandoned = new Promise<never>((_resolve, reject) => {
+		call = { cancelled: false, reject };
+	});
+	pendingCalls.add(call);
+	// Abandoning rejects the call at once, so it never holds the queue, while whatever it
+	// still awaits settles unobserved and stops at its next check.
+	const run = Promise.race([
+		queue.then(() => runNativeProgram(sources, entryFileName, callback, options, call)),
+		abandoned,
+	]).finally(() => pendingCalls.delete(call));
 	queue = run.then(
 		() => undefined,
 		() => undefined,
@@ -642,26 +676,28 @@ export function withNativeSource<T>(
 	return withNativeProgram(new Map([[fileName, source]]), fileName, callback, options);
 }
 
-/** Drops the current runtime without waiting for it; its client is closed in the background. */
-function abandonRuntime(): void {
+/**
+ * Ends native source analysis now, without waiting on TypeScript: every pending call rejects
+ * with {@link NativeSourceAnalysisAbandonedError} and never runs its callback, and the client's
+ * tsgo process is ended. The next call opens a fresh client.
+ */
+export function abandonNativeSourceAnalysis(): void {
+	for (const call of pendingCalls) {
+		call.cancelled = true;
+		call.reject(new NativeSourceAnalysisAbandonedError());
+	}
+	pendingCalls.clear();
 	const currentRuntime = runtime;
 	runtime = undefined;
-	currentRuntime?.api.close().catch(() => undefined);
+	if (currentRuntime) endTsgo(currentRuntime.api);
 }
 
+/** Closes the client once the calls before it settled; it waits on TypeScript to release it. */
 export function closeNativeSourceAnalysis(): Promise<void> {
 	const close = queue.then(async () => {
 		const currentRuntime = runtime;
 		runtime = undefined;
-		if (!currentRuntime) {
-			return;
-		}
-
-		await withRealDeadline(
-			currentRuntime.api.close(),
-			CLOSE_TIMEOUT_MS,
-			`Native source analysis did not close within ${CLOSE_TIMEOUT_MS} ms`,
-		);
+		await currentRuntime?.api.close();
 	});
 	queue = close.then(
 		() => undefined,
@@ -670,9 +706,4 @@ export function closeNativeSourceAnalysis(): Promise<void> {
 	return close;
 }
 
-// Test setup closes every client a worker opened after each file
-// (src/test/native-source-analysis-teardown.ts), so no tsgo process outlives the file that
-// started it. Only a worker that loaded this module registers anything.
-const registry = globalThis as { [CLOSERS]?: Set<() => Promise<void>> };
-registry[CLOSERS] ??= new Set();
-registry[CLOSERS].add(closeNativeSourceAnalysis);
+registerNativeAbandon(abandonNativeSourceAnalysis);
