@@ -20,7 +20,7 @@ interface EvaluatorFixtureOptions {
 	prepare?: (context: EvaluatorFixtureContext) => void;
 }
 
-function evaluateFixture(
+async function evaluateFixture(
 	source: string,
 	options: EvaluatorFixtureOptions = {},
 ): string | null {
@@ -29,7 +29,7 @@ function evaluateFixture(
 		[fileName, source],
 		...Object.entries(options.additionalFiles ?? {}),
 	]);
-	return withNativeProgram(
+	return await withNativeProgram(
 		sources,
 		fileName,
 		({ checker, program, sourceFile }) => {
@@ -67,13 +67,13 @@ function evaluateFixture(
 	);
 }
 
-function expectAnalysisLimit(
+async function expectAnalysisLimit(
 	action: () => unknown,
 	limit: "constant_evaluator_depth" | "sql_command_depth",
-): void {
+): Promise<void> {
 	let error: unknown;
 	try {
-		action();
+		await action();
 	} catch (caught) {
 		error = caught;
 	}
@@ -375,13 +375,13 @@ UPDATE approval_workflow_event SET version = 2;
 		).toEqual(["raw_sql_update"]);
 	});
 
-	it("throws a stable error when SQL command nesting exceeds its limit", () => {
+	it("throws a stable error when SQL command nesting exceeds its limit", async () => {
 		let sql = "UPDATE approval_workflow_event SET version = 2";
 		for (let level = 0; level < 66; level += 1) {
 			sql = `WITH cte_${level} AS (${sql}) SELECT 1`;
 		}
 
-		expectAnalysisLimit(
+		await expectAnalysisLimit(
 			() => findEventTableSqlMutations(sql),
 			"sql_command_depth",
 		);
@@ -389,14 +389,14 @@ UPDATE approval_workflow_event SET version = 2;
 });
 
 describe("evaluateConstantSql", () => {
-	it("evaluates a string literal", () => {
-		expect(evaluateFixture('const result = "delete from events";')).toBe(
+	it("evaluates a string literal", async () => {
+		expect(await evaluateFixture('const result = "delete from events";')).toBe(
 			"delete from events",
 		);
 	});
 
-	it("evaluates a no-substitution template literal", () => {
-		expect(evaluateFixture("const result = `update events`;")).toBe(
+	it("evaluates a no-substitution template literal", async () => {
+		expect(await evaluateFixture("const result = `update events`;")).toBe(
 			"update events",
 		);
 	});
@@ -407,29 +407,29 @@ describe("evaluateConstantSql", () => {
 		'const result = <string>"sql";',
 		'const result = "sql"!;',
 		'const result = "sql" satisfies string;',
-	] as const)("evaluates transparent wrappers: %s", (source) => {
-		expect(evaluateFixture(source)).toBe("sql");
+	] as const)("evaluates transparent wrappers: %s", async (source) => {
+		expect(await evaluateFixture(source)).toBe("sql");
 	});
 
-	it("concatenates binary plus operands when both are constant strings", () => {
+	it("concatenates binary plus operands when both are constant strings", async () => {
 		expect(
-			evaluateFixture(
+			await evaluateFixture(
 				'const result = "UPDATE " + `approval_workflow_event` + " SET version = 2";',
 			),
 		).toBe("UPDATE approval_workflow_event SET version = 2");
 	});
 
-	it("evaluates a template expression when every span is constant", () => {
+	it("evaluates a template expression when every span is constant", async () => {
 		expect(
-			evaluateFixture(
+			await evaluateFixture(
 				`const result = \`delete \${"from"} \${"approval" + "_workflow_event"}\`;`,
 			),
 		).toBe("delete from approval_workflow_event");
 	});
 
-	it("resolves transitive const identifier aliases declared before use", () => {
+	it("resolves transitive const identifier aliases declared before use", async () => {
 		expect(
-			evaluateFixture(`
+			await evaluateFixture(`
 const action = "update";
 const target = "approval_workflow_event";
 const statement = action + " " + target;
@@ -470,13 +470,13 @@ const result = alias;
 			'const result = sql; const sql = "update approval_workflow_event";',
 		],
 		["non-string constants", 'const count = 1; const result = count + " row";'],
-	] as const)("rejects %s", (_name, source) => {
-		expect(evaluateFixture(source)).toBeNull();
+	] as const)("rejects %s", async (_name, source) => {
+		expect(await evaluateFixture(source)).toBeNull();
 	});
 
-	it("rejects an identifier declared in another source file", () => {
+	it("rejects an identifier declared in another source file", async () => {
 		expect(
-			evaluateFixture(
+			await evaluateFixture(
 				`import { sql } from "./shared";
 const padding = "make the use position exceed the other initializer";
 const result = sql;`,
@@ -501,9 +501,9 @@ const result = sql;`,
 		).toBeNull();
 	});
 
-	it("rejects a compiler symbol with multiple variable declarations", () => {
+	it("rejects a compiler symbol with multiple variable declarations", async () => {
 		expect(
-			evaluateFixture(
+			await evaluateFixture(
 				'var sql = "update approval_workflow_event"; var sql: string; const result = sql;',
 				{
 					prepare: ({ checker, resultExpression }) => {
@@ -526,9 +526,9 @@ const result = sql;`,
 		).toBeNull();
 	});
 
-	it("rejects a const declaration without an initializer", () => {
+	it("rejects a const declaration without an initializer", async () => {
 		expect(
-			evaluateFixture("const sql: string; const result = sql;", {
+			await evaluateFixture("const sql: string; const result = sql;", {
 				prepare: ({ checker, resultExpression }) => {
 					const symbol = checker.getSymbolAtLocation(resultExpression);
 					const declaration = symbol?.declarations[0]?.resolve();
@@ -542,9 +542,9 @@ const result = sql;`,
 		).toBeNull();
 	});
 
-	it("does not treat an element-access index as an assignment target", () => {
+	it("does not treat an element-access index as an assignment target", async () => {
 		expect(
-			evaluateFixture(`
+			await evaluateFixture(`
 declare const cache: any;
 const sql = "update approval_workflow_event set version = 2";
 cache[sql] = true;
@@ -553,9 +553,9 @@ const result = sql;
 		).toBe("update approval_workflow_event set version = 2");
 	});
 
-	it("does not treat a computed destructuring key as an assignment target", () => {
+	it("does not treat a computed destructuring key as an assignment target", async () => {
 		expect(
-			evaluateFixture(`
+			await evaluateFixture(`
 declare const source: any;
 let value: unknown;
 const sql = "delete from approval_workflow_event";
@@ -576,15 +576,15 @@ const sql = "update approval_workflow_event set version = 2";
 const result = sql;`,
 	] as const)(
 		"rejects real destructuring assignment-target writes",
-		(source) => {
-			expect(evaluateFixture(source)).toBeNull();
+		async (source) => {
+			expect(await evaluateFixture(source)).toBeNull();
 		},
 	);
 
-	it("rejects an alias cycle after both declarations pass ordering checks", () => {
+	it("rejects an alias cycle after both declarations pass ordering checks", async () => {
 		let orderingChecks = 0;
 		expect(
-			evaluateFixture(
+			await evaluateFixture(
 				"const first = second; const second = first; const result = first;",
 				{
 					prepare: ({ sourceFiles }) => {
@@ -618,7 +618,7 @@ const result = sql;`,
 		).toBeNull();
 	});
 
-	it("throws a stable error for a 129-level const alias chain", () => {
+	it("throws a stable error for a 129-level const alias chain", async () => {
 		const aliases = [
 			'const sql0 = "update approval_workflow_event set version = 2";',
 			...Array.from(
@@ -628,15 +628,15 @@ const result = sql;`,
 			"const result = sql128;",
 		].join("\n");
 
-		expectAnalysisLimit(
-			() => evaluateFixture(aliases),
+		await expectAnalysisLimit(
+			async () => await evaluateFixture(aliases),
 			"constant_evaluator_depth",
 		);
 	});
 
-	it("rejects binary plus when the right operand is dynamic", () => {
+	it("rejects binary plus when the right operand is dynamic", async () => {
 		expect(
-			evaluateFixture(`
+			await evaluateFixture(`
 declare const dynamicSql: string;
 const result = "update " + dynamicSql;
 `),
@@ -645,9 +645,9 @@ const result = "update " + dynamicSql;
 
 	it.each(["sql++", "++sql"] as const)(
 		"rejects prefix and postfix writes: %s",
-		(write) => {
+		async (write) => {
 			expect(
-				evaluateFixture(`
+				await evaluateFixture(`
 const sql = "update approval_workflow_event set version = 2";
 ${write};
 const result = sql;
@@ -658,9 +658,9 @@ const result = sql;
 
 	it.each(["for (sql in source) {}", "for (sql of source) {}"] as const)(
 		"rejects for-in/of assignment-target writes: %s",
-		(loop) => {
+		async (loop) => {
 			expect(
-				evaluateFixture(`
+				await evaluateFixture(`
 declare const source: any;
 const sql = "delete from approval_workflow_event";
 ${loop}
@@ -670,10 +670,10 @@ const result = sql;
 		},
 	);
 
-	it("builds the write-symbol index once per source file and checker", () => {
+	it("builds the write-symbol index once per source file and checker", async () => {
 		let assignmentTargetLookups = 0;
 		expect(
-			evaluateFixture(
+			await evaluateFixture(
 				`let written: string;
 written = "value";
 const sql = "update approval_workflow_event set version = 2";

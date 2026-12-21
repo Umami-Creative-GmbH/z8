@@ -26,13 +26,13 @@ function findApprovalWorkflowEventMutationViolations(
 	);
 }
 
-function expectSingleViolation(
+async function expectSingleViolation(
 	source: string,
 	kind: ApprovalWorkflowEventMutationViolation["kind"],
 	line: number,
 ): void {
 	expect(
-		findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+		await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 	).toEqual([
 		{
 			column: expect.any(Number),
@@ -95,62 +95,62 @@ const statement = sql.raw("DELETE FROM audit.approval_workflow_event WHERE id = 
 			"raw_sql_delete",
 			2,
 		],
-	] as const)("detects %s", (_name, source, kind, line) => {
-		expectSingleViolation(source, kind, line);
+	] as const)("detects %s", async (_name, source, kind, line) => {
+		await expectSingleViolation(source, kind, line);
 	});
 
-	it("detects a parenthesized wrapped event table", () => {
+	it("detects a parenthesized wrapped event table", async () => {
 		const source = `import { approvalWorkflowEvent } from "@/db";
 db.update((approvalWorkflowEvent));`;
 
-		expectSingleViolation(source, "drizzle_update", 2);
+		await expectSingleViolation(source, "drizzle_update", 2);
 	});
 
-	it("detects an as-expression wrapped event table", () => {
+	it("detects an as-expression wrapped event table", async () => {
 		const source = `import { approvalWorkflowEvent } from "@/db";
 db.update(approvalWorkflowEvent as any);`;
 
-		expectSingleViolation(source, "drizzle_update", 2);
+		await expectSingleViolation(source, "drizzle_update", 2);
 	});
 
-	it("detects a non-null wrapped event table", () => {
+	it("detects a non-null wrapped event table", async () => {
 		const source = `import { approvalWorkflowEvent } from "@/db";
 db.update(approvalWorkflowEvent!);`;
 
-		expectSingleViolation(source, "drizzle_update", 2);
+		await expectSingleViolation(source, "drizzle_update", 2);
 	});
 
-	it("detects a satisfies-expression wrapped event table", () => {
+	it("detects a satisfies-expression wrapped event table", async () => {
 		const source = `import { approvalWorkflowEvent } from "@/db";
 db.update(approvalWorkflowEvent satisfies unknown);`;
 
-		expectSingleViolation(source, "drizzle_update", 2);
+		await expectSingleViolation(source, "drizzle_update", 2);
 	});
 
-	it("detects a sql tag destructured from a Drizzle namespace", () => {
+	it("detects a sql tag destructured from a Drizzle namespace", async () => {
 		const source = `import * as drizzle from "drizzle-orm";
 const { sql } = drizzle;
 sql\`delete from approval_workflow_event\`;`;
 
-		expectSingleViolation(source, "raw_sql_delete", 3);
+		await expectSingleViolation(source, "raw_sql_delete", 3);
 	});
 
-	it("detects a renamed Drizzle sql tagged template", () => {
+	it("detects a renamed Drizzle sql tagged template", async () => {
 		const source = `import { sql as statement } from "drizzle-orm";
 const query = statement\`update approval_workflow_event set version = 2\`;`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects an event table interpolated into a SQL mutation", () => {
+	it("detects an event table interpolated into a SQL mutation", async () => {
 		const source = `import { sql } from "drizzle-orm";
 import { approvalWorkflowEvent } from "@/db";
 const query = sql\`delete from \${approvalWorkflowEvent} where id = \${id}\`;`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
@@ -165,9 +165,9 @@ db.delete(schema.approvalWorkflowEvent);`,
 db.update(events);`,
 			join(process.cwd(), "src", "lib", "feature.ts"),
 		],
-	] as const)("preserves actual relative schema imports", (source, fileName) => {
+	] as const)("preserves actual relative schema imports", async (source, fileName) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, fileName),
+			await findApprovalWorkflowEventMutationViolations(source, fileName),
 		).toHaveLength(1);
 	});
 
@@ -177,30 +177,30 @@ sql\`UPDATE ONLY approval_workflow_event SET version = 2\`;`,
 		`import { sql } from "drizzle-orm";
 sql\`DELETE /* mutation */ FROM
 ONLY public."approval_workflow_event" WHERE id = \${id}\`;`,
-	] as const)("detects PostgreSQL ONLY event-table mutations", (source) => {
+	] as const)("detects PostgreSQL ONLY event-table mutations", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects a destructured event-table alias", () => {
+	it("detects a destructured event-table alias", async () => {
 		const source = `import * as schema from "@/db";
 const { approvalWorkflowEvent: events } = schema;
 db.update(events).set({ version: 2 });`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects an event-table assignment alias", () => {
+	it("detects an event-table assignment alias", async () => {
 		const source = `import { approvalWorkflowEvent } from "@/db";
 let events;
 events = approvalWorkflowEvent;
 db.delete(events);`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
@@ -216,9 +216,9 @@ let events;
 ({ "approvalWorkflowEvent": firstEvent } = schemaAlias);
 events = firstEvent;
 db.update(events);`,
-	] as const)("detects destructuring-assignment event aliases", (source) => {
+	] as const)("detects destructuring-assignment event aliases", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
@@ -235,64 +235,64 @@ db.update(events);`,
 let approvalWorkflowEvent;
 ({ approvalWorkflowEvent = fallbackTable } = schema);
 db.delete(approvalWorkflowEvent);`,
-	] as const)("detects shorthand and default-valued destructuring assignments", (source) => {
+	] as const)("detects shorthand and default-valued destructuring assignments", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects SQL mutation text passed through an alias of sql.raw", () => {
+	it("detects SQL mutation text passed through an alias of sql.raw", async () => {
 		const source = `import { sql } from "drizzle-orm";
 const rawStatement = sql.raw;
 const query = rawStatement("update approval_workflow_event set version = 2");`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects a SQL mutation string passed directly to execute", () => {
+	it("detects a SQL mutation string passed directly to execute", async () => {
 		const source = `import { db } from "@/db";
 await db.execute("delete from approval_workflow_event where id = $1");`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects an interpolated SQL mutation template passed directly to query", () => {
+	it("detects an interpolated SQL mutation template passed directly to query", async () => {
 		const source = `import type { PoolClient } from "pg";
 import { approvalWorkflowEvent } from "@/db";
 declare const client: PoolClient;
 await client.query(\`update \${approvalWorkflowEvent} set version = 2\`);`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
 	it.each([
 		"update",
 		"delete",
-	] as const)("detects a bracket-access Drizzle %s", (method) => {
+	] as const)("detects a bracket-access Drizzle %s", async (method) => {
 		const source = `import { approvalWorkflowEvent as events } from "@/db";
 db["${method}"](events);`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects a quoted sql tag on a Drizzle namespace import", () => {
+	it("detects a quoted sql tag on a Drizzle namespace import", async () => {
 		const source = `import * as drizzle from "drizzle-orm";
 const query = drizzle["sql"]\`update approval_workflow_event set version = 2\`;`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects quoted event-table access through transitive namespace aliases", () => {
+	it("detects quoted event-table access through transitive namespace aliases", async () => {
 		const source = `import * as schema from "@/db";
 const firstSchema = schema;
 const secondSchema = firstSchema;
@@ -300,30 +300,30 @@ const { "approvalWorkflowEvent": events } = secondSchema;
 db.delete(events);`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects a quoted sql.raw alias", () => {
+	it("detects a quoted sql.raw alias", async () => {
 		const source = `import { sql } from "drizzle-orm";
 const rawStatement = sql["raw"];
 rawStatement("delete from approval_workflow_event");`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects a SQL mutation passed to a quoted execute method", () => {
+	it("detects a SQL mutation passed to a quoted execute method", async () => {
 		const source = `import { db } from "@/db";
 await db["execute"]("update approval_workflow_event set version = 2");`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects assignment and transitive aliases of sql.raw", () => {
+	it("detects assignment and transitive aliases of sql.raw", async () => {
 		const source = `import { sql } from "drizzle-orm";
 let rawStatement;
 rawStatement = sql.raw;
@@ -331,11 +331,11 @@ const transitiveRaw = rawStatement;
 transitiveRaw("delete from approval_workflow_event");`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects assignment and transitive aliases of the sql tag", () => {
+	it("detects assignment and transitive aliases of the sql tag", async () => {
 		const source = `import { sql as drizzleSql } from "drizzle-orm";
 let firstSql;
 firstSql = drizzleSql;
@@ -343,36 +343,36 @@ const transitiveSql = firstSql;
 transitiveSql\`update approval_workflow_event set version = 2\`;`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects a sql tag through a transitive Drizzle namespace alias", () => {
+	it("detects a sql tag through a transitive Drizzle namespace alias", async () => {
 		const source = `import * as drizzle from "drizzle-orm";
 const firstDrizzle = drizzle;
 const transitiveDrizzle = firstDrizzle;
 transitiveDrizzle["sql"]\`delete from approval_workflow_event\`;`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("detects quoted sql.raw access through a Drizzle namespace", () => {
+	it("detects quoted sql.raw access through a Drizzle namespace", async () => {
 		const source = `import * as drizzle from "drizzle-orm";
 const rawStatement = drizzle["sql"]["raw"];
 rawStatement("update approval_workflow_event set version = 2");`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
-	it("does not treat an unrelated raw method as executable SQL", () => {
+	it("does not treat an unrelated raw method as executable SQL", async () => {
 		const source = `formatter.raw("delete from approval_workflow_event");`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toEqual([]);
 	});
 
@@ -381,9 +381,9 @@ rawStatement("update approval_workflow_event set version = 2");`;
 sql\`delete from approval_workflow_event\`;`,
 		`import { sql } from "text-formatter";
 sql\`update approval_workflow_event set version = 2\`;`,
-	] as const)("does not trust a non-Drizzle sql binding", (source) => {
+	] as const)("does not trust a non-Drizzle sql binding", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toEqual([]);
 	});
 
@@ -405,9 +405,9 @@ function mutate() {
 	const approvalWorkflowEvent = anotherTable;
 	return db.update(approvalWorkflowEvent);
 }`,
-	] as const)("honors module boundaries and lexical shadowing", (source) => {
+	] as const)("honors module boundaries and lexical shadowing", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toEqual([]);
 	});
 
@@ -424,9 +424,9 @@ db.delete(approvalWorkflowEvent);`,
 for (const schema in schemas)
 	db.update(schema.approvalWorkflowEvent);
 db.delete(schema.approvalWorkflowEvent);`,
-	] as const)("honors loop-local bindings and restores outer bindings", (source) => {
+	] as const)("honors loop-local bindings and restores outer bindings", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
@@ -441,9 +441,9 @@ function mutate() {
 	const nestedSql = drizzleSql;
 	return nestedSql\`update approval_workflow_event set version = 2\`;
 }`,
-	] as const)("detects real aliases inside nested scopes", (source) => {
+	] as const)("detects real aliases inside nested scopes", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toHaveLength(1);
 	});
 
@@ -453,13 +453,13 @@ sql\`select 1; -- delete from approval_workflow_event
 select 2\`;`,
 		`import { sql } from "drizzle-orm";
 sql\`select /* update approval_workflow_event set version = 2 */ 1\`;`,
-	] as const)("ignores mutation text inside SQL comments", (source) => {
+	] as const)("ignores mutation text inside SQL comments", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toEqual([]);
 	});
 
-	it("ignores mutation text inside nested PostgreSQL block comments", () => {
+	it("ignores mutation text inside nested PostgreSQL block comments", async () => {
 		const source = `import { sql } from "drizzle-orm";
 sql\`select /* outer comment
 	/* inner comment */
@@ -467,7 +467,7 @@ sql\`select /* outer comment
 */ 1\`;`;
 
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toEqual([]);
 	});
 
@@ -476,9 +476,9 @@ sql\`select /* outer comment
 sql\`select 'delete from approval_workflow_event'\`;`,
 		`import { sql } from "drizzle-orm";
 sql\`select $body$update approval_workflow_event set version = 2$body$\`;`,
-	] as const)("ignores mutation text inside SQL string literals", (source) => {
+	] as const)("ignores mutation text inside SQL string literals", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 		).toEqual([]);
 	});
 
@@ -498,13 +498,13 @@ sql\`update \${approvalWorkflowStage} set status = 'approved'\`;`,
 sql\`select * from approval_workflow_event\`;`,
 		`const unrelated = { approvalWorkflowEvent: anotherTable };
 db.update(unrelated.approvalWorkflowEvent);`,
-	] as const)("allows append/select/comment/documentation fixture", (source) => {
+	] as const)("allows append/select/comment/documentation fixture", async (source) => {
 		expect(
-			findApprovalWorkflowEventMutationViolations(source, "fixture.tsx"),
+			await findApprovalWorkflowEventMutationViolations(source, "fixture.tsx"),
 		).toEqual([]);
 	});
 
-	it("scans every supplied shipped production root", () => {
+	it("scans every supplied shipped production root", async () => {
 		const fixtureRoot = mkdtempSync(join(tmpdir(), "event-append-only-"));
 		const sourceRoot = join(fixtureRoot, "src");
 		const scriptsRoot = join(fixtureRoot, "scripts");
@@ -524,14 +524,14 @@ client.query("delete from approval_workflow_event");`,
 
 		try {
 			expect(
-				scanProductionApprovalWorkflowEventMutations([sourceRoot, scriptsRoot]),
+				await scanProductionApprovalWorkflowEventMutations([sourceRoot, scriptsRoot]),
 			).toHaveLength(2);
 		} finally {
 			rmSync(fixtureRoot, { force: true, recursive: true });
 		}
 	});
 
-	it("sorts and deduplicates reversed production roots", () => {
+	it("sorts and deduplicates reversed production roots", async () => {
 		const fixtureRoot = mkdtempSync(join(tmpdir(), "event-append-only-"));
 		const firstRoot = join(fixtureRoot, "a");
 		const secondRoot = join(fixtureRoot, "b");
@@ -553,7 +553,7 @@ db.execute("update approval_workflow_event set version = 2");`,
 			);
 
 			expect(
-				scanProductionApprovalWorkflowEventMutations([
+				await scanProductionApprovalWorkflowEventMutations([
 					secondRoot,
 					firstRoot,
 					secondRoot,
@@ -577,7 +577,7 @@ db.execute("update approval_workflow_event set version = 2");`,
 		}
 	});
 
-	it("does not recurse into symlinked production directories", () => {
+	it("does not recurse into symlinked production directories", async () => {
 		const fixtureRoot = mkdtempSync(join(tmpdir(), "event-append-only-"));
 		const targetRoot = join(fixtureRoot, "target");
 		const scannedRoot = join(fixtureRoot, "scanned");
@@ -596,7 +596,7 @@ db.execute("delete from approval_workflow_event");`,
 				return;
 			}
 
-			expect(scanProductionApprovalWorkflowEventMutations(scannedRoot)).toEqual(
+			expect(await scanProductionApprovalWorkflowEventMutations(scannedRoot)).toEqual(
 				[],
 			);
 		} finally {
@@ -604,14 +604,14 @@ db.execute("delete from approval_workflow_event");`,
 		}
 	});
 
-	it("prefilters files with no append-only scan candidates", () => {
+	it("prefilters files with no append-only scan candidates", async () => {
 		const fixtureRoot = mkdtempSync(join(tmpdir(), "event-append-only-"));
 		const sourceFile = join(fixtureRoot, "malformed.ts");
 
 		try {
 			writeFileSync(sourceFile, "const unfinished = `");
 
-			expect(scanProductionApprovalWorkflowEventMutations(fixtureRoot)).toEqual(
+			expect(await scanProductionApprovalWorkflowEventMutations(fixtureRoot)).toEqual(
 				[],
 			);
 		} finally {
@@ -619,7 +619,7 @@ db.execute("delete from approval_workflow_event");`,
 		}
 	});
 
-	it("prefilters conservatively for uppercase and concatenated SQL", () => {
+	it("prefilters conservatively for uppercase and concatenated SQL", async () => {
 		const fixtureRoot = mkdtempSync(join(tmpdir(), "event-append-only-"));
 		const concatenatedFile = join(fixtureRoot, "a-concatenated.ts");
 		const uppercaseFile = join(fixtureRoot, "b-uppercase.ts");
@@ -639,7 +639,7 @@ db.execute("UPDATE APPROVAL_WORKFLOW_EVENT SET version = 2");`,
 			);
 			writeFileSync(noncandidateFile, "const unfinished = `");
 
-			expect(scanProductionApprovalWorkflowEventMutations(fixtureRoot)).toEqual(
+			expect(await scanProductionApprovalWorkflowEventMutations(fixtureRoot)).toEqual(
 				[
 					{
 						column: 1,
@@ -660,7 +660,7 @@ db.execute("UPDATE APPROVAL_WORKFLOW_EVENT SET version = 2");`,
 		}
 	});
 
-	it("prefilters only event-specific raw SQL and table provenance", () => {
+	it("prefilters only event-specific raw SQL and table provenance", async () => {
 		const fixtureRoot = mkdtempSync(join(tmpdir(), "event-append-only-"));
 		const directFile = join(fixtureRoot, "a-direct.ts");
 		const interpolationFile = join(fixtureRoot, "b-interpolation.ts");
@@ -700,7 +700,7 @@ db.execute("UPDATE APPROVAL_WORKFLOW_EVENT SET version = 2");`,
 			writeFileSync(genericSqlFile, "sql`select 1`; const unfinished = `");
 			writeFileSync(noncandidateFile, "const unfinished = `");
 
-			expect(scanProductionApprovalWorkflowEventMutations(fixtureRoot)).toEqual(
+			expect(await scanProductionApprovalWorkflowEventMutations(fixtureRoot)).toEqual(
 				[
 					{
 						column: 1,
@@ -733,7 +733,7 @@ db.execute("UPDATE APPROVAL_WORKFLOW_EVENT SET version = 2");`,
 		}
 	});
 
-	it("scans runtime-named directories while excluding exact non-production artifacts", () => {
+	it("scans runtime-named directories while excluding exact non-production artifacts", async () => {
 		const fixtureRoot = mkdtempSync(join(tmpdir(), "event-append-only-"));
 		const webappRoot = join(fixtureRoot, "apps", "webapp");
 		const mutation = `import { db } from "@/db";
@@ -760,7 +760,7 @@ db.execute("update approval_workflow_event set version = 2");`;
 			}
 
 			const violations =
-				scanProductionApprovalWorkflowEventMutations(webappRoot);
+				await scanProductionApprovalWorkflowEventMutations(webappRoot);
 			expect(violations).toHaveLength(productionFiles.length);
 			expect(violations).toEqual(
 				expect.arrayContaining(
@@ -798,8 +798,8 @@ db.execute("update approval_workflow_event set version = 2");`;
 		expect(scanOwners).toEqual(["event-append-only-guard.test.ts"]);
 	});
 
-	it("scans production TypeScript extensions while excluding tests and generated artifacts", () => {
-		const violations = scanProductionApprovalWorkflowEventMutations([
+	it("scans production TypeScript extensions while excluding tests and generated artifacts", async () => {
+		const violations = await scanProductionApprovalWorkflowEventMutations([
 			join(process.cwd(), "src"),
 			join(process.cwd(), "scripts"),
 		]);

@@ -10,7 +10,7 @@ export type { ApprovalWorkflowEventMutationViolation } from "./event-append-only
 export function findApprovalWorkflowEventMutationViolations(
 	source: string,
 	fileName: string,
-): ApprovalWorkflowEventMutationViolation[] {
+): Promise<ApprovalWorkflowEventMutationViolation[]> {
 	return analyzeApprovalWorkflowEventMutations(source, fileName);
 }
 
@@ -42,9 +42,9 @@ function isExcludedProductionPath(fileName: string): boolean {
 	);
 }
 
-export function scanProductionApprovalWorkflowEventMutations(
+export async function scanProductionApprovalWorkflowEventMutations(
 	roots: string | readonly string[],
-): ApprovalWorkflowEventMutationViolation[] {
+): Promise<ApprovalWorkflowEventMutationViolation[]> {
 	const files = new Set<string>();
 	const walk = (directory: string): void => {
 		for (const entry of readdirSync(directory).sort(compareAscii)) {
@@ -66,12 +66,13 @@ export function scanProductionApprovalWorkflowEventMutations(
 	for (const root of resolvedRoots) {
 		if (!lstatSync(root).isSymbolicLink()) walk(root);
 	}
-	const violations = [...files].sort(compareAscii).flatMap((fileName) => {
+	const violations: ApprovalWorkflowEventMutationViolation[] = [];
+	for (const fileName of [...files].sort(compareAscii)) {
 		const source = readFileSync(fileName, "utf8");
-		return hasPrefilterCandidate(source)
-			? findApprovalWorkflowEventMutationViolations(source, fileName)
-			: [];
-	});
+		if (hasPrefilterCandidate(source)) {
+			violations.push(...(await findApprovalWorkflowEventMutationViolations(source, fileName)));
+		}
+	}
 	const unique = new Map<string, ApprovalWorkflowEventMutationViolation>();
 	for (const violation of violations) {
 		unique.set(

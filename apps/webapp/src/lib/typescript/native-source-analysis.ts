@@ -7,6 +7,7 @@ import {
 	type Project,
 	type Snapshot,
 	type Symbol as RemoteSymbol,
+	SymbolFlags,
 } from "typescript/unstable/async";
 import { createVirtualFileSystem, type FileSystem } from "typescript/unstable/fs";
 
@@ -51,10 +52,13 @@ export interface NativeChecker {
 	getSymbolAtLocation(node: Node): NativeSymbol | undefined;
 	getSymbolAtLocation(nodes: readonly Node[]): (NativeSymbol | undefined)[];
 	getShorthandAssignmentValueSymbol(node: Node): NativeSymbol | undefined;
+	/** The symbol an alias (an import or export specifier) resolves to; the symbol itself otherwise. */
+	getAliasedSymbol(symbol: NativeSymbol): NativeSymbol;
 }
 
 export interface NativeProgram {
 	getSourceFile(fileName: string): SourceFile | undefined;
+	getSourceFileNames(): readonly string[];
 	getSyntacticDiagnostics(fileName?: string): readonly Diagnostic[];
 }
 
@@ -281,6 +285,7 @@ async function prefetchContext(
 	}
 	const diagnostics = await project.program.getSyntacticDiagnostics();
 	const program: NativeProgram = {
+		getSourceFileNames: inScope(() => [...sourceFiles.keys()]),
 		getSourceFile: inScope((fileName: string) =>
 			sourceFiles.get(normalizeNativeSourceFileName(fileName)),
 		),
@@ -304,6 +309,7 @@ async function prefetchContext(
 			checker: {
 				getSymbolAtLocation: unavailable as NativeChecker["getSymbolAtLocation"],
 				getShorthandAssignmentValueSymbol: unavailable,
+				getAliasedSymbol: unavailable,
 			},
 		};
 	}
@@ -325,6 +331,13 @@ async function prefetchContext(
 	const remoteSymbols = new Set<RemoteSymbol>();
 	for (const symbol of [...symbolAt.values(), ...shorthandValue.values()]) {
 		if (symbol) remoteSymbols.add(symbol);
+	}
+	const aliasedById = new Map<number, RemoteSymbol>();
+	for (const symbol of [...remoteSymbols]) {
+		if ((symbol.flags & SymbolFlags.Alias) === 0) continue;
+		const aliased = await remoteChecker.getAliasedSymbol(symbol);
+		aliasedById.set(symbol.id, aliased);
+		remoteSymbols.add(aliased);
 	}
 	const resolvedHandles = new Map<RemoteNodeHandle, Node | undefined>();
 	await Promise.all(
@@ -388,6 +401,10 @@ async function prefetchContext(
 					throw new Error("Native source analysis has no shorthand value for this node");
 				}
 				return nativeSymbol(shorthandValue.get(node));
+			}),
+			getAliasedSymbol: inScope((symbol: NativeSymbol) => {
+				const aliased = aliasedById.get(symbol.id);
+				return aliased ? (nativeSymbol(aliased) as NativeSymbol) : symbol;
 			}),
 		},
 	};

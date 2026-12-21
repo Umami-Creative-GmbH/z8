@@ -1,8 +1,8 @@
 import * as ts from "typescript/unstable/ast";
 import type {
-	Checker,
-	Symbol as TypeScriptSymbol,
-} from "typescript/unstable/sync";
+	NativeChecker as Checker,
+	NativeSymbol as TypeScriptSymbol,
+} from "@/lib/typescript/native-source-analysis";
 
 export type EventTableSqlMutationKind = "raw_sql_update" | "raw_sql_delete";
 
