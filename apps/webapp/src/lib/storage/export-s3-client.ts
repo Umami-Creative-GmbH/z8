@@ -9,7 +9,7 @@ import {
 	ListBucketsCommand,
 	ListObjectVersionsCommand,
 	PutObjectCommand,
-	S3Client,
+	type S3Client,
 	UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -19,10 +19,8 @@ import { env } from "@/env";
 import { createLogger } from "@/lib/logger";
 import { getOrgSecret } from "@/lib/vault";
 import { isMissingObjectError } from "./missing-object";
-import {
-	type MultipartUploadPort,
-	uploadStreamInParts,
-} from "./multipart-upload";
+import { type MultipartUploadPort, uploadStreamInParts } from "./multipart-upload";
+import { withS3Client } from "./with-s3-client";
 
 const logger = createLogger("ExportS3Client");
 
@@ -67,9 +65,7 @@ function getPrivateStorageConfig(): S3StorageConfig | null {
  * Get S3 storage configuration for an organization
  * Non-secret fields from database, secrets from Vault
  */
-export async function getStorageConfig(
-	organizationId: string,
-): Promise<S3StorageConfig | null> {
+export async function getStorageConfig(organizationId: string): Promise<S3StorageConfig | null> {
 	// Get non-secret config from database
 	const config = await db.query.exportStorageConfig.findFirst({
 		where: eq(exportStorageConfig.organizationId, organizationId),
@@ -103,9 +99,7 @@ export async function getStorageConfig(
 /**
  * Check if Export S3 storage is configured for an organization
  */
-export async function isExportS3Configured(
-	organizationId?: string,
-): Promise<boolean> {
+export async function isExportS3Configured(organizationId?: string): Promise<boolean> {
 	if (!organizationId) {
 		return false;
 	}
@@ -123,21 +117,6 @@ export function isExportS3ConfiguredSync(): boolean {
 }
 
 /**
- * Create an S3 client for export storage using organization config
- */
-function createS3Client(config: S3StorageConfig): S3Client {
-	return new S3Client({
-		endpoint: config.endpoint || undefined,
-		region: config.region,
-		credentials: {
-			accessKeyId: config.accessKeyId,
-			secretAccessKey: config.secretAccessKey,
-		},
-		forcePathStyle: config.forcePathStyle ?? !!config.endpoint,
-	});
-}
-
-/**
  * Test S3 connection with given credentials
  * Returns true if connection is successful, throws error otherwise
  */
@@ -145,16 +124,13 @@ export async function testS3Connection(
 	config: S3StorageConfig,
 ): Promise<{ success: boolean; message: string }> {
 	try {
-		const client = createS3Client(config);
-
 		// Try to list buckets to verify credentials
-		const command = new ListBucketsCommand({});
-		const response = await client.send(command);
+		const response = await withS3Client(config, (client) =>
+			client.send(new ListBucketsCommand({})),
+		);
 
 		// Check if the specified bucket exists
-		const bucketExists = response.Buckets?.some(
-			(b) => b.Name === config.bucket,
-		);
+		const bucketExists = response.Buckets?.some((b) => b.Name === config.bucket);
 
 		if (!bucketExists) {
 			return {
@@ -168,8 +144,7 @@ export async function testS3Connection(
 			message: "Connection successful. Bucket verified.",
 		};
 	} catch (error) {
-		const errorMessage =
-			error instanceof Error ? error.message : "Unknown error";
+		const errorMessage = error instanceof Error ? error.message : "Unknown error";
 		logger.error({ error: errorMessage }, "S3 connection test failed");
 
 		// Provide user-friendly error messages
@@ -179,10 +154,7 @@ export async function testS3Connection(
 		if (errorMessage.includes("SignatureDoesNotMatch")) {
 			return { success: false, message: "Invalid Secret Access Key" };
 		}
-		if (
-			errorMessage.includes("ENOTFOUND") ||
-			errorMessage.includes("getaddrinfo")
-		) {
+		if (errorMessage.includes("ENOTFOUND") || errorMessage.includes("getaddrinfo")) {
 			return {
 				success: false,
 				message: "Cannot reach endpoint. Check your endpoint URL.",
@@ -218,8 +190,6 @@ export async function uploadPrivateObject(
 		throw new Error("S3 storage is not configured for this organization");
 	}
 
-	const client = createS3Client(config);
-
 	logger.info(
 		{
 			organizationId,
@@ -240,7 +210,7 @@ export async function uploadPrivateObject(
 		Metadata: metadata,
 	});
 
-	const response = await client.send(command);
+	const response = await withS3Client(config, (client) => client.send(command));
 
 	logger.info({ organizationId, key }, "Export uploaded successfully");
 
@@ -263,9 +233,20 @@ export async function uploadPrivateObjectStream(
 	if (!config) {
 		throw new Error("S3 storage is not configured for this organization");
 	}
-	const client = createS3Client(config);
 	const target = { Bucket: config.bucket, Key: key };
-	const port: MultipartUploadPort = {
+	const { versionId } = await withS3Client(config, (client) =>
+		uploadStreamInParts(multipartUploadPort(client, target, contentType), body),
+	);
+	logger.info({ organizationId, key }, "Streamed private object stored");
+	return { bucket: config.bucket, versionId };
+}
+
+function multipartUploadPort(
+	client: S3Client,
+	target: { Bucket: string; Key: string },
+	contentType: string,
+): MultipartUploadPort {
+	return {
 		async putObject(data) {
 			const response = await client.send(
 				new PutObjectCommand({
@@ -283,8 +264,7 @@ export async function uploadPrivateObjectStream(
 					ContentType: contentType,
 				}),
 			);
-			if (!response.UploadId)
-				throw new Error("Storage returned no multipart upload id");
+			if (!response.UploadId) throw new Error("Storage returned no multipart upload id");
 			return response.UploadId;
 		},
 		async uploadPart(uploadId, partNumber, data) {
@@ -315,14 +295,9 @@ export async function uploadPrivateObjectStream(
 			return { versionId: response.VersionId ?? null };
 		},
 		async abort(uploadId) {
-			await client.send(
-				new AbortMultipartUploadCommand({ ...target, UploadId: uploadId }),
-			);
+			await client.send(new AbortMultipartUploadCommand({ ...target, UploadId: uploadId }));
 		},
 	};
-	const { versionId } = await uploadStreamInParts(port, body);
-	logger.info({ organizationId, key }, "Streamed private object stored");
-	return { bucket: config.bucket, versionId };
 }
 
 /**
@@ -346,16 +321,15 @@ export async function copyPrivateObject(input: {
 		throw new Error("Recorded private object bucket is unavailable");
 	}
 	const source = `${config.bucket}/${encodeURIComponent(input.sourceKey).replaceAll("%2F", "/")}`;
-	const response = await createS3Client(config).send(
-		new CopyObjectCommand({
-			Bucket: config.bucket,
-			Key: input.targetKey,
-			CopySource: input.sourceVersionId
-				? `${source}?versionId=${encodeURIComponent(input.sourceVersionId)}`
-				: source,
-			MetadataDirective: "COPY",
-		}),
-	);
+	const command = new CopyObjectCommand({
+		Bucket: config.bucket,
+		Key: input.targetKey,
+		CopySource: input.sourceVersionId
+			? `${source}?versionId=${encodeURIComponent(input.sourceVersionId)}`
+			: source,
+		MetadataDirective: "COPY",
+	});
+	const response = await withS3Client(config, (client) => client.send(command));
 	return { bucket: config.bucket, versionId: response?.VersionId ?? null };
 }
 
@@ -375,19 +349,15 @@ export async function deletePrivateObject(input: {
 		throw new Error("S3 storage is not configured for this organization");
 	}
 	if (input.bucket && input.bucket !== config.bucket) {
-		throw new Error(
-			"Private storage bucket changed; object cleanup needs review",
-		);
+		throw new Error("Private storage bucket changed; object cleanup needs review");
 	}
 
-	const client = createS3Client(config);
-	await client.send(
-		new DeleteObjectCommand({
-			Bucket: config.bucket,
-			Key: input.key,
-			...(input.versionId ? { VersionId: input.versionId } : {}),
-		}),
-	);
+	const command = new DeleteObjectCommand({
+		Bucket: config.bucket,
+		Key: input.key,
+		...(input.versionId ? { VersionId: input.versionId } : {}),
+	});
+	await withS3Client(config, (client) => client.send(command));
 }
 
 /**
@@ -401,18 +371,16 @@ export async function privateObjectExists(input: {
 	versionId: string | null;
 }): Promise<boolean> {
 	const config = await getStorageConfig(input.organizationId);
-	if (!config)
-		throw new Error("S3 storage is not configured for this organization");
+	if (!config) throw new Error("S3 storage is not configured for this organization");
 	if (input.bucket && input.bucket !== config.bucket)
 		throw new Error("Recorded receipt bucket is unavailable");
+	const command = new HeadObjectCommand({
+		Bucket: config.bucket,
+		Key: input.key,
+		...(input.versionId ? { VersionId: input.versionId } : {}),
+	});
 	try {
-		await createS3Client(config).send(
-			new HeadObjectCommand({
-				Bucket: config.bucket,
-				Key: input.key,
-				...(input.versionId ? { VersionId: input.versionId } : {}),
-			}),
-		);
+		await withS3Client(config, (client) => client.send(command));
 		return true;
 	} catch (error) {
 		if (isMissingObjectError(error)) return false;
@@ -435,35 +403,39 @@ export async function deletePrivateObjectVersions(input: {
 		throw new Error("S3 storage is not configured for this organization");
 	}
 	if (input.bucket && input.bucket !== config.bucket) {
-		throw new Error(
-			"Private storage bucket changed; object cleanup needs review",
-		);
+		throw new Error("Private storage bucket changed; object cleanup needs review");
 	}
 
-	const client = createS3Client(config);
+	await withS3Client(config, (client) =>
+		deleteEveryObjectVersion(client, config.bucket, input.key),
+	);
+}
+
+async function deleteEveryObjectVersion(
+	client: S3Client,
+	bucket: string,
+	key: string,
+): Promise<void> {
 	let marker: { KeyMarker: string; VersionIdMarker?: string } | undefined;
 	do {
 		const page = await client.send(
 			new ListObjectVersionsCommand({
-				Bucket: config.bucket,
-				Prefix: input.key,
+				Bucket: bucket,
+				Prefix: key,
 				...marker,
 			}),
 		);
 		// The prefix also matches longer keys; only this exact object goes.
-		const versionIds = [
-			...(page.Versions ?? []),
-			...(page.DeleteMarkers ?? []),
-		].flatMap((version) =>
-			version.Key === input.key && version.VersionId ? [version.VersionId] : [],
+		const versionIds = [...(page.Versions ?? []), ...(page.DeleteMarkers ?? [])].flatMap(
+			(version) => (version.Key === key && version.VersionId ? [version.VersionId] : []),
 		);
 		// Each version is deleted on its own, so the deletes of one page are independent.
 		await Promise.all(
 			versionIds.map((versionId) =>
 				client.send(
 					new DeleteObjectCommand({
-						Bucket: config.bucket,
-						Key: input.key,
+						Bucket: bucket,
+						Key: key,
 						VersionId: versionId,
 					}),
 				),
@@ -482,16 +454,11 @@ export async function deletePrivateObjectVersions(input: {
 /**
  * Delete an export from S3
  */
-export async function deleteExport(
-	organizationId: string,
-	key: string,
-): Promise<void> {
+export async function deleteExport(organizationId: string, key: string): Promise<void> {
 	const config = await getStorageConfig(organizationId);
 	if (!config) {
 		throw new Error("S3 storage is not configured for this organization");
 	}
-
-	const client = createS3Client(config);
 
 	logger.info({ organizationId, key }, "Deleting export from S3");
 
@@ -500,7 +467,7 @@ export async function deleteExport(
 		Key: key,
 	});
 
-	await client.send(command);
+	await withS3Client(config, (client) => client.send(command));
 
 	logger.info({ organizationId, key }, "Export deleted successfully");
 }
@@ -508,23 +475,18 @@ export async function deleteExport(
 /**
  * Check if an export exists in S3
  */
-export async function exportExists(
-	organizationId: string,
-	key: string,
-): Promise<boolean> {
+export async function exportExists(organizationId: string, key: string): Promise<boolean> {
 	const config = await getStorageConfig(organizationId);
 	if (!config) {
 		return false;
 	}
-
-	const client = createS3Client(config);
 
 	try {
 		const command = new HeadObjectCommand({
 			Bucket: config.bucket,
 			Key: key,
 		});
-		await client.send(command);
+		await withS3Client(config, (client) => client.send(command));
 		return true;
 	} catch {
 		return false;
@@ -534,23 +496,18 @@ export async function exportExists(
 /**
  * Get the size of an export in S3
  */
-export async function getExportSize(
-	organizationId: string,
-	key: string,
-): Promise<number | null> {
+export async function getExportSize(organizationId: string, key: string): Promise<number | null> {
 	const config = await getStorageConfig(organizationId);
 	if (!config) {
 		return null;
 	}
-
-	const client = createS3Client(config);
 
 	try {
 		const command = new HeadObjectCommand({
 			Bucket: config.bucket,
 			Key: key,
 		});
-		const response = await client.send(command);
+		const response = await withS3Client(config, (client) => client.send(command));
 		return response.ContentLength ?? null;
 	} catch {
 		return null;
@@ -570,8 +527,6 @@ export async function getPresignedUrl(
 		throw new Error("S3 storage is not configured for this organization");
 	}
 
-	const client = createS3Client(config);
-
 	logger.info({ organizationId, key, expiresIn }, "Generating presigned URL");
 
 	const command = new GetObjectCommand({
@@ -579,9 +534,8 @@ export async function getPresignedUrl(
 		Key: key,
 	});
 
-	const url = await getSignedUrl(client, command, { expiresIn });
-
-	return url;
+	// Signing is local, so the client is done once the URL exists.
+	return withS3Client(config, (client) => getSignedUrl(client, command, { expiresIn }));
 }
 
 /**
@@ -610,9 +564,9 @@ export async function getPrivateObjectPresignedUrl(input: {
 		...(input.versionId ? { VersionId: input.versionId } : {}),
 		ResponseContentDisposition: `attachment; filename="${input.fileName.replace(/["\\]/g, "")}"`,
 	});
-	return getSignedUrl(createS3Client(config), command, {
-		expiresIn: input.expiresInSeconds,
-	});
+	return withS3Client(config, (client) =>
+		getSignedUrl(client, command, { expiresIn: input.expiresInSeconds }),
+	);
 }
 
 /**
@@ -636,18 +590,19 @@ export async function readPrivateObject(input: {
 	versionId: string | null;
 }): Promise<Uint8Array> {
 	const config = await getStorageConfig(input.organizationId);
-	if (!config)
-		throw new Error("S3 storage is not configured for this organization");
+	if (!config) throw new Error("S3 storage is not configured for this organization");
 	if (input.bucket && input.bucket !== config.bucket)
 		throw new Error("Recorded receipt bucket is unavailable");
-	const response = await createS3Client(config).send(
-		new GetObjectCommand({
-			Bucket: input.bucket ?? config.bucket,
-			Key: input.key,
-			...(input.versionId ? { VersionId: input.versionId } : {}),
-		}),
-	);
-	const bytes = await response.Body?.transformToByteArray();
+	const command = new GetObjectCommand({
+		Bucket: input.bucket ?? config.bucket,
+		Key: input.key,
+		...(input.versionId ? { VersionId: input.versionId } : {}),
+	});
+	// The body streams over the client's socket, so it is read before the client goes.
+	const bytes = await withS3Client(config, async (client) => {
+		const response = await client.send(command);
+		return response.Body?.transformToByteArray();
+	});
 	if (!bytes) throw new Error("Receipt content is unavailable");
 	return bytes;
 }
