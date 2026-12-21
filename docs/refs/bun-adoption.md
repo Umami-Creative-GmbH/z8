@@ -7,24 +7,33 @@ as its own Release PR.
 
 | Phase | Scope | Status |
 |-------|-------|--------|
-| 1 | Bun package manager, `bun check`, Vitest on `bun --bun vitest` | Current |
-| 2 | Bun container runtime on `oven/bun:1.5.0-slim`, Bun worker preload | Planned |
+| 1 | Bun package manager, `bun check`, Vitest on `bun --bun vitest` | Done |
+| 2 | Bun container runtime on `oven/bun:1.5.0-slim`, Bun worker preload | Current |
 | 3 | `Bun.SQL` and `Bun.Archive` in production | Planned |
 | 4 | `bun compile` for the migration and seed jobs, final reference | Planned |
 
-In Phase 1:
+Phase 1 made `bun@1.5.0` the only package manager (`bun.lock` is the only
+lockfile), moved typechecks to `bun check`, and runs Vitest as
+`BUN_JSC_useConcurrentJIT=false bun --bun vitest`. `node --test` suites stay on
+Node.
 
-- `bun@1.5.0` is the only package manager, and `bun.lock` the only lockfile.
-  pnpm is gone.
-- Typechecks run on `bun check`.
-- Vitest runs as `BUN_JSC_useConcurrentJIT=false bun --bun vitest`.
-  `node --test` suites stay on Node.
-- Preload-free TypeScript scripts run on `bun`. The worker and the operational
-  scripts that need `worker-preload.mjs` still run through
-  `tsx --import ./src/worker-preload.mjs`.
-- All six images are still built on Node 26 Alpine, with the Bun binary copied
-  in to install dependencies. Their commands still start `node` or `tsx`.
-- Production keeps `pg`. Performance evidence tools stay on Node.
+In Phase 2:
+
+- All six images build on Debian `oven/bun:1.5.0-slim` and contain no Node.js,
+  `tsx` or `curl`. They run `tini` as PID 1, as UID/GID `1000`, with
+  `HOME=/tmp` and `TMPDIR=/tmp`. [deploy/README.md](../../deploy/README.md)
+  describes the images.
+- [worker-preload.mjs](../../apps/webapp/src/worker-preload.mjs) works on both
+  runtimes: a `Bun.plugin` under Bun, `registerHooks` under Node. The worker
+  and the operational scripts run as `bun --preload ./src/worker-preload.mjs`.
+  `tsx` is no longer a dependency.
+- The worker healthcheck is one `ioredis` script that reads the `REDIS_*`
+  variables. `sharp` is not in the worker image.
+- Per-tenant S3 clients are released through `withS3Client`. The AWS SDK stays.
+- The performance System Under Test runs on Bun. The observation tools,
+  including the Node/zlib and V8 GC checks, stay on Node 26.
+- `sqlRows` and the SQLSTATE helper prepare raw SQL for `Bun.SQL`, but
+  production still uses `pg` until Phase 3.
 
 The sections below are the original assessment. They record what was true on
 2026-11-16 and are not updated.
