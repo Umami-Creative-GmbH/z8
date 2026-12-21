@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { bunBin } from "./bun-runner.mjs";
 import {
 	preserveProjectionProgress,
 	projectionFailure,
@@ -13,9 +14,7 @@ import {
 } from "./projection-initialization.mjs";
 
 const app = fileURLToPath(new URL("../../apps/webapp/", import.meta.url));
-const require = createRequire(
-	new URL("../../apps/webapp/package.json", import.meta.url),
-);
+
 test("normal initializer loader reaches real server-only dependencies with its supported worker preload", () => {
 	const args = projectionInitializationArgs(
 		"manifest",
@@ -23,11 +22,13 @@ test("normal initializer loader reaches real server-only dependencies with its s
 		"2026-10-24T12:00:00Z",
 	);
 	const entry = args.indexOf("scripts/initialize-performance-projections.ts");
-	assert.ok(entry > 2);
-	const loader = args.slice(2, entry);
+	// The initializer runs on Bun behind the worker preload, like the worker image.
+	assert.deepEqual(args.slice(0, entry), ["--no-env-file", "--preload", "./src/worker-preload.mjs"]);
+	assert.deepEqual(args.slice(entry + 1), ["manifest", "progress", "2026-10-24T12:00:00Z"]);
+	const loader = args.slice(0, entry);
 	const missingPreload = spawnSync(
-		process.execPath,
-		[require.resolve("tsx/cli"), "-e", "import('server-only')"],
+		bunBin(),
+		["--no-env-file", "-e", "import('server-only')"],
 		{ cwd: app, encoding: "utf8" },
 	);
 	assert.notEqual(missingPreload.status, 0);
@@ -36,9 +37,8 @@ test("normal initializer loader reaches real server-only dependencies with its s
 		/cannot be imported from a Client Component/,
 	);
 	const output = execFileSync(
-		process.execPath,
+		bunBin(),
 		[
-			require.resolve("tsx/cli"),
 			...loader,
 			"-e",
 			"import('server-only').then(()=>console.log('server-runtime-ready'))",
