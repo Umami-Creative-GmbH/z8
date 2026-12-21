@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { afterAll, afterEach, vi } from "vitest";
 import { assertNoUnitProjectDatabaseRefusals } from "@/db/unit-project-guard";
+import { type ReactScheduler, trackReactScheduler } from "./react-scheduler-tracking";
 import { createTestTemporalNow } from "./temporal-test-clock";
 
 const realDate = vi.hoisted(() => Date);
@@ -47,47 +48,19 @@ for (const name of Object.getOwnPropertyNames(cryptoPrototype)) {
 	}
 }
 
-// React keeps work it scheduled outside act() running in setImmediate slices. If a file
-// ends with such work queued, Vitest tears jsdom down first and the next slice throws
+// React keeps work it scheduled outside act() running in setImmediate slices. If a jsdom
+// file ends with such work queued, Vitest tears jsdom down first and the next slice throws
 // "window is not defined" as an unhandled error (seen on Bun, whose slices land later;
-// reproducible on Node too). The scheduler react-dom loads has no public "is anything
-// queued" query, so this setup, which runs before any test imports react-dom, counts
-// the tasks it is handed and lets them run dry before teardown.
-type SchedulerCallback = (didTimeout: boolean) => SchedulerCallback | null | undefined | void;
-const scheduler = createRequire(
-	createRequire(import.meta.url).resolve("react-dom/package.json"),
-)("scheduler") as {
-	unstable_scheduleCallback(priority: number, callback: SchedulerCallback, options?: unknown): object;
-	unstable_cancelCallback(task: object): void;
-};
-const queuedReactTasks = new Set<object>();
-const scheduleCallback = scheduler.unstable_scheduleCallback;
-const cancelCallback = scheduler.unstable_cancelCallback;
-scheduler.unstable_scheduleCallback = (priority, callback, options) => {
-	const track = (run: SchedulerCallback): SchedulerCallback => (didTimeout) => {
-		let continuation: ReturnType<SchedulerCallback>;
-		try {
-			continuation = run(didTimeout);
-		} catch (error) {
-			queuedReactTasks.delete(task);
-			throw error;
-		}
-		if (typeof continuation === "function") return track(continuation);
-		queuedReactTasks.delete(task);
-		return continuation;
-	};
-	const task = scheduleCallback(priority, track(callback), options);
-	queuedReactTasks.add(task);
-	return task;
-};
-scheduler.unstable_cancelCallback = (task) => {
-	queuedReactTasks.delete(task);
-	cancelCallback(task);
-};
+// reproducible on Node too). This setup runs before any test imports react-dom, so it can
+// track the tasks react-dom hands its scheduler and let them run dry before teardown.
+const reactSchedulerTracking = trackReactScheduler(
+	createRequire(createRequire(import.meta.url).resolve("react-dom/package.json"))(
+		"scheduler",
+	) as ReactScheduler,
+);
 afterAll(async () => {
-	for (let turn = 0; turn < 500 && queuedReactTasks.size > 0; turn++) {
-		await new Promise((resolve) => setTimeout(resolve, 0));
-	}
+	if (typeof window === "undefined") return;
+	await reactSchedulerTracking.drain();
 });
 
 // The unit project's setupFiles. A refused PostgreSQL connection fails the test
