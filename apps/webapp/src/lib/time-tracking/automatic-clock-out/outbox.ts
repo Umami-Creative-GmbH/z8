@@ -4,6 +4,7 @@ import type { db } from "@/db";
 import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import type { AutoClockOutTaskClaim, AutoClockOutTaskKind } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 const logger = createLogger("AutomaticClockOutOutbox");
 function reportExhausted(scope: { organizationId: string; taskId: string; operationId: string }) {
@@ -37,7 +38,7 @@ export function createAutoClockOutTaskOutbox(database: Pick<typeof db, "execute"
 			}>(
 				sql`UPDATE automatic_clock_out_task SET status = 'failed', claim_token = NULL, lease_expires_at = NULL, last_error = 'attempts_exhausted', updated_at = ${at} WHERE status = 'processing' AND lease_expires_at <= ${at} AND attempt_count >= 8 RETURNING id, organization_id, operation_id`,
 			);
-			for (const task of exhausted.rows)
+			for (const task of sqlRows(exhausted))
 				reportExhausted({
 					organizationId: task.organization_id,
 					taskId: task.id,
@@ -61,7 +62,7 @@ export function createAutoClockOutTaskOutbox(database: Pick<typeof db, "execute"
 				lease_expires_at = ${dateFromInstant(now.add({ minutes: 5 }))}, attempt_count = task.attempt_count + 1, updated_at = ${at}
 				FROM due WHERE task.id = due.id AND task.organization_id = due.organization_id
 				RETURNING task.*`);
-			return result.rows.map((r) => ({
+			return sqlRows(result).map((r) => ({
 				id: r.id,
 				organizationId: r.organization_id,
 				employeeId: r.employee_id,
@@ -77,7 +78,7 @@ export function createAutoClockOutTaskOutbox(database: Pick<typeof db, "execute"
 			const result = await database.execute(
 				sql`UPDATE automatic_clock_out_task SET status = 'completed', claim_token = NULL, lease_expires_at = NULL, last_error = NULL, updated_at = ${dateFromInstant(now)} WHERE ${owned(claim)} RETURNING id`,
 			);
-			if (result.rows.length !== 1) throw new AutoClockOutTaskLeaseNotOwnedError();
+			if (sqlRows(result).length !== 1) throw new AutoClockOutTaskLeaseNotOwnedError();
 		},
 		async recordProgress(
 			claim: AutoClockOutTaskClaim,
@@ -87,7 +88,7 @@ export function createAutoClockOutTaskOutbox(database: Pick<typeof db, "execute"
 			const result = await database.execute(
 				sql`UPDATE automatic_clock_out_task SET payload = payload || ${JSON.stringify(patch)}::jsonb, lease_expires_at = ${dateFromInstant(now.add({ minutes: 5 }))}, updated_at = ${dateFromInstant(now)} WHERE ${owned(claim)} RETURNING id`,
 			);
-			if (result.rows.length !== 1) throw new AutoClockOutTaskLeaseNotOwnedError();
+			if (sqlRows(result).length !== 1) throw new AutoClockOutTaskLeaseNotOwnedError();
 			Object.assign(claim.payload, patch);
 		},
 		async defer(
@@ -106,7 +107,7 @@ export function createAutoClockOutTaskOutbox(database: Pick<typeof db, "execute"
 			const result = await database.execute(
 				sql`UPDATE automatic_clock_out_task SET status = ${failed ? "failed" : "pending"}, claim_token = NULL, lease_expires_at = NULL, available_at = ${dateFromInstant(now.add({ seconds }))}, last_error = ${errorText}, updated_at = ${dateFromInstant(now)} WHERE ${owned(claim)} RETURNING id`,
 			);
-			if (result.rows.length !== 1) throw new AutoClockOutTaskLeaseNotOwnedError();
+			if (sqlRows(result).length !== 1) throw new AutoClockOutTaskLeaseNotOwnedError();
 			if (failed)
 				reportExhausted({
 					organizationId: claim.organizationId,

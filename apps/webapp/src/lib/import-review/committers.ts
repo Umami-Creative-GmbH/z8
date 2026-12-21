@@ -53,6 +53,7 @@ import { type CustomerImportHold, commitCustomerRow } from "./customer-committer
 import { reviewedImportRowMapping, withReviewedImportTransaction } from "./import-work-transaction";
 import { importedWorkProviderEvidence } from "./imported-work-evidence";
 import type { ImportCommitJobData, ImportProvider } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 type CommitRowError = { rowId: string; message: string };
 type CommitSummary = {
@@ -316,7 +317,7 @@ async function getChainHead(
 			)
 		limit 2
 	`);
-	const leaves = Array.isArray(result) ? result : result.rows;
+	const leaves = Array.isArray(result) ? result : sqlRows(result);
 	if (leaves.length > 1) {
 		throw new Error(
 			`Ambiguous time entry chain for employee ${employeeId} in organization ${organizationId}: multiple leaves found`,

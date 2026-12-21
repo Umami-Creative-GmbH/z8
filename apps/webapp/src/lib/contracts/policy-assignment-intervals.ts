@@ -13,6 +13,7 @@ import {
 import { utcMidnight } from "@/lib/employment-history/terms-in-force";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { ContractWriteTx } from "./contract-validation";
+import { sqlRows } from "@/db/sql-rows";
 
 export type PolicyAssignmentScopeTarget =
 	| { assignmentType: "organization"; teamId: null; employeeId: null; priority: 0 }
@@ -278,7 +279,7 @@ export async function verifyActiveWorkPolicyForShareInTx(
 		LIMIT 1
 		FOR SHARE
 	`);
-	return Boolean(res.rows[0]?.is_active);
+	return Boolean(sqlRows(res)[0]?.is_active);
 }
 
 function parsePgInstant(raw: Date | string): Instant {
@@ -339,7 +340,7 @@ export async function doesLinkedTermsPolicyAssignmentCoverDayInTx(
 					AND (a.effective_until_date IS NULL OR a.effective_until_date > ${input.dayIso}::date)
 			) AS covers_day
 	`);
-	const row = res.rows[0];
+	const row = sqlRows(res)[0];
 	if (!row?.has_linked) return true;
 	return Boolean(row.covers_day);
 }
@@ -477,7 +478,7 @@ export async function verifyWorkPolicyForTermsInTx(
 		LIMIT 1
 		FOR SHARE
 	`);
-	const pol = polRes.rows[0];
+	const pol = sqlRows(polRes)[0];
 	if (!pol) return "not_found";
 	if (pol.is_active) return "ok";
 
@@ -497,7 +498,7 @@ export async function verifyWorkPolicyForTermsInTx(
 		LIMIT 1
 	`);
 	let retiredOnDate: string | null = null;
-	const rawMeta = auditRes.rows[0]?.metadata;
+	const rawMeta = sqlRows(auditRes)[0]?.metadata;
 	if (rawMeta) {
 		try {
 			const parsed = JSON.parse(rawMeta) as Record<string, unknown>;
@@ -568,7 +569,7 @@ export async function findInterveningPolicyRetirementForTermsInTx(
 	`);
 
 	let earliestRetirementDate: string | null = null;
-	for (const row of auditRes.rows) {
+	for (const row of sqlRows(auditRes)) {
 		if (!row.metadata) continue;
 		try {
 			const parsed = JSON.parse(row.metadata) as Record<string, unknown>;
@@ -588,7 +589,7 @@ export async function findInterveningPolicyRetirementForTermsInTx(
 		}
 	}
 
-	const polRow = polRes.rows[0];
+	const polRow = sqlRows(polRes)[0];
 	if (polRow && !polRow.is_active && polRow.retired_on_date && polRow.retired_on_or_after_created) {
 		if (
 			polRow.retired_on_date >= input.effectiveFromDate &&
@@ -641,7 +642,7 @@ export async function capAndDeactivateEmployeePolicyAssignmentsOnDepartureInTx(
 			AND (effective_until_date IS NULL OR effective_until_date > ${input.cutoffLocalDate}::date)
 	`);
 
-	const cappedAssignments: CappedPolicyAssignmentRecord[] = toCap.rows.map((row) => ({
+	const cappedAssignments: CappedPolicyAssignmentRecord[] = sqlRows(toCap).map((row) => ({
 		id: row.id,
 		previousEffectiveUntilDate: row.prev_until_date ?? null,
 		previousEffectiveUntil:
@@ -680,7 +681,7 @@ export async function capAndDeactivateEmployeePolicyAssignmentsOnDepartureInTx(
 
 	return {
 		cappedAssignments,
-		deactivatedAssignmentIds: deactivated.rows.map((row) => row.id),
+		deactivatedAssignmentIds: sqlRows(deactivated).map((row) => row.id),
 	};
 }
 
@@ -772,7 +773,7 @@ export async function reconcileStintEmployeePolicyAssignmentsOnCutoffCorrectionI
 				LIMIT 1
 				FOR UPDATE
 			`);
-			const row = res.rows[0];
+			const row = sqlRows(res)[0];
 			if (row) {
 				lockedAssignmentsById.set(row.id, {
 					id: row.id,
@@ -807,7 +808,7 @@ export async function reconcileStintEmployeePolicyAssignmentsOnCutoffCorrectionI
 				LIMIT 1
 				FOR SHARE
 			`);
-			const row = polRes.rows[0];
+			const row = sqlRows(polRes)[0];
 			if (row) {
 				lockedPoliciesById.set(polId, {
 					isActive: Boolean(row.is_active),
@@ -846,7 +847,7 @@ export async function reconcileStintEmployeePolicyAssignmentsOnCutoffCorrectionI
 				retiredAtUtcMidnight: Date | null;
 				timestamp: Instant;
 			}> = [];
-			for (const row of auditRes.rows) {
+			for (const row of sqlRows(auditRes)) {
 				if (!row.metadata) continue;
 				try {
 					const parsed = JSON.parse(row.metadata) as Record<string, unknown>;
@@ -1010,7 +1011,7 @@ export async function reconcileStintEmployeePolicyAssignmentsOnCutoffCorrectionI
 			AND (effective_until_date IS NULL OR effective_until_date > ${input.nextCutoffLocalDate}::date)
 			${stintProvenanceGuard}
 	`);
-	const newlyCappedAssignments: CappedPolicyAssignmentRecord[] = toCapNow.rows.map((row) => ({
+	const newlyCappedAssignments: CappedPolicyAssignmentRecord[] = sqlRows(toCapNow).map((row) => ({
 		id: row.id,
 		previousEffectiveUntilDate: row.prev_until_date ?? null,
 		previousEffectiveUntil:

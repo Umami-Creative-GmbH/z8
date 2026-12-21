@@ -13,6 +13,7 @@ import { utcMidnight } from "@/lib/employment-history/terms-in-force";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { type ContractWriteTx, parseIsoCalendarDate } from "./contract-validation";
 import { replacePolicyAssignmentWindowInTx } from "./policy-assignment-intervals";
+import { sqlRows } from "@/db/sql-rows";
 
 export interface AssignEmployeeWorkPolicyInput {
 	readonly organizationId: string;
@@ -153,7 +154,7 @@ export async function assignEmployeeWorkPolicyInTx(
 			AND organization_id = ${input.organizationId}
 		FOR UPDATE
 	`);
-	if (lockedEmployee.rows.length === 0) {
+	if (sqlRows(lockedEmployee).length === 0) {
 		throw new NotFoundError({
 			message: "Employee not found",
 			entityType: "employee",
@@ -183,7 +184,7 @@ export async function assignEmployeeWorkPolicyInTx(
 	// Astra #8: Capture timestamp strictly AFTER acquiring (0)/(1.5)/(2)/(3)/(4) so
 	// post-reactivation assignments are never stamped before the retirement they follow.
 	const now = input.now ?? currentTimestamp();
-	const policyRow = policyRes.rows[0];
+	const policyRow = sqlRows(policyRes)[0];
 
 	if (!policyRow) {
 		throw new NotFoundError({

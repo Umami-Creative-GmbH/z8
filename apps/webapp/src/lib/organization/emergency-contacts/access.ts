@@ -8,6 +8,7 @@ import {
 	settingsAccessOf,
 } from "@/lib/organization-action/settings-access";
 import { isUuid } from "@/lib/validations/uuid";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * A viewer's right to one employee's emergency contacts and private phone
@@ -97,5 +98,5 @@ async function managesOrLeads(
 				and ec_primary_team.primary_manager_id = ${managerId}
 		)
 	) as reads`);
-	return result.rows[0]?.reads === true;
+	return sqlRows(result)[0]?.reads === true;
 }

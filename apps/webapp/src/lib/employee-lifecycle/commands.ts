@@ -69,6 +69,7 @@ import type {
 	RehireEmployee,
 	ScheduleDeparture,
 } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 export { requestFingerprint } from "./receipts";
 
@@ -458,7 +459,7 @@ async function cancelDeparture(
 				AND (status = 'blocked' OR (status = 'pending' AND cutoff_at > ${nowDate}))
 			RETURNING revision
 		`);
-		const revision = canceled.rows[0]?.revision;
+		const revision = sqlRows(canceled)[0]?.revision;
 		if (revision === undefined) throw new DepartureCommandError("departure_revision_conflict");
 		await synchronizeEquipmentDeparture(tx, {
 			...actor,
@@ -1436,7 +1437,7 @@ async function recordHistoricalDepartureDate(
 				AND e.id = ${target.id}::uuid
 			FOR UPDATE
 		`);
-		const row = employeeState.rows[0];
+		const row = sqlRows(employeeState)[0];
 		if (!row) throw new DepartureCommandError("employee_not_found");
 		if (row.is_active) {
 			throw new DepartureCommandError("employee_already_employed");
@@ -1656,7 +1657,7 @@ async function assertReplacementChoice(
 			WHERE e.organization_id = ${organizationId} AND e.id = ${input.replacementEmployeeId}
 				AND e.is_active = true AND m.status = 'approved'
 		`);
-		if (eligible.rows.length === 0) throw new DepartureCommandError("replacement_invalid");
+		if (sqlRows(eligible).length === 0) throw new DepartureCommandError("replacement_invalid");
 		return;
 	}
 	if (input.acknowledgeUnassignedDuties) return;
@@ -1668,7 +1669,7 @@ async function assertReplacementChoice(
 			AND a.status = 'pending' AND ${handedOverWorkflowSql("w")}
 		LIMIT 1
 	`);
-	if (duties.rows.length > 0) throw new DepartureCommandError("replacement_required");
+	if (sqlRows(duties).length > 0) throw new DepartureCommandError("replacement_required");
 }
 
 type RehireResult = { employmentPeriodId: string };
@@ -1707,7 +1708,7 @@ async function rehireEmployee(
 			WHERE organization_id = ${actor.organizationId} AND user_id = ${target.userId}
 				AND status = 'approved'
 		`);
-		if (membership.rows.length === 0) throw new DepartureCommandError("membership_required");
+		if (sqlRows(membership).length === 0) throw new DepartureCommandError("membership_required");
 
 		const periods = await tx
 			.select({
@@ -1930,7 +1931,7 @@ async function assertRehireTermsBelongToOrganization(
 					AND is_active = true AND id <> ${employeeId}
 			)) AS manager_ok
 	`);
-	const checks = facts.rows[0];
+	const checks = sqlRows(facts)[0];
 	if (!checks?.team_ok || !checks.manager_ok) {
 		throw new DepartureCommandError("rehire_terms_invalid");
 	}

@@ -6,6 +6,7 @@ import { type equipmentAccess, equipmentContextScope } from "./access";
 import { equipmentDepartureDeadline } from "./deadlines";
 import { organizationDay } from "./organization-day";
 import type { EquipmentTransaction } from "./setup";
+import { sqlRows } from "@/db/sql-rows";
 
 export type EquipmentEndingContext = {
 	id: string;
@@ -124,5 +125,5 @@ export async function equipmentCoversContext(
 	const result = await tx.execute(
 		sql`select 1 where ${equipmentContextScope(access, { organizationId: sql`${organizationId}`, employeeId: sql`${context.employeeId}::uuid`, periodId: sql`${context.employmentPeriodId}::uuid`, deactivationId: sql`${context.deactivationId}::uuid`, departureId: sql`${context.departureId}::uuid` })}`,
 	);
-	return !!result.rows.length;
+	return !!sqlRows(result).length;
 }

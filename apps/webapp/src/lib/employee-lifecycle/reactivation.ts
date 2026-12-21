@@ -15,6 +15,7 @@ import {
 	writeReceipt,
 } from "./receipts";
 import type { LifecycleClient } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * The transaction part of Reactivate (#1441, Organization ADR 0006), after the
@@ -252,8 +253,8 @@ async function closeDeactivationFollowUp(
 		RETURNING id, deactivation_id, kind
 	`);
 	const closed = [
-		...reviews.rows.map((row) => ({ ...row, followUp: "review" as const })),
-		...tasks.rows.map((row) => ({ ...row, followUp: "task" as const })),
+		...sqlRows(reviews).map((row) => ({ ...row, followUp: "review" as const })),
+		...sqlRows(tasks).map((row) => ({ ...row, followUp: "task" as const })),
 	];
 	for (const row of closed) {
 		await audit.record(tx, {

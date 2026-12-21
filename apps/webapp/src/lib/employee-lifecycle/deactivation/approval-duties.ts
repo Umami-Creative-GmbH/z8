@@ -21,6 +21,7 @@ import {
 	type DeactivationWriter,
 	deactivationAuditMetadata,
 } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 /** Reason of a legacy-only duty, as the departure's handover records it. */
 const LEGACY_AUTHORITY_REASON = "legacy_authority";
@@ -91,7 +92,7 @@ export async function planApprovalDuties(
 	// replacement is the requester's validated pick, already consulted.
 	let directory: ApprovalStageReviewerDirectory | null = null;
 	const handovers: ApprovalDutiesPlan["handovers"] = [];
-	for (const duty of duties.rows) {
+	for (const duty of sqlRows(duties)) {
 		const requesterEmployeeId = duty.requester_employee_id;
 		let targetEmployeeId: string | null = null;
 		if (requesterEmployeeId) {
@@ -163,7 +164,7 @@ export async function planApprovalDuties(
 		handovers,
 		reviews: [
 			// Stage activation routes a stage whose requester has a replacement to it.
-			...futureStages.rows
+			...sqlRows(futureStages)
 				.filter(
 					(stage) => !stage.requester_employee_id || !replacements[stage.requester_employee_id],
 				)
@@ -173,7 +174,7 @@ export async function planApprovalDuties(
 					approvalRequestId: null,
 					reason: FUTURE_STAGE_REVIEW_REASON,
 				})),
-			...legacy.rows.map((request) => ({
+			...sqlRows(legacy).map((request) => ({
 				workflowId: null,
 				stageId: null,
 				approvalRequestId: request.id,

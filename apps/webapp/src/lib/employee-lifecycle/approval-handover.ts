@@ -31,6 +31,7 @@ import type {
 	LifecycleClient,
 	LifecycleTransaction,
 } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 type LifecycleRootDatabase = Pick<
 	typeof rootDatabase,
@@ -235,7 +236,7 @@ export async function captureDeactivationHandoverDuties(
 				payload->>'replacementEmployeeId' AS target_employee_id
 		`);
 		handovers.push(
-			...tasks.rows.map((row) => ({
+			...sqlRows(tasks).map((row) => ({
 				taskId: row.id,
 				assignmentId: row.assignment_id,
 				workflowId: row.workflow_id,
@@ -270,7 +271,7 @@ export async function captureDeactivationHandoverDuties(
 			ON CONFLICT DO NOTHING
 			RETURNING id, subject_id, metadata->>'reason' AS reason
 		`);
-		raised(stages.rows);
+		raised(sqlRows(stages));
 	}
 	if (duties.legacyRequestIds.length > 0) {
 		const legacy = await tx.execute<RaisedReview>(sql`
@@ -293,7 +294,7 @@ export async function captureDeactivationHandoverDuties(
 			ON CONFLICT DO NOTHING
 			RETURNING id, subject_id, metadata->>'reason' AS reason
 		`);
-		raised(legacy.rows);
+		raised(sqlRows(legacy));
 	}
 	if (reviews.length > 0) {
 		await enqueueReviewNotifications(tx, {
@@ -723,7 +724,7 @@ async function assertReplacementEligible(
 				e.organization_id, e.id, ${dateFromInstant(input.now)}::timestamptz
 			)
 	`);
-	if (eligible.rows.length === 0) {
+	if (sqlRows(eligible).length === 0) {
 		throw new AssignDepartureReplacementError("replacement_invalid");
 	}
 }
@@ -747,7 +748,7 @@ async function retargetHandoverTask(
 			AND ${anchorCondition("task", replacementAnchor(input))} AND kind = 'approval_handover'
 		FOR UPDATE
 	`);
-	const task = tasks.rows[0];
+	const task = sqlRows(tasks)[0];
 	const intent = parseApprovalHandoverTaskPayload(task?.payload);
 	if (!task || !intent) throw new AssignDepartureReplacementError("task_not_found");
 	if (task.status === "processing") throw new AssignDepartureReplacementError("task_in_progress");
@@ -798,7 +799,7 @@ async function assignFutureStage(
 			AND metadata->>'reason' = ${FUTURE_STAGE_REVIEW_REASON}
 		FOR UPDATE
 	`);
-	const review = reviews.rows[0];
+	const review = sqlRows(reviews)[0];
 	if (!review) throw new AssignDepartureReplacementError("review_not_found");
 	const stages = await tx.execute<{ workflow_id: string; requester_employee_id: string | null }>(
 		sql`
@@ -809,7 +810,7 @@ async function assignFutureStage(
 				AND s.status = 'waiting' AND w.status = 'pending'
 		`,
 	);
-	const stage = stages.rows[0];
+	const stage = sqlRows(stages)[0];
 	if (!stage) throw new AssignDepartureReplacementError("stage_not_waiting");
 	await assertReplacementEligible(tx, {
 		organizationId: actor.organizationId,

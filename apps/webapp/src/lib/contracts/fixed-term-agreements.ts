@@ -26,6 +26,7 @@ import { lockEmployeeRow } from "@/lib/employee-lifecycle/locks";
 import { requestFingerprint, writeReceipt } from "@/lib/employee-lifecycle/receipts";
 import { synchronizeEquipmentDeparture } from "@/lib/organization/equipment/lifecycle";
 import { type ContractWriteTx, parseIsoCalendarDate } from "./contract-validation";
+import { sqlRows } from "@/db/sql-rows";
 
 export type FixedTermDepartureSyncAction =
 	| "update_leaving_date"
@@ -513,7 +514,7 @@ export async function recordFixedTermExtensionInTx(
 				AND (status = 'blocked' OR (status = 'pending' AND cutoff_at > ${nowDate}))
 			RETURNING revision
 		`);
-		const newRevision = canceled.rows[0]?.revision;
+		const newRevision = sqlRows(canceled)[0]?.revision;
 		if (newRevision === undefined) {
 			throw new ConflictError({
 				message: "Pending departure can no longer be canceled (already effective or modified).",

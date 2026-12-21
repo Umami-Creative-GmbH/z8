@@ -9,6 +9,7 @@ import { memberIsAccessibleOwnerOrAdmin } from "@/lib/employee-lifecycle/authori
 import { createLogger } from "@/lib/logger";
 import { createNotification } from "@/lib/notifications/notification-service";
 import type { CreateNotificationParams } from "@/lib/notifications/types";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * Schedule owners (#988): the org admin a scheduled export acts on behalf of.
@@ -62,7 +63,7 @@ export async function describeScheduleOwners(
 			sql`, `,
 		)})
 	`);
-	for (const row of result.rows) {
+	for (const row of sqlRows(result)) {
 		owners.set(row.id, {
 			userId: row.id,
 			name: row.name,
@@ -99,7 +100,7 @@ export async function listScheduleOwnerCandidates(
 			AND ${memberIsAccessibleOwnerOrAdmin(sql`${dateFromInstant(now)}::timestamptz`)}
 		ORDER BY u.name, u.email, u.id
 	`);
-	return result.rows.map((row) => ({
+	return sqlRows(result).map((row) => ({
 		userId: row.id,
 		name: row.name,
 		email: row.email,
@@ -161,7 +162,7 @@ export async function pauseSchedulesWithIneligibleOwners(
 
 	const paused: PausedSchedule[] = [];
 	// One schedule per transaction: one failure leaves the others paused.
-	for (const candidate of candidates.rows) {
+	for (const candidate of sqlRows(candidates)) {
 		try {
 			// react-doctor-disable-next-line react-doctor/async-await-in-loop
 			const committed = await withAuditTrail((audit) =>
@@ -173,7 +174,7 @@ export async function pauseSchedulesWithIneligibleOwners(
 							AND s.is_active = true AND ${ownerLost}
 						RETURNING s.id
 					`);
-					if (updated.rows.length === 0) return false;
+					if (sqlRows(updated).length === 0) return false;
 					await audit.record(tx, {
 						organizationId: candidate.organization_id,
 						action: AuditAction.SCHEDULED_EXPORT_PAUSED,

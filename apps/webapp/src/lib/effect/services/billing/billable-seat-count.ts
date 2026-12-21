@@ -3,6 +3,7 @@ import type { db as rootDatabase } from "@/db";
 import { RESERVED_EMAIL_DOMAIN } from "@/lib/auth/reserved-email";
 import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import { EMPLOYEE_OFFBOARDING_RELEASE_READY } from "@/lib/employee-lifecycle/release";
+import { sqlRows } from "@/db/sql-rows";
 
 type SeatCountDatabase = Pick<typeof rootDatabase, "execute">;
 
@@ -59,7 +60,7 @@ export async function countBillableSeats(
 		SELECT count(DISTINCT m.id)::integer AS count
 		${billableSeatsFrom(organizationId, options)}
 	`);
-	return Number(result.rows[0]?.count ?? 0);
+	return Number(sqlRows(result)[0]?.count ?? 0);
 }
 
 /**
@@ -95,7 +96,7 @@ export async function countBillableSeatsByType(
 			count(DISTINCT m.id) FILTER (WHERE ${reserved})::integer AS kiosk
 		${billableSeatsFrom(organizationId, options)}
 	`);
-	const total = Number(result.rows[0]?.total ?? 0);
-	const kiosk = options.kioskSeats ? Number(result.rows[0]?.kiosk ?? 0) : 0;
+	const total = Number(sqlRows(result)[0]?.total ?? 0);
+	const kiosk = options.kioskSeats ? Number(sqlRows(result)[0]?.kiosk ?? 0) : 0;
 	return { full: total - kiosk, kiosk };
 }

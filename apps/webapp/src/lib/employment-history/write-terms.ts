@@ -42,6 +42,7 @@ import {
 import { loadTermsInForceOn } from "./load-terms-in-force";
 import { utcMidnight } from "./terms-in-force";
 import { adjustConfirmedTimeline } from "./timeline";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * The one command that writes employment terms, and with them every hourly
@@ -117,7 +118,7 @@ async function lockEmployee(tx: TermsWriteClient, scope: TermsWriteScope) {
 			and ${employee.organizationId} = ${scope.organizationId}
 		for update
 	`);
-	if (locked.rows.length === 0) {
+	if (sqlRows(locked).length === 0) {
 		throw new NotFoundError({
 			message: "Employee not found",
 			entityType: "employee",

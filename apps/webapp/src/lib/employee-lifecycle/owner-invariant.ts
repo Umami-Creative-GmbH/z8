@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { LifecycleTransaction } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 export type DepartureBlockedReason =
 	| "initiator_authorization_lost"
@@ -27,7 +28,7 @@ export async function evaluateDepartureAuthority(
 			${input.organizationId}, ${input.targetUserId}, ${input.initiatorUserId}
 		) AS reason
 	`);
-	const row = result.rows[0];
+	const row = sqlRows(result)[0];
 	if (!row) throw new Error("owner_invariant_unavailable");
 	return row.reason;
 }

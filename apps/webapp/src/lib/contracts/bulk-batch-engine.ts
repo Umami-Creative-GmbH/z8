@@ -40,6 +40,7 @@ import { adoptContractDefaultInTx, commitContractChangeInTx } from "./commit-con
 import { type ContractWriteTx, parseIsoCalendarDate } from "./contract-validation";
 import { resolveEffectiveContractOnDay } from "./resolve-contract";
 import { type CustomWorkDay, storedBalanceMode, type WorkModel } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 const logger = createLogger("ContractChangeBatchEngine");
 
@@ -1322,7 +1323,7 @@ export async function runContractChangeBatch(
 				FOR UPDATE SKIP LOCKED
 			`);
 
-			if (locked.rows.length === 0) {
+			if (sqlRows(locked).length === 0) {
 				return null;
 			}
 
@@ -1598,7 +1599,7 @@ export async function runContractChangeBatch(
 									LIMIT 1
 								) w
 							`);
-							if (winningTerms.rows[0]?.is_legacy !== true) {
+							if (sqlRows(winningTerms)[0]?.is_legacy !== true) {
 								await markBatchItemOutcomeInTx(tx, {
 									organizationId: input.organizationId,
 									itemId: item.id,
@@ -2086,7 +2087,7 @@ export async function runContractChangeBatchRecovery(
 		`);
 
 		const claimed: { id: string; organizationId: string; leaseToken: string }[] = [];
-		for (const row of rows.rows) {
+		for (const row of sqlRows(rows)) {
 			const leaseToken = randomUUID();
 			await tx
 				.update(contractChangeBatch)

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { db } from "@/db";
 import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import type { AutoClockOutCandidate } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 export interface AutoClockOutScanState {
 	claim(now: Instant): Promise<{ token: string; after: AutoClockOutCandidate | null } | null>;
@@ -38,21 +39,21 @@ export function createAutoClockOutScanState(
 				WHERE automatic_clock_out_scan_state.claim_token IS NULL
 				OR automatic_clock_out_scan_state.lease_expires_at <= ${dateFromInstant(now)}
 				RETURNING cursor`);
-			return result.rows.length === 1 ? { token, after: result.rows[0].cursor } : null;
+			return sqlRows(result).length === 1 ? { token, after: sqlRows(result)[0].cursor } : null;
 		},
 		async advance({ token, after, now }) {
 			const result = await database.execute(sql`
 				UPDATE automatic_clock_out_scan_state SET cursor = ${JSON.stringify(after)}::jsonb,
 				lease_expires_at = ${dateFromInstant(now.add({ minutes: 5 }))}, updated_at = ${dateFromInstant(now)}
 				WHERE id = 'maintenance' AND claim_token = ${token}::uuid AND lease_expires_at > ${dateFromInstant(now)} RETURNING id`);
-			if (result.rows.length !== 1) throw new AutoClockOutScanLeaseNotOwnedError();
+			if (sqlRows(result).length !== 1) throw new AutoClockOutScanLeaseNotOwnedError();
 		},
 		async release({ token, after, now }) {
 			const result = await database.execute(sql`
 				UPDATE automatic_clock_out_scan_state SET cursor = ${after ? JSON.stringify(after) : null}::jsonb,
 				claim_token = NULL, lease_expires_at = NULL, updated_at = ${dateFromInstant(now)}
 				WHERE id = 'maintenance' AND claim_token = ${token}::uuid AND lease_expires_at > ${dateFromInstant(now)} RETURNING id`);
-			if (result.rows.length !== 1) throw new AutoClockOutScanLeaseNotOwnedError();
+			if (sqlRows(result).length !== 1) throw new AutoClockOutScanLeaseNotOwnedError();
 		},
 	};
 }

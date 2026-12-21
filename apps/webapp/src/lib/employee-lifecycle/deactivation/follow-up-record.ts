@@ -7,6 +7,7 @@ import {
 	readCurrentEmploymentPeriodId,
 } from "./former-employee";
 import type { DeactivationReader, FollowUpDeactivationReason } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * The hook side of a follow-up deactivation (#1629, spec #1590, Organization
@@ -53,7 +54,7 @@ export async function recordFollowUpDeactivation(
 			AND e.deactivated_at = now()
 	`;
 	const result = await tx.execute(switchedOffNow);
-	if (result.rows.length === 0) return null;
+	if (sqlRows(result).length === 0) return null;
 
 	const [row] = await tx
 		.insert(employeeDeactivation)

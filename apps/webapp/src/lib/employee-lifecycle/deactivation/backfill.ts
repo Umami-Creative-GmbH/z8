@@ -28,6 +28,7 @@ import {
 	runNonInteractiveDeactivation,
 } from "./non-interactive";
 import type { DeactivationPlan, NamedEmployee } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * The one-off backfill of #1442 (spec #1437, Organization ADR 0006, decision
@@ -143,7 +144,7 @@ async function findCandidates(
 		WHERE ${formerEmployeeWithoutDeactivation(input.organizationId)}
 		ORDER BY u.name, e.id
 	`);
-	return result.rows.map((row) => ({
+	return sqlRows(result).map((row) => ({
 		employeeId: row.employee_id,
 		name: row.name ?? "",
 		deactivatedAt: row.deactivated_at ? parseInstant(row.deactivated_at) : null,
@@ -156,7 +157,7 @@ async function organizationsWithCandidates(database: Pick<Database, "execute">):
 		WHERE ${formerEmployeeWithoutDeactivationAcrossOrganizations()}
 		ORDER BY e.organization_id
 	`);
-	return result.rows.map((row) => row.organization_id);
+	return sqlRows(result).map((row) => row.organization_id);
 }
 
 type LeftAt = {
@@ -219,7 +220,7 @@ async function recoverLeftAt(
 		ORDER BY o.at DESC, o.source
 		LIMIT 1
 	`);
-	const [row] = result.rows;
+	const [row] = sqlRows(result);
 	return row
 		? {
 				at: parseInstant(row.at),
@@ -253,7 +254,7 @@ async function leftAtOnEmployee(
 		ORDER BY abs(extract(epoch FROM (a."timestamp" AT TIME ZONE 'UTC') - ${at})), a.id
 		LIMIT 1
 	`);
-	const [match] = result.rows;
+	const [match] = sqlRows(result);
 	return {
 		at: input.at,
 		source: "employee",
@@ -279,7 +280,7 @@ async function fallbackActorUserId(
 			m.created_at, m.id
 		LIMIT 1
 	`);
-	return result.rows[0]?.user_id ?? null;
+	return sqlRows(result)[0]?.user_id ?? null;
 }
 
 /** Who the backfill attributes an employee's deactivation to, and from when it applies. */

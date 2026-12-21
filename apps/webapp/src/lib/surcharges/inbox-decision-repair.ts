@@ -15,6 +15,7 @@ import {
 	type PolicyClockOutSurchargeSnapshot,
 	parsePolicyClockOutSurchargeSnapshot,
 } from "@/lib/time-tracking/policy-clock-out-surcharge-snapshot";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * Repair of the surcharges the approval inbox skipped (#1690, after #1674).
@@ -161,7 +162,7 @@ async function loadDecidedPeriods(
 			and coalesce(workflow.kind, request.kind) is not null
 		order by period.id
 	`);
-	if (result.rows.length === 0) return [];
+	if (sqlRows(result).length === 0) return [];
 	// The period's instants through the typed columns, as Dates in UTC.
 	const times = await database
 		.select({
@@ -176,11 +177,11 @@ async function loadDecidedPeriods(
 				eq(workPeriod.organizationId, organizationId),
 				inArray(
 					workPeriod.id,
-					result.rows.map(({ id }) => id),
+					sqlRows(result).map(({ id }) => id),
 				),
 			),
 		);
-	return result.rows.map((row) => {
+	return sqlRows(result).map((row) => {
 		const period = times.find(({ id }) => id === row.id);
 		return {
 			...row,

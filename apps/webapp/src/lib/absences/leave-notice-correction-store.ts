@@ -29,6 +29,7 @@ import {
 } from "./leave-notice-lookup";
 import { LeaveNoticeRefused } from "./leave-notice-refusal";
 import { roundLeaveDays as round2 } from "./leave-item-key";
+import { sqlRows } from "@/db/sql-rows";
 
 /** Where a correction stands on the way back to notice-based expiry. */
 export type LeaveNoticeCorrectionStatus =
@@ -660,6 +661,6 @@ async function currentDescendant(
 			where successor.organization_id = ${input.organizationId}
 		)
 		select id from chain where receiving_year = ${input.year} limit 1`);
-	const [row] = result.rows;
+	const [row] = sqlRows(result);
 	return row ? { id: row.id, onOriginal: false } : undefined;
 }

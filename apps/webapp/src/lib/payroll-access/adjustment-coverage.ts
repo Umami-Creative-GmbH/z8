@@ -3,6 +3,7 @@ import "server-only";
 import { type SQL, sql } from "drizzle-orm";
 import { adjustmentDisplayName } from "@/lib/work-balance/adjustments/display-name";
 import type { WorkBalanceDbClient } from "@/lib/work-balance/db-client";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * What a payroll access grant covers for balance adjustments (#995, spec #804):
@@ -99,7 +100,7 @@ export async function findCoveringPayrollAccessGrant(
 		where ${grantCoversEmployee}
 		limit 1
 	`);
-	const row = result.rows[0];
+	const row = sqlRows(result)[0];
 	return row ? { grantId: row.grant_id } : null;
 }
 
@@ -161,7 +162,7 @@ export async function listCoveringPayrollAccessHolders(
 		where ${grantCoversEmployee}
 		order by 1
 	`);
-	return result.rows.map((row) => ({ employeeId: row.employee_id, userId: row.user_id }));
+	return sqlRows(result).map((row) => ({ employeeId: row.employee_id, userId: row.user_id }));
 }
 
 /**
@@ -177,7 +178,7 @@ export async function findActiveBalanceAdjustmentGrant(
 		with ${holderGrant(input)}
 		select id from holder_grant
 	`);
-	const grantId = result.rows[0]?.id;
+	const grantId = sqlRows(result)[0]?.id;
 	return grantId ? { grantId } : null;
 }
 
@@ -212,11 +213,11 @@ export async function listBalanceAdjustmentGrantEmployees(
 		left join "user" u on u.id = e.user_id
 		order by e.is_active desc, lower(coalesce(u.name, '')), e.employee_number, e.id
 	`);
-	const grantId = result.rows[0]?.grant_id;
+	const grantId = sqlRows(result)[0]?.grant_id;
 	if (!grantId) return null;
 	return {
 		grantId,
-		employees: result.rows.flatMap((row) =>
+		employees: sqlRows(result).flatMap((row) =>
 			row.id
 				? [
 						{
@@ -264,7 +265,7 @@ export async function listDepartedEmployeesCoveredForExport(
 			)
 		order by e.id
 	`);
-	return result.rows.map((row) => row.id);
+	return sqlRows(result).map((row) => row.id);
 }
 
 /**
@@ -292,7 +293,7 @@ export async function listOrganizationBalanceAdjustmentEmployees(
 			${input.employeeId ? sql`and e.id = ${input.employeeId}` : sql``}
 		order by e.is_active desc, lower(coalesce(u.name, '')), e.employee_number, e.id
 	`);
-	return result.rows.map((row) => ({
+	return sqlRows(result).map((row) => ({
 		id: row.id,
 		name: adjustmentDisplayName(
 			{ firstName: row.first_name, lastName: row.last_name, name: row.user_name },
@@ -328,5 +329,5 @@ export async function listOrganizationDepartedEmployeesForExport(
 			)
 		order by e.id
 	`);
-	return result.rows.map((row) => row.id);
+	return sqlRows(result).map((row) => row.id);
 }
