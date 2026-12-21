@@ -790,15 +790,16 @@ test("production worker and migration manifests use the trimmed runtime layout",
   assert.doesNotMatch(migrationManifest, /workingDir:\s+\/app\/apps\/webapp\b/);
 });
 
+// /tmp holds only Bun and library scratch files; the reference limits bound runaway writes.
 const K8S_WORKLOADS = {
-	webapp: { redis: true },
-	worker: { redis: true },
-	migration: { redis: false },
-	"db-seed": { redis: false },
+	webapp: { redis: true, tmpLimit: "256Mi" },
+	worker: { redis: true, tmpLimit: "256Mi" },
+	migration: { redis: false, tmpLimit: "64Mi" },
+	"db-seed": { redis: false, tmpLimit: "64Mi" },
 };
 
 test("reference Kubernetes workloads run the Bun images as UID 1000 on a read-only root", async () => {
-	for (const [workload, { redis }] of Object.entries(K8S_WORKLOADS)) {
+	for (const [workload, { redis, tmpLimit }] of Object.entries(K8S_WORKLOADS)) {
 		const manifest = (await readRepoFile(`deploy/k8s/${workload}.yaml`)).replace(/\r\n/g, "\n");
 		const pod = manifest.split("\n---\n")[0];
 
@@ -810,7 +811,7 @@ test("reference Kubernetes workloads run the Bun images as UID 1000 on a read-on
 		assert.doesNotMatch(pod, /\b(?:node|tsx|curl)\b/, `${workload} must not run node, tsx, or curl`);
 		assert.match(pod, /^\s+readOnlyRootFilesystem: true$/m, workload);
 		assert.match(pod, /- name: tmp\n\s+mountPath: \/tmp\n/, `${workload} must mount /tmp`);
-		assert.match(pod, /- name: tmp\n\s+emptyDir: \{\}\n/, `${workload} must back /tmp with an emptyDir`);
+		assert.match(pod, new RegExp(`- name: tmp\\n\\s+emptyDir:\\n\\s+sizeLimit: ${tmpLimit}\\n`), `${workload} must back /tmp with a bounded emptyDir`);
 		for (const [name, value] of [["HOME", "/tmp"], ["TMPDIR", "/tmp"]]) {
 			assert.match(pod, new RegExp(`- name: ${name}\\n\\s+value: "${value}"\\n`), `${workload} ${name}`);
 		}

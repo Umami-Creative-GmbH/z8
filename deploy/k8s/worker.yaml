@@ -238,8 +238,10 @@ spec:
             - name: tmp
               mountPath: /tmp
       volumes:
+        # Bun and library scratch space only; production sizing belongs to z8-infra.
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 256Mi
       terminationGracePeriodSeconds: 60 # Allow time for jobs to complete
 
 ---
