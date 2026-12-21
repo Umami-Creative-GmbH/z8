@@ -639,6 +639,7 @@ function analyzeApprovalWriteMutationsInContext(
 	{ checker, program, sourceFile }: NativeSourceContext,
 	fileName: string,
 	diagnostics?: readonly Diagnostic[],
+	work?: ApprovalWriteAnalysisWork,
 ): ApprovalWriteMutationLocation[] {
 	assertNoSyntacticDiagnostics({ program, sourceFile }, fileName, diagnostics);
 	const constantEvaluationBudget = createApprovalConstantEvaluationBudget();
@@ -1319,6 +1320,7 @@ function analyzeApprovalWriteMutationsInContext(
 		let low = 0;
 		let high = symbolWrites.length;
 		while (low < high) {
+			if (work) work.reachingWritesVisited += 1;
 			const middle = low + Math.floor((high - low) / 2);
 			if ((symbolWrites[middle]?.position ?? usePosition) < usePosition)
 				low = middle + 1;
@@ -1367,6 +1369,7 @@ function analyzeApprovalWriteMutationsInContext(
 				if (entry.unionAll) continue;
 				for (let index = entry.end - 1; index >= 0; index -= 1) {
 					searchedWrites += 1;
+					if (work) work.reachingWritesVisited += 1;
 					if (searchedWrites > MAX_REACHING_WRITES) {
 						throw new ApprovalWriteBoundaryAnalysisLimitError(
 							"typescript_reaching_write_count",
@@ -1385,6 +1388,7 @@ function analyzeApprovalWriteMutationsInContext(
 			const candidates: SymbolWrite[] = [];
 			for (const entry of relevant) {
 				for (let index = entry.end - 1; index >= 0; index -= 1) {
+					if (work) work.reachingWritesVisited += 1;
 					const write = entry.writes[index];
 					if (
 						!write ||
@@ -2785,12 +2789,21 @@ function analyzeApprovalWriteMutationsInContext(
 	);
 }
 
+/**
+ * Counts the analyzer's search for the writes that reach each use, so tests can bound how
+ * that work grows with the number of writes and uses, independent of machine speed.
+ */
+export interface ApprovalWriteAnalysisWork {
+	reachingWritesVisited: number;
+}
+
 export function analyzeApprovalWriteMutations(
 	source: string,
 	fileName: string,
+	work?: ApprovalWriteAnalysisWork,
 ): ApprovalWriteMutationLocation[] {
 	return withNativeSource(source, fileName, (context) =>
-		analyzeApprovalWriteMutationsInContext(context, fileName),
+		analyzeApprovalWriteMutationsInContext(context, fileName, undefined, work),
 	);
 }
 

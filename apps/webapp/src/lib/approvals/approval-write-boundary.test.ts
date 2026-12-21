@@ -31,6 +31,7 @@ import {
 import {
 	analyzeApprovalWriteMutationSources,
 	analyzeApprovalWriteMutations,
+	type ApprovalWriteAnalysisWork,
 } from "./approval-write-boundary-typescript";
 
 // Give Vitest a replaceable builtin namespace; all functions forward to real fs
@@ -3250,28 +3251,25 @@ sql\`select \${table}, \${table}, \${table}, \${table}, \${table}\`;`,
 				),
 				...Array.from({ length: uses }, () => "db.delete(table);"),
 			].join("\n");
-		const quarter = source(750, 125);
-		const full = source(3_000, 500);
-		const elapsed = (input: string, expected: number) => {
-			const started = performance.now();
-			expect(analyzeApprovalWriteMutations(input, FILE_NAME)).toHaveLength(expected);
-			return performance.now() - started;
+		const reachingWritesVisited = (writes: number, uses: number) => {
+			const work: ApprovalWriteAnalysisWork = { reachingWritesVisited: 0 };
+			expect(analyzeApprovalWriteMutations(source(writes, uses), FILE_NAME, work)).toHaveLength(uses);
+			return work.reachingWritesVisited;
 		};
 
-		// An absolute limit measured how busy the machine was: alone this takes ~1 s on
-		// Node and Bun, but 4-7 s beside a full parallel unit run. The bound is about growth
-		// instead: four times the writes and uses cost about 4x (measured 4.3-4.9x alone),
-		// while pairing every write with every use would cost 16x. The analysis runs partly
-		// in the native TypeScript process, so neither wall-clock nor this thread's CPU time
-		// escapes contention; a single pair reached 9.5-15x beside a parallel run with
-		// coverage. Each pair is therefore measured back to back, and the least disturbed
-		// of three pairs is judged. The first quarter-size run only warms up the JIT.
-		elapsed(quarter, 125);
-		const ratios = Array.from({ length: 3 }, () => {
-			const small = elapsed(quarter, 125);
-			return elapsed(full, 500) / small;
-		});
-		expect(Math.min(...ratios)).toBeLessThan(8);
+		// The bound is the analyzer's work, counted, not timed: elapsed time measured how
+		// busy the machine was (1 s alone, 4-7 s beside a parallel run). Each use finds its
+		// reaching write by binary search and stops at the first unconditional write, so the
+		// visits per use grow with log2(writes); pairing every use with every write would
+		// make them grow with the writes themselves.
+		const base = reachingWritesVisited(750, 125);
+		// Four times the writes: per-use work grows by about log2(4) probes (measured 3,000
+		// -> 3,500 visits), where a scan of prior writes would quadruple it.
+		expect(reachingWritesVisited(3_000, 125) / base).toBeLessThan(1.5);
+		// Four times the uses: four times the work, no more.
+		expect(reachingWritesVisited(750, 500)).toBeLessThanOrEqual(4 * base);
+		// Both at once, as the case is named: 14,000 visits, where pairing would be 16x base.
+		expect(reachingWritesVisited(3_000, 500) / base).toBeLessThan(6);
 	}, 60_000);
 });
 
