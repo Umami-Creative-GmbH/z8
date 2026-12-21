@@ -83,6 +83,10 @@ ENV HOME=/tmp \
 
 WORKDIR /app/apps/docs
 
+# Fail the build unless the runtime meets the Bun image contract, transitive packages included.
+RUN --mount=type=bind,source=docker/scripts/verify-runtime-image.mjs,target=/tmp/verify-runtime-image.mjs \
+    bun /tmp/verify-runtime-image.mjs /app
+
 USER 1000:1000
 
 EXPOSE 3001

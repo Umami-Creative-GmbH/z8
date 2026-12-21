@@ -101,11 +101,11 @@ this upload-side-effect guard and is not the supported upload command.
 
 ### Runtime Images
 
-All six images build on Debian `oven/bun:1.5.0-slim` and carry no Node.js, `tsx` or `curl`; the base image's `node` -> `bun` fallback is removed. Every image runs Debian `tini` as PID 1 (`ENTRYPOINT ["/usr/bin/tini", "--"]`), runs as UID/GID `1000` with root-owned, world-readable application files, and sets `HOME=/tmp`, `TMPDIR=/tmp`, `TZ=UTC` and `PGOPTIONS="-c timezone=UTC"`. They run on a read-only root filesystem with a writable `/tmp` (`docker run --read-only --tmpfs /tmp --user 1000:1000`, or `readOnlyRootFilesystem: true` with a `/tmp` `emptyDir`). Orchestrators inherit each image's `ENTRYPOINT` and `CMD`; do not override them.
+All six images build on Debian `oven/bun:1.5.0-slim` and carry no Node.js, `tsx` or `curl`, not even as a transitive package: every build runs `docker/scripts/verify-runtime-image.mjs` on its final stage and fails if it finds one. The base image's `node` -> `bun` fallback is removed. Every image runs Debian `tini` as PID 1 (`ENTRYPOINT ["/usr/bin/tini", "--"]`), runs as UID/GID `1000` with root-owned, world-readable application files, and sets `HOME=/tmp`, `TMPDIR=/tmp`, `TZ=UTC` and `PGOPTIONS="-c timezone=UTC"`. They run on a read-only root filesystem with a writable `/tmp` (`docker run --read-only --tmpfs /tmp --user 1000:1000`, or `readOnlyRootFilesystem: true` with a `/tmp` `emptyDir`). Orchestrators inherit each image's `ENTRYPOINT` and `CMD`; do not override them.
 
 - `webapp` builds Next.js on Bun, starts the emitted `apps/webapp/server.js` with `bun server.js`, exposes port `3000`, and checks `/api/health` with Bun's `fetch`. The build verifies the standalone artifact on Bun with native `sharp`, `pg` and the Pino OTLP transport. Its working directory remains `/app/apps/webapp` so public PDF fonts and relative runtime assets resolve consistently. Next.js logs `EROFS` when it cannot flush its prerender cache to `.next/cache` on a read-only root; requests are unaffected.
 - `worker` stays interpreted: `bun --preload ./src/worker-preload.mjs src/worker.ts` (the preload lets modules marked `server-only` load outside Next.js). Its healthcheck and the Kubernetes liveness probe run the checked-in `bun --no-env-file scripts/worker-healthcheck.ts`, which pings Redis with the `REDIS_*` settings (including optional `REDIS_USERNAME`) within 5 seconds. The image carries no `sharp` or libvips.
-- `migration` runs `bun ./scripts/migrate-with-lock.js`.
+- `migration` runs `bun ./scripts/migrate-with-lock.js`, which applies the SQL migrations with its own boundary-aware engine. It installs only `drizzle-orm` and `pg`; `drizzle-kit` (which depends on `tsx`) stays a developer tool.
 - `db-seed` runs `bun src/db/seed/do-seed.ts` for one-shot bootstrap data when needed.
 - `docs` and `marketing` start the installed Next CLI with `bun --bun node_modules/next/dist/bin/next start`, without invoking a package resolver on startup, and check health with Bun's `fetch`.
 
@@ -159,30 +159,30 @@ bun run dev:webapp
 
 ```bash
 # 1. Create environment file
-cp deploy/.env.template .env
+cp deploy/.env.template deploy/compose/.env
 
-# 2. Edit .env with your secrets
+# 2. Edit deploy/compose/.env with your secrets
 #    POSTGRES_PASSWORD, BETTER_AUTH_SECRET, and SCIM_CREDENTIAL_HASH_SECRET are required
 
 # 3. Build all images
-docker compose -f docker-compose.prod.yml build
+docker compose -f deploy/compose/docker-compose.yml build
 
 # 4. Start infrastructure
-docker compose -f docker-compose.prod.yml up -d db pgbouncer valkey
+docker compose -f deploy/compose/docker-compose.yml up -d db pgbouncer valkey rustfs
 
 # 5. Run migrations
-docker compose -f docker-compose.prod.yml up migration
+docker compose -f deploy/compose/docker-compose.yml up migration
 
 # 5a. Once, right after the migration that adds 0234: attach missing canonical work records
 #     (see "After Migration 0234" below)
-docker compose -f docker-compose.prod.yml run --rm worker \
+docker compose -f deploy/compose/docker-compose.yml run --rm worker \
   bun --preload ./src/worker-preload.mjs scripts/attach-missing-work-records.ts
 
 # 6. Start webapp and worker
-docker compose -f docker-compose.prod.yml up -d webapp worker
+docker compose -f deploy/compose/docker-compose.yml up -d webapp worker
 
 # 7. (Optional) Seed database
-docker compose -f docker-compose.prod.yml --profile seed up db-seed
+docker compose -f deploy/compose/docker-compose.yml --profile seed up db-seed
 ```
 
 ### Build Individual Images
@@ -309,7 +309,7 @@ docker run --rm \
   bun --preload ./src/worker-preload.mjs scripts/reconcile-kiosk-seats.ts
 ```
 
-With compose: `docker compose -f docker-compose.prod.yml run --rm worker bun --preload ./src/worker-preload.mjs scripts/reconcile-kiosk-seats.ts`.
+With compose: `docker compose -f deploy/compose/docker-compose.yml run --rm worker bun --preload ./src/worker-preload.mjs scripts/reconcile-kiosk-seats.ts`.
 Locally: `bun run --cwd apps/webapp billing:reconcile-kiosk-seats [--organization-id <org-id>] [--json]`.
 
 - It runs billing seat sync for every organization with a Stripe subscription that has not
@@ -582,7 +582,7 @@ For per-organization email configuration:
 
 ```bash
 # 1. Start Vault
-docker compose -f docker-compose.prod.yml --profile vault up -d vault
+docker compose -f deploy/compose/docker-compose.yml --profile vault up -d vault
 
 # 2. Initialize
 docker compose exec vault vault operator init -key-shares=1 -key-threshold=1
@@ -593,7 +593,7 @@ docker compose exec vault vault operator init -key-shares=1 -key-threshold=1
 docker compose exec vault vault operator unseal <UNSEAL_KEY>
 
 # 5. Add token to environment
-echo "VAULT_TOKEN=<root_token>" >> .env
+echo "VAULT_TOKEN=<root_token>" >> deploy/compose/.env
 ```
 
 ## Scaling
@@ -602,7 +602,7 @@ echo "VAULT_TOKEN=<root_token>" >> .env
 
 ```bash
 # Scale webapp to 3 replicas
-docker compose -f docker-compose.prod.yml up -d --scale webapp=3
+docker compose -f deploy/compose/docker-compose.yml up -d --scale webapp=3
 ```
 
 ### Kubernetes
@@ -638,10 +638,12 @@ Recommended observability stack:
 
 ```bash
 # Check migration logs
-docker compose -f docker-compose.prod.yml logs migration
+docker compose -f deploy/compose/docker-compose.yml logs migration
 
-# Run drizzle-kit migrate directly, without the advisory lock (stop other migration runs first)
-docker compose -f docker-compose.prod.yml run --rm migration bun ./node_modules/drizzle-kit/bin.cjs migrate --config ./drizzle.config.ts
+# The migration image carries only migrate-with-lock and its SQL (no drizzle-kit).
+# To run drizzle-kit migrate without the advisory lock, use a checkout of the same release
+# with the database environment set (stop other migration runs first):
+cd apps/webapp && bunx drizzle-kit migrate --config ./drizzle.config.ts
 ```
 
 ### Webapp won't start
@@ -651,7 +653,7 @@ docker compose -f docker-compose.prod.yml run --rm migration bun ./node_modules/
 curl -v http://localhost:3000/api/health
 
 # Check database connectivity
-docker compose -f docker-compose.prod.yml exec webapp bun -e "
+docker compose -f deploy/compose/docker-compose.yml exec webapp bun -e "
   const { Client } = require('pg');
   const c = new Client({host: 'pgbouncer', database: 'z8', user: 'z8', password: process.env.POSTGRES_PASSWORD});
   c.connect().then(() => console.log('Connected')).catch(e => console.error(e));
@@ -662,11 +664,11 @@ docker compose -f docker-compose.prod.yml exec webapp bun -e "
 
 ```bash
 # Check worker logs
-docker compose -f docker-compose.prod.yml logs -f worker
+docker compose -f deploy/compose/docker-compose.yml logs -f worker
 
 # Check Bull Board for job status
 open http://localhost:3100
 
 # Verify Redis connection
-docker compose -f docker-compose.prod.yml exec worker bun --no-env-file scripts/worker-healthcheck.ts && echo 'Redis reachable'
+docker compose -f deploy/compose/docker-compose.yml exec worker bun --no-env-file scripts/worker-healthcheck.ts && echo 'Redis reachable'
 ```

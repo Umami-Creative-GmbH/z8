@@ -177,6 +177,16 @@ test("Dockerfiles run on the pinned Debian Bun slim image with no Node fallback"
 		assert.match(runtime, /^\s*TMPDIR=\/tmp$/m, `${dockerfile} must point TMPDIR at /tmp`);
 		assert.doesNotMatch(runtime, /--chown|\bchown\b|adduser|addgroup|useradd/, `${dockerfile} must keep application files root-owned and world-readable`);
 		assert.match(runtime, /^CMD \["bun", /m, `${dockerfile} must start on Bun`);
+		// The built image itself is checked: no node/tsx/curl on PATH, no tsx package installed transitively.
+		assert.match(
+			runtime,
+			/^RUN --mount=type=bind,source=docker\/scripts\/verify-runtime-image\.mjs,target=\/tmp\/verify-runtime-image\.mjs \\\n\s+bun \/tmp\/verify-runtime-image\.mjs \/app$/m,
+			`${dockerfile} must verify its built runtime`,
+		);
+		assert.ok(
+			runtime.lastIndexOf("verify-runtime-image.mjs /app") > runtime.lastIndexOf("\nCOPY "),
+			`${dockerfile} must verify after copying its runtime files`,
+		);
 		const healthcheck = runtime.match(/^HEALTHCHECK [^\n]*\\\n\s+CMD (\[.*\])$/m)?.[1];
 		if (HTTP_HEALTHCHECKS[dockerfile]) {
 			const command = JSON.parse(healthcheck ?? "null");
@@ -500,15 +510,24 @@ test("migration runner uses ESM syntax required by its runtime manifest", async 
 
 test("collectTarget lists traced migration runtime files and packages", async () => {
   const result = await collectTarget("migration");
+  const files = result.files.map((file) => file.replaceAll("\\", "/"));
 
-  assert.ok(Array.isArray(result.files));
-  assert.ok(Array.isArray(result.packages));
-  assert.ok(result.files.includes("scripts/migrate-with-lock.js"));
+  assert.ok(files.includes("scripts/migrate-with-lock.js"));
   // Traced (not listed) files use platform separators.
-  assert.ok(result.files.map((file) => file.replaceAll("\\", "/")).includes("scripts/drizzle-migrate-command.js"));
-  assert.ok(result.files.includes("drizzle.config.ts"));
-  assert.ok(result.packages.includes("drizzle-kit"));
-  assert.ok(result.packages.includes("pg"));
+  assert.ok(files.includes("scripts/drizzle-migrate-command.js"));
+  assert.ok(files.includes("scripts/boundary-migration-engine.js"));
+  assert.ok(files.some((file) => file.startsWith("drizzle/") && file.endsWith(".sql")));
+  // migrate-with-lock applies migrations with its own engine over drizzle-orm's migration
+  // reader; drizzle-kit (which depends on tsx) is only a developer tool (#2326).
+  assert.deepEqual(result.packages, ["drizzle-orm", "pg"]);
+  assert.ok(!files.includes("drizzle.config.ts"));
+});
+
+test("no non-web target installs tsx, directly or transitively", async () => {
+	for (const target of NON_WEB_TARGETS) {
+		const lockfile = await readRepoFile(`docker/targets/${target}/bun.lock`);
+		assert.doesNotMatch(lockfile, /"tsx": \["tsx@/, `docker/targets/${target}/bun.lock must not resolve tsx`);
+	}
 });
 
 test("migration trace reaches no app runtime packages through schema type imports", async () => {
@@ -585,33 +604,35 @@ test("generated non-web manifests are self-contained Bun projects", async () => 
 });
 
 test("patched runtime dependencies reach the targets that install them", async () => {
-	const [worker, migration] = await Promise.all(
-		["worker", "migration"].map((target) => readRepoFile(`docker/targets/${target}/package.json`).then(JSON.parse)),
+	const [worker, dbSeed, migration] = await Promise.all(
+		["worker", "db-seed", "migration"].map((target) => readRepoFile(`docker/targets/${target}/package.json`).then(JSON.parse)),
 	);
 
 	assert.equal(worker.patchedDependencies["next@16.4.6"], "patches/next@16.4.6.patch");
-	assert.equal(migration.patchedDependencies["drizzle-kit@0.31.11"], "patches/drizzle-kit@0.31.11.patch");
+	assert.equal(dbSeed.patchedDependencies["next@16.4.6"], "patches/next@16.4.6.patch");
+	// The migration image no longer installs drizzle-kit, so it carries no patch.
+	assert.equal(migration.patchedDependencies, undefined);
 });
 
 for (const [label, relativePath, mutate] of [
 	["dependencies", "package.json", (text) => {
 		const stale = JSON.parse(text);
-		delete stale.dependencies.luxon;
+		delete stale.dependencies[Object.keys(stale.dependencies)[0]];
 		return `${JSON.stringify(stale, null, 2)}\n`;
 	}],
 	["install policy", "bunfig.toml", (text) => text.replace("minimumReleaseAge = 86400", "minimumReleaseAge = 0")],
-	["patches", "patches/drizzle-kit@0.31.11.patch", (text) => `${text}\n# drift\n`],
+	["patches", "patches/next@16.4.6.patch", (text) => `${text}\n# drift\n`],
 ]) {
 	test(`target manifest check fails when generated ${label} drift`, async () => {
-		const fileUrl = new URL(`../targets/migration/${relativePath}`, import.meta.url);
+		const fileUrl = new URL(`../targets/db-seed/${relativePath}`, import.meta.url);
 		const original = await fs.readFile(fileUrl, "utf8");
 
 		try {
 			await fs.writeFile(fileUrl, mutate(original));
 			await assert.rejects(
-				checkTargetPackage("migration"),
+				checkTargetPackage("db-seed"),
 				(error) => {
-					assert.match(error.message, new RegExp(`docker[\\\\/]targets[\\\\/]migration[\\\\/]${relativePath.replace(/[./@]/g, "[\\\\/.@]")}`));
+					assert.match(error.message, new RegExp(`docker[\\\\/]targets[\\\\/]db-seed[\\\\/]${relativePath.replace(/[./@]/g, "[\\\\/.@]")}`));
 					assert.match(error.message, /bun run docker:sync:non-web-targets/);
 					return true;
 				},
@@ -632,23 +653,23 @@ test("target manifest check passes for committed generated manifests", async () 
 	);
 });
 
-test("copied migration runtime carries its Bun lockfile, policy, and patches for frozen installs", async () => {
-	const outputUrl = new URL("../targets/.tmp-migration-runtime/", import.meta.url);
+test("copied db-seed runtime carries its Bun lockfile, policy, and patches for frozen installs", async () => {
+	const outputUrl = new URL("../targets/.tmp-db-seed-runtime/", import.meta.url);
 
 	try {
 		await execFileAsync(process.execPath, [
 			"docker/scripts/prepare-target-runtime.mjs",
 			"copy",
-			"migration",
+			"db-seed",
 			fileURLToPath(outputUrl),
 		], {
 			cwd: new URL("../../", import.meta.url),
 		});
 
-		for (const relativePath of ["package.json", "bun.lock", "bunfig.toml", "patches/drizzle-kit@0.31.11.patch"]) {
+		for (const relativePath of ["package.json", "bun.lock", "bunfig.toml", "patches/next@16.4.6.patch"]) {
 			assert.equal(
 				await fs.readFile(new URL(relativePath, outputUrl), "utf8"),
-				await readRepoFile(`docker/targets/migration/${relativePath}`),
+				await readRepoFile(`docker/targets/db-seed/${relativePath}`),
 				relativePath,
 			);
 		}

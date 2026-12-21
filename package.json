@@ -27,7 +27,7 @@
 		"performance:test:projection:runtime": "node --test scripts/performance/fixture-projection.runtime.test.mjs",
 		"dev": "turbo dev",
 		"build": "node scripts/build.mjs",
-		"test": "node --test scripts/performance/clean-evidence.test.mjs scripts/performance/action-result-observer.test.mjs docker/scripts/prepare-target-runtime.test.mjs docker/scripts/verify-standalone.test.mjs docker/scripts/cache-mounts.test.mjs scripts/build.test.mjs scripts/next-config.test.mjs scripts/performance/run-baseline.test.mjs scripts/performance/collector.test.mjs scripts/performance/absence-indexes.test.mjs scripts/performance/mixed-load-probe.test.mjs scripts/performance/mixed-load-observation.test.mjs scripts/performance/projection-initialization.test.mjs scripts/performance/next-stream-completion.test.mjs && turbo test --output-logs=full --log-order=stream",
+		"test": "node --test scripts/performance/clean-evidence.test.mjs scripts/performance/action-result-observer.test.mjs docker/scripts/prepare-target-runtime.test.mjs docker/scripts/verify-standalone.test.mjs docker/scripts/verify-runtime-image.test.mjs docker/scripts/cache-mounts.test.mjs scripts/build.test.mjs scripts/next-config.test.mjs scripts/performance/run-baseline.test.mjs scripts/performance/collector.test.mjs scripts/performance/absence-indexes.test.mjs scripts/performance/mixed-load-probe.test.mjs scripts/performance/mixed-load-observation.test.mjs scripts/performance/projection-initialization.test.mjs scripts/performance/next-stream-completion.test.mjs && turbo test --output-logs=full --log-order=stream",
 		"test:temporal-timezone-smoke": "node scripts/test-temporal-timezone-smoke.mjs",
 		"test:watch": "turbo test:watch",
 		"approvals:list": "bun run --filter webapp approvals:list",
@@ -60,7 +60,7 @@
 		"format": "oxfmt apps/webapp/src apps/marketing/src",
 		"format:check": "oxfmt --check apps/webapp/src apps/marketing/src",
 		"test:next-runtime": "node --test scripts/next-config.test.mjs scripts/performance/next-stream-completion.test.mjs",
-		"test:delivery": "node --test scripts/build.test.mjs docker/scripts/prepare-target-runtime.test.mjs docker/scripts/verify-standalone.test.mjs docker/scripts/cache-mounts.test.mjs"
+		"test:delivery": "node --test scripts/build.test.mjs docker/scripts/prepare-target-runtime.test.mjs docker/scripts/verify-standalone.test.mjs docker/scripts/verify-runtime-image.test.mjs docker/scripts/cache-mounts.test.mjs"
 	},
 	"devDependencies": {
 		"@esbuild/win32-x64": "^0.28.2",
