@@ -578,6 +578,19 @@ test("migration trace never loads the validated app env", async () => {
 	assert.ok(!result.packages.includes("@t3-oss/env-nextjs"));
 });
 
+test("db-seed validates only the POSTGRES_* settings it uses, not the whole app env", async () => {
+	const result = await collectTarget("db-seed");
+	const files = result.files.map((file) => file.replaceAll("\\", "/"));
+
+	// The Compose and Kubernetes seed jobs receive only database settings (#2326).
+	assert.ok(!files.includes("src/env.ts"), "db-seed must not load the validated app env");
+	assert.ok(!files.includes("src/db/index.ts"), "db-seed must not open the app's @/db pool");
+	for (const packageName of ["@t3-oss/env-nextjs", "next"]) {
+		assert.ok(!result.packages.includes(packageName), `db-seed must not trace ${packageName}`);
+	}
+	assert.ok(files.includes("src/db/seed/seed-database.ts"));
+});
+
 test("collectTarget lists traced db-seed runtime files and packages", async () => {
   const result = await collectTarget("db-seed");
 
@@ -586,7 +599,8 @@ test("collectTarget lists traced db-seed runtime files and packages", async () =
   assert.ok(result.files.includes("src/db/seed/do-seed.ts"));
   assert.ok(result.files.includes("tsconfig.json"));
   assert.ok(result.packages.includes("dotenv"));
-  assert.ok(result.packages.includes("pino"));
+  assert.ok(result.packages.includes("drizzle-orm"));
+  assert.ok(result.packages.includes("pg"));
 });
 
 test("generated non-web manifests are self-contained Bun projects", async () => {
@@ -636,9 +650,10 @@ test("patched runtime dependencies reach the targets that install them", async (
 	);
 
 	assert.equal(worker.patchedDependencies["next@16.4.6"], "patches/next@16.4.6.patch");
-	assert.equal(dbSeed.patchedDependencies["next@16.4.6"], "patches/next@16.4.6.patch");
-	// The migration image no longer installs drizzle-kit, so it carries no patch.
+	// Neither installs a patched package any more: migration dropped drizzle-kit and
+	// db-seed dropped next with the app env (#2326).
 	assert.equal(migration.patchedDependencies, undefined);
+	assert.equal(dbSeed.patchedDependencies, undefined);
 });
 
 for (const [label, relativePath, mutate] of [
@@ -651,15 +666,15 @@ for (const [label, relativePath, mutate] of [
 	["patches", "patches/next@16.4.6.patch", (text) => `${text}\n# drift\n`],
 ]) {
 	test(`target manifest check fails when generated ${label} drift`, async () => {
-		const fileUrl = new URL(`../targets/db-seed/${relativePath}`, import.meta.url);
+		const fileUrl = new URL(`../targets/worker/${relativePath}`, import.meta.url);
 		const original = await fs.readFile(fileUrl, "utf8");
 
 		try {
 			await fs.writeFile(fileUrl, mutate(original));
 			await assert.rejects(
-				checkTargetPackage("db-seed"),
+				checkTargetPackage("worker"),
 				(error) => {
-					assert.match(error.message, new RegExp(`docker[\\\\/]targets[\\\\/]db-seed[\\\\/]${relativePath.replace(/[./@]/g, "[\\\\/.@]")}`));
+					assert.match(error.message, new RegExp(`docker[\\\\/]targets[\\\\/]worker[\\\\/]${relativePath.replace(/[./@]/g, "[\\\\/.@]")}`));
 					assert.match(error.message, /bun run docker:sync:non-web-targets/);
 					return true;
 				},
@@ -680,14 +695,14 @@ test("target manifest check passes for committed generated manifests", async () 
 	);
 });
 
-test("copied db-seed runtime carries its Bun lockfile, policy, and patches for frozen installs", async () => {
-	const outputUrl = new URL("../targets/.tmp-db-seed-runtime/", import.meta.url);
+test("copied worker runtime carries its Bun lockfile, policy, and patches for frozen installs", async () => {
+	const outputUrl = new URL("../targets/.tmp-worker-runtime/", import.meta.url);
 
 	try {
 		await execFileAsync(process.execPath, [
 			"docker/scripts/prepare-target-runtime.mjs",
 			"copy",
-			"db-seed",
+			"worker",
 			fileURLToPath(outputUrl),
 		], {
 			cwd: new URL("../../", import.meta.url),
@@ -696,7 +711,7 @@ test("copied db-seed runtime carries its Bun lockfile, policy, and patches for f
 		for (const relativePath of ["package.json", "bun.lock", "bunfig.toml", "patches/next@16.4.6.patch"]) {
 			assert.equal(
 				await fs.readFile(new URL(relativePath, outputUrl), "utf8"),
-				await readRepoFile(`docker/targets/db-seed/${relativePath}`),
+				await readRepoFile(`docker/targets/worker/${relativePath}`),
 				relativePath,
 			);
 		}

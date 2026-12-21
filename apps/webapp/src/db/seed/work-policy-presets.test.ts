@@ -1,10 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-
-// The seed module imports the database handle; this seam only reads the
-// exported preset data, so the handle is replaced to keep the pool untouched.
-vi.mock("@/db", () => ({ db: {} }));
-
-const { workPolicyPresetsData } = await import("./work-policy-presets");
+import { describe, expect, it } from "vitest";
+// The seeder receives its database from the caller, so importing it opens no pool.
+import { workPolicyPresetsData } from "./work-policy-presets";
 
 describe("German Labor Law (ArbZG) preset", () => {
 	const description = workPolicyPresetsData.find((p) => p.countryCode === "DE")?.description;
