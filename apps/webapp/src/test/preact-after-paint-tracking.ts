@@ -42,13 +42,16 @@ export function trackPreactAfterPaint(options: PreactOptions): PreactAfterPaintT
 	// Each install is a new function: Preact asks for a frame again when it sees a new one.
 	const install = () => {
 		options.requestAnimationFrame = (flush) => {
+			// Preact's own timing uses the timers current when it schedules; cancel with their pair.
 			const requestFrame = globalThis.requestAnimationFrame;
 			const cancelFrame = globalThis.cancelAnimationFrame;
+			const schedule = globalThis.setTimeout;
+			const unschedule = globalThis.clearTimeout;
 			let frame: number | undefined;
 			let settle: ReturnType<typeof setTimeout> | undefined;
 			const stopWaiting = () => {
-				clearTimeout(timeout);
-				if (settle !== undefined) clearTimeout(settle);
+				unschedule(timeout);
+				if (settle !== undefined) unschedule(settle);
 				if (frame !== undefined) cancelFrame?.(frame);
 			};
 			const deferred: DeferredFlush = {
@@ -65,11 +68,11 @@ export function trackPreactAfterPaint(options: PreactOptions): PreactAfterPaintT
 			pending.add(deferred);
 			const done = () => {
 				if (!pending.has(deferred)) return;
-				clearTimeout(timeout);
+				unschedule(timeout);
 				if (frame !== undefined) cancelFrame?.(frame);
-				settle = setTimeout(deferred.flush);
+				settle = schedule(deferred.flush);
 			};
-			const timeout = setTimeout(done, RAF_TIMEOUT_MS);
+			const timeout = schedule(done, RAF_TIMEOUT_MS);
 			if (typeof requestFrame === "function") frame = requestFrame(done);
 		};
 	};

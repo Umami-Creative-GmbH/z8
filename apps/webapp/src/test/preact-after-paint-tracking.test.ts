@@ -46,6 +46,30 @@ describe("trackPreactAfterPaint", () => {
 		expect(tracking.pending()).toBe(0);
 	});
 
+	it("cancels each wait with the clearTimeout that matches the setTimeout that scheduled it", async () => {
+		const options: PreactOptions = {};
+		const tracking = trackPreactAfterPaint(options);
+		const setTimeoutAtSchedule = vi.spyOn(globalThis, "setTimeout");
+		const clearTimeoutAtSchedule = vi.spyOn(globalThis, "clearTimeout");
+		try {
+			options.requestAnimationFrame?.(() => undefined);
+			const handle = setTimeoutAtSchedule.mock.results[0]?.value;
+			// A clearTimeout installed later knows nothing of that handle.
+			const laterClearTimeout = globalThis.clearTimeout;
+			globalThis.clearTimeout = (() => undefined) as typeof clearTimeout;
+			try {
+				await tracking.drain();
+			} finally {
+				globalThis.clearTimeout = laterClearTimeout;
+			}
+
+			expect(clearTimeoutAtSchedule.mock.calls.map(([timer]) => timer)).toContain(handle);
+		} finally {
+			setTimeoutAtSchedule.mockRestore();
+			clearTimeoutAtSchedule.mockRestore();
+		}
+	});
+
 	it("drains on real timers when a test left fake timers on", async () => {
 		const options: PreactOptions = {};
 		const tracking = trackPreactAfterPaint(options);
