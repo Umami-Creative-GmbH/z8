@@ -244,3 +244,22 @@ test("the installed, patched Next pipe modules are the admitted runtime conditio
 		nextStreamCompletionPatch.esmSha256,
 	);
 });
+
+test("the admitted Next version and patch hash are the committed patch", async () => {
+	const root = new URL("../../", import.meta.url);
+	const { patchedDependencies } = JSON.parse(
+		await readFile(new URL("package.json", root), "utf8"),
+	);
+	const nextPatches = Object.entries(patchedDependencies).filter(([name]) =>
+		name.startsWith("next@"),
+	);
+	assert.deepEqual(
+		nextPatches.map(([name]) => name),
+		[`next@${nextStreamCompletionPatch.nextVersion}`],
+	);
+	const patch = await readFile(new URL(nextPatches[0][1], root));
+	assert.equal(
+		createHash("sha256").update(patch).digest("hex"),
+		nextStreamCompletionPatch.patchSha256,
+	);
+});
