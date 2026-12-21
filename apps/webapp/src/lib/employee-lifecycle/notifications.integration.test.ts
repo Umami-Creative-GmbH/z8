@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * Offboarding review notifications: scoped recipients, per-channel intent
  * and at-most-once delivery semantics.
  */

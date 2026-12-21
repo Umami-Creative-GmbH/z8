@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * Durable departure follow-up tasks: leases, ownership, retry and exhaustion.
  */
 import { randomUUID } from "node:crypto";

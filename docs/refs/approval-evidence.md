@@ -288,7 +288,7 @@ runtime acceptance open until the blockers are resolved.
 ### #288 legacy authority
 
 PostgreSQL 16 runtime evidence (`evidence/legacy-absence.integration.test.ts`,
-run by `pnpm --filter webapp test:approval-workflow-repository:integration` on
+run by `bun run --filter webapp test:approval-workflow-repository:integration` on
 a disposable, label-owned database with the full migration chain). The real
 `requestAbsenceEffect`, `approveAbsenceEffect`, `rejectAbsenceEffect` and
 `cancelAbsenceRequest` server actions run with the real legacy owners, write
@@ -462,7 +462,7 @@ creates). Only revision capture and the decision-time material-change check
 ### Verification (#295)
 
 PostgreSQL 16 (`lib/travel-expenses/expense-submission.integration.test.ts`,
-part of `pnpm test:integration`). Since #621 it seeds claims with
+part of `bun run test:integration`). Since #621 it seeds claims with
 `lib/travel-expenses/__tests__/legacy-claim.ts`, which inserts the draft row and
 runs the historical submission through the real approval workflow, evidence
 capture and delivery-intent writers. It then drives the real upload route,

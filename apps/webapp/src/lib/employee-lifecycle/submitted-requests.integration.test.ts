@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * Claims an employee submitted before departure stay decidable by their
  * current approvers, keep their requester identity, and cannot be acted on by
  * the departed employee. Time-correction and ordinary work-period decisions

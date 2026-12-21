@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * Exercises the serialized departure transition against real locks and triggers.
  */
 import { sql } from "drizzle-orm";

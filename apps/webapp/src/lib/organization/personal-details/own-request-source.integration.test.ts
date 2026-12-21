@@ -4,7 +4,7 @@
  * part changed and its valid-from or a child request's action, never the asked
  * values or which child.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/organization/personal-details
+ * Local contract: bun run --filter webapp test:integration src/lib/organization/personal-details
  */
 import { randomUUID } from "node:crypto";
 import { sql, TransactionRollbackError } from "drizzle-orm";

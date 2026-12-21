@@ -6,7 +6,7 @@
  * holders of the severe disability permission; everyone else gets figures that add up to the
  * totals without it.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/absences/severe-disability
+ * Local contract: bun run --filter webapp test:integration src/lib/absences/severe-disability
  */
 
 import { randomUUID } from "node:crypto";

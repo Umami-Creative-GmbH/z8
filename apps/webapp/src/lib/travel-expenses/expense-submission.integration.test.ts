@@ -1,7 +1,7 @@
 /**
  * #295 / T31 runtime evidence: frozen expense submissions and receipt content identity.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * No server action submits a legacy claim any more (#621); claims are seeded and

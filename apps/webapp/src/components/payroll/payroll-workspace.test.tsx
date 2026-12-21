@@ -1720,6 +1720,12 @@ describe("PayrollWorkspace", () => {
 	});
 
 	it("restores focus lost between refused completion and the enabled commit", async () => {
+		// jsdom applies the focus fixup rule in a rendering update on a real 1000/60 ms
+		// interval. An earlier test that disabled a focused control leaves that interval
+		// running, and its next tick would blur this test's disabled button at an
+		// arbitrary point. Draining one real frame runs any pending fixup and stops the
+		// interval, so the only fixup this test sees is the one it models below.
+		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 		vi.useFakeTimers({
 			toFake: [
 				"setTimeout",

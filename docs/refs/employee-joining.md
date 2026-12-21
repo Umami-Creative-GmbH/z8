@@ -142,7 +142,7 @@ Before every path joined in the membership's transaction, the Better Auth paths 
 without an employee, and three reads repaired them. Those repairs, the onboarding inserts and the
 uncalled `employees.create` action are gone (#1671).
 
-- **Backfill, once after the release:** `pnpm --dir apps/webapp employees:backfill-joining
+- **Backfill, once after the release:** `bun run --cwd apps/webapp employees:backfill-joining
   [--apply] [--organization-id <org-id>] [--json]` (`apps/webapp/scripts/backfill-member-employees.ts`).
   A dry run by default; it reports per organization the members it would join, or joined with `--apply`.
   It joins every approved member without an employee row, never touches an existing employee (so

@@ -27,7 +27,7 @@ function routeFiles(directory: string): string[] {
 }
 
 describe("tenant-owned API mutations", () => {
-	it("include organizationId in every final tenant-table update predicate", () => {
+	it("include organizationId in every final tenant-table update predicate", async () => {
 		const files = routeFiles(API_ROOT).sort();
 		const sources = new Map(
 			files.map((file) => [file, readFileSync(file, "utf8")]),
@@ -42,7 +42,7 @@ describe("tenant-owned API mutations", () => {
 		let nativeSourceCallCount = 0;
 
 		try {
-			violations = nativeSourceAnalysis.withNativeProgram(
+			violations = await nativeSourceAnalysis.withNativeProgram(
 				sources,
 				files[0],
 				({ program }) => {

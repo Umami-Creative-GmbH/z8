@@ -1,7 +1,7 @@
 # Audit log disclosure inventory
 
 Generated from the declarations in this directory; do not edit. To update it, run in `apps/webapp`:
-`pnpm exec vitest run --project unit src/lib/audit/rules -u`
+`bunx vitest run --project unit src/lib/audit/rules -u`
 
 - **Entries**: whether the export an employee requests shows the full entry about them. The admin
   export holds every entry about the employee.

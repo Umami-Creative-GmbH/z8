@@ -3,7 +3,7 @@
  * module only: starting and resuming it, and every closure of live work ending
  * at its start, in legacy and append admission.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The work transactions are the real coordinated adapter, and follow-ups are
  * recorded. Only billing provisioning and the Next request/cache boundaries are

@@ -44,8 +44,8 @@ function productionSources(): Map<string, string> {
 }
 
 describe("notification creators", () => {
-	it("all set translation keys", { timeout: 120_000 }, () => {
-		const sites = scanNotificationCreators(productionSources());
+	it("all set translation keys", { timeout: 120_000 }, async () => {
+		const sites = await scanNotificationCreators(productionSources());
 		expect(sites).toContainEqual({ id: KNOWN_CREATOR_WITH_KEYS, hasKeys: true });
 
 		expect(

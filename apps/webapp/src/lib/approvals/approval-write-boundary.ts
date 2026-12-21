@@ -1795,10 +1795,10 @@ function readSource(
 	}
 }
 
-function scanApprovalWrites(
+async function scanApprovalWrites(
 	{ roots, workspaceRoot }: ScanApprovalWriteBoundaryOptions,
 	includeAllowed: boolean,
-): ApprovalWriteBoundaryFinding[] {
+): Promise<ApprovalWriteBoundaryFinding[]> {
 	const resolvedWorkspaceRoot = resolve(workspaceRoot);
 	const files = new Map<string, SourceCandidate>();
 	const findings: ApprovalWriteBoundaryFinding[] = [];
@@ -1957,7 +1957,7 @@ function scanApprovalWrites(
 		const pathsByFileName = new Map(
 			sources.map(({ fileName, path }) => [fileName, path]),
 		);
-		for (const result of analyzeApprovalWriteMutationSources(sources)) {
+		for (const result of await analyzeApprovalWriteMutationSources(sources)) {
 			const path = pathsByFileName.get(result.fileName);
 			if (!path) continue;
 			if (!result.ok) {
@@ -2004,12 +2004,12 @@ function scanApprovalWrites(
 
 export function scanApprovalWriteBoundary(
 	options: ScanApprovalWriteBoundaryOptions,
-): ApprovalWriteBoundaryFinding[] {
+): Promise<ApprovalWriteBoundaryFinding[]> {
 	return scanApprovalWrites(options, false);
 }
 
 export function scanApprovalWriteInventory(
 	options: ScanApprovalWriteBoundaryOptions,
-): ApprovalWriteBoundaryFinding[] {
+): Promise<ApprovalWriteBoundaryFinding[]> {
 	return scanApprovalWrites(options, true);
 }

@@ -6,7 +6,7 @@
  * told instead (the frozen-command refusal rule, #860). Refused and repeated
  * registrations tell nobody. Never more of the serial than its last four hex.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * Real kiosk authentication, PIN verification, fob store and notifications
  * (including the kiosk-only forwarding). Only the rate limiters and the Next

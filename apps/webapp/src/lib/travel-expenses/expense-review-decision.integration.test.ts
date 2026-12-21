@@ -2,7 +2,7 @@
  * #296 / T32 runtime evidence: expense review, decisions and delivery through
  * shared presentation under legacy authority.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Legacy claims are seeded through the historical submission writers, which

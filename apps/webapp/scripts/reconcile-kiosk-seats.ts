@@ -10,7 +10,7 @@ import {
 
 const HELP = `Reconcile existing subscriptions into kiosk seats (one-time deploy step, spec #886)
 
-  pnpm billing:reconcile-kiosk-seats [--organization-id <org-id>] [--json]
+  bun run billing:reconcile-kiosk-seats [--organization-id <org-id>] [--json]
 
 Run once, right after STRIPE_PRICE_KIOSK_MONTHLY_ID and STRIPE_PRICE_KIOSK_YEARLY_ID
 are set on the webapp and the worker. Runs billing seat sync for every

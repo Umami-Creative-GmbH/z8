@@ -4,7 +4,7 @@
  * worker-crash quarantine, confirmed-unsent reroute, 7-day unknown closure, and
  * origin-scoped card/work counting on PostgreSQL 16.
  *
- * Local contract: pnpm --filter webapp test:integration -- src/lib/approvals/delivery/installation-origin.integration.test.ts
+ * Local contract: bun run --filter webapp test:integration -- src/lib/approvals/delivery/installation-origin.integration.test.ts
  */
 
 import { Temporal } from "temporal-polyfill";

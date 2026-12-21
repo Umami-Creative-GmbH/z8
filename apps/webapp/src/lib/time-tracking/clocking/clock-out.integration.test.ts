@@ -3,7 +3,7 @@
  * admission × client, derived and server operation identities × self-service,
  * on-behalf (#482) and departure (#485) principals.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * Live work is started through the real web clock-in. The work transactions are
  * the real coordinated adapter, and follow-ups are recorded. Only billing

@@ -17,7 +17,7 @@
 		"**/*.min.js",
 		"**/*.md",
 		"**/*.mdx",
-		"**/pnpm-lock.yaml",
+		"**/bun.lock",
 		"apps/webapp/drizzle/**",
 		"apps/webapp/src/db/auth-schema.ts",
 		"apps/webapp/src/data/licenses.json",

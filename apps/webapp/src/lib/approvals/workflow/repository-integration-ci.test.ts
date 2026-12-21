@@ -26,6 +26,7 @@ describe("approval workflow repository integration CI contract", () => {
     paths:
       - "apps/webapp/**"
       - "apps/desktop/**"
+      - "apps/mobile/**"
       - "packages/**"
       - "!**/*.md"
       - "docker/scripts/**"
@@ -33,8 +34,9 @@ describe("approval workflow repository integration CI contract", () => {
       - "docker/targets/**"
       - "scripts/**"
       - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
+      - "bun.lock"
+      - "bunfig.toml"
+      - "patches/**"
       - "turbo.json"
       - ".github/scripts/**"
       - ".github/workflows/tests.yml"
@@ -72,7 +74,7 @@ describe("approval workflow repository integration CI contract", () => {
 
 		expect(workflow).toContain(
 			// oxlint-disable-next-line eslint/no-template-curly-in-string -- GitHub Actions expression
-			"pnpm --filter webapp test --shard=${{ matrix.shard }}/4",
+			"bun run --filter webapp test --shard=${{ matrix.shard }}/4",
 		);
 	});
 });

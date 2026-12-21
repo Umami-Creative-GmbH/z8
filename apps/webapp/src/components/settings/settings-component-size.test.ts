@@ -50,13 +50,13 @@ afterEach(() => {
 	withNativeSource.mockClear();
 });
 
-function componentLineCounts(relativePath: string) {
+async function componentLineCounts(relativePath: string) {
 	const path = fileURLToPath(new URL(relativePath, import.meta.url));
 	const cachedCounts = lineCountsByPath.get(path);
 	if (cachedCounts) return cachedCounts;
 
 	const sourceText = readFileSync(path, "utf8");
-	const counts = nativeSourceAnalysis.withNativeSource(
+	const counts = await nativeSourceAnalysis.withNativeSource(
 		sourceText,
 		path,
 		({ sourceFile }) => {
@@ -95,8 +95,8 @@ afterAll(() => {
 describe("approved settings component boundaries", () => {
 	it.each(TARGETS)(
 		"keeps every component in %s within 300 AST lines",
-		(path, parentName) => {
-			const counts = componentLineCounts(path);
+		async (path, parentName) => {
+			const counts = await componentLineCounts(path);
 
 			expect(counts.has(parentName)).toBe(true);
 			expect(Object.fromEntries(counts)).toEqual(

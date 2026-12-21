@@ -5,7 +5,7 @@
  * real actions; only the request/session, billing, notification fan-out, the delivery fast path,
  * the Next cache and the change policy verdict are replaced.
  *
- * Run: pnpm --filter webapp test:integration src/lib/approvals/server/own-time-corrections.integration.test.ts
+ * Run: bun run --filter webapp test:integration src/lib/approvals/server/own-time-corrections.integration.test.ts
  */
 
 import { randomUUID } from "node:crypto";

@@ -4,7 +4,7 @@
  * only, the absent employee's timezone) and whether a deputy's name links to
  * their profile.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { Temporal } from "temporal-polyfill";

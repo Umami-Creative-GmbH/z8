@@ -2,7 +2,7 @@
  * #1063: the one expected-period reader gives each employee read together with others the same
  * periods as reading that employee alone, so no employee's facts leak into another's.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

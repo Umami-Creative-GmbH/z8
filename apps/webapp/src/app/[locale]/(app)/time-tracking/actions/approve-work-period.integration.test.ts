@@ -7,7 +7,7 @@
  * Only the request/session, billing, notification fan-out, the Next cache and
  * the delivery fast path are replaced.
  *
- * Run: pnpm --filter webapp test:integration "src/app/[locale]/(app)/time-tracking/actions/approve-work-period.integration.test.ts"
+ * Run: bun run --filter webapp test:integration "src/app/[locale]/(app)/time-tracking/actions/approve-work-period.integration.test.ts"
  */
 
 import { randomUUID } from "node:crypto";

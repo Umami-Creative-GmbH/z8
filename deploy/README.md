@@ -72,7 +72,7 @@ and the [recovery instructions](../docs/refs/ci-resource-policy.md#1-remove-clos
 
 ### Build cache experiment
 
-Docker layer caching is always retained. Persisting BuildKit's pnpm/Next cache
+Docker layer caching is always retained. Persisting BuildKit's Bun/Next cache
 mounts is opt-in. For a push to `main`, set the `NEXT_BUILD_CACHE_ENABLED`
 repository variable to `true`. For a manual run on any ref, select
 `persist_build_cache`. Automatic tag builds skip mount persistence. The workflow restores
@@ -91,7 +91,7 @@ size and cache hit behavior; keep active storage inside the repository's
 transfer/storage costs exceed its benefit. Turbopack's filesystem build cache
 remains disabled until that comparison justifies changing it.
 
-For local/root builds, use `pnpm build` or `pnpm build:webapp`. The build wrapper
+For local/root builds, use `bun run build` or `bun run build:webapp`. The build wrapper
 retains Turbo caching normally and forces execution when PostHog sourcemap upload
 credentials are configured, so an output-cache hit cannot skip the upload/delete
 side effect. Deployment identity, Server Actions keys and the isolated navigation
@@ -145,12 +145,12 @@ git push origin v1.2.3
 
 ```bash
 # From repository root
-pnpm docker:up        # Start PostgreSQL, PgBouncer, Valkey, BullBoard
-pnpm docker:down      # Stop all services
-pnpm docker:logs      # View logs
+bun run docker:up        # Start PostgreSQL, PgBouncer, Valkey, BullBoard
+bun run docker:down      # Stop all services
+bun run docker:logs      # View logs
 
 # Run webapp locally
-pnpm dev:webapp
+bun run dev:webapp
 ```
 
 ### Production (Full Stack with Docker)
@@ -199,7 +199,7 @@ docker build -f docker/Dockerfile.docs -t z8-docs:latest .
 docker build -f docker/Dockerfile.marketing -t z8-marketing:latest .
 
 # Or build the main app images at once (`webapp`, `worker`, `migration`, `db-seed`)
-pnpm docker:build:all
+bun run docker:build:all
 ```
 
 ## Kubernetes Deployment
@@ -284,7 +284,7 @@ docker run --rm \
   --import ./src/worker-preload.mjs scripts/attach-missing-work-records.ts
 ```
 
-Locally: `pnpm --dir apps/webapp work-records:attach-missing [--organization-id <org-id>] [--json]`.
+Locally: `bun run --cwd apps/webapp work-records:attach-missing [--organization-id <org-id>] [--json]`.
 
 - Every organization is processed, one work period at a time in its own work transaction.
 - Work touching a closed month is skipped and stays a half pair until the month reopens
@@ -320,7 +320,7 @@ docker run --rm \
 ```
 
 With compose: `docker compose -f docker-compose.prod.yml run --rm --entrypoint tsx worker --import ./src/worker-preload.mjs scripts/reconcile-kiosk-seats.ts`.
-Locally: `pnpm --dir apps/webapp billing:reconcile-kiosk-seats [--organization-id <org-id>] [--json]`.
+Locally: `bun run --cwd apps/webapp billing:reconcile-kiosk-seats [--organization-id <org-id>] [--json]`.
 
 - It runs billing seat sync for every organization with a Stripe subscription that has not
   ended (`canceled` and `incomplete_expired` are left out), one at a time. Kiosk-only
@@ -352,7 +352,7 @@ docker run --rm \
   --import ./src/worker-preload.mjs scripts/minimise-purged-document-audits.ts
 ```
 
-Locally: `pnpm --dir apps/webapp personnel-files:minimise-purged-audits [--organization-id <org-id>] [--json]`.
+Locally: `bun run --cwd apps/webapp personnel-files:minimise-purged-audits [--organization-id <org-id>] [--json]`.
 
 - Only a purge record (`personnel_file.document_purged`) counts as evidence. Documents deleted by
   hand keep their audit records as before.
@@ -388,7 +388,7 @@ docker run --rm \
   --import ./src/worker-preload.mjs scripts/backfill-former-employees.ts --apply --json > backfill-applied.json
 ```
 
-Locally: `pnpm --dir apps/webapp employees:backfill-deactivations [--apply] [--organization-id <org-id>] [--json]`.
+Locally: `bun run --cwd apps/webapp employees:backfill-deactivations [--apply] [--organization-id <org-id>] [--json]`.
 
 - It handles employees who are inactive, were not offboarded by a departure, and have no
   deactivation record. Employees deactivated since #1440 already have one and are skipped.
@@ -435,7 +435,7 @@ docker run --rm \
   --import ./src/worker-preload.mjs scripts/backfill-member-employees.ts --apply --json > joining-backfill-applied.json
 ```
 
-Locally: `pnpm --dir apps/webapp employees:backfill-joining [--apply] [--organization-id <org-id>] [--json]`.
+Locally: `bun run --cwd apps/webapp employees:backfill-joining [--apply] [--organization-id <org-id>] [--json]`.
 
 - It joins every approved member who has no employee row, as joining does: an owner or admin
   membership becomes an admin employee, any other an employee. It never touches an existing
@@ -476,7 +476,7 @@ docker run --rm \
   --import ./src/worker-preload.mjs scripts/repair-inbox-decision-surcharges.ts --apply --json > surcharge-repair-applied.json
 ```
 
-Locally: `pnpm --dir apps/webapp surcharges:repair-inbox-decisions [--apply] [--organization-id <org-id>] [--json]`.
+Locally: `bun run --cwd apps/webapp surcharges:repair-inbox-decisions [--apply] [--organization-id <org-id>] [--json]`.
 
 - It covers only organizations with surcharges enabled.
 - Stored data does not record which entry point decided. The repair therefore revisits every

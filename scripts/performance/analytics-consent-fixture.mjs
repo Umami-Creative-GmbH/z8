@@ -6,6 +6,7 @@ import { createWriteStream } from "node:fs";
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { bunInvocation } from "./bun-runner.mjs";
 
 export const fixtureToken = "phc_z8_disposable_consent_1470_only";
 export function localOrigin(value) {
@@ -28,17 +29,6 @@ export function localOrigin(value) {
 }
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
 const sha = (value) => createHash("sha256").update(value).digest("hex");
-export function pnpmInvocation(
-	args,
-	pnpmPath = process.env.npm_execpath,
-	nodePath = process.execPath,
-) {
-	if (!pnpmPath) throw new Error("pnpm required.");
-	const options = ["--config.verifyDepsBeforeRun=false", ...args];
-	return /\.(?:cjs|mjs|js)$/i.test(pnpmPath)
-		? { file: nodePath, args: [pnpmPath, ...options] }
-		: { file: pnpmPath, args: options };
-}
 const sourceFiles = [
 	"src/components/posthog-provider.tsx",
 	"next.config.ts",
@@ -188,10 +178,9 @@ async function launch(directory, command) {
 		JSON.stringify(fixture.sourceHashes)
 	)
 		throw new Error("Source changed since preparation.");
-	if (!process.env.npm_execpath) throw new Error("pnpm required.");
 	const tools = Object.fromEntries(
 		Object.entries(process.env).filter(([key]) =>
-			/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PNPM_HOME|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE|SWC_NATIVE_BINDING_CACHE)$/i.test(
+			/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|BUN_INSTALL|Z8_BUN_BIN|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE|SWC_NATIVE_BINDING_CACHE)$/i.test(
 				key,
 			),
 		),
@@ -204,7 +193,7 @@ async function launch(directory, command) {
 		command === "build"
 			? ["run", "build"]
 			: [
-					"exec",
+					"x",
 					"next",
 					"start",
 					"--hostname",
@@ -212,7 +201,7 @@ async function launch(directory, command) {
 					"--port",
 					new URL(fixture.origin).port,
 				];
-	const invocation = pnpmInvocation(args);
+	const invocation = bunInvocation(args);
 	const child = spawn(invocation.file, invocation.args, {
 		cwd: fixture.artifactApp,
 		env: { ...tools, ...fixture.env },

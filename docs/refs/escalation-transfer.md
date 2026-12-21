@@ -700,7 +700,7 @@ Authorized scope: typecheck, unit tests, and applying the transfer migration (th
 Development database with constraint checks. No app run, browser check, build
 or deployment.
 
-- `pnpm run typecheck` passes (app, workflow contracts and smoke projects).
+- `bun run typecheck` passes (app, workflow contracts and smoke projects).
 - New and touched suites pass (562 tests): lineage/allowance/actionable-instant
   classification, candidate order and exclusions, exact deadline, holds, operation
   identity; decision target selection and revocation; the engine admitting the

@@ -1,7 +1,7 @@
 /**
  * #872 runtime evidence: project task management.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real project task server actions and the task read run against PostgreSQL.

@@ -1,7 +1,7 @@
 /**
  * The Better Auth options that shape the generated auth schema
  * (`src/db/auth-schema.ts`). Shared by the runtime instance (`src/lib/auth.ts`)
- * and the CLI-only config (`src/lib/auth.cli.ts`), so `pnpm auth:generate` sees
+ * and the CLI-only config (`src/lib/auth.cli.ts`), so `bun run auth:generate` sees
  * the same tables and fields as production. Keep this module free of imports:
  * the Better Auth CLI must load it without the app's server-only dependencies.
  */

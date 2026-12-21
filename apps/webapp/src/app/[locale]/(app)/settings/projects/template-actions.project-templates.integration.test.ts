@@ -1,7 +1,7 @@
 /**
  * #878 runtime evidence: project template management.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real project template server actions and template reads run against

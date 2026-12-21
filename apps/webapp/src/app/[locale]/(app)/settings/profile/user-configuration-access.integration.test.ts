@@ -4,7 +4,7 @@
  * their original transaction, across every organization of the user, and a
  * timezone change records user-scoped balance-rebuild intents that run separately.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real public `updateTimezone`, `updateWeekStartDay`, `startOnboarding`,

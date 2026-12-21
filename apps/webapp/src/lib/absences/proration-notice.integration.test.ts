@@ -2,7 +2,7 @@
  * #1112: the one-time list of employees whose 2026 allowance is now prorated, against
  * PostgreSQL, and its organization-wide dismissal.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { randomUUID } from "node:crypto";

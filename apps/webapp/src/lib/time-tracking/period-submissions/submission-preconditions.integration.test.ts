@@ -3,7 +3,7 @@
  * in it is running, or a request touching it is undecided), and the refusal names what blocks it.
  * "Touching" follows closed months (Time Tracking ADR-0004): even in part counts.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

@@ -8,6 +8,8 @@ export default defineConfig({
 	test: {
 		globals: true,
 		environment: "node",
+		// Bun runs Vitest (`bun --bun vitest`); its worker threads are the supported pool.
+		pool: "threads",
 		env: {
 			BETTER_AUTH_SECRET: "test-secret-value-with-at-least-32-characters",
 			SCIM_CREDENTIAL_HASH_SECRET: "test-scim-credential-hash-secret-value",

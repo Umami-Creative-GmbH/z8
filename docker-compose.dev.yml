@@ -1,7 +1,7 @@
 # =============================================================================
 # Z8 Local Development Docker Compose
 # =============================================================================
-# Local infrastructure for running the app from your host with `pnpm dev`.
+# Local infrastructure for running the app from your host with `bun run dev`.
 # This file intentionally does not build or run the production webapp, worker,
 # docs, or migration images. Use `deploy/compose/docker-compose.yml` for the
 # fuller self-hosted stack.

@@ -22,9 +22,10 @@ on:
       - "scripts/build.mjs"
       - "docker/targets/**"
       - "packages/**"
+      - "patches/**"
       - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
+      - "bun.lock"
+      - "bunfig.toml"
       - "turbo.json"
   workflow_dispatch:
     inputs:
@@ -97,9 +98,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/z8-build-mounts
-          key: webapp-mounts-v1-${{ matrix.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'docker/Dockerfile.webapp', 'apps/webapp/next.config.ts', 'patches/**') }}-${{ github.sha }}
+          key: webapp-mounts-v2-${{ matrix.arch }}-${{ hashFiles('bun.lock', 'bunfig.toml', 'docker/Dockerfile.webapp', 'apps/webapp/next.config.ts', 'patches/**') }}-${{ github.sha }}
           restore-keys: |
-            webapp-mounts-v1-${{ matrix.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'docker/Dockerfile.webapp', 'apps/webapp/next.config.ts', 'patches/**') }}-
+            webapp-mounts-v2-${{ matrix.arch }}-${{ hashFiles('bun.lock', 'bunfig.toml', 'docker/Dockerfile.webapp', 'apps/webapp/next.config.ts', 'patches/**') }}-
 
       - name: Import webapp build mounts
         if: env.PERSIST_WEBAPP_MOUNTS == 'true'

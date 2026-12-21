@@ -3,7 +3,7 @@
  * work-period edit dialog's server action under the work-location change policy, on a
  * disposable PostgreSQL database.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The real server actions run (`clockIn`/`clockOut`, `updateWorkPeriodTimes`,
  * `getWorkPeriodTimeEditContext`, the approval inbox decision and detail). Only the

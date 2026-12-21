@@ -3,7 +3,7 @@
  * details rule makes a decider now opens the inbox and decides there, though they may hold no
  * approval role and no assignment of the request; that opens nothing else of the inbox.
  *
- * Local contract: pnpm --filter webapp test:integration src/app/api/approvals/inbox
+ * Local contract: bun run --filter webapp test:integration src/app/api/approvals/inbox
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

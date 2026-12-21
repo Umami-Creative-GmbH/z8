@@ -1,8 +1,8 @@
 import * as ts from "typescript/unstable/ast";
 import type {
-	Checker,
-	Symbol as TypeScriptSymbol,
-} from "typescript/unstable/sync";
+	NativeChecker as Checker,
+	NativeSymbol as TypeScriptSymbol,
+} from "@/lib/typescript/native-source-analysis";
 
 export type ApprovalWriteOperation = "insert" | "update" | "delete";
 

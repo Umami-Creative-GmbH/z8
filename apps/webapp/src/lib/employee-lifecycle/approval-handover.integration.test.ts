@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * Approval duties are captured when a departure takes effect and transferred
  * by the worker through the narrow offboarding principal.
  */

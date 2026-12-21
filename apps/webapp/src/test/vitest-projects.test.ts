@@ -45,6 +45,12 @@ describe("vitest projects", () => {
 		expect(integration.test.include).toEqual(["src/**/*.integration.test.ts"]);
 	});
 
+	it("runs both projects on the threads pool that Bun supports", () => {
+		expect(vitestConfig.test?.pool).toBe("threads");
+		expect(project("unit").extends).toBe(true);
+		expect(project("integration").extends).toBe(true);
+	});
+
 	it("marks the unit project so database gates can refuse misnamed suites", () => {
 		expect(project("unit").test.env).toEqual({ Z8_TEST_PROJECT: "unit" });
 	});
@@ -69,11 +75,11 @@ describe("vitest projects", () => {
 		);
 	});
 
-	it("keeps pnpm test database-free and routes test:integration through the Docker runner", async () => {
+	it("keeps bun run test database-free and routes test:integration through the Docker runner", async () => {
 		const scripts = await readPackageScripts();
 
 		expect(scripts.test).toBe(
-			"pnpm run i18n:metadata && vitest run --project unit",
+			"bun run i18n:metadata && BUN_JSC_useConcurrentJIT=false bun --bun vitest run --project unit",
 		);
 		expect(scripts["test:integration"]).toBe(
 			"bash ./scripts/run-approval-workflow-repository-integration.sh",

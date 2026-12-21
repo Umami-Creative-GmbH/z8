@@ -6,7 +6,7 @@
  * The real delivery owner expands the workflow's outbox, plans the work and prepares the shared
  * presentation; only the Telegram transport is replaced by a recording adapter.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

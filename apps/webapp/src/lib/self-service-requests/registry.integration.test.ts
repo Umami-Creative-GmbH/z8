@@ -3,7 +3,7 @@
  * every kind of request filed by the employee, a colleague, the same person in a second
  * organization and a stranger there, each of them lists exactly their own.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/self-service-requests
+ * Local contract: bun run --filter webapp test:integration src/lib/self-service-requests
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

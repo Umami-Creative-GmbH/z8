@@ -10,7 +10,8 @@ test("cache transfer uses matching mount IDs and always executes a fresh transfe
 		const invocation = cacheTransferInvocation(mode, "cache with spaces", "linux/arm64");
 		assert.ok(invocation.args.includes("--no-cache"));
 		assert.ok(invocation.args.includes("linux/arm64"));
-		assert.match(invocation.input, /id=pnpm-store,target=\/cache\/pnpm/);
+		assert.match(invocation.input, /id=bun-cache,target=\/cache\/bun/);
+		assert.doesNotMatch(invocation.input, /pnpm/);
 		assert.match(invocation.input, /id=next-cache,target=\/cache\/next/);
 		assert.doesNotMatch(invocation.input, /secret|encryption|COPY \. \/app/);
 	}

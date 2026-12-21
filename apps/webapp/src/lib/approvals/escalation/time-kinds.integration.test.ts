@@ -5,7 +5,7 @@
  * bound cards. Legacy time authority transfers since #439
  * (legacy-time-transfer.integration.test.ts).
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Real callers run against that database: the time submission actions

@@ -69,7 +69,7 @@ describe("minimise purged document audits CLI (#923 backfill)", () => {
 		const { lines, output } = captureOutput();
 		await runMinimisePurgedDocumentAuditsCli(["--help"], {}, { loadDatabase, output });
 		expect(loadDatabase).not.toHaveBeenCalled();
-		expect(lines.join("\n")).toContain("pnpm personnel-files:minimise-purged-audits");
+		expect(lines.join("\n")).toContain("bun run personnel-files:minimise-purged-audits");
 
 		await expect(runMinimisePurgedDocumentAuditsCli([], {}, { loadDatabase })).rejects.toThrow(
 			"Missing required environment variable POSTGRES_HOST",

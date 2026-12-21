@@ -1,10 +1,12 @@
 # syntax=docker/dockerfile:1.4
 ARG NODE_VERSION=26
-ARG PNPM_VERSION=12.21.0
-ARG TURBO_VERSION=2.11.12
+ARG BUN_VERSION=1.5.0
+ARG TURBO_VERSION=2.11.13
 ARG NEXT_DEPLOYMENT_ID
 ARG BUILD_HASH
 ARG NEXT_PUBLIC_BUILD_HASH
+
+FROM oven/bun:${BUN_VERSION}-alpine AS bun
 
 FROM node:${NODE_VERSION}-alpine AS runtime-base
 
@@ -27,32 +29,28 @@ WORKDIR /app
 
 FROM runtime-base AS base
 
-ARG PNPM_VERSION
-ENV PNPM_HOME=/pnpm
-ENV PATH=${PNPM_HOME}/bin:${PNPM_HOME}:${PATH}
-
-RUN mkdir -p "${PNPM_HOME}" && \
-    npm install --global pnpm@${PNPM_VERSION}
+# Bun installs packages and runs scripts; Node 26 stays the runtime until Phase 2.
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
 
 FROM base AS turbo-source
 
-ARG TURBO_VERSION
-RUN pnpm add -g turbo@${TURBO_VERSION}
-
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml turbo.json ./
+COPY package.json bun.lock bunfig.toml turbo.json ./
 COPY patches ./patches
 COPY apps ./apps
 COPY packages ./packages
 
 FROM turbo-source AS pruner
-RUN turbo prune webapp --docker
+ARG TURBO_VERSION
+RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
+    bunx turbo@${TURBO_VERSION} prune webapp --docker
 
 FROM base AS deps
+# The pruned JSON tree carries the workspace manifests, bunfig.toml, and patches.
 COPY --from=pruner /app/out/json/ ./
-COPY --from=pruner /app/out/pnpm-lock.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --store-dir /root/.local/share/pnpm/store --lockfile-only && \
-    pnpm install --store-dir /root/.local/share/pnpm/store --frozen-lockfile
+COPY --from=pruner /app/out/bun.lock ./
+RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
 
 FROM deps AS workspace
 ENV SKIP_ENV_VALIDATION=1
@@ -61,8 +59,8 @@ COPY .oxfmtrc.json ./
 
 FROM workspace AS webapp-builder
 ENV CI=true
-RUN pnpm --filter webapp run generate-licenses || echo "{}" > apps/webapp/src/data/licenses.json
-RUN pnpm --filter webapp run i18n:metadata
+RUN bun run --filter webapp generate-licenses || echo "{}" > apps/webapp/src/data/licenses.json
+RUN bun run --filter webapp i18n:metadata
 ARG NEXT_DEPLOYMENT_ID
 ARG BUILD_HASH
 ARG NEXT_PUBLIC_BUILD_HASH
@@ -71,7 +69,7 @@ ENV NEXT_DEPLOYMENT_ID=${NEXT_DEPLOYMENT_ID} \
     NEXT_PUBLIC_BUILD_HASH=${NEXT_PUBLIC_BUILD_HASH}
 # Server action IDs are salted with NEXT_SERVER_ACTIONS_ENCRYPTION_KEY at build
 # time. A stable key keeps IDs stable across deployments so open tabs keep working.
-# Preserve pnpm's relative links and the files used by the logging worker, then
+# Preserve Bun's isolated relative links and the files used by the logging worker, then
 # drop builder-only .next/server duplicates so layer caching stays compact.
 RUN --mount=type=cache,id=next-cache,target=/app/apps/webapp/.next/cache \
     --mount=type=bind,source=docker/scripts,target=/tmp/docker-scripts \
@@ -82,7 +80,7 @@ RUN --mount=type=cache,id=next-cache,target=/app/apps/webapp/.next/cache \
     else \
       echo "WARNING: next_server_actions_encryption_key build secret missing; server action IDs will change on every build" >&2; \
     fi && \
-    pnpm --filter webapp exec next build && \
+    (cd apps/webapp && bunx --no-install next build) && \
     node /tmp/docker-scripts/standalone-runtime-files.mjs > /tmp/runtime-files && \
     tar -cf - -T /tmp/runtime-files | tar -xf - -C apps/webapp/.next/standalone && \
     rm -rf /tmp/runtime-files apps/webapp/.next/server apps/webapp/.next/types apps/webapp/.next/diagnostics apps/webapp/.next/trace

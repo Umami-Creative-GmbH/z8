@@ -91,7 +91,8 @@ describe("internal custom-domain inventory", () => {
 			expect.anything(),
 		);
 		expect(response.status).toBe(200);
-		expect(response.headers.get("content-type")).toBe("application/json");
+		// Node answers `application/json`; Bun adds the UTF-8 charset JSON always has.
+		expect(response.headers.get("content-type")).toMatch(/^application\/json(?:;\s*charset=utf-8)?$/i);
 		expect(response.headers.get("cache-control")).toBe("no-store");
 		expect(await response.json()).toEqual({ domains: ["login.acme.com", "time.example.org"] });
 		const empty = await poll();

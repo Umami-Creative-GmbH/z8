@@ -3,7 +3,7 @@
  * employee's scheduled working days, against PostgreSQL, for balances, accrual postings and the
  * one-time working-week notice.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

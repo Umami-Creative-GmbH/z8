@@ -449,7 +449,7 @@ async function migrateOwnedClone(directory, fixture) {
 const toolEnvironment = () =>
 	Object.fromEntries(
 		Object.entries(process.env).filter(([key]) =>
-			/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PNPM_HOME)$/i.test(
+			/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|BUN_INSTALL|Z8_BUN_BIN)$/i.test(
 				key,
 			),
 		),
@@ -542,7 +542,7 @@ async function startReplica(directory, fixture, replica) {
 	config.experimental.isrFlushToDisk = false;
 	const tools = Object.fromEntries(
 		Object.entries(process.env).filter(([key]) =>
-			/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PNPM_HOME)$/i.test(
+			/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|BUN_INSTALL|Z8_BUN_BIN)$/i.test(
 				key,
 			),
 		),

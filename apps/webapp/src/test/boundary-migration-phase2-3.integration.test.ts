@@ -42,6 +42,7 @@ import {
 	openIntegrationPool,
 	parseIntegrationDatabaseUrl,
 } from "@/test/integration-database";
+import { noEnvFileArgs } from "@/test/installed-cli";
 import { migrationsFolderThrough } from "@/test/migrations-through";
 import { addWorkPolicyWriterColumns } from "@/test/work-policy-writer-columns";
 import {
@@ -150,7 +151,7 @@ async function runCliMigrationRunner(
 	delete env.DRIZZLE_MIGRATE_COMMAND;
 	delete env.POSTGRES_SSL_CA_CERT;
 	delete env.POSTGRES_SSL_ROOT_CERT_PATH;
-	return execute(process.execPath, ["./scripts/migrate-with-lock.js"], {
+	return execute(process.execPath, [...noEnvFileArgs(), "./scripts/migrate-with-lock.js"], {
 		cwd: appDirectory,
 		env,
 		timeout: 60_000,

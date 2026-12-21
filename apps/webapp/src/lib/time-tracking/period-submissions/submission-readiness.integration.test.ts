@@ -4,7 +4,7 @@
  * read the period card makes), then submits the period, and expects the submission to agree with
  * what the view said.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

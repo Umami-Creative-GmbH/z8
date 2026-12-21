@@ -1,7 +1,7 @@
 /**
  * #873 runtime evidence: booking time to a project task.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real public server actions (manual entry, clock-out, the project change)

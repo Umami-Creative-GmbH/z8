@@ -1,7 +1,7 @@
 /**
  * #907 runtime evidence: Clockodo's billable value reaches imported work.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The real project-mapping action saves the organization's Clockodo project
  * mappings, the real Clockodo adapter scans fixture entries (shaped like the

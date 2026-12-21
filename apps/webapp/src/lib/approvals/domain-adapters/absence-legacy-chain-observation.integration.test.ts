@@ -2,7 +2,7 @@
  * Regression: a legacy absence submission that routes to a multi-stage policy
  * chain must be observed in `shadow` and `ready` rollout modes.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Legacy chain rows take `created_at` from `defaultNow()`, so PostgreSQL stores

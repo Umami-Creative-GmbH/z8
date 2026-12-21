@@ -145,9 +145,10 @@ expectPushPathFilters([
 	"docker/Dockerfile.marketing",
 	"docker/Dockerfile.marketing.dockerignore",
 	"packages/**",
+	"patches/**",
 	"package.json",
-	"pnpm-lock.yaml",
-	"pnpm-workspace.yaml",
+	"bun.lock",
+	"bunfig.toml",
 	"turbo.json",
 ]);
 

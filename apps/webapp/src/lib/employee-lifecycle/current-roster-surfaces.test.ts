@@ -386,11 +386,11 @@ const EXEMPT_EMPLOYEE_QUERIES: Surface[] = [
 
 type FunctionBody = { name: string; body: string };
 
-function collectFunctionBodies(
+async function collectFunctionBodies(
 	source: string,
 	fileName: string,
-): FunctionBody[] {
-	return withNativeSource(source, fileName, ({ sourceFile }) => {
+): Promise<FunctionBody[]> {
+	return await withNativeSource(source, fileName, ({ sourceFile }) => {
 		const bodies: FunctionBody[] = [];
 		const record = (name: string, body: ts.Node | undefined) => {
 			if (body)
@@ -438,24 +438,24 @@ function collectFunctionBodies(
  * and functions or arrows assigned to a variable or an object property. A name
  * declared twice in one file maps to null, so the list must name it uniquely.
  */
-function functionBodies(
+async function functionBodies(
 	source: string,
 	fileName: string,
-): Map<string, string | null> {
+): Promise<Map<string, string | null>> {
 	const bodies = new Map<string, string | null>();
-	for (const { name, body } of collectFunctionBodies(source, fileName)) {
+	for (const { name, body } of await collectFunctionBodies(source, fileName)) {
 		bodies.set(name, bodies.has(name) ? null : body);
 	}
 	return bodies;
 }
 
 /** Employee queries in a module that neither apply the rule nor are listed. */
-function unclassifiedEmployeeQueries(
+async function unclassifiedEmployeeQueries(
 	source: string,
 	fileName: string,
 	classified: ReadonlySet<string>,
-): string[] {
-	return collectFunctionBodies(source, fileName)
+): Promise<string[]> {
+	return (await collectFunctionBodies(source, fileName))
 		.filter(
 			({ name, body }) => EMPLOYEE_QUERY.test(body) && !classified.has(name),
 		)
@@ -505,10 +505,10 @@ function rosterViolation(body: string): string | null {
 
 const bodiesByFile = new Map<string, Map<string, string | null>>();
 
-function bodyOf(file: string, fn: string): string | null | undefined {
+async function bodyOf(file: string, fn: string): Promise<string | null | undefined> {
 	let bodies = bodiesByFile.get(file);
 	if (!bodies) {
-		bodies = functionBodies(readFileSync(join(SRC_ROOT, file), "utf8"), file);
+		bodies = await functionBodies(readFileSync(join(SRC_ROOT, file), "utf8"), file);
 		bodiesByFile.set(file, bodies);
 	}
 	return bodies.get(fn);
@@ -549,14 +549,14 @@ describe("current-roster surface guard", () => {
 			};`,
 			null,
 		],
-	] as const)("classifies %s", (_label, source, expected) => {
-		const body = functionBodies(source, "/fixture.ts").get("listTeam");
+	] as const)("classifies %s", async (_label, source, expected) => {
+		const body = (await functionBodies(source, "/fixture.ts")).get("listTeam");
 		expect(body).toBeTruthy();
 		expect(rosterViolation(body ?? "")).toBe(expected);
 	});
 
-	it("refuses a name declared twice in one file", () => {
-		const bodies = functionBodies(
+	it("refuses a name declared twice in one file", async () => {
+		const bodies = await functionBodies(
 			`const a = { handler: () => onCurrentRoster("o") }; const b = { handler: () => 1 };`,
 			"/fixture.ts",
 		);
@@ -565,8 +565,8 @@ describe("current-roster surface guard", () => {
 
 	it.each(entries(ROSTER_SURFACES))(
 		"%s %s filters with the current-roster rule",
-		(file, fn) => {
-			const body = bodyOf(file, fn);
+		async (file, fn) => {
+			const body = await bodyOf(file, fn);
 			expect(
 				body,
 				`${fn} is missing or declared twice in ${file}`,
@@ -577,15 +577,15 @@ describe("current-roster surface guard", () => {
 
 	it.each(entries(HISTORY_VIEWS))(
 		"%s %s still exists as a listed view of the past",
-		(file, fn) => {
+		async (file, fn) => {
 			expect(
-				bodyOf(file, fn),
+				await bodyOf(file, fn),
 				`${fn} is missing or declared twice in ${file}`,
 			).toBeTruthy();
 		},
 	);
 
-	it("flags an unlisted employee query next to a roster surface", () => {
+	it("flags an unlisted employee query next to a roster surface", async () => {
 		const source = `
 			export async function listTeam(organizationId: string) {
 				return db.select().from(employee).where(onCurrentRoster(organizationId));
@@ -597,20 +597,20 @@ describe("current-roster surface guard", () => {
 				return db.select().from(workPeriod).where(eq(workPeriod.employeeId, id));
 			}`;
 		expect(
-			unclassifiedEmployeeQueries(source, "/fixture.ts", new Set(["listTeam"])),
+			await unclassifiedEmployeeQueries(source, "/fixture.ts", new Set(["listTeam"])),
 		).toEqual(["listEveryone"]);
 	});
 
 	it.each([...new Set(ROSTER_SURFACES.map((surface) => surface.file))])(
 		"%s has no unclassified employee query",
-		(file) => {
+		async (file) => {
 			const classified = new Set(
 				[...ROSTER_SURFACES, ...HISTORY_VIEWS, ...EXEMPT_EMPLOYEE_QUERIES]
 					.filter((surface) => surface.file === file)
 					.flatMap((surface) => surface.functions),
 			);
 			expect(
-				unclassifiedEmployeeQueries(
+				await unclassifiedEmployeeQueries(
 					readFileSync(join(SRC_ROOT, file), "utf8"),
 					file,
 					classified,

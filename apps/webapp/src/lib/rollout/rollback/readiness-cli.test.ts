@@ -96,7 +96,7 @@ describe("rollback readiness CLI", () => {
 		await runRollbackReadinessCli(["--help"], {}, { loadDatabase, output });
 
 		expect(loadDatabase).not.toHaveBeenCalled();
-		expect(lines.join("\n")).toContain("pnpm rollout:rollback-readiness --organization-id");
+		expect(lines.join("\n")).toContain("bun run rollout:rollback-readiness --organization-id");
 	});
 
 	it("requires the database environment before connecting", async () => {

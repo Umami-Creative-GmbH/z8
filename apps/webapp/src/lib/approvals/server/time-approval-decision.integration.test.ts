@@ -9,7 +9,7 @@
  * logger's errors (recorded), the Next cache and the delivery fast path
  * (recorded) are replaced.
  *
- * Run: pnpm --filter webapp test:integration src/lib/approvals/server/time-approval-decision.integration.test.ts
+ * Run: bun run --filter webapp test:integration src/lib/approvals/server/time-approval-decision.integration.test.ts
  */
 
 import { randomUUID } from "node:crypto";

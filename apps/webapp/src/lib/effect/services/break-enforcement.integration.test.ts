@@ -3,7 +3,7 @@
  * the closed work's own local day, never on the day the follow-up runs. #549: it applies
  * the break rule in force when the work ended, looked up within its organization.
  *
- * PostgreSQL contract: pnpm --filter webapp test:integration
+ * PostgreSQL contract: bun run --filter webapp test:integration
  * The real follow-up effect (`clockOutFollowUpEffects.enforceBreaks`) and the real
  * departure `clock_postprocess` handler run against seeded legacy work. The clock is
  * pinned (only `Date`) to the day the follow-up runs.

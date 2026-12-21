@@ -4,7 +4,7 @@
  * transaction's configuration/access protocol. #429: multi-user SCIM
  * projections take every projected user's guard in user-ID order first.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real public `createManualTimeEntry` action races real Better Auth

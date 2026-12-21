@@ -4,7 +4,7 @@
  * `personal_details_change` approval kind. One open request per recorded child;
  * any number of open requests to add one.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/organization/personal-details
+ * Local contract: bun run --filter webapp test:integration src/lib/organization/personal-details
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CANONICAL_INBOX_READS } from "@/lib/approvals/inbox/canonical-inbox-reads";

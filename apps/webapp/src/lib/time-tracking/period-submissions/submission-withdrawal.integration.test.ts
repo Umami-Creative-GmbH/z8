@@ -1,7 +1,7 @@
 /**
  * #1060 runtime evidence: an employee withdraws their own pending period submission, on real rows.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

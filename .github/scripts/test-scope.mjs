@@ -1,6 +1,6 @@
 const allScopes = { webapp: true, workspace: true, docker: true };
 const sharedFiles = new Set([
-  "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json",
+  "package.json", "bun.lock", "bunfig.toml", "turbo.json",
   ".github/workflows/tests.yml",
 ]);
 
@@ -9,7 +9,7 @@ export function selectTestScopes(files, { full = false } = {}) {
   const scopes = { webapp: false, workspace: false, docker: false };
   for (const file of files) {
     if (file.endsWith(".md")) continue;
-    if (sharedFiles.has(file) || ["packages/", "scripts/", ".github/scripts/"].some((prefix) => file.startsWith(prefix))) {
+    if (sharedFiles.has(file) || ["packages/", "patches/", "scripts/", ".github/scripts/"].some((prefix) => file.startsWith(prefix))) {
       return { ...allScopes };
     }
     if (file.startsWith("apps/webapp/")) {
@@ -17,7 +17,7 @@ export function selectTestScopes(files, { full = false } = {}) {
       if (file.startsWith("apps/webapp/src/app/api/desktop/")) scopes.workspace = true;
       // Docker runtime manifests trace web-app imports and dependencies.
       scopes.docker = true;
-    } else if (file.startsWith("apps/desktop/")) {
+    } else if (file.startsWith("apps/desktop/") || file.startsWith("apps/mobile/")) {
       scopes.workspace = true;
     } else if (file.startsWith("docker/")) {
       scopes.docker = true;

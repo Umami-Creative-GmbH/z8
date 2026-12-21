@@ -5,7 +5,7 @@
  * Absences. The employee's own balance and a manager's rows never carry it. Against PostgreSQL
  * under a German-designated policy behind the rollout gate; only the session is replaced.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

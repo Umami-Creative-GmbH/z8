@@ -1,6 +1,6 @@
 // Generates the app icons and splash screens of both native projects from the
 // web app's brand icon. The outputs are committed; rerun after a brand change:
-//   pnpm --filter mobile generate-assets
+//   bun run --filter mobile generate-assets
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";

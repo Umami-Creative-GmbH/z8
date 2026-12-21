@@ -16,7 +16,7 @@ when a client disconnects. The workspace now resolves only 16.4.6.
 After any framework, patch or lockfile update, run:
 
 ```powershell
-pnpm exec node --test scripts/performance/next-stream-completion.test.mjs
+node --test scripts/performance/next-stream-completion.test.mjs
 ```
 
 The `Next runtime` workflow repeats this against freshly installed dependencies
@@ -30,15 +30,15 @@ Use the same configured checkout, runtime and build environment for before and
 after snapshots. These commands write analysis without opening a server:
 
 ```powershell
-pnpm --filter webapp analyze:bundle --snapshot before-1858
-pnpm --filter webapp analyze:bundle:export --snapshot before-1858
+bun run --filter webapp analyze:bundle --snapshot before-1858
+bun run --filter webapp analyze:bundle:export --snapshot before-1858
 ```
 
 The export emits JSON Lines on stdout. Redirect the underlying CLI when saving a
-machine-readable graph, so pnpm's script banner is excluded:
+machine-readable graph, so the package manager's script banner is excluded:
 
 ```powershell
-pnpm --filter webapp exec next analyze export --snapshot before-1858 > before-1858.jsonl
+bunx --cwd apps/webapp next analyze export --snapshot before-1858 > before-1858.jsonl
 ```
 
 Both scripts also exist in `marketing` and `docs`. Give each new capture a unique

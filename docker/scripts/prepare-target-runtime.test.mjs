@@ -20,26 +20,99 @@ test("root test script runs docker tracer tests", async () => {
   assert.match(packageJson.scripts.test, /docker\/scripts\/.+\.test\.mjs/);
 });
 
-test("pnpm settings live in workspace config", async () => {
-	const [packageJsonText, workspaceConfig] = await Promise.all([
-		fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
-		fs.readFile(new URL("../../pnpm-workspace.yaml", import.meta.url), "utf8"),
-	]);
-	const packageJson = JSON.parse(packageJsonText);
+const DOCKERFILES = [
+	"Dockerfile.db-seed",
+	"Dockerfile.docs",
+	"Dockerfile.marketing",
+	"Dockerfile.migration",
+	"Dockerfile.webapp",
+	"Dockerfile.worker",
+];
+const NON_WEB_TARGETS = ["worker", "migration", "db-seed"];
+const readRepoFile = (relativePath) => fs.readFile(new URL(`../../${relativePath}`, import.meta.url), "utf8");
+const readRootPackage = async () => JSON.parse(await readRepoFile("package.json"));
 
-	assert.equal(packageJson.pnpm, undefined);
-	assert.match(workspaceConfig, /^overrides:/m);
-	assert.match(workspaceConfig, /^allowBuilds:/m);
+test("the workspace installs with the pinned Bun package manager only", async () => {
+	const rootPackage = await readRootPackage();
+
+	assert.equal(rootPackage.packageManager, "bun@1.5.0");
+	for (const retired of ["pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc", "patches/next@16.4.3.patch"]) {
+		assert.equal(existsSync(new URL(`../../${retired}`, import.meta.url)), false, `${retired} must be retired`);
+	}
+	assert.ok(existsSync(new URL("../../bun.lock", import.meta.url)), "bun.lock must be committed");
+	for (const manifest of [rootPackage, ...(await Promise.all(
+		["webapp", "docs", "marketing", "desktop", "mobile"].map(async (app) => JSON.parse(await readRepoFile(`apps/${app}/package.json`))),
+	))]) {
+		assert.equal(manifest.pnpm, undefined, `${manifest.name} must not carry a pnpm block`);
+		for (const [name, script] of Object.entries(manifest.scripts ?? {})) {
+			assert.doesNotMatch(script, /\bpnpm\b|\bnpx\b|\bdlx\b/, `${manifest.name} script ${name} must use bun`);
+		}
+	}
+});
+
+test("root Bun install policy keeps the supply-chain guards", async () => {
+	const [rootPackage, bunfig] = await Promise.all([readRootPackage(), readRepoFile("bunfig.toml")]);
+
+	assert.equal(
+		bunfig.replace(/\r\n/g, "\n"),
+		[
+			"[install]",
+			'linker = "isolated"',
+			'publicHoistPattern = ["*pako*", "*@react-pdf*", "@types/react"]',
+			"minimumReleaseAge = 86400",
+			"minimumReleaseAgeExcludes = []",
+			"",
+		].join("\n"),
+	);
+	// core-js stays blocked because the explicit list replaces Bun's default allowlist.
+	assert.deepEqual(rootPackage.trustedDependencies, [
+		"@parcel/watcher",
+		"@posthog/cli",
+		"@swc/core",
+		"esbuild",
+		"msgpackr-extract",
+		"msw",
+		"protobufjs",
+		"sharp",
+	]);
+	assert.deepEqual(rootPackage.overrides, {
+		"@types/react": "19.3.0",
+		"@types/react-dom": "19.3.0",
+		esbuild: "0.25.12",
+		pako: "1.0.11",
+		uuid: "14.0.3",
+		"gcp-metadata@8.1.4>gaxios": "7.3.1",
+		"@ts-morph/common@0.27.0>minimatch": "11.0.9",
+	});
+	assert.deepEqual(rootPackage.patchedDependencies, {
+		"drizzle-kit@0.31.11": "patches/drizzle-kit@0.31.11.patch",
+		"next@16.4.6": "patches/next@16.4.6.patch",
+	});
+	for (const patchPath of Object.values(rootPackage.patchedDependencies)) {
+		assert.ok(existsSync(new URL(`../../${patchPath}`, import.meta.url)), `${patchPath} must exist`);
+	}
+	assert.deepEqual((await fs.readdir(new URL("../../patches/", import.meta.url))).sort(), [
+		"drizzle-kit@0.31.11.patch",
+		"next@16.4.6.patch",
+	]);
+});
+
+test("webapp builds use pinned tools instead of ad hoc downloads", async () => {
+	const webappPackage = JSON.parse(await readRepoFile("apps/webapp/package.json"));
+
+	assert.equal(webappPackage.devDependencies["license-report"], "6.8.6");
+	assert.match(webappPackage.scripts["generate-licenses"], /&& license-report --only=prod /);
+	assert.match(webappPackage.scripts["auth:generate"], /^bunx auth@1\.7\.27 generate /);
 });
 
 test("SCIM uses the upstream Better Auth release without a local patch", async () => {
-	const [workspaceConfig, webappPackageJsonText] = await Promise.all([
-		fs.readFile(new URL("../../pnpm-workspace.yaml", import.meta.url), "utf8"),
+	const [rootPackage, webappPackageJsonText] = await Promise.all([
+		readRootPackage(),
 		fs.readFile(new URL("../../apps/webapp/package.json", import.meta.url), "utf8"),
 	]);
 	const webappPackageJson = JSON.parse(webappPackageJsonText);
 
-	assert.doesNotMatch(workspaceConfig, /@better-auth\/scim@.*\.patch/);
+	assert.doesNotMatch(JSON.stringify(rootPackage.patchedDependencies), /@better-auth\/scim@/);
 	const betterAuthVersion = webappPackageJson.dependencies["better-auth"];
 	assert.match(betterAuthVersion, /^\d+\.\d+\.\d+$/);
 	for (const dependency of [
@@ -54,85 +127,49 @@ test("SCIM uses the upstream Better Auth release without a local patch", async (
 	}
 });
 
-test("Dockerfiles with global pnpm installs put pnpm global bin on PATH", async () => {
-	const dockerfiles = [
-		"Dockerfile.db-seed",
-		"Dockerfile.docs",
-		"Dockerfile.marketing",
-		"Dockerfile.migration",
-		"Dockerfile.webapp",
-		"Dockerfile.worker",
-	];
+test("Dockerfiles inject the pinned Bun binary into the Node 26 base", async () => {
+	const rootPackage = await readRootPackage();
+	const bunVersion = rootPackage.packageManager.slice("bun@".length);
 
-	for (const dockerfile of dockerfiles) {
+	for (const dockerfile of DOCKERFILES) {
 		const contents = await fs.readFile(new URL(`../${dockerfile}`, import.meta.url), "utf8");
 
-		if (!contents.includes("pnpm add -g")) {
-			continue;
+		assert.match(contents, /^ARG NODE_VERSION=26$/m, `${dockerfile} keeps Node 26 as its runtime`);
+		assert.match(contents, /^FROM node:\$\{NODE_VERSION\}-alpine AS /m, `${dockerfile} keeps the Node 26 Alpine base`);
+		assert.match(contents, new RegExp(`^ARG BUN_VERSION=${bunVersion.replaceAll(".", "\\.")}$`, "m"), `${dockerfile} must pin the workspace Bun version`);
+		assert.match(contents, /^FROM oven\/bun:\$\{BUN_VERSION\}-alpine AS bun$/m, `${dockerfile} must take Bun from the official Alpine image`);
+		assert.match(contents, /^COPY --from=bun \/usr\/local\/bin\/bun \/usr\/local\/bin\/bun$/m, `${dockerfile} must inject bun`);
+		assert.match(contents, /ln -s \/usr\/local\/bin\/bun \/usr\/local\/bin\/bunx/, `${dockerfile} must provide bunx`);
+		assert.doesNotMatch(contents, /\bpnpm\b|PNPM_|\bcorepack\b|npm install --global/, `${dockerfile} must not install or invoke pnpm`);
+		for (const install of contents.matchAll(/^RUN [^\n]*(?:\\\n[^\n]*)*\bbun install\b[^\n]*/gm)) {
+			assert.match(install[0], /--mount=type=cache,id=bun-cache,target=\/root\/\.bun\/install\/cache/, `${dockerfile} Bun installs must use the bun-cache mount`);
+			assert.match(install[0], /--frozen-lockfile/, `${dockerfile} Bun installs must be frozen`);
+			assert.doesNotMatch(install[0], /--lockfile-only/, `${dockerfile} must not regenerate the lockfile before installing`);
 		}
-
-		assert.match(
-			contents,
-			/ENV PATH=\$\{PNPM_HOME\}\/bin:\$\{PNPM_HOME\}:\$\{PATH\}/,
-			`${dockerfile} must put pnpm global bin on PATH before pnpm add -g`,
-		);
 	}
 });
 
-test("Dockerfiles install pnpm without relying on Corepack", async () => {
-	const dockerfiles = [
-		"Dockerfile.db-seed",
-		"Dockerfile.docs",
-		"Dockerfile.marketing",
-		"Dockerfile.migration",
-		"Dockerfile.webapp",
-		"Dockerfile.worker",
-	];
+test("web Dockerfiles prune with the pinned Turborepo version", async () => {
+	const rootPackage = await readRootPackage();
+	assert.equal(rootPackage.devDependencies.turbo, "2.11.13");
 
-	for (const dockerfile of dockerfiles) {
+	for (const dockerfile of ["Dockerfile.docs", "Dockerfile.marketing", "Dockerfile.webapp"]) {
 		const contents = await fs.readFile(new URL(`../${dockerfile}`, import.meta.url), "utf8");
-
-		assert.doesNotMatch(contents, /\bcorepack\b/, `${dockerfile} must not depend on Corepack being present in the base image`);
-		assert.match(contents, /npm install --global pnpm@\$\{PNPM_VERSION\}/, `${dockerfile} must install the pinned pnpm version through npm`);
+		assert.match(contents, /^ARG TURBO_VERSION=2\.11\.13$/m, `${dockerfile} must pin Turborepo`);
+		assert.match(contents, /bunx turbo@\$\{TURBO_VERSION\} prune \w+ --docker/, `${dockerfile} must prune with the pinned Turborepo`);
+		assert.match(contents, /^COPY package\.json bun\.lock bunfig\.toml turbo\.json \.\/$/m, `${dockerfile} must prune from the Bun workspace`);
+		assert.match(contents, /COPY --from=[\w-]+ \/app\/out\/bun\.lock \.\//, `${dockerfile} must install from the pruned Bun lockfile`);
 	}
 });
 
-test("Dockerfiles pin the workspace pnpm version", async () => {
-	const packageJson = JSON.parse(
-		await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
+test("non-root runtime Dockerfiles can run without root-owned workspace paths", async () => {
+	const contents = await fs.readFile(new URL("../Dockerfile.docs", import.meta.url), "utf8");
+
+	assert.match(
+		contents,
+		/(?:^|\n)\s*(?:RUN\s+)?chown(?:\s+-\S+)* [^\n]+ \/app$/m,
+		"Dockerfile.docs must make the workspace root writable for its runtime user",
 	);
-	const dockerfiles = [
-		"Dockerfile.db-seed",
-		"Dockerfile.docs",
-		"Dockerfile.marketing",
-		"Dockerfile.migration",
-		"Dockerfile.webapp",
-		"Dockerfile.worker",
-	];
-
-	for (const dockerfile of dockerfiles) {
-		const contents = await fs.readFile(new URL(`../${dockerfile}`, import.meta.url), "utf8");
-		assert.match(
-			contents,
-			new RegExp(`^ARG PNPM_VERSION=${packageJson.packageManager.slice("pnpm@".length)}$`, "m"),
-			`${dockerfile} must pin the workspace pnpm version`,
-		);
-	}
-});
-
-test("non-root runtime Dockerfiles can run without root-owned pnpm or workspace paths", async () => {
-	const dockerfiles = ["Dockerfile.docs"];
-
-	for (const dockerfile of dockerfiles) {
-		const contents = await fs.readFile(new URL(`../${dockerfile}`, import.meta.url), "utf8");
-
-		assert.match(contents, /RUN mkdir -p "\$\{PNPM_HOME\}"/, `${dockerfile} must create the pnpm home path`);
-		assert.match(
-			contents,
-			/(?:^|\n)\s*(?:RUN\s+)?chown(?:\s+-\S+)* [^\n]+ \/app \/pnpm/m,
-			`${dockerfile} must make the workspace root and pnpm home writable for its runtime user`,
-		);
-	}
 });
 
 test("standalone webapp image contains only traced server dependencies plus explicit assets", async () => {
@@ -145,20 +182,23 @@ test("standalone webapp image contains only traced server dependencies plus expl
 	assert.match(runtime, /chown app:nodejs \/app/);
 	assert.match(runtime, /verify-standalone\.mjs \/app --native/);
 	assert.match(runtime, /CMD \["node", "server.js"\]/);
-	assert.doesNotMatch(runtime, /--from=prod-deps|apps\/webapp\/src|apps\/webapp\/drizzle|next\.config\.ts|pnpm-workspace\.yaml/);
+	assert.doesNotMatch(runtime, /--from=prod-deps|apps\/webapp\/src|apps\/webapp\/drizzle|next\.config\.ts|bunfig\.toml|bun\.lock/);
 	assert.doesNotMatch(contents, /FROM base AS prod-deps/);
-	assert.match(contents, /id=pnpm-store,target=\/root\/\.local\/share\/pnpm\/store/);
-	assert.match(contents, /pnpm install --store-dir \/root\/\.local\/share\/pnpm\/store --frozen-lockfile/);
+	assert.match(contents, /id=bun-cache,target=\/root\/\.bun\/install\/cache/);
+	assert.match(contents, /bun install --frozen-lockfile/);
+	assert.match(contents, /bun run --filter webapp generate-licenses/);
 });
 
 test("marketing uses the supported Node runtime without package resolution at startup", async () => {
 	const contents = await fs.readFile(new URL("../Dockerfile.marketing", import.meta.url), "utf8");
 	assert.match(contents, /FROM node:\$\{NODE_VERSION\}-alpine AS marketing-base/);
-	assert.doesNotMatch(contents, /oven\/bun|CMD \["bun"/);
+	// Bun only installs and builds; the runtime stages carry neither the binary nor a Bun command.
+	const runtime = contents.replace(/\r\n/g, "\n").split("AS marketing-base\n")[1];
+	assert.doesNotMatch(runtime, /oven\/bun|--from=bun\b|\bbunx?\b|CMD \["bun"/);
 	assert.match(contents, /CMD \["node", "node_modules\/next\/dist\/bin\/next", "start", "-p", "3000"\]/);
 });
 
-test("Next.js runtime Dockerfiles start without pnpm dependency status checks", async () => {
+test("Next.js runtime Dockerfiles start without package-manager dependency status checks", async () => {
 	const dockerfiles = ["Dockerfile.docs", "Dockerfile.webapp"];
 
 	for (const dockerfile of dockerfiles) {
@@ -166,32 +206,32 @@ test("Next.js runtime Dockerfiles start without pnpm dependency status checks", 
 
 		assert.doesNotMatch(
 			contents,
-			/CMD \["pnpm", "start"\]/,
-			`${dockerfile} must not invoke pnpm at runtime because pnpm may try to repair node_modules without a TTY`,
+			/CMD \["(?:pnpm|bun)", "(?:run", ")?start"\]/,
+			`${dockerfile} must not invoke a package manager at runtime`,
 		);
 	}
 });
 
-test("migration image applies migrations without invoking pnpm at runtime", async () => {
+test("migration image applies migrations without invoking a package manager at runtime", async () => {
 	const [dockerfile, runner] = await Promise.all([
 		fs.readFile(new URL("../Dockerfile.migration", import.meta.url), "utf8"),
 		fs.readFile(new URL("../../apps/webapp/scripts/migrate-with-lock.js", import.meta.url), "utf8"),
 	]);
 	const runtimeMessage =
-		"the migration image must not invoke pnpm at runtime because pnpm may try to repair node_modules without a TTY";
+		"the migration image must not invoke a package manager at runtime because it may try to repair node_modules without a TTY";
 
 	const cmd = JSON.parse(dockerfile.match(/^CMD (\[.*\])\s*$/m)?.[1] ?? "null");
 	assert.deepEqual(cmd, ["node", "./scripts/migrate-with-lock.js"]);
-	assert.doesNotMatch(runner, /\bpnpm\b/, runtimeMessage);
+	assert.doesNotMatch(runner, /\b(?:pnpm|bunx?)\b/, runtimeMessage);
 
 	const migrate = getMigrateCommand({});
 	assert.equal(migrate.command, process.execPath);
 	assert.equal(migrate.shell, false);
 	assert.ok(existsSync(migrate.args[0]), "the drizzle-kit CLI entry point must exist");
 	assert.deepEqual(migrate.args.slice(1), ["migrate", "--config", "./drizzle.config.ts"]);
-	// The resolved CLI path may sit in pnpm's `.pnpm` store, so compare executable and argument names.
+	// The resolved CLI path may sit in Bun's isolated `.bun` store, so compare executable and argument names.
 	for (const token of [migrate.command, ...migrate.args]) {
-		assert.doesNotMatch(path.basename(token), /^(?:pnpm|pnpx)\b/, runtimeMessage);
+		assert.doesNotMatch(path.basename(token), /^(?:pnpm|pnpx|bun|bunx)\b/, runtimeMessage);
 	}
 });
 
@@ -312,7 +352,7 @@ test("generated worker manifest uses the webapp temporal-polyfill version", asyn
 	const [webappPackageJsonText, packageJsonText, lockfile] = await Promise.all([
 		fs.readFile(new URL("../../apps/webapp/package.json", import.meta.url), "utf8"),
 		fs.readFile(new URL("../targets/worker/package.json", import.meta.url), "utf8"),
-		fs.readFile(new URL("../targets/worker/pnpm-lock.yaml", import.meta.url), "utf8"),
+		fs.readFile(new URL("../targets/worker/bun.lock", import.meta.url), "utf8"),
 	]);
 	const webappPackageJson = JSON.parse(webappPackageJsonText);
 	const packageJson = JSON.parse(packageJsonText);
@@ -320,7 +360,7 @@ test("generated worker manifest uses the webapp temporal-polyfill version", asyn
 
 	assert.equal(packageJson.type, "module");
 	assert.equal(packageJson.dependencies["temporal-polyfill"], temporalPolyfillVersion);
-	assert.ok(lockfile.includes(`temporal-polyfill@${temporalPolyfillVersion}:`));
+	assert.ok(lockfile.includes(`"temporal-polyfill": ["temporal-polyfill@${temporalPolyfillVersion}"`));
 	assert.doesNotMatch(packageJsonText, /@js-temporal\/polyfill/);
 	assert.doesNotMatch(lockfile, /@js-temporal\/polyfill/);
 });
@@ -331,7 +371,7 @@ test("generated migrated runtime manifests exclude the champion polyfill", async
 	for (const target of targets) {
 		const [packageJsonText, lockfile] = await Promise.all([
 			fs.readFile(new URL(`../targets/${target}/package.json`, import.meta.url), "utf8"),
-			fs.readFile(new URL(`../targets/${target}/pnpm-lock.yaml`, import.meta.url), "utf8"),
+			fs.readFile(new URL(`../targets/${target}/bun.lock`, import.meta.url), "utf8"),
 		]);
 
 		assert.doesNotMatch(packageJsonText, /@js-temporal\/polyfill/);
@@ -346,7 +386,7 @@ test("generated schema runtimes include Temporal only when traced", async () => 
 	for (const target of ["migration", "db-seed"]) {
 		const [packageJsonText, lockfile, trace] = await Promise.all([
 			fs.readFile(new URL(`../targets/${target}/package.json`, import.meta.url), "utf8"),
-			fs.readFile(new URL(`../targets/${target}/pnpm-lock.yaml`, import.meta.url), "utf8"),
+			fs.readFile(new URL(`../targets/${target}/bun.lock`, import.meta.url), "utf8"),
 			collectTarget(target),
 		]);
 		const packageJson = JSON.parse(packageJsonText);
@@ -426,49 +466,84 @@ test("collectTarget lists traced db-seed runtime files and packages", async () =
   assert.ok(result.packages.includes("pino"));
 });
 
-test("generated non-web manifests exclude obvious web-only type overrides", async () => {
-  const manifestUrl = new URL("../targets/migration/package.json", import.meta.url);
-  const originalManifest = await fs.readFile(manifestUrl, "utf8");
+test("generated non-web manifests are self-contained Bun projects", async () => {
+	const rootPackage = await readRootPackage();
+	const rootBunfig = (await readRepoFile("bunfig.toml")).replace(/\r\n/g, "\n");
 
-  let packageJson;
-  try {
-    await execFileAsync(process.execPath, ["docker/scripts/prepare-target-runtime.mjs", "manifest", "migration"], {
-      cwd: new URL("../../", import.meta.url),
-    });
+	for (const target of NON_WEB_TARGETS) {
+		const [packageJson, bunfig, patches] = await Promise.all([
+			readRepoFile(`docker/targets/${target}/package.json`).then(JSON.parse),
+			readRepoFile(`docker/targets/${target}/bunfig.toml`),
+			fs.readdir(new URL(`../targets/${target}/patches/`, import.meta.url)).catch(() => []),
+		]);
 
-    packageJson = JSON.parse(await fs.readFile(manifestUrl, "utf8"));
-  } finally {
-    await fs.writeFile(manifestUrl, originalManifest);
-  }
+		assert.equal(packageJson.packageManager, "bun@1.5.0", target);
+		assert.equal(packageJson.pnpm, undefined, target);
+		assert.deepEqual(packageJson.trustedDependencies, rootPackage.trustedDependencies, target);
+		assert.equal(bunfig.replace(/\r\n/g, "\n"), rootBunfig, `${target} must copy the root Bun install policy`);
+		assert.deepEqual(packageJson.overrides, {
+			esbuild: "0.25.12",
+			pako: "1.0.11",
+			uuid: "14.0.3",
+			"gcp-metadata@8.1.4>gaxios": "7.3.1",
+			"@ts-morph/common@0.27.0>minimatch": "11.0.9",
+		}, `${target} must drop web-only type overrides`);
 
-	assert.equal(packageJson.pnpm, undefined);
-
-	const targetWorkspaceConfig = await fs.readFile(new URL("../targets/migration/pnpm-workspace.yaml", import.meta.url), "utf8");
-	assert.match(targetWorkspaceConfig, /^minimumReleaseAgeExclude:/m);
-	assert.doesNotMatch(targetWorkspaceConfig, /@types\/react:/);
-	assert.doesNotMatch(targetWorkspaceConfig, /@types\/react-dom:/);
-});
-
-test("target manifest check fails when generated dependencies drift", async () => {
-	const manifestUrl = new URL("../targets/migration/package.json", import.meta.url);
-	const originalManifest = await fs.readFile(manifestUrl, "utf8");
-	const staleManifest = JSON.parse(originalManifest);
-	delete staleManifest.dependencies.luxon;
-
-	try {
-		await fs.writeFile(manifestUrl, `${JSON.stringify(staleManifest, null, 2)}\n`);
-		await assert.rejects(
-			checkTargetPackage("migration"),
-			(error) => {
-				assert.match(error.message, /docker[\\/]targets[\\/]migration[\\/]package\.json/);
-				assert.match(error.message, /pnpm docker:sync:non-web-targets/);
-				return true;
-			},
-		);
-	} finally {
-		await fs.writeFile(manifestUrl, originalManifest);
+		const applicable = Object.fromEntries(Object.entries(rootPackage.patchedDependencies).filter(
+			([key]) => Object.hasOwn(packageJson.dependencies, key.slice(0, key.lastIndexOf("@"))),
+		));
+		assert.deepEqual(packageJson.patchedDependencies ?? {}, applicable, `${target} must patch exactly its direct patched dependencies`);
+		assert.deepEqual(patches.sort(), Object.values(applicable).map((patchPath) => path.basename(patchPath)).sort(), target);
+		for (const patchPath of Object.values(applicable)) {
+			assert.equal(
+				(await readRepoFile(`docker/targets/${target}/${patchPath}`)).replace(/\r\n/g, "\n"),
+				(await readRepoFile(patchPath)).replace(/\r\n/g, "\n"),
+				`${target} ${patchPath} must match the root patch`,
+			);
+		}
+		for (const retired of ["pnpm-lock.yaml", "pnpm-workspace.yaml"]) {
+			assert.equal(existsSync(new URL(`../targets/${target}/${retired}`, import.meta.url)), false, `${target} ${retired} must be retired`);
+		}
 	}
 });
+
+test("patched runtime dependencies reach the targets that install them", async () => {
+	const [worker, migration] = await Promise.all(
+		["worker", "migration"].map((target) => readRepoFile(`docker/targets/${target}/package.json`).then(JSON.parse)),
+	);
+
+	assert.equal(worker.patchedDependencies["next@16.4.6"], "patches/next@16.4.6.patch");
+	assert.equal(migration.patchedDependencies["drizzle-kit@0.31.11"], "patches/drizzle-kit@0.31.11.patch");
+});
+
+for (const [label, relativePath, mutate] of [
+	["dependencies", "package.json", (text) => {
+		const stale = JSON.parse(text);
+		delete stale.dependencies.luxon;
+		return `${JSON.stringify(stale, null, 2)}\n`;
+	}],
+	["install policy", "bunfig.toml", (text) => text.replace("minimumReleaseAge = 86400", "minimumReleaseAge = 0")],
+	["patches", "patches/drizzle-kit@0.31.11.patch", (text) => `${text}\n# drift\n`],
+]) {
+	test(`target manifest check fails when generated ${label} drift`, async () => {
+		const fileUrl = new URL(`../targets/migration/${relativePath}`, import.meta.url);
+		const original = await fs.readFile(fileUrl, "utf8");
+
+		try {
+			await fs.writeFile(fileUrl, mutate(original));
+			await assert.rejects(
+				checkTargetPackage("migration"),
+				(error) => {
+					assert.match(error.message, new RegExp(`docker[\\\\/]targets[\\\\/]migration[\\\\/]${relativePath.replace(/[./@]/g, "[\\\\/.@]")}`));
+					assert.match(error.message, /bun run docker:sync:non-web-targets/);
+					return true;
+				},
+			);
+		} finally {
+			await fs.writeFile(fileUrl, original);
+		}
+	});
+}
 
 test("target manifest check passes for committed generated manifests", async () => {
 	await execFileAsync(
@@ -480,7 +555,7 @@ test("target manifest check passes for committed generated manifests", async () 
 	);
 });
 
-test("copied migration runtime includes pnpm workspace config for frozen installs", async () => {
+test("copied migration runtime carries its Bun lockfile, policy, and patches for frozen installs", async () => {
 	const outputUrl = new URL("../targets/.tmp-migration-runtime/", import.meta.url);
 
 	try {
@@ -493,39 +568,35 @@ test("copied migration runtime includes pnpm workspace config for frozen install
 			cwd: new URL("../../", import.meta.url),
 		});
 
-		const workspaceConfig = await fs.readFile(new URL("pnpm-workspace.yaml", outputUrl), "utf8");
-		assert.match(workspaceConfig, /^minimumReleaseAgeExclude:/m);
-		assert.match(workspaceConfig, /^overrides:/m);
-		assert.match(workspaceConfig, /"esbuild": "0\.25\.12"/);
+		for (const relativePath of ["package.json", "bun.lock", "bunfig.toml", "patches/drizzle-kit@0.31.11.patch"]) {
+			assert.equal(
+				await fs.readFile(new URL(relativePath, outputUrl), "utf8"),
+				await readRepoFile(`docker/targets/migration/${relativePath}`),
+				relativePath,
+			);
+		}
+		const packageJson = JSON.parse(await fs.readFile(new URL("package.json", outputUrl), "utf8"));
+		assert.equal(packageJson.overrides.esbuild, "0.25.12");
 	} finally {
 		await fs.rm(outputUrl, { recursive: true, force: true });
 	}
 });
 
-test("trimmed runtime Dockerfiles copy pnpm workspace config before install", async () => {
-	const dockerfiles = ["Dockerfile.db-seed", "Dockerfile.migration", "Dockerfile.worker"];
-
-	for (const dockerfile of dockerfiles) {
+test("trimmed runtime Dockerfiles copy the Bun project files before a frozen production install", async () => {
+	for (const target of NON_WEB_TARGETS) {
+		const dockerfile = `Dockerfile.${target}`;
 		const contents = await fs.readFile(new URL(`../${dockerfile}`, import.meta.url), "utf8");
-		const workspaceCopyIndex = contents.indexOf("/runtime/pnpm-workspace.yaml");
-		const installIndex = contents.indexOf("pnpm install --prod --frozen-lockfile");
+		const installIndex = contents.indexOf("bun install --production --frozen-lockfile");
 
-		assert.notEqual(workspaceCopyIndex, -1, `${dockerfile} must copy pnpm-workspace.yaml`);
 		assert.notEqual(installIndex, -1, `${dockerfile} must run a frozen production install`);
-		assert.ok(workspaceCopyIndex < installIndex, `${dockerfile} must copy pnpm-workspace.yaml before install`);
-	}
-});
-
-test("trimmed runtime Dockerfiles allow pnpm to read workspace overrides", async () => {
-	const dockerfiles = ["Dockerfile.db-seed", "Dockerfile.migration", "Dockerfile.worker"];
-
-	for (const dockerfile of dockerfiles) {
-		const contents = await fs.readFile(new URL(`../${dockerfile}`, import.meta.url), "utf8");
-		assert.doesNotMatch(
-			contents,
-			/pnpm install --prod --frozen-lockfile --ignore-workspace/,
-			`${dockerfile} must not ignore the generated pnpm-workspace.yaml during frozen install`,
-		);
+		for (const file of ["package.json", "bun.lock", "bunfig.toml"]) {
+			const copyIndex = contents.search(new RegExp(`COPY --from=assembler (?:--chown=\\S+ )?/runtime/${file.replace(".", "\\.")} \\./${file.replace(".", "\\.")}`));
+			assert.notEqual(copyIndex, -1, `${dockerfile} must copy ${file}`);
+			assert.ok(copyIndex < installIndex, `${dockerfile} must copy ${file} before install`);
+		}
+		const patchesCopy = contents.indexOf("/runtime/patches ./patches");
+		assert.notEqual(patchesCopy, -1, `${dockerfile} must copy target patches`);
+		assert.ok(patchesCopy < installIndex, `${dockerfile} must copy patches before install`);
 	}
 });
 

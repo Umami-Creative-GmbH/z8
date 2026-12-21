@@ -10,11 +10,11 @@ export function cacheTransferInvocation(mode, directory, platform) {
 		throw new Error("Unsupported cache platform");
 	const root = path.resolve(directory);
 	const mounts =
-		"--mount=type=cache,id=pnpm-store,target=/cache/pnpm --mount=type=cache,id=next-cache,target=/cache/next";
+		"--mount=type=cache,id=bun-cache,target=/cache/bun --mount=type=cache,id=next-cache,target=/cache/next";
 	const transfer =
 		mode === "restore"
-			? `COPY . /transfer\nRUN ${mounts} cp -a /transfer/pnpm/. /cache/pnpm/ && cp -a /transfer/next/. /cache/next/ && mkdir /done`
-			: `RUN ${mounts} mkdir -p /transfer/pnpm /transfer/next && cp -a /cache/pnpm/. /transfer/pnpm/ && cp -a /cache/next/. /transfer/next/`;
+			? `COPY . /transfer\nRUN ${mounts} cp -a /transfer/bun/. /cache/bun/ && cp -a /transfer/next/. /cache/next/ && mkdir /done`
+			: `RUN ${mounts} mkdir -p /transfer/bun /transfer/next && cp -a /cache/bun/. /transfer/bun/ && cp -a /cache/next/. /transfer/next/`;
 	return {
 		args: [
 			"buildx",
@@ -45,7 +45,7 @@ export async function directoryBytes(directory) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const [mode, directory, platform] = process.argv.slice(2);
 	const { args, input } = cacheTransferInvocation(mode, directory, platform);
-	for (const entry of ["pnpm", "next"])
+	for (const entry of ["bun", "next"])
 		await mkdir(path.join(directory, entry), { recursive: true });
 	const result = spawnSync("docker", args, {
 		input,

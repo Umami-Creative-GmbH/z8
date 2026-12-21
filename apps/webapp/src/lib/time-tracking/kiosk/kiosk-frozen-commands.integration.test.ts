@@ -4,7 +4,7 @@
  * their occurred instant, a sealed PIN and the kiosk's signed contact anchor;
  * Z8 judges them on arrival (ADR 0011) and runs Clocking at their instant.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The work transactions, PIN judgment, sealing and anchors are the real ones;
  * billing, the Next boundaries and the refusal record (#1290) are replaced.

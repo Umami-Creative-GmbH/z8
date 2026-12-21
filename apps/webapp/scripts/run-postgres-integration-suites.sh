@@ -30,7 +30,7 @@ export APPROVAL_WORKFLOW_REPOSITORY_TEST_SENTINEL=approval-workflow-repository-t
 cd "$(dirname "$0")/.."
 
 printf 'Verifying approval migration incident recovery, retry, and fresh chain\n'
-SKIP_ENV_VALIDATION=1 pnpm exec tsx ./scripts/verify-approval-migration-recovery.ts
+SKIP_ENV_VALIDATION=1 bun ./scripts/verify-approval-migration-recovery.ts
 
 printf 'Running the PostgreSQL integration project\n'
-pnpm exec vitest run --project integration "$@"
+BUN_JSC_useConcurrentJIT=false bun --bun vitest run --project integration "$@"

@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import * as operator from "./analytics-consent-fixture.mjs";
 import { verifyAnalyticsArtifact } from "./analytics-consent-fixture.mjs";
 import { sinkReply, startAnalyticsSink } from "./analytics-consent-sink.mjs";
 
@@ -24,42 +23,6 @@ const run = (...args) =>
 				resolve({ code: error?.code ?? 0, stdout, stderr }),
 		),
 	);
-
-test("operator launches standalone pnpm executables and script entry points correctly", async () => {
-	assert.deepEqual(
-		operator.pnpmInvocation(
-			["run", "build"],
-			"C:/tools/pnpm.exe",
-			"C:/tools/node.exe",
-		),
-		{
-			file: "C:/tools/pnpm.exe",
-			args: ["--config.verifyDepsBeforeRun=false", "run", "build"],
-		},
-	);
-	assert.deepEqual(
-		operator.pnpmInvocation(["run", "build"], "/tools/pnpm.cjs", "/tools/node"),
-		{
-			file: "/tools/node",
-			args: [
-				"/tools/pnpm.cjs",
-				"--config.verifyDepsBeforeRun=false",
-				"run",
-				"build",
-			],
-		},
-	);
-	const invocation = operator.pnpmInvocation(["--version"]);
-	const version = await new Promise((resolve, reject) =>
-		execFile(
-			invocation.file,
-			invocation.args,
-			{ timeout: 5000 },
-			(error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
-		),
-	);
-	assert.match(version, /^\d+\.\d+\.\d+/);
-});
 
 test("operator refuses an external sink before creating a configured variant", async () => {
 	const directory = await mkdtemp(join(tmpdir(), "z8-consent-"));

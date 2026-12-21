@@ -1,6 +1,6 @@
 /**
  * Type-level guard (#670): approval queries declare their real requirements.
- * Checked by `pnpm typecheck`; never imported at runtime.
+ * Checked by `bun run typecheck`; never imported at runtime.
  */
 import { Effect } from "effect";
 import { runtime } from "@/lib/effect/runtime";

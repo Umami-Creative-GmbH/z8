@@ -37,11 +37,11 @@ afterEach(() => {
 	withNativeSource.mockClear();
 });
 
-function functionAstLines(filePath: string, functionName: string) {
+async function functionAstLines(filePath: string, functionName: string) {
 	let counts = lineCountsByFile.get(filePath);
 	if (!counts) {
 		const sourceText = readFileSync(filePath, "utf8");
-		counts = nativeSourceAnalysis.withNativeSource(
+		counts = await nativeSourceAnalysis.withNativeSource(
 			sourceText,
 			filePath,
 			({ sourceFile }) => {
@@ -85,9 +85,9 @@ afterAll(() => {
 describe("large form module boundaries", () => {
 	it.each(targets)(
 		"keeps %s#%s within 300 AST lines",
-		(relativePath, functionName) => {
+		async (relativePath, functionName) => {
 			const filePath = join(process.cwd(), "src/components", relativePath);
-			expect(functionAstLines(filePath, functionName)).toBeLessThanOrEqual(
+			expect(await functionAstLines(filePath, functionName)).toBeLessThanOrEqual(
 				MAX_AST_LINES,
 			);
 		},

@@ -3,7 +3,7 @@
  * travel expense requests and only the replacement (or explicit organization
  * management) decides them afterwards.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Real callers run against that database: the expense receipt upload route

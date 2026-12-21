@@ -3,7 +3,7 @@
  * disability card (#2160, spec #2062). It names the organization's employees and nothing else:
  * no allowance, balance or record data, and nothing that tells who has a record.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/absences/severe-disability
+ * Local contract: bun run --filter webapp test:integration src/lib/absences/severe-disability
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";

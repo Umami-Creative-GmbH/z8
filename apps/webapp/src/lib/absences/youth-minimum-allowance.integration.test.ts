@@ -3,7 +3,7 @@
  * shared balance store, against PostgreSQL, only under a German-designated vacation policy and
  * behind the vacation policy calculation rollout gate.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

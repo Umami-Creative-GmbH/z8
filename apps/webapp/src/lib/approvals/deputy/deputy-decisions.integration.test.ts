@@ -7,7 +7,7 @@
  * calendar queue, work-balance marking, the Next cache and the delivery fast
  * path are replaced.
  *
- * Run: pnpm --filter webapp test:integration src/lib/approvals/deputy/deputy-decisions.integration.test.ts
+ * Run: bun run --filter webapp test:integration src/lib/approvals/deputy/deputy-decisions.integration.test.ts
  */
 
 import { randomUUID } from "node:crypto";

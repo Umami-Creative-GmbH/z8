@@ -4,7 +4,7 @@
  * committed with (ADR 0005); the historical difference waits for an HR review, neither outstanding
  * nor spendable, and a restoration credits it once in its earning year.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/absences/severe-disability
+ * Local contract: bun run --filter webapp test:integration src/lib/absences/severe-disability
  */
 
 import { randomUUID } from "node:crypto";

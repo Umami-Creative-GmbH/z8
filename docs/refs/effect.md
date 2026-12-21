@@ -121,4 +121,4 @@ export const updateTelegramSettings = organizationAction(
 - **Runtime:** unit tests replace `@/lib/effect/runtime` with `runtimeModuleOver(stubLayer)` from `src/test/effect-runtime.ts`, which builds the shared runtime over stub services. A test that also mocks `@/lib/effect/result` runs the effect on that mocked `runtime`, so the stubs reach it.
 - **Stubs:** a `vi.mock` factory imports `effect` and stubs a service with `Context.Service<any>("Name")` and `Layer.succeed`.
 - **Layers:** test sources may provide `AppLayer` members directly; both guard tests skip them.
-- **Type-level checks:** `pnpm typecheck` excludes `*.test.ts` files. Put compile-time assertions, such as a `@ts-expect-error` on a run that lacks a service, in a `*.typecheck.ts` file, as `lib/approvals/application/approval-query.service.typecheck.ts` does.
+- **Type-level checks:** `bun run typecheck` excludes `*.test.ts` files. Put compile-time assertions, such as a `@ts-expect-error` on a run that lacks a service, in a `*.typecheck.ts` file, as `lib/approvals/application/approval-query.service.typecheck.ts` does.

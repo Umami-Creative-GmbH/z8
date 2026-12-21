@@ -31,6 +31,7 @@ import {
 import {
 	analyzeApprovalWriteMutationSources,
 	analyzeApprovalWriteMutations,
+	type ApprovalWriteAnalysisWork,
 } from "./approval-write-boundary-typescript";
 
 // Give Vitest a replaceable builtin namespace; all functions forward to real fs
@@ -105,7 +106,7 @@ describe("approval write boundary raw SQL analyzer", () => {
 		expect(findProtectedApprovalSqlMutations(sqlText)).toEqual(expected);
 	});
 
-	it("detects every protected ordinary work-period source column", () => {
+	it("detects every protected ordinary work-period source column", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 const table = workPeriod;
 const values = {
@@ -116,7 +117,7 @@ const values = {
 };
 db.update(table).set(values);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				columns: [
@@ -138,7 +139,7 @@ db.update(table).set(values);`;
 		]);
 	});
 
-	it("detects a binding write through a nested typed database service", () => {
+	it("detects a binding write through a nested typed database service", async () => {
 		const source = `import { workPeriod } from "@/db/schema";
 import type { ApprovalDbService } from "@/lib/approvals/server/types";
 interface Input { dbService: ApprovalDbService; workflowId: string }
@@ -146,7 +147,7 @@ export async function bindSource(input: Input) {
   await input.dbService.db.update(workPeriod).set({ approvalWorkflowId: input.workflowId });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 9,
 				columns: ["approval_workflow_id"],
@@ -159,11 +160,11 @@ export async function bindSource(input: Input) {
 		]);
 	});
 
-	it("protects direct work-period status writes", () => {
+	it("protects direct work-period status writes", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 db.update(workPeriod).set({ pendingChanges: null, updatedAt: new Date() });`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				columns: ["pending_changes"],
 				operation: "update",
@@ -172,7 +173,7 @@ db.update(workPeriod).set({ pendingChanges: null, updatedAt: new Date() });`;
 		]);
 	});
 
-	it("detects canonical Drizzle base, work, and allocation writes", () => {
+	it("detects canonical Drizzle base, work, and allocation writes", async () => {
 		const source = `import { db, timeRecord, timeRecordWork, timeRecordAllocation } from "@/db";
 export function directCanonicalWrites() {
   db.update(timeRecord).set({
@@ -189,7 +190,7 @@ export function directCanonicalWrites() {
   });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				columns: [
 					"approval_state",
@@ -235,7 +236,7 @@ export function directCanonicalWrites() {
 		]);
 	});
 
-	it("tracks protected writes through Pick clients, transaction aliases, and injected database services", () => {
+	it("tracks protected writes through Pick clients, transaction aliases, and injected database services", async () => {
 		const source = `import type { db } from "@/db";
 import { timeRecord, timeRecordWork, workPeriod } from "@/db/schema";
 import { DatabaseService } from "@/lib/effect/services/database.service";
@@ -255,7 +256,7 @@ export function createTimeRecord() {
   });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				functionName: "createForCompletedPeriod",
 				operation: "insert",
@@ -274,17 +275,17 @@ export function createTimeRecord() {
 		]);
 	});
 
-	it("does not trust arbitrary insert and update receiver lookalikes", () => {
+	it("does not trust arbitrary insert and update receiver lookalikes", async () => {
 		const source = `import { timeRecord, workPeriod } from "@/db/schema";
 function lookalike(formatter: { insert(value: unknown): any; update(value: unknown): any }) {
   formatter.insert(timeRecord).values({ approvalState: "approved" });
   formatter.update(workPeriod).set({ approvalStatus: "approved" });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
 	});
 
-	it("tracks trusted database receivers through const object properties and aliases", () => {
+	it("tracks trusted database receivers through const object properties and aliases", async () => {
 		const source = `import { db, timeRecord, workPeriod } from "@/db";
 const holder = { nested: { database: db } };
 const alias = holder;
@@ -297,7 +298,7 @@ const replaced = { database: db };
 replaced.database = formatter;
 replaced.database.update(workPeriod).set({ approvalStatus: "approved" });`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				functionName: "ownedObjectWrite",
 				operation: "update",
@@ -306,7 +307,7 @@ replaced.database.update(workPeriod).set({ approvalStatus: "approved" });`;
 		]);
 	});
 
-	it("invalidates object receiver provenance only along the accessed path", () => {
+	it("invalidates object receiver provenance only along the accessed path", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 const direct = { db, note: "before" };
 direct.note = "after";
@@ -324,13 +325,13 @@ let replacedRoot = { branch: { db } };
 replacedRoot = input;
 replacedRoot.branch.db.update(workPeriod).set({ approvalStatus: "approved" });`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({ line: 4, table: "work_period" }),
 			expect.objectContaining({ line: 7, table: "work_period" }),
 		]);
 	});
 
-	it("preserves reachable receiver provenance across scoped and conditional mutations", () => {
+	it("preserves reachable receiver provenance across scoped and conditional mutations", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 export function thenBranch(condition: boolean) {
   const holder = { db };
@@ -387,7 +388,7 @@ export function unconditionalAncestor() {
 }`;
 
 		expect(
-			analyzeApprovalWriteMutations(source, FILE_NAME).map(
+			(await analyzeApprovalWriteMutations(source, FILE_NAME)).map(
 				(mutation) => mutation.functionName,
 			),
 		).toEqual([
@@ -402,9 +403,9 @@ export function unconditionalAncestor() {
 		]);
 	});
 
-	it("allows an exact owner through an object-held receiver but rejects a wrong function", () => {
+	it("allows an exact owner through an object-held receiver but rejects a wrong function", async () => {
 		const path = "src/lib/approvals/server/work-period-approvals.ts";
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{
 				[path]: `import { db, workPeriod } from "@/db";
 const holder = { db };
@@ -415,9 +416,9 @@ export function wrongObjectOwner() {
   return holder.db.update(workPeriod).set({ approvalWorkflowId: "workflow" });
 }`,
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					expect.objectContaining({ functionName: "wrongObjectOwner", path }),
 				]);
@@ -425,7 +426,7 @@ export function wrongObjectOwner() {
 		);
 	});
 
-	it("tracks direct Effect DatabaseService extraction, aliases, and destructuring", () => {
+	it("tracks direct Effect DatabaseService extraction, aliases, and destructuring", async () => {
 		const source = `import { timeRecord, workPeriod } from "@/db/schema";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 export function* directYield() {
@@ -438,7 +439,7 @@ export function* destructuredYield() {
   client.insert(timeRecord).values({ organizationId, employeeId, startAt, endAt, durationMinutes, approvalState: "approved" });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				functionName: "directYield",
 				table: "work_period",
@@ -450,7 +451,7 @@ export function* destructuredYield() {
 		]);
 	});
 
-	it("does not trust a local DatabaseService lookalike", () => {
+	it("does not trust a local DatabaseService lookalike", async () => {
 		const source = `import { workPeriod } from "@/db/schema";
 const DatabaseService = formatter;
 function* lookalike() {
@@ -458,10 +459,10 @@ function* lookalike() {
   service.db.update(workPeriod).set({ approvalStatus: "approved" });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
 	});
 
-	it("tracks a DatabaseService yielded in Effect.gen through aliases, destructuring, and helpers", () => {
+	it("tracks a DatabaseService yielded in Effect.gen through aliases, destructuring, and helpers", async () => {
 		const source = `import { timeRecord, workPeriod } from "@/db/schema";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { Effect } from "effect";
@@ -481,14 +482,14 @@ export const viaHelper = Effect.gen(function* () {
   approveWith(yield* DatabaseService);
 });`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({ line: 5, table: "work_period" }),
 			expect.objectContaining({ line: 10, table: "work_period" }),
 			expect.objectContaining({ line: 14, table: "time_record" }),
 		]);
 	});
 
-	it("does not trust DatabaseService passed through an arbitrary wrapper call", () => {
+	it("does not trust DatabaseService passed through an arbitrary wrapper call", async () => {
 		const source = `import { workPeriod } from "@/db/schema";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { Effect } from "effect";
@@ -501,7 +502,7 @@ export const wrapped = Effect.gen(function* () {
   service.db.update(workPeriod).set({ approvalStatus: "approved" });
 });`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
 	});
 
 	it.each([
@@ -517,17 +518,17 @@ sql\`update \${schema}.work_period set approval_status = 'approved'\`;`,
 		`import { sql } from "drizzle-orm";
 const table = input;
 sql\`insert into public.\${table} (approval_status) values ('approved')\`;`,
-	] as const)("fails closed for a dynamic SQL mutation target", (source) => {
-		expect(() => analyzeApprovalWriteMutations(source, FILE_NAME)).toThrow(
+	] as const)("fails closed for a dynamic SQL mutation target", async (source) => {
+		await expect(analyzeApprovalWriteMutations(source, FILE_NAME)).rejects.toThrow(
 			/dynamic SQL mutation target/i,
 		);
 	});
 
-	it("keeps a static SQL target with parameterized values precise", () => {
+	it("keeps a static SQL target with parameterized values precise", async () => {
 		const source = `import { sql } from "drizzle-orm";
 sql\`update work_period set approval_status = \${status} where id = \${id}\`;`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				columns: ["approval_status"],
 				operation: "update",
@@ -536,7 +537,7 @@ sql\`update work_period set approval_status = \${status} where id = \${id}\`;`;
 		]);
 	});
 
-	it("fails closed when a protected payload identifier is reassigned or mutated", () => {
+	it("fails closed when a protected payload identifier is reassigned or mutated", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 export function reassigned(input: object) {
   let values = { approvalWorkflowId: "workflow-1" };
@@ -549,7 +550,7 @@ export function mutated(input: object) {
   db.update(workPeriod).set(values);
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				functionName: "reassigned",
 				uncertainty: "dynamic_payload",
@@ -561,9 +562,9 @@ export function mutated(input: object) {
 		]);
 	});
 
-	it("rejects allowed-then-input reassignment inside an exact owner capability", () => {
+	it("rejects allowed-then-input reassignment inside an exact owner capability", async () => {
 		const path = "src/lib/approvals/server/work-period-submission.ts";
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{
 				[path]: `import { db, workPeriod } from "@/db";
 export function bindSourceWorkflow(input: object) {
@@ -572,9 +573,9 @@ export function bindSourceWorkflow(input: object) {
   return db.update(workPeriod).set(values);
 }`,
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					expect.objectContaining({
 						functionName: "bindSourceWorkflow",
@@ -586,12 +587,12 @@ export function bindSourceWorkflow(input: object) {
 		);
 	});
 
-	it("keeps a const payload identifier precise", () => {
+	it("keeps a const payload identifier precise", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 const values = { approvalWorkflowId: "workflow-1" };
 db.update(workPeriod).set(values);`;
 
-		const mutations = analyzeApprovalWriteMutations(source, FILE_NAME);
+		const mutations = await analyzeApprovalWriteMutations(source, FILE_NAME);
 		expect(mutations).toEqual([
 			expect.objectContaining({
 				columns: ["approval_workflow_id"],
@@ -600,21 +601,21 @@ db.update(workPeriod).set(values);`;
 		expect(mutations[0]).not.toHaveProperty("uncertainty");
 	});
 
-	it("does not carry an old object mutation across a payload reassignment", () => {
+	it("does not carry an old object mutation across a payload reassignment", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 let values = {};
 Object.assign(values, input);
 values = { approvalWorkflowId: "workflow-1" };
 db.update(workPeriod).set(values);`;
 
-		const mutations = analyzeApprovalWriteMutations(source, FILE_NAME);
+		const mutations = await analyzeApprovalWriteMutations(source, FILE_NAME);
 		expect(mutations).toEqual([
 			expect.objectContaining({ columns: ["approval_workflow_id"] }),
 		]);
 		expect(mutations[0]).not.toHaveProperty("uncertainty");
 	});
 
-	it("tracks static payload property writes without widening unrelated keys", () => {
+	it("tracks static payload property writes without widening unrelated keys", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 export function unprotected() {
   const values = { approvalWorkflowId: "workflow-1" };
@@ -627,7 +628,7 @@ export function protectedWrite() {
   db.update(workPeriod).set(values);
 }`;
 
-		const mutations = analyzeApprovalWriteMutations(source, FILE_NAME);
+		const mutations = await analyzeApprovalWriteMutations(source, FILE_NAME);
 		expect(mutations).toEqual([
 			expect.objectContaining({
 				columns: ["approval_workflow_id"],
@@ -645,7 +646,7 @@ export function protectedWrite() {
 		);
 	});
 
-	it("keeps conditional static payload keys exact across branches, loops, and try blocks", () => {
+	it("keeps conditional static payload keys exact across branches, loops, and try blocks", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 export function unprotectedIf(condition: boolean) {
   const values = { approvalWorkflowId: "workflow-1" };
@@ -693,7 +694,7 @@ export function computedTry(key: string) {
   db.update(workPeriod).set(values);
 }`;
 
-		const mutations = analyzeApprovalWriteMutations(source, FILE_NAME);
+		const mutations = await analyzeApprovalWriteMutations(source, FILE_NAME);
 		expect(
 			mutations.map(({ columns, functionName, uncertainty }) => ({
 				columns,
@@ -749,7 +750,7 @@ export function computedTry(key: string) {
 		]);
 	});
 
-	it("fails closed for unknown payload writes, replacements, and helper calls", () => {
+	it("fails closed for unknown payload writes, replacements, and helper calls", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 export function computed(key: string) {
   const values = { approvalWorkflowId: "workflow-1" };
@@ -767,7 +768,7 @@ export function helperCall() {
   db.update(workPeriod).set(values);
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				functionName: "computed",
 				uncertainty: "dynamic_payload",
@@ -783,7 +784,7 @@ export function helperCall() {
 		]);
 	});
 
-	it("distinguishes global Object.assign from shadowed and lookalike calls", () => {
+	it("distinguishes global Object.assign from shadowed and lookalike calls", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 export function globalReadOnly() {
   const values = { approvalWorkflowId: "workflow-1" };
@@ -801,7 +802,7 @@ export function lookalike() {
   db.update(workPeriod).set(values);
 }`;
 
-		const mutations = analyzeApprovalWriteMutations(source, FILE_NAME);
+		const mutations = await analyzeApprovalWriteMutations(source, FILE_NAME);
 		expect(mutations).toEqual([
 			expect.objectContaining({ functionName: "globalReadOnly" }),
 			expect.objectContaining({
@@ -898,13 +899,13 @@ insert into time_record_allocation (id, organization_id, record_id, allocation_k
 		]);
 	});
 
-	it("detects hidden correction inserts through database and payload aliases", () => {
+	it("detects hidden correction inserts through database and payload aliases", async () => {
 		const source = `import { db as database, timeEntry as entries } from "@/db";
 const transaction = database;
 const row = { type: "correction", replacesEntryId: originalId, isSuperseded: true };
 transaction.insert(entries).values(row);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				columns: ["is_superseded", "replaces_entry_id", "type"],
@@ -917,13 +918,13 @@ transaction.insert(entries).values(row);`;
 		]);
 	});
 
-	it("retains targeted insert keys when an additional spread is dynamic", () => {
+	it("retains targeted insert keys when an additional spread is dynamic", async () => {
 		const source = `import { db, timeEntry } from "@/db";
 function insertCorrection(extra: Record<string, unknown>) {
   return db.insert(timeEntry).values({ type: "correction", replacesEntryId: originalId, ...extra });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 10,
 				columns: ["replaces_entry_id", "type"],
@@ -979,8 +980,8 @@ function mutate(patch: object) {
 		],
 	] as const)(
 		"fails closed for an unresolved targeted Drizzle %s payload",
-		(_name, source, table, operation) => {
-			expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		async (_name, source, table, operation) => {
+			expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 				expect.objectContaining({
 					functionName: "mutate",
 					operation,
@@ -991,16 +992,16 @@ function mutate(patch: object) {
 		},
 	);
 
-	it("ignores row bookkeeping and a time entry's note, which no work rule reads", () => {
+	it("ignores row bookkeeping and a time entry's note, which no work rule reads", async () => {
 		const source = `import { db, timeEntry, timeRecord, workPeriod } from "@/db";
 db.update(workPeriod).set({ updatedAt: now });
 db.update(timeRecord).set({ updatedAt: now, updatedBy: actor });
 db.update(timeEntry).set({ notes });`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
 	});
 
-	it("keeps a payload uncertain when explicit keys follow an earlier dynamic spread", () => {
+	it("keeps a payload uncertain when explicit keys follow an earlier dynamic spread", async () => {
 		const source = `import { db, timeEntry } from "@/db";
 function insertCorrection(extra: object) {
   return db.insert(timeEntry).values({
@@ -1012,7 +1013,7 @@ function insertCorrection(extra: object) {
   });
 }`;
 
-		const findings = analyzeApprovalWriteMutations(source, FILE_NAME);
+		const findings = await analyzeApprovalWriteMutations(source, FILE_NAME);
 		expect(findings).toEqual([
 			expect.objectContaining({
 				columns: [
@@ -1029,7 +1030,7 @@ function insertCorrection(extra: object) {
 		]);
 	});
 
-	it("attributes anonymous callback writes to the nearest named enclosing function", () => {
+	it("attributes anonymous callback writes to the nearest named enclosing function", async () => {
 		const source = `import { db, timeEntry, workPeriod } from "@/db";
 export async function importClockodoData(entry: object, period: object) {
   return db.transaction(async (tx) => {
@@ -1038,7 +1039,7 @@ export async function importClockodoData(entry: object, period: object) {
   });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				functionName: "importClockodoData",
 				operation: "insert",
@@ -1054,12 +1055,12 @@ export async function importClockodoData(entry: object, period: object) {
 		]);
 	});
 
-	it("detects correction lifecycle updates without banning other time-entry writes", () => {
+	it("detects correction lifecycle updates without banning other time-entry writes", async () => {
 		const source = `import { db, timeEntry } from "@/db";
 db.update(timeEntry).set({ isSuperseded: false, supersededById: null });
 db.update(timeEntry).set({ notes: "ordinary edit" });`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				columns: ["is_superseded", "superseded_by_id"],
@@ -1072,7 +1073,7 @@ db.update(timeEntry).set({ notes: "ordinary edit" });`;
 		]);
 	});
 
-	it("detects an inactive correction delete with exact lineage constraints", () => {
+	it("detects an inactive correction delete with exact lineage constraints", async () => {
 		const source = `import { db, timeEntry } from "@/db";
 import { and, eq, isNull } from "drizzle-orm";
 export function hiddenDelete(id: string, originalId: string) {
@@ -1085,7 +1086,7 @@ export function hiddenDelete(id: string, originalId: string) {
   ));
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 10,
 				columns: [
@@ -1104,11 +1105,11 @@ export function hiddenDelete(id: string, originalId: string) {
 		]);
 	});
 
-	it("reports a time-entry bulk delete without the inactive-correction meaning", () => {
+	it("reports a time-entry bulk delete without the inactive-correction meaning", async () => {
 		const source = `import { db, timeEntry } from "@/db";
 db.delete(timeEntry).where(inArray(timeEntry.employeeId, employeeIds));`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -1176,15 +1177,15 @@ db.delete(timeEntry).where(inArray(timeEntry.employeeId, employeeIds));`;
 		expect(findProtectedApprovalSqlMutations(sqlText)).toEqual(expected);
 	});
 
-	it("rejects a hidden direct source write outside its owner", () => {
-		withApprovalWriteTree(
+	it("rejects a hidden direct source write outside its owner", async () => {
+		await withApprovalWriteTree(
 			{
 				"src/app/api/time-entries/corrections/hidden.ts":
 					'import { db, workPeriod } from "@/db";\nexport function writeHiddenBinding() {\nconst target = workPeriod;\nreturn db.update(target).set({ approvalWorkflowId: "workflow-1" });\n}',
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					expect.objectContaining({
 						columns: ["approval_workflow_id"],
@@ -1199,21 +1200,21 @@ db.delete(timeEntry).where(inArray(timeEntry.employeeId, employeeIds));`;
 		);
 	});
 
-	it("rejects hidden correction deletes in action, REST, and demo paths", () => {
+	it("rejects hidden correction deletes in action, REST, and demo paths", async () => {
 		const hiddenDelete = `import { db, timeEntry } from "@/db";
 import { and, eq, isNull } from "drizzle-orm";
 export function hiddenDelete(id: string, originalId: string) {
   return db.delete(timeEntry).where(and(eq(timeEntry.id, id), eq(timeEntry.type, "correction"), eq(timeEntry.replacesEntryId, originalId), eq(timeEntry.isSuperseded, true), isNull(timeEntry.supersededById)));
 }`;
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{
 				"src/app/actions.ts": hiddenDelete,
 				"src/app/api/time-entries/corrections/route.ts": hiddenDelete,
 				"src/lib/demo/hidden-correction.ts": hiddenDelete,
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual(
 					[
 						"src/app/actions.ts",
@@ -1234,11 +1235,11 @@ export function hiddenDelete(id: string, originalId: string) {
 		);
 	});
 
-	it("conservatively resolves a protected branch of a ternary table expression", () => {
+	it("conservatively resolves a protected branch of a ternary table expression", async () => {
 		const source = `import { approvalRequest, db } from "@/db";
 db.delete(condition ? approvalRequest : unrelatedTable);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -1251,14 +1252,14 @@ db.delete(condition ? approvalRequest : unrelatedTable);`;
 
 	it.each(["||=", "&&=", "??="] as const)(
 		"conservatively tracks a protected logical assignment through %s",
-		(operator) => {
+		async (operator) => {
 			const source = `import { approvalRequest, db } from "@/db";
 let table = unrelatedTable;
 table ${operator} approvalRequest;
 db.delete(table);`;
 
-			expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toHaveLength(1);
-			expect(analyzeApprovalWriteMutations(source, FILE_NAME)[0]).toMatchObject(
+			expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toHaveLength(1);
+			expect((await analyzeApprovalWriteMutations(source, FILE_NAME))[0]).toMatchObject(
 				{
 					operation: "delete",
 					table: "approval_request",
@@ -1327,22 +1328,22 @@ query\`\${operation} from \${table}\`;`,
 		],
 	] as const)(
 		"keeps trusted-module trivia scanner-equivalent for %s",
-		(_name, source) => {
-			withApprovalWriteTree(
+		async (_name, source) => {
+			await withApprovalWriteTree(
 				{ "scripts/module-trivia.ts": source },
-				(workspaceRoot) => {
+				async (workspaceRoot) => {
 					const path = "scripts/module-trivia.ts";
-					const expected = analyzeApprovalWriteMutations(
+					const expected = (await analyzeApprovalWriteMutations(
 						source,
 						join(workspaceRoot, path),
-					).map(({ fileName: _fileName, ...mutation }) => ({
+					)).map(({ fileName: _fileName, ...mutation }) => ({
 						...mutation,
 						kind: "mutation" as const,
 						path,
 					}));
 					expect(expected).toHaveLength(1);
 					expect(
-						scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
+						await scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
 					).toEqual(expected);
 				},
 			);
@@ -1362,17 +1363,17 @@ db.execute(dynamicStatement);`,
 const label = "\\q";
 db.execute(dynamicStatement);`,
 		],
-	] as const)("fails the literal screen open for %s", (_name, source) => {
-		withApprovalWriteTree(
+	] as const)("fails the literal screen open for %s", async (_name, source) => {
+		await withApprovalWriteTree(
 			{ "scripts/unknown-literal-syntax.ts": source },
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				const withNativeProgram = vi.spyOn(
 					nativeSourceAnalysis,
 					"withNativeProgram",
 				);
 				try {
 					expect(
-						scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
+						await scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
 					).toEqual([]);
 					expect(withNativeProgram).toHaveBeenCalledTimes(1);
 				} finally {
@@ -1401,10 +1402,10 @@ db.execute(dynamicStatement);`,
 ({ table = approvalRequest } = unrelatedSource);
 db.delete(table);`,
 		],
-	] as const)("tracks a protected %s initializer", (_name, body) => {
+	] as const)("tracks a protected %s initializer", async (_name, body) => {
 		const source = `import { approvalRequest, db } from "@/db";
 ${body}`;
-		const result = analyzeApprovalWriteMutations(source, FILE_NAME);
+		const result = await analyzeApprovalWriteMutations(source, FILE_NAME);
 
 		expect(result).toHaveLength(1);
 		expect(result[0]).toMatchObject({
@@ -1413,20 +1414,20 @@ ${body}`;
 		});
 	});
 
-	it("tracks loop assignment targets conservatively", () => {
+	it("tracks loop assignment targets conservatively", async () => {
 		const source = `import { approvalRequest, db } from "@/db";
 let table = unrelatedTable;
 for (table of [approvalRequest]) {}
 db.delete(table);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toHaveLength(1);
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)[0]).toMatchObject({
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toHaveLength(1);
+		expect((await analyzeApprovalWriteMutations(source, FILE_NAME))[0]).toMatchObject({
 			operation: "delete",
 			table: "approval_request",
 		});
 	});
 
-	it("does not let an uncalled nested-function write erase outer provenance", () => {
+	it("does not let an uncalled nested-function write erase outer provenance", async () => {
 		const source = `import { approvalRequest, db } from "@/db";
 let table = approvalRequest;
 function notCalled() {
@@ -1434,7 +1435,7 @@ function notCalled() {
 }
 db.delete(table);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -1445,7 +1446,7 @@ db.delete(table);`;
 		]);
 	});
 
-	it("makes outer writes before invocation visible inside a nested closure", () => {
+	it("makes outer writes before invocation visible inside a nested closure", async () => {
 		const source = `import { approvalRequest, db } from "@/db";
 let table = unrelatedTable;
 let database = unrelatedDatabase;
@@ -1456,7 +1457,7 @@ table = approvalRequest;
 database = db;
 mutate();`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 2,
 				fileName: FILE_NAME,
@@ -1486,7 +1487,7 @@ database = unrelatedDatabase;`,
 		],
 	] as const)(
 		"unions possible ancestor table and receiver writes %s",
-		(_name, writesAndCall) => {
+		async (_name, writesAndCall) => {
 			const source = `import { approvalRequest, db } from "@/db";
 let table = unrelatedTable;
 let database = unrelatedDatabase;
@@ -1495,7 +1496,7 @@ function mutate() {
 }
 ${writesAndCall}`;
 
-			expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+			expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 				{
 					column: 2,
 					fileName: FILE_NAME,
@@ -1627,7 +1628,7 @@ COPY "public"."approval_outbox_delivery" (id, outbox_id) FROM STDIN;
 		},
 	);
 
-	it("integrates MERGE, TRUNCATE, and COPY through TypeScript SQL forms", () => {
+	it("integrates MERGE, TRUNCATE, and COPY through TypeScript SQL forms", async () => {
 		const source = `import { db } from "@/db";
 import { sql } from "drizzle-orm";
 sql\`MERGE INTO approval_request AS target USING source_rows AS source ON target.id = source.id WHEN MATCHED THEN DELETE\`;
@@ -1635,7 +1636,7 @@ sql.raw("TRUNCATE TABLE approval_outbox");
 db.execute("COPY approval_outbox_delivery (id) FROM STDIN");`;
 
 		expect(
-			analyzeApprovalWriteMutations(source, FILE_NAME).map(
+			(await analyzeApprovalWriteMutations(source, FILE_NAME)).map(
 				({ operation, table }) => ({ operation, table }),
 			),
 		).toEqual([
@@ -1796,7 +1797,7 @@ db.execute("COPY approval_outbox_delivery (id) FROM STDIN");`;
 });
 
 describe("approval write boundary TypeScript analyzer", () => {
-	it("matches independent analysis and preserves deterministic source order in a batch", () => {
+	it("matches independent analysis and preserves deterministic source order in a batch", async () => {
 		const sources = [
 			{
 				fileName: "/repo/apps/webapp/src/lib/approvals/z-last.ts",
@@ -1810,18 +1811,18 @@ describe("approval write boundary TypeScript analyzer", () => {
 			},
 		] as const;
 
-		expect(analyzeApprovalWriteMutationSources(sources)).toEqual(
-			sources.map(({ fileName, source }) => ({
+		expect(await analyzeApprovalWriteMutationSources(sources)).toEqual(
+			(await Promise.all(sources.map(async ({ fileName, source }) => ({
 				fileName,
-				mutations: analyzeApprovalWriteMutations(source, fileName),
+				mutations: await analyzeApprovalWriteMutations(source, fileName),
 				ok: true,
-			})),
+			})))),
 		);
 	});
 
 	it.each(["ts", "js", "cjs", "tsx"] as const)(
 		"isolates duplicate script globals in batched .%s analysis",
-		(extension) => {
+		async (extension) => {
 			const safe = {
 				fileName: `/repo/scripts/a-safe.${extension}`,
 				source: 'const statement = "select 1";',
@@ -1832,20 +1833,20 @@ describe("approval write boundary TypeScript analyzer", () => {
 const statement = "delete from approval_request";
 sql.raw(statement);`,
 			};
-			const independent = analyzeApprovalWriteMutations(
+			const independent = await analyzeApprovalWriteMutations(
 				dangerous.source,
 				dangerous.fileName,
 			);
 
 			expect(independent).toHaveLength(1);
-			expect(analyzeApprovalWriteMutationSources([safe, dangerous])).toEqual([
+			expect(await analyzeApprovalWriteMutationSources([safe, dangerous])).toEqual([
 				{ fileName: safe.fileName, mutations: [], ok: true },
 				{ fileName: dangerous.fileName, mutations: independent, ok: true },
 			]);
 		},
 	);
 
-	it("isolates malformed source errors within a batch", () => {
+	it("isolates malformed source errors within a batch", async () => {
 		const sources = [
 			{
 				fileName: "/repo/apps/webapp/src/lib/approvals/good.ts",
@@ -1862,7 +1863,7 @@ sql.raw(statement);`,
 			},
 		] as const;
 
-		const results = analyzeApprovalWriteMutationSources(sources);
+		const results = await analyzeApprovalWriteMutationSources(sources);
 
 		expect(results[0]).toMatchObject({
 			fileName: sources[0].fileName,
@@ -1881,7 +1882,7 @@ sql.raw(statement);`,
 		});
 	});
 
-	it("returns deterministic per-file errors for a normalized batch path collision", () => {
+	it("returns deterministic per-file errors for a normalized batch path collision", async () => {
 		const sources = [
 			{
 				fileName: "/repo/nested/../same.ts",
@@ -1895,12 +1896,12 @@ sql.raw(statement);`,
 		const error =
 			"Native source path collision at /repo/same.ts: /repo/nested/../same.ts, /repo/same.ts";
 
-		expect(analyzeApprovalWriteMutationSources(sources)).toEqual(
+		expect(await analyzeApprovalWriteMutationSources(sources)).toEqual(
 			sources.map(({ fileName }) => ({ error, fileName, ok: false })),
 		);
 	});
 
-	it("does not retain source or provenance when analyzing the same file again", () => {
+	it("does not retain source or provenance when analyzing the same file again", async () => {
 		const protectedSource = `import { approvalRequest, db } from "@/db";
 db.delete(approvalRequest);`;
 		const harmlessSource = `const approvalRequest = localTable;
@@ -1908,21 +1909,21 @@ const db = formatter;
 db.delete(approvalRequest);`;
 
 		expect(
-			analyzeApprovalWriteMutations(protectedSource, FILE_NAME),
+			await analyzeApprovalWriteMutations(protectedSource, FILE_NAME),
 		).toHaveLength(1);
-		expect(analyzeApprovalWriteMutations(harmlessSource, FILE_NAME)).toEqual(
+		expect(await analyzeApprovalWriteMutations(harmlessSource, FILE_NAME)).toEqual(
 			[],
 		);
 	});
 
-	it("canonicalizes Windows dot segments before resolving relative DB imports", () => {
+	it("canonicalizes Windows dot segments before resolving relative DB imports", async () => {
 		const source = `import { approvalRequest } from "../../db/schema/approval";
 import { db } from "../../db";
 db.delete(approvalRequest);`;
 		const fileName =
 			"C:\\repo\\apps\\webapp\\src\\junk\\..\\lib\\approvals\\fixture.ts";
 
-		expect(analyzeApprovalWriteMutations(source, fileName)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, fileName)).toEqual([
 			{
 				column: 1,
 				fileName,
@@ -1933,14 +1934,14 @@ db.delete(approvalRequest);`;
 		]);
 	});
 
-	it("trusts transaction callback parameters and their aliases from a trusted database", () => {
+	it("trusts transaction callback parameters and their aliases from a trusted database", async () => {
 		const source = `import { approvalRequest, db } from "@/db";
 db.transaction(async (transaction) => {
 	const tx = transaction;
 	await tx.update(approvalRequest).set({ status: "approved" });
 });`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 8,
 				fileName: FILE_NAME,
@@ -1951,7 +1952,7 @@ db.transaction(async (transaction) => {
 		]);
 	});
 
-	it("trusts a transaction type derived from a trusted database transaction API", () => {
+	it("trusts a transaction type derived from a trusted database transaction API", async () => {
 		const source = `import type { db } from "@/db";
 import { approvalRequest } from "@/db/schema";
 type Transaction = Pick<Parameters<Parameters<typeof db.transaction>[0]>[0], "update">;
@@ -1959,7 +1960,7 @@ function mutate(input: { tx: Transaction }) {
 	input.tx.update(approvalRequest).set({ status: "approved" });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 2,
 				fileName: FILE_NAME,
@@ -1970,31 +1971,31 @@ function mutate(input: { tx: Transaction }) {
 		]);
 	});
 
-	it("does not trust callback parameters from an unrelated transaction method", () => {
+	it("does not trust callback parameters from an unrelated transaction method", async () => {
 		const source = `import { approvalRequest } from "@/db";
 runner.transaction(async (tx) => {
 	tx.delete(approvalRequest);
 });`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
 	});
 
-	it("finds the audited production transaction writes", () => {
+	it("finds the audited production transaction writes", async () => {
 		const fixtures = [
 			"src/lib/absences/sick-vacation-override.ts",
 			"src/lib/time-record/migration/backfill.ts",
 			"src/lib/jobs/organization-cleanup.ts",
 		] as const;
-		const results = fixtures.map((relativePath) => {
+		const results = (await Promise.all(fixtures.map(async (relativePath) => {
 			const fileName = join(process.cwd(), relativePath);
 			return {
 				relativePath,
-				writes: analyzeApprovalWriteMutations(
+				writes: (await analyzeApprovalWriteMutations(
 					readFileSync(fileName, "utf8"),
 					fileName,
-				).filter(({ table }) => table === "approval_request"),
+				)).filter(({ table }) => table === "approval_request"),
 			};
-		});
+		})));
 
 		expect(results).toEqual([
 			{
@@ -2026,14 +2027,14 @@ runner.transaction(async (tx) => {
 		]);
 	});
 
-	it("analyzes executable JavaScript modules by filename", () => {
+	it("analyzes executable JavaScript modules by filename", async () => {
 		const source = `import { sql } from "drizzle-orm";
 import { approvalRequest, db } from "@/db";
 db.delete(approvalRequest);
 sql\`update approval_workflow set version = 2\`;`;
 		const fileName = "/repo/apps/webapp/scripts/approval-writes.mjs";
 
-		expect(analyzeApprovalWriteMutations(source, fileName)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, fileName)).toEqual([
 			{
 				column: 1,
 				fileName,
@@ -2051,7 +2052,7 @@ sql\`update approval_workflow set version = 2\`;`;
 		]);
 	});
 
-	it("tracks trusted CommonJS require destructuring and namespaces", () => {
+	it("tracks trusted CommonJS require destructuring and namespaces", async () => {
 		const source = `const database = require("@/db");
 const schema = require("@/db/schema");
 const { sql: query } = require("drizzle-orm");
@@ -2061,7 +2062,7 @@ query\`update approval_workflow set version = 2\`;`;
 		const fileName = "/repo/apps/webapp/scripts/approval-writes.cjs";
 
 		expect(
-			analyzeApprovalWriteMutations(source, fileName).map(
+			(await analyzeApprovalWriteMutations(source, fileName)).map(
 				({ operation, table }) => ({ operation, table }),
 			),
 		).toEqual([
@@ -2070,7 +2071,7 @@ query\`update approval_workflow set version = 2\`;`;
 		]);
 	});
 
-	it("tracks trusted dynamic import destructuring and namespaces", () => {
+	it("tracks trusted dynamic import destructuring and namespaces", async () => {
 		const source = `const database = await import("@/db");
 const { approvalRequest } = await import("@/db/schema");
 const { sql } = await import("drizzle-orm");
@@ -2079,7 +2080,7 @@ sql\`insert into approval_outbox default values\`;`;
 		const fileName = "/repo/apps/webapp/scripts/approval-writes.mjs";
 
 		expect(
-			analyzeApprovalWriteMutations(source, fileName).map(
+			(await analyzeApprovalWriteMutations(source, fileName)).map(
 				({ operation, table }) => ({ operation, table }),
 			),
 		).toEqual([
@@ -2088,7 +2089,7 @@ sql\`insert into approval_outbox default values\`;`;
 		]);
 	});
 
-	it("does not trust CommonJS or dynamic imports from unrelated modules", () => {
+	it("does not trust CommonJS or dynamic imports from unrelated modules", async () => {
 		const commonJs = `const { db, approvalRequest } = require("unrelated-db");
 db.delete(approvalRequest);`;
 		const moduleSource = `const database = await import("unrelated-db");
@@ -2096,16 +2097,16 @@ const schema = await import("unrelated-schema");
 database.db.delete(schema.approvalRequest);`;
 
 		expect(
-			analyzeApprovalWriteMutations(commonJs, "/repo/scripts/unrelated.cjs"),
+			await analyzeApprovalWriteMutations(commonJs, "/repo/scripts/unrelated.cjs"),
 		).toEqual([]);
 		expect(
-			analyzeApprovalWriteMutations(
+			await analyzeApprovalWriteMutations(
 				moduleSource,
 				"/repo/scripts/unrelated.mjs",
 			),
 		).toEqual([]);
 	});
-	it("reports named, renamed, namespace, alias, wrapped, and bracket-call mutations", () => {
+	it("reports named, renamed, namespace, alias, wrapped, and bracket-call mutations", async () => {
 		const source = `import {
 	approvalRequest,
 	approvalOutbox as outbox,
@@ -2117,7 +2118,7 @@ db.insert(approvalRequest).values(value);
 db["update"]((schema.approvalWorkflowStage as unknown)).set(value);
 db.delete(target);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -2142,13 +2143,13 @@ db.delete(target);`;
 		]);
 	});
 
-	it("does not treat a schema namespace as a database namespace receiver", () => {
+	it("does not treat a schema namespace as a database namespace receiver", async () => {
 		const source = `import * as schema from "@/db/schema";
 import * as database from "@/db";
 schema.db.execute("delete from approval_request");
 database.db.execute("delete from approval_request");`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -2159,7 +2160,7 @@ database.db.execute("delete from approval_request");`;
 		]);
 	});
 
-	it("recognizes every real protected schema symbol from its defining module", () => {
+	it("recognizes every real protected schema symbol from its defining module", async () => {
 		const source = `import { approvalRequest } from "@/db/schema/approval";
 import { approvalChainInstance, approvalChainStageInstance } from "@/db/schema/approval-policy";
 import {
@@ -2192,7 +2193,7 @@ db.insert(approvalOutboxDelivery);
 db.insert(approvalWorkflowMigrationIssue);`;
 
 		expect(
-			analyzeApprovalWriteMutations(source, FILE_NAME).map(
+			(await analyzeApprovalWriteMutations(source, FILE_NAME)).map(
 				({ table }) => table,
 			),
 		).toEqual([
@@ -2213,7 +2214,7 @@ db.insert(approvalWorkflowMigrationIssue);`;
 		]);
 	});
 
-	it("models the exact chain-service updateRows helper through an alias", () => {
+	it("models the exact chain-service updateRows helper through an alias", async () => {
 		const source = `import { approvalChainStageInstance } from "@/db/schema/approval-policy";
 import type { ApprovalDbService } from "@/lib/approvals/server/types";
 async function updateRows(dbService: ApprovalDbService, table: unknown, values: unknown, where: unknown) {}
@@ -2222,7 +2223,7 @@ declare const dbService: ApprovalDbService;
 writeRows(dbService, approvalChainStageInstance, values, where);`;
 
 		expect(
-			analyzeApprovalWriteMutations(source, CHAIN_SERVICE_FILE_NAME),
+			await analyzeApprovalWriteMutations(source, CHAIN_SERVICE_FILE_NAME),
 		).toEqual([
 			{
 				column: 1,
@@ -2234,7 +2235,7 @@ writeRows(dbService, approvalChainStageInstance, values, where);`;
 		]);
 	});
 
-	it("does not trust unrelated local or imported updateRows helpers", () => {
+	it("does not trust unrelated local or imported updateRows helpers", async () => {
 		const localSource = `import { approvalRequest } from "@/db";
 import type { ApprovalDbService } from "@/lib/approvals/server/types";
 function updateRows(dbService: ApprovalDbService, table: unknown) {}
@@ -2248,20 +2249,20 @@ declare const dbService: ApprovalDbService;
 updateRows(dbService, approvalRequest);
 helpers.updateRows(dbService, approvalRequest);`;
 
-		expect(analyzeApprovalWriteMutations(localSource, FILE_NAME)).toEqual([]);
-		expect(analyzeApprovalWriteMutations(importedSource, FILE_NAME)).toEqual(
+		expect(await analyzeApprovalWriteMutations(localSource, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(importedSource, FILE_NAME)).toEqual(
 			[],
 		);
 	});
 
-	it("propagates protected tables through same-file function declarations", () => {
+	it("propagates protected tables through same-file function declarations", async () => {
 		const source = `import { approvalRequest, db } from "@/db";
 function remove(table: unknown) {
 	db.delete(table);
 }
 remove(approvalRequest);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 2,
 				fileName: FILE_NAME,
@@ -2272,7 +2273,7 @@ remove(approvalRequest);`;
 		]);
 	});
 
-	it("propagates conservatively through local functions, aliases, forwarding, and call sites", () => {
+	it("propagates conservatively through local functions, aliases, forwarding, and call sites", async () => {
 		const source = `import { approvalOutbox, approvalWorkflow, db } from "@/db";
 const insertRow = function (table: unknown) { db.insert(table); };
 const updateRow = (table: unknown) => db.update(table);
@@ -2282,7 +2283,7 @@ insertRow(approvalOutbox);
 insertRow(unrelatedTable);
 forward(approvalWorkflow);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 47,
 				fileName: FILE_NAME,
@@ -2300,17 +2301,17 @@ forward(approvalWorkflow);`;
 		]);
 	});
 
-	it("does not trust imported helpers or unrelated local mutation methods", () => {
+	it("does not trust imported helpers or unrelated local mutation methods", async () => {
 		const source = `import { approvalRequest } from "@/db";
 import { remove } from "./helpers";
 function local(table: unknown) { formatter.delete(table); }
 remove(approvalRequest);
 local(approvalRequest);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
 	});
 
-	it("recognizes bound Drizzle mutation methods but not arbitrary bind calls", () => {
+	it("recognizes bound Drizzle mutation methods but not arbitrary bind calls", async () => {
 		const source = `import { approvalOutbox, approvalRequest, approvalWorkflow, db } from "@/db";
 const remove = db.delete.bind(db);
 const insert = db.insert.bind(db);
@@ -2322,7 +2323,7 @@ update(approvalWorkflow);
 unrelated(approvalRequest);`;
 
 		expect(
-			analyzeApprovalWriteMutations(source, FILE_NAME).map(
+			(await analyzeApprovalWriteMutations(source, FILE_NAME)).map(
 				({ operation, table }) => ({ operation, table }),
 			),
 		).toEqual([
@@ -2332,7 +2333,7 @@ unrelated(approvalRequest);`;
 		]);
 	});
 
-	it("fails closed at the same-file helper call-analysis limit", () => {
+	it("fails closed at the same-file helper call-analysis limit", async () => {
 		const source = [
 			'import { approvalRequest, db } from "@/db";',
 			"function remove(table) { db.delete(table); }",
@@ -2341,7 +2342,7 @@ unrelated(approvalRequest);`;
 		let error: unknown;
 
 		try {
-			analyzeApprovalWriteMutations(source, FILE_NAME);
+			await analyzeApprovalWriteMutations(source, FILE_NAME);
 		} catch (caught) {
 			error = caught;
 		}
@@ -2354,7 +2355,7 @@ unrelated(approvalRequest);`;
 		});
 	});
 
-	it("tracks database receivers and SQL tags through supported aliases", () => {
+	it("tracks database receivers and SQL tags through supported aliases", async () => {
 		const source = `import { db as database } from "@/db";
 import { sql as drizzleSql } from "drizzle-orm";
 import * as drizzle from "drizzle-orm";
@@ -2366,7 +2367,7 @@ receiver.execute(tag\`insert into approval_workflow_event (id) values ('event-1'
 namespaceTag\`update approval_workflow_command set status = 'claimed'\`;
 raw("delete " + "from approval_inbox_projection");`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 22,
 				fileName: FILE_NAME,
@@ -2391,7 +2392,7 @@ raw("delete " + "from approval_inbox_projection");`;
 		]);
 	});
 
-	it("tracks qualified NodePgDatabase types and aliased pg Pool construction", () => {
+	it("tracks qualified NodePgDatabase types and aliased pg Pool construction", async () => {
 		const source = `import type * as nodePg from "drizzle-orm/node-postgres";
 import * as pg from "pg";
 declare const database: nodePg.NodePgDatabase;
@@ -2400,7 +2401,7 @@ const client = pool;
 database.execute("update approval_workflow set version = version + 1");
 client["query"]("delete from approval_request");`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -2470,16 +2471,16 @@ client.query("delete from approval_request");`,
 		],
 	] as const)(
 		"tracks a trusted pg Client receiver from %s",
-		(_name, source, fileName) => {
+		async (_name, source, fileName) => {
 			expect(
-				analyzeApprovalWriteMutations(source, fileName).map(
+				(await analyzeApprovalWriteMutations(source, fileName)).map(
 					({ operation, table }) => ({ operation, table }),
 				),
 			).toEqual([{ operation: "delete", table: "approval_request" }]);
 		},
 	);
 
-	it("does not trust pg Client names from unrelated sources", () => {
+	it("does not trust pg Client names from unrelated sources", async () => {
 		const source = `import { Client } from "unrelated-pg";
 import * as pg from "unrelated-pg-namespace";
 function LocalClient() {}
@@ -2493,9 +2494,9 @@ localClient.query("delete from approval_request");`;
 const client = new Client();
 client.query("delete from approval_request");`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
 		expect(
-			analyzeApprovalWriteMutations(
+			await analyzeApprovalWriteMutations(
 				commonJs,
 				"/repo/apps/webapp/scripts/client.cjs",
 			),
@@ -2537,16 +2538,16 @@ database.delete(approvalRequest);`,
 		],
 	] as const)(
 		"tracks a locally constructed Drizzle receiver from a trusted %s",
-		(_name, source, fileName) => {
+		async (_name, source, fileName) => {
 			expect(
-				analyzeApprovalWriteMutations(source, fileName).map(
+				(await analyzeApprovalWriteMutations(source, fileName)).map(
 					({ operation, table }) => ({ operation, table }),
 				),
 			).toEqual([{ operation: "delete", table: "approval_request" }]);
 		},
 	);
 
-	it("does not trust local or unrelated drizzle factories", () => {
+	it("does not trust local or unrelated drizzle factories", async () => {
 		const source = `import { drizzle as importedDrizzle } from "unrelated-drizzle";
 import * as unrelated from "unrelated-drizzle-namespace";
 import { approvalRequest } from "@/db";
@@ -2562,22 +2563,22 @@ const { approvalRequest } = require("@/db");
 const database = drizzle(client);
 database.delete(approvalRequest);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
 		expect(
-			analyzeApprovalWriteMutations(
+			await analyzeApprovalWriteMutations(
 				commonJs,
 				"/repo/apps/webapp/scripts/database.cjs",
 			),
 		).toEqual([]);
 	});
 
-	it("keeps trusted typed database provenance across an opaque initializer", () => {
+	it("keeps trusted typed database provenance across an opaque initializer", async () => {
 		const source = `import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { approvalRequest } from "@/db/schema/approval";
 const database: NodePgDatabase = makeDb();
 database.delete(approvalRequest);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -2588,7 +2589,7 @@ database.delete(approvalRequest);`;
 		]);
 	});
 
-	it("tracks destructuring assignment aliases and every target of a chained assignment", () => {
+	it("tracks destructuring assignment aliases and every target of a chained assignment", async () => {
 		const source = `import * as schema from "@/db/schema";
 import { db } from "@/db";
 let outbox;
@@ -2600,7 +2601,7 @@ db.delete(outbox);
 db.update(first);
 db.delete(second);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -2625,14 +2626,14 @@ db.delete(second);`;
 		]);
 	});
 
-	it("tracks a shorthand destructuring assignment alias", () => {
+	it("tracks a shorthand destructuring assignment alias", async () => {
 		const source = `import * as schema from "@/db/schema";
 import { db } from "@/db";
 let approvalRequest;
 ({ approvalRequest } = schema);
 db.delete(approvalRequest);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -2663,13 +2664,13 @@ catch { table = otherTable; }`,
 		],
 	] as const)(
 		"preserves possible protected provenance across %s writes",
-		(_name, writes) => {
+		async (_name, writes) => {
 			const startsProtected = _name === "short-circuit expression";
 			const source = `import { approvalRequest, db } from "@/db";
 let table = ${startsProtected ? "approvalRequest" : "otherTable"};
 ${writes}
 db.delete(table);`;
-			const result = analyzeApprovalWriteMutations(source, FILE_NAME);
+			const result = await analyzeApprovalWriteMutations(source, FILE_NAME);
 
 			expect(result).toHaveLength(1);
 			expect(result[0]).toMatchObject({
@@ -2679,7 +2680,7 @@ db.delete(table);`;
 		},
 	);
 
-	it("tracks database-service type aliases and destructured db parameters", () => {
+	it("tracks database-service type aliases and destructured db parameters", async () => {
 		const source = `import type { ApprovalDbService } from "@/lib/approvals/server/types";
 type Service = ApprovalDbService;
 function mutate({ db: connection }: Service) {
@@ -2689,7 +2690,7 @@ function unrelated({ db }: { db: { execute(value: string): unknown } }) {
 	db.execute("delete from approval_request");
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 2,
 				fileName: FILE_NAME,
@@ -2700,7 +2701,7 @@ function unrelated({ db }: { db: { execute(value: string): unknown } }) {
 		]);
 	});
 
-	it("tracks a nested database receiver from an exact ApprovalDbService parameter", () => {
+	it("tracks a nested database receiver from an exact ApprovalDbService parameter", async () => {
 		const source = `import { approvalRequest } from "@/db/schema";
 import type { ApprovalDbService } from "@/lib/approvals/server/types";
 function cancelLegacyApprovalRows(dbService: ApprovalDbService) {
@@ -2710,7 +2711,7 @@ function unrelated(service: { db: { delete(table: unknown): unknown } }) {
 	service.db.delete(approvalRequest);
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 2,
 				fileName: FILE_NAME,
@@ -2721,7 +2722,7 @@ function unrelated(service: { db: { delete(table: unknown): unknown } }) {
 		]);
 	});
 
-	it("tracks a database receiver asserted as the exact imported database type", () => {
+	it("tracks a database receiver asserted as the exact imported database type", async () => {
 		const source = `import { db } from "@/db";
 import { approvalRequest } from "@/db/schema";
 import type { ApprovalDbService } from "@/lib/approvals/server/types";
@@ -2730,7 +2731,7 @@ function mutate(context: { dbService: ApprovalDbService }) {
 	database.delete(approvalRequest);
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 2,
 				fileName: FILE_NAME,
@@ -2741,7 +2742,7 @@ function mutate(context: { dbService: ApprovalDbService }) {
 		]);
 	});
 
-	it("tracks receivers typed by exact trusted transaction exports", () => {
+	it("tracks receivers typed by exact trusted transaction exports", async () => {
 		const fileName = "/repo/apps/webapp/src/lib/time-tracking/fixture.ts";
 		const source = `import { approvalRequest } from "@/db/schema";
 import type { DatabaseTransaction } from "@/lib/approvals/escalation/transfer-context";
@@ -2763,7 +2764,7 @@ function imported(scope: import("@/lib/time-tracking/work-transaction").WorkTran
 	scope.db.delete(approvalRequest);
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, fileName)).toEqual(
+		expect(await analyzeApprovalWriteMutations(source, fileName)).toEqual(
 			[6, 9, 12, 15, 18].map((line) => ({
 				column: 2,
 				fileName,
@@ -2774,7 +2775,7 @@ function imported(scope: import("@/lib/time-tracking/work-transaction").WorkTran
 		);
 	});
 
-	it("tracks receivers typed by a union with a database receiver member", () => {
+	it("tracks receivers typed by a union with a database receiver member", async () => {
 		const source = `import { db } from "@/db";
 import { approvalRequest } from "@/db/schema";
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -2789,7 +2790,7 @@ function unrelated(executor: { delete(table: unknown): unknown } | null) {
 	executor?.delete(approvalRequest);
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual(
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual(
 			[6, 9].map((line) => ({
 				column: 2,
 				fileName: FILE_NAME,
@@ -2800,7 +2801,7 @@ function unrelated(executor: { delete(table: unknown): unknown } | null) {
 		);
 	});
 
-	it("does not trust transaction lookalike exports, modules, or scope members", () => {
+	it("does not trust transaction lookalike exports, modules, or scope members", async () => {
 		const fileName = "/repo/apps/webapp/src/lib/time-tracking/fixture.ts";
 		const source = `import { approvalRequest } from "@/db/schema";
 import type { WorkTransactionContext } from "@/lib/approvals/escalation/transfer-context";
@@ -2823,7 +2824,7 @@ function member(scope: WorkTransactionScope) {
 	scope.admission.delete(approvalRequest);
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, fileName)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, fileName)).toEqual([]);
 	});
 
 	it.each([
@@ -2853,15 +2854,15 @@ client.query("delete from approval_request");`,
 		],
 	] as const)(
 		"tracks a trusted %s receiver declaration",
-		(_name, source, operation, table) => {
-			const result = analyzeApprovalWriteMutations(source, FILE_NAME);
+		async (_name, source, operation, table) => {
+			const result = await analyzeApprovalWriteMutations(source, FILE_NAME);
 
 			expect(result).toHaveLength(1);
 			expect(result[0]).toMatchObject({ operation, table });
 		},
 	);
 
-	it("substitutes a protected table into direct SQL passed to a trusted client", () => {
+	it("substitutes a protected table into direct SQL passed to a trusted client", async () => {
 		const source = `import type { PoolClient } from "pg";
 import { approvalRequest } from "@/db";
 declare const client: PoolClient;
@@ -2869,7 +2870,7 @@ client.query(\`
   delete from \${approvalRequest}
 \`);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 3,
 				fileName: FILE_NAME,
@@ -2880,13 +2881,13 @@ client.query(\`
 		]);
 	});
 
-	it("substitutes protected table provenance into constant SQL tags", () => {
+	it("substitutes protected table provenance into constant SQL tags", async () => {
 		const source = `import { approvalOutbox, db } from "@/db";
 import { sql } from "drizzle-orm";
 const action = "insert into";
 db.execute(sql\`\${action} \${approvalOutbox} (id) values ('outbox-1')\`);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 18,
 				fileName: FILE_NAME,
@@ -2922,8 +2923,8 @@ db.execute(\`insert into time_entry (type) values ('\${entryType}')\`);`,
 		],
 	] as const)(
 		"fails closed when dynamic raw SQL controls a protected source %s",
-		(_name, source, operation) => {
-			expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		async (_name, source, operation) => {
+			expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 				expect.objectContaining({
 					operation,
 					table: "time_entry",
@@ -2958,8 +2959,8 @@ db.execute("insert into time_entry (type) values ('" + entryType + "')");`,
 		],
 	] as const)(
 		"fails closed for concatenated protected source SQL %s",
-		(_name, source, operation) => {
-			expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		async (_name, source, operation) => {
+			expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 				expect.objectContaining({
 					operation,
 					table: "time_entry",
@@ -2969,14 +2970,14 @@ db.execute("insert into time_entry (type) values ('" + entryType + "')");`,
 		},
 	);
 
-	it("does not mark ordinary dynamic SQL values as unresolved structure", () => {
+	it("does not mark ordinary dynamic SQL values as unresolved structure", async () => {
 		const source = `import { db } from "@/db";
 declare const workflowId: string;
 declare const note: string;
 db.execute(\`update work_period set approval_workflow_id = '\${workflowId}' where id = 'period-1'\`);
 db.execute(\`update work_period set updated_at = '\${note}' where id = 'period-1'\`);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				columns: ["approval_workflow_id"],
 				operation: "update",
@@ -2984,11 +2985,11 @@ db.execute(\`update work_period set updated_at = '\${note}' where id = 'period-1
 			}),
 		]);
 		expect(
-			analyzeApprovalWriteMutations(source, FILE_NAME)[0],
+			(await analyzeApprovalWriteMutations(source, FILE_NAME))[0],
 		).not.toHaveProperty("uncertainty");
 	});
 
-	it("does not report shadowed imports, unrelated tables, helpers, or receivers", () => {
+	it("does not report shadowed imports, unrelated tables, helpers, or receivers", async () => {
 		const source = `import { approvalRequest, db } from "@/db";
 function shadowed(approvalRequest: unknown) {
 	db.delete(approvalRequest);
@@ -3000,14 +3001,14 @@ function updateRows() {}
 const approvalOutbox = unrelatedTable;
 db.delete(approvalOutbox);`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
 	});
 
-	it("returns deterministic source ordering for repeated tagged SQL mutations", () => {
+	it("returns deterministic source ordering for repeated tagged SQL mutations", async () => {
 		const source = `import { sql } from "drizzle-orm";
 sql\`delete from approval_outbox_delivery; insert into approval_outbox_delivery (id) values ('one'); delete from approval_outbox_delivery\`;`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 5,
 				fileName: FILE_NAME,
@@ -3032,7 +3033,7 @@ sql\`delete from approval_outbox_delivery; insert into approval_outbox_delivery 
 		]);
 	});
 
-	it("returns mutation-specific multiline raw SQL locations without collapsing repeats", () => {
+	it("returns mutation-specific multiline raw SQL locations without collapsing repeats", async () => {
 		const source = [
 			'import { sql } from "drizzle-orm";',
 			"sql`",
@@ -3043,7 +3044,7 @@ sql\`delete from approval_outbox_delivery; insert into approval_outbox_delivery 
 			"`;",
 		].join("\n");
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 3,
 				fileName: FILE_NAME,
@@ -3068,7 +3069,7 @@ sql\`delete from approval_outbox_delivery; insert into approval_outbox_delivery 
 		]);
 	});
 
-	it("maps cooked template offsets back to exact raw source positions", () => {
+	it("maps cooked template offsets back to exact raw source positions", async () => {
 		const source = [
 			'import { sql } from "drizzle-orm";',
 			"sql`select '\\u{1F600}';",
@@ -3076,7 +3077,7 @@ sql\`delete from approval_outbox_delivery; insert into approval_outbox_delivery 
 			"`;",
 		].join("\n");
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 3,
 				fileName: FILE_NAME,
@@ -3087,7 +3088,7 @@ sql\`delete from approval_outbox_delivery; insert into approval_outbox_delivery 
 		]);
 	});
 
-	it("maps escaped sql.raw template offsets to exact raw source positions", () => {
+	it("maps escaped sql.raw template offsets to exact raw source positions", async () => {
 		const source = [
 			'import { sql } from "drizzle-orm";',
 			"sql.raw(`select '\\u{1F600}';",
@@ -3095,7 +3096,7 @@ sql\`delete from approval_outbox_delivery; insert into approval_outbox_delivery 
 			"`);",
 		].join("\n");
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 3,
 				fileName: FILE_NAME,
@@ -3106,16 +3107,15 @@ sql\`delete from approval_outbox_delivery; insert into approval_outbox_delivery 
 		]);
 	});
 
-	it("fails closed on malformed TypeScript", () => {
-		expect(() =>
-			analyzeApprovalWriteMutations(
+	it("fails closed on malformed TypeScript", async () => {
+		await expect(analyzeApprovalWriteMutations(
 				'import { db } from "@/db"; db.delete(',
 				FILE_NAME,
 			),
-		).toThrowError(/analysis parse error/);
+		).rejects.toThrowError(/analysis parse error/);
 	});
 
-	it("fails closed with location and a dedicated cause at constant-analysis limits", () => {
+	it("fails closed with location and a dedicated cause at constant-analysis limits", async () => {
 		const source = [
 			'import { sql } from "drizzle-orm";',
 			'const sql0 = "delete from approval_request";',
@@ -3128,7 +3128,7 @@ sql\`delete from approval_outbox_delivery; insert into approval_outbox_delivery 
 		let error: unknown;
 
 		try {
-			analyzeApprovalWriteMutations(source, FILE_NAME);
+			await analyzeApprovalWriteMutations(source, FILE_NAME);
 		} catch (caught) {
 			error = caught;
 		}
@@ -3167,10 +3167,10 @@ sql\`select \${table}, \${table}, \${table}, \${table}, \${table}\`;`,
 			].join("\n"),
 			"template_expanded_sql_length",
 		],
-	] as const)("fails closed at the %s", (_name, source, limit) => {
+	] as const)("fails closed at the %s", async (_name, source, limit) => {
 		let error: unknown;
 		try {
-			analyzeApprovalWriteMutations(source, FILE_NAME);
+			await analyzeApprovalWriteMutations(source, FILE_NAME);
 		} catch (caught) {
 			error = caught;
 		}
@@ -3185,7 +3185,7 @@ sql\`select \${table}, \${table}, \${table}, \${table}, \${table}\`;`,
 
 	it.each([20, 24] as const)(
 		"rejects a %i-level doubled constant before constructing its expansion",
-		(level) => {
+		async (level) => {
 			const source = [
 				'import { sql } from "drizzle-orm";',
 				'const text0 = "x";',
@@ -3198,7 +3198,7 @@ sql\`select \${table}, \${table}, \${table}, \${table}, \${table}\`;`,
 			let error: unknown;
 
 			try {
-				analyzeApprovalWriteMutations(source, FILE_NAME);
+				await analyzeApprovalWriteMutations(source, FILE_NAME);
 			} catch (caught) {
 				error = caught;
 			}
@@ -3212,7 +3212,7 @@ sql\`select \${table}, \${table}, \${table}, \${table}, \${table}\`;`,
 		},
 	);
 
-	it("fails closed after a small deterministic reaching-write budget", () => {
+	it("fails closed after a small deterministic reaching-write budget", async () => {
 		const source = [
 			'import { approvalRequest, db } from "@/db";',
 			"let table = unrelatedTable;",
@@ -3225,7 +3225,7 @@ sql\`select \${table}, \${table}, \${table}, \${table}, \${table}\`;`,
 		let error: unknown;
 
 		try {
-			analyzeApprovalWriteMutations(source, FILE_NAME);
+			await analyzeApprovalWriteMutations(source, FILE_NAME);
 		} catch (caught) {
 			error = caught;
 		}
@@ -3238,28 +3238,44 @@ sql\`select \${table}, \${table}, \${table}, \${table}, \${table}\`;`,
 		});
 	});
 
-	it("handles thousands of prior writes and uses within a practical bound", {
-		timeout: 5_000,
-	}, () => {
-		const source = [
-			'import { approvalRequest, db } from "@/db";',
-			"let table = unrelatedTable;",
-			...Array.from(
-				{ length: 3_000 },
-				(_, index) =>
-					`table = ${index === 2_999 ? "approvalRequest" : "unrelatedTable"};`,
-			),
-			...Array.from({ length: 500 }, () => "db.delete(table);"),
-		].join("\n");
+	it("handles thousands of prior writes and uses within a practical bound", async () => {
+		const source = (writes: number, uses: number) =>
+			[
+				'import { approvalRequest, db } from "@/db";',
+				"let table = unrelatedTable;",
+				...Array.from(
+					{ length: writes },
+					(_, index) =>
+						`table = ${index === writes - 1 ? "approvalRequest" : "unrelatedTable"};`,
+				),
+				...Array.from({ length: uses }, () => "db.delete(table);"),
+			].join("\n");
+		const reachingWritesVisited = async (writes: number, uses: number) => {
+			const work: ApprovalWriteAnalysisWork = { reachingWritesVisited: 0 };
+			expect(await analyzeApprovalWriteMutations(source(writes, uses), FILE_NAME, work)).toHaveLength(uses);
+			return work.reachingWritesVisited;
+		};
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toHaveLength(500);
-	});
+		// The bound is the analyzer's work, counted, not timed: elapsed time measured how
+		// busy the machine was (1 s alone, 4-7 s beside a parallel run). Each use finds its
+		// reaching write by binary search and stops at the first unconditional write, so the
+		// visits per use grow with log2(writes); pairing every use with every write would
+		// make them grow with the writes themselves.
+		const base = await reachingWritesVisited(750, 125);
+		// Four times the writes: per-use work grows by about log2(4) probes (measured 3,000
+		// -> 3,500 visits), where a scan of prior writes would quadruple it.
+		expect(await reachingWritesVisited(3_000, 125) / base).toBeLessThan(1.5);
+		// Four times the uses: four times the work, no more.
+		expect(await reachingWritesVisited(750, 500)).toBeLessThanOrEqual(4 * base);
+		// Both at once, as the case is named: 14,000 visits, where pairing would be 16x base.
+		expect(await reachingWritesVisited(3_000, 500) / base).toBeLessThan(6);
+	}, 60_000);
 });
 
-function withApprovalWriteTree(
+async function withApprovalWriteTree(
 	files: Readonly<Record<string, string>>,
-	run: (workspaceRoot: string) => void,
-): void {
+	run: (workspaceRoot: string) => void | Promise<void>,
+): Promise<void> {
 	const workspaceRoot = mkdtempSync(join(tmpdir(), "approval-write-boundary-"));
 	try {
 		for (const [relativePath, source] of Object.entries(files)) {
@@ -3267,7 +3283,7 @@ function withApprovalWriteTree(
 			mkdirSync(dirname(fileName), { recursive: true });
 			writeFileSync(fileName, source);
 		}
-		run(workspaceRoot);
+		await run(workspaceRoot);
 	} finally {
 		expect(dirname(resolve(workspaceRoot))).toBe(resolve(tmpdir()));
 		expect(basename(workspaceRoot)).toMatch(/^approval-write-boundary-/);
@@ -3279,8 +3295,8 @@ const WORKFLOW_INSERT = `import { approvalWorkflow, db } from "@/db";
 db.insert(approvalWorkflow).values({});`;
 
 describe("approval write boundary production ownership", () => {
-	it("analyzes every admitted candidate in one native program batch", () => {
-		withApprovalWriteTree(
+	it("analyzes every admitted candidate in one native program batch", async () => {
+		await withApprovalWriteTree(
 			{
 				"src/a-protected.ts": WORKFLOW_INSERT,
 				"src/harmless.ts": "formatter.delete(localTable);",
@@ -3288,13 +3304,13 @@ describe("approval write boundary production ownership", () => {
 				"src/z-protected.ts":
 					'import { approvalRequest, db } from "@/db";\ndb.delete(approvalRequest);',
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				const withNativeProgram = vi.spyOn(
 					nativeSourceAnalysis,
 					"withNativeProgram",
 				);
 				try {
-					const findings = scanApprovalWriteBoundary({
+					const findings = await scanApprovalWriteBoundary({
 						roots: ["src"],
 						workspaceRoot,
 					});
@@ -3316,10 +3332,10 @@ describe("approval write boundary production ownership", () => {
 		);
 	});
 
-	it("fails closed when a configured root is a symlink", () => {
-		withApprovalWriteTree(
+	it("fails closed when a configured root is a symlink", async () => {
+		await withApprovalWriteTree(
 			{ "outside/unowned.ts": WORKFLOW_INSERT },
-			(containerRoot) => {
+			async (containerRoot) => {
 				const workspaceRoot = join(containerRoot, "workspace");
 				mkdirSync(workspaceRoot);
 				symlinkSync(
@@ -3332,7 +3348,7 @@ describe("approval write boundary production ownership", () => {
 				).toBe(true);
 
 				expect(
-					scanApprovalWriteBoundary({
+					await scanApprovalWriteBoundary({
 						roots: ["linked-src"],
 						workspaceRoot,
 					}),
@@ -3354,15 +3370,15 @@ describe("approval write boundary production ownership", () => {
 		);
 	});
 
-	it("fails closed before parsing a source over the per-file byte limit", () => {
-		withApprovalWriteTree({}, (workspaceRoot) => {
+	it("fails closed before parsing a source over the per-file byte limit", async () => {
+		await withApprovalWriteTree({}, async (workspaceRoot) => {
 			const fileName = join(workspaceRoot, "src/oversized.ts");
 			mkdirSync(dirname(fileName), { recursive: true });
 			writeFileSync(fileName, "");
 			truncateSync(fileName, 2 * 1024 * 1024 + 1);
 
 			expect(
-				scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+				await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 			).toEqual([
 				{
 					column: 0,
@@ -3377,8 +3393,8 @@ describe("approval write boundary production ownership", () => {
 		});
 	});
 
-	it("fails closed before parsing when the total source byte limit is exceeded", () => {
-		withApprovalWriteTree({}, (workspaceRoot) => {
+	it("fails closed before parsing when the total source byte limit is exceeded", async () => {
+		await withApprovalWriteTree({}, async (workspaceRoot) => {
 			for (let index = 0; index < 25; index += 1) {
 				const fileName = join(workspaceRoot, "src", `${index}.ts`);
 				mkdirSync(dirname(fileName), { recursive: true });
@@ -3387,7 +3403,7 @@ describe("approval write boundary production ownership", () => {
 			}
 
 			expect(
-				scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+				await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 			).toEqual([
 				{
 					column: 0,
@@ -3404,8 +3420,8 @@ describe("approval write boundary production ownership", () => {
 
 	it("fails closed before parsing when the production file-count limit is exceeded", {
 		timeout: 30_000,
-	}, () => {
-		withApprovalWriteTree({}, (workspaceRoot) => {
+	}, async () => {
+		await withApprovalWriteTree({}, async (workspaceRoot) => {
 			const sourceRoot = join(workspaceRoot, "src");
 			mkdirSync(sourceRoot, { recursive: true });
 			for (let index = 0; index < 6_145; index += 1) {
@@ -3413,7 +3429,7 @@ describe("approval write boundary production ownership", () => {
 			}
 
 			expect(
-				scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+				await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 			).toEqual([
 				{
 					column: 0,
@@ -3428,28 +3444,28 @@ describe("approval write boundary production ownership", () => {
 		});
 	});
 
-	it("still detects an unowned write at the admitted production file capacity", { timeout: 15_000 }, () => {
-		withApprovalWriteTree({ "src/unowned.ts": WORKFLOW_INSERT }, (workspaceRoot) => {
+	it("still detects an unowned write at the admitted production file capacity", { timeout: 15_000 }, async () => {
+		await withApprovalWriteTree({ "src/unowned.ts": WORKFLOW_INSERT }, async (workspaceRoot) => {
 			const sourceRoot = join(workspaceRoot, "src");
 			for (let index = 0; index < 6_143; index += 1) writeFileSync(join(sourceRoot, `${index}.ts`), "");
-			expect(scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot })).toEqual([
+			expect(await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot })).toEqual([
 				expect.objectContaining({ kind: "mutation", operation: "insert", path: "src/unowned.ts", table: "approval_workflow" }),
 			]);
 		});
 	});
 
-	it("detects an exact constant-composed SQL mutation", () => {
+	it("detects an exact constant-composed SQL mutation", async () => {
 		const source = `import { sql } from "drizzle-orm";
 const operation = "del" + "ete";
 const target = "approval_" + "request";
 const statement = operation + " fr" + "om " + target + " where id = 'request-1'";
 sql.raw(statement);`;
 
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{ "scripts/composed.mjs": source },
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["scripts"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["scripts"], workspaceRoot }),
 				).toEqual([
 					{
 						column: 1,
@@ -3464,7 +3480,7 @@ sql.raw(statement);`;
 		);
 	});
 
-	it("matches single-source analysis when protected SQL table names are split across constants", () => {
+	it("matches single-source analysis when protected SQL table names are split across constants", async () => {
 		const files = {
 			"scripts/split-db-execute.ts": `import { db } from "@/db";
 		const operation = "upd" + "ate";
@@ -3494,16 +3510,20 @@ sql.raw(statement);`;
 		query\`\${operation} from \${target}\`;`,
 		} as const;
 
-		withApprovalWriteTree(files, (workspaceRoot) => {
-			const expected = Object.entries(files).flatMap(([path, source]) =>
-				analyzeApprovalWriteMutations(source, join(workspaceRoot, path)).map(
-					({ fileName: _fileName, ...mutation }) => ({
-						...mutation,
-						kind: "mutation" as const,
-						path,
-					}),
-				),
-			);
+		await withApprovalWriteTree(files, async (workspaceRoot) => {
+			const expected = (
+				await Promise.all(
+					Object.entries(files).map(async ([path, source]) =>
+						(await analyzeApprovalWriteMutations(source, join(workspaceRoot, path))).map(
+							({ fileName: _fileName, ...mutation }) => ({
+								...mutation,
+								kind: "mutation" as const,
+								path,
+							}),
+						),
+					),
+				)
+			).flat();
 
 			expect(expected).toHaveLength(5);
 			const withNativeProgram = vi.spyOn(
@@ -3512,7 +3532,7 @@ sql.raw(statement);`;
 			);
 			try {
 				expect(
-					scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
+					await scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
 				).toEqual(expected);
 				expect(withNativeProgram).toHaveBeenCalledTimes(1);
 				expect(withNativeProgram.mock.calls[0]?.[0].size).toBe(5);
@@ -3564,15 +3584,15 @@ run("delete from approval_workflow_event");`,
 			"escaped SQL tag alias",
 			`${String.raw`import { s\u0071l as query } from "drizzle-orm";`}\nquery\`delete from approval_workflow_event\`;`,
 		],
-	] as const)("matches independent analysis for an %s", (_name, source) => {
-		withApprovalWriteTree(
+	] as const)("matches independent analysis for an %s", async (_name, source) => {
+		await withApprovalWriteTree(
 			{ "scripts/escaped-identifier.ts": source },
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				const path = "scripts/escaped-identifier.ts";
-				const expected = analyzeApprovalWriteMutations(
+				const expected = (await analyzeApprovalWriteMutations(
 					source,
 					join(workspaceRoot, path),
-				).map(({ fileName: _fileName, ...mutation }) => ({
+				)).map(({ fileName: _fileName, ...mutation }) => ({
 					...mutation,
 					kind: "mutation" as const,
 					path,
@@ -3580,7 +3600,7 @@ run("delete from approval_workflow_event");`,
 
 				expect(expected.length).toBeGreaterThan(0);
 				expect(
-					scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
+					await scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
 				).toEqual(expected);
 			},
 		);
@@ -3674,15 +3694,15 @@ db./* mutation */exec\u0075te/* call */("delete from approval_workflow_event");`
 		],
 	] as const)(
 		"matches independent analysis for JavaScript trivia: %s",
-		(_name, source) => {
-			withApprovalWriteTree(
+		async (_name, source) => {
+			await withApprovalWriteTree(
 				{ "scripts/trivia.js": source },
-				(workspaceRoot) => {
+				async (workspaceRoot) => {
 					const path = "scripts/trivia.js";
-					const expected = analyzeApprovalWriteMutations(
+					const expected = (await analyzeApprovalWriteMutations(
 						source,
 						join(workspaceRoot, path),
-					).map(({ fileName: _fileName, ...mutation }) => ({
+					)).map(({ fileName: _fileName, ...mutation }) => ({
 						...mutation,
 						kind: "mutation" as const,
 						path,
@@ -3690,7 +3710,7 @@ db./* mutation */exec\u0075te/* call */("delete from approval_workflow_event");`
 
 					expect(expected.length).toBeGreaterThan(0);
 					expect(
-						scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
+						await scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
 					).toEqual(expected);
 				},
 			);
@@ -3754,23 +3774,23 @@ db.execute(operation + " from " + table);`,
 		],
 	] as const)(
 		"keeps literal-fragment composability scanner-equivalent for %s",
-		(_name, body) => {
+		async (_name, body) => {
 			const source = `import { db } from "@/db";\n${body}`;
-			withApprovalWriteTree(
+			await withApprovalWriteTree(
 				{ "scripts/literal-fragments.ts": source },
-				(workspaceRoot) => {
+				async (workspaceRoot) => {
 					const path = "scripts/literal-fragments.ts";
-					const expected = analyzeApprovalWriteMutations(
+					const expected = (await analyzeApprovalWriteMutations(
 						source,
 						join(workspaceRoot, path),
-					).map(({ fileName: _fileName, ...mutation }) => ({
+					)).map(({ fileName: _fileName, ...mutation }) => ({
 						...mutation,
 						kind: "mutation" as const,
 						path,
 					}));
 					expect(expected.length).toBeGreaterThan(0);
 					expect(
-						scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
+						await scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
 					).toEqual(expected);
 				},
 			);
@@ -3790,20 +3810,20 @@ sql\`select employee_id from organization\`;`,
 		],
 	] as const)(
 		"excludes a trusted raw surface with no composable protected mutation: %s",
-		(_name, source) => {
-			withApprovalWriteTree(
+		async (_name, source) => {
+			await withApprovalWriteTree(
 				{ "scripts/non-mutation.ts": source },
-				(workspaceRoot) => {
+				async (workspaceRoot) => {
 					const withNativeProgram = vi.spyOn(
 						nativeSourceAnalysis,
 						"withNativeProgram",
 					);
 					try {
 						expect(
-							analyzeApprovalWriteMutations(source, "scripts/non-mutation.ts"),
+							await analyzeApprovalWriteMutations(source, "scripts/non-mutation.ts"),
 						).toEqual([]);
 						expect(
-							scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
+							await scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
 						).toEqual([]);
 						expect(withNativeProgram).not.toHaveBeenCalled();
 					} finally {
@@ -3930,12 +3950,12 @@ Effect.gen(function* () {
 		],
 	] as const)(
 		"matches independent split SQL analysis through %s",
-		(_name, path, source) => {
-			withApprovalWriteTree({ [path]: source }, (workspaceRoot) => {
-				const expected = analyzeApprovalWriteMutations(
+		async (_name, path, source) => {
+			await withApprovalWriteTree({ [path]: source }, async (workspaceRoot) => {
+				const expected = (await analyzeApprovalWriteMutations(
 					source,
 					join(workspaceRoot, path),
-				).map(({ fileName: _fileName, ...mutation }) => ({
+				)).map(({ fileName: _fileName, ...mutation }) => ({
 					...mutation,
 					kind: "mutation" as const,
 					path,
@@ -3943,7 +3963,7 @@ Effect.gen(function* () {
 
 				expect(expected).toHaveLength(1);
 				expect(
-					scanApprovalWriteInventory({
+					await scanApprovalWriteInventory({
 						roots: [dirname(path)],
 						workspaceRoot,
 					}),
@@ -4002,17 +4022,17 @@ client.query(operation + " from " + target);`,
 		],
 	] as const)(
 		"keeps semantic findings exact for %s",
-		(_name, source, admitted) => {
-			withApprovalWriteTree(
+		async (_name, source, admitted) => {
+			await withApprovalWriteTree(
 				{ "scripts/untrusted-raw-surface.ts": source },
-				(workspaceRoot) => {
+				async (workspaceRoot) => {
 					const withNativeProgram = vi.spyOn(
 						nativeSourceAnalysis,
 						"withNativeProgram",
 					);
 					try {
 						expect(
-							scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
+							await scanApprovalWriteInventory({ roots: ["scripts"], workspaceRoot }),
 						).toEqual([]);
 						expect(withNativeProgram).toHaveBeenCalledTimes(admitted ? 1 : 0);
 					} finally {
@@ -4025,12 +4045,12 @@ client.query(operation + " from " + target);`,
 
 	it.each(["js", "mjs", "cjs", "ts", "mts", "cts"] as const)(
 		"scans an unowned executable .%s production script",
-		(extension) => {
-			withApprovalWriteTree(
+		async (extension) => {
+			await withApprovalWriteTree(
 				{ [`scripts/unowned.${extension}`]: WORKFLOW_INSERT },
-				(workspaceRoot) => {
+				async (workspaceRoot) => {
 					expect(
-						scanApprovalWriteBoundary({ roots: ["scripts"], workspaceRoot }),
+						await scanApprovalWriteBoundary({ roots: ["scripts"], workspaceRoot }),
 					).toEqual([
 						expect.objectContaining({
 							kind: "mutation",
@@ -4044,14 +4064,14 @@ client.query(operation + " from " + target);`,
 		},
 	);
 
-	it("allows only an exact normalized path, table, and operation entry", () => {
-		withApprovalWriteTree(
+	it("allows only an exact normalized path, table, and operation entry", async () => {
+		await withApprovalWriteTree(
 			{
 				"src/lib/approvals/workflow/repository.ts": WORKFLOW_INSERT,
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({
+					await scanApprovalWriteBoundary({
 						roots: ["src/../src"],
 						workspaceRoot,
 					}),
@@ -4060,12 +4080,12 @@ client.query(operation + " from " + target);`,
 		);
 	});
 
-	it("rejects a permitted table in the wrong file", () => {
-		withApprovalWriteTree(
+	it("rejects a permitted table in the wrong file", async () => {
+		await withApprovalWriteTree(
 			{ "src/lib/approvals/workflow/other.ts": WORKFLOW_INSERT },
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					{
 						column: 1,
@@ -4080,15 +4100,15 @@ client.query(operation + " from " + target);`,
 		);
 	});
 
-	it("rejects an extra operation in a permitted file", () => {
-		withApprovalWriteTree(
+	it("rejects an extra operation in a permitted file", async () => {
+		await withApprovalWriteTree(
 			{
 				"src/lib/approvals/outbox/writer.ts": `import { approvalOutbox, db } from "@/db";
 db.delete(approvalOutbox);`,
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					{
 						column: 1,
@@ -4103,8 +4123,8 @@ db.delete(approvalOutbox);`,
 		);
 	});
 
-	it("excludes exact test, spec, migration, generated, and symlink categories", () => {
-		withApprovalWriteTree(
+	it("excludes exact test, spec, migration, generated, and symlink categories", async () => {
+		await withApprovalWriteTree(
 			{
 				"workspace/drizzle/0055_guard_fixture.ts": WORKFLOW_INSERT,
 				"workspace/scripts/__tests__/guard-fixture.ts": WORKFLOW_INSERT,
@@ -4118,7 +4138,7 @@ db.delete(approvalOutbox);`,
 				"workspace/src/production-tests/guard-fixture.ts": WORKFLOW_INSERT,
 				"outside/unowned.ts": WORKFLOW_INSERT,
 			},
-			(containerRoot) => {
+			async (containerRoot) => {
 				const workspaceRoot = join(containerRoot, "workspace");
 				symlinkSync(
 					join(containerRoot, "outside"),
@@ -4161,7 +4181,7 @@ db.delete(approvalOutbox);`,
 						expect(lstatSync(fileLink).isSymbolicLink()).toBe(true);
 					}
 
-					const findings = scanApprovalWriteBoundary({
+					const findings = await scanApprovalWriteBoundary({
 						roots: ["src", "scripts", "drizzle"],
 						workspaceRoot,
 					});
@@ -4183,10 +4203,10 @@ db.delete(approvalOutbox);`,
 				expect(filesystem.lstatSync).toBe(realLstat);
 				if (process.platform === "win32") {
 					expect(
-						scanApprovalWriteBoundary({
+						(await scanApprovalWriteBoundary({
 							roots: ["src", "scripts", "drizzle"],
 							workspaceRoot,
-						}).map(({ path }) => path),
+						})).map(({ path }) => path),
 					).toEqual([
 						"scripts/symlinked-fixture.ts",
 						"src/production-tests/guard-fixture.ts",
@@ -4196,14 +4216,14 @@ db.delete(approvalOutbox);`,
 		);
 	});
 
-	it("does not inherit permission from a similar directory prefix", () => {
-		withApprovalWriteTree(
+	it("does not inherit permission from a similar directory prefix", async () => {
+		await withApprovalWriteTree(
 			{
 				"src/lib/approvals/workflow/repository.ts/fixture.ts": WORKFLOW_INSERT,
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					expect.objectContaining({
 						kind: "mutation",
@@ -4214,12 +4234,12 @@ db.delete(approvalOutbox);`,
 		);
 	});
 
-	it("reports normalized path, table, operation, line, and column", () => {
-		withApprovalWriteTree(
+	it("reports normalized path, table, operation, line, and column", async () => {
+		await withApprovalWriteTree(
 			{ "scripts/unowned.ts": `\n\n${WORKFLOW_INSERT}` },
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["scripts"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["scripts"], workspaceRoot }),
 				).toEqual([
 					{
 						column: 1,
@@ -4248,9 +4268,9 @@ db.delete(approvalOutbox);`,
 				"db.delete(table);",
 			].join("\n"),
 		],
-	] as const)("fails closed on an analyzer %s failure", (_name, source) => {
-		withApprovalWriteTree({ "src/broken.ts": source }, (workspaceRoot) => {
-			const findings = scanApprovalWriteBoundary({
+	] as const)("fails closed on an analyzer %s failure", async (_name, source) => {
+		await withApprovalWriteTree({ "src/broken.ts": source }, async (workspaceRoot) => {
+			const findings = await scanApprovalWriteBoundary({
 				roots: ["src"],
 				workspaceRoot,
 			});
@@ -4271,10 +4291,10 @@ db.delete(approvalOutbox);`,
 		["table name", 'const table = "approval_workflow";\nconst broken = ('],
 	] as const)(
 		"does not prefilter a malformed plausible protected write by %s",
-		(_name, source) => {
-			withApprovalWriteTree({ "src/plausible.ts": source }, (workspaceRoot) => {
+		async (_name, source) => {
+			await withApprovalWriteTree({ "src/plausible.ts": source }, async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					expect.objectContaining({
 						kind: "error",
@@ -4285,10 +4305,10 @@ db.delete(approvalOutbox);`,
 		},
 	);
 
-	it("fails closed when a production source cannot be read", () => {
-		withApprovalWriteTree(
+	it("fails closed when a production source cannot be read", async () => {
+		await withApprovalWriteTree(
 			{ "src/unreadable.ts": WORKFLOW_INSERT },
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				const fileName = join(workspaceRoot, "src/unreadable.ts");
 				const realOpen = filesystem.openSync;
 				let intercepted = 0;
@@ -4305,7 +4325,7 @@ db.delete(approvalOutbox);`,
 					});
 				try {
 					expect(
-						scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+						await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 					).toEqual([
 						{
 							column: 0,
@@ -4322,7 +4342,7 @@ db.delete(approvalOutbox);`,
 				}
 				expect(filesystem.openSync).toBe(realOpen);
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					{
 						column: 1,
@@ -4338,10 +4358,10 @@ db.delete(approvalOutbox);`,
 		);
 	});
 
-	it("fails closed on invalid and escaping roots", () => {
-		withApprovalWriteTree({}, (workspaceRoot) => {
+	it("fails closed on invalid and escaping roots", async () => {
+		await withApprovalWriteTree({}, async (workspaceRoot) => {
 			expect(
-				scanApprovalWriteBoundary({
+				await scanApprovalWriteBoundary({
 					roots: ["missing", "../outside"],
 					workspaceRoot,
 				}),
@@ -4513,15 +4533,15 @@ db.delete(approvalOutbox);`,
 		].sort());
 	});
 
-	it("allows a source write only for its exact declared function capability", () => {
-		withApprovalWriteTree(
+	it("allows a source write only for its exact declared function capability", async () => {
+		await withApprovalWriteTree(
 			{
 				"src/lib/approvals/server/time-correction-approvals.ts":
 					'import { db, workPeriod } from "@/db";\nexport function bindTimeCorrectionWorkflowToWorkPeriod() { return db.update(workPeriod).set({ approvalWorkflowId: "workflow-1" }); }\nexport function hiddenBinding() { return db.update(workPeriod).set({ approvalWorkflowId: "workflow-2" }); }',
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					expect.objectContaining({
 						columns: ["approval_workflow_id"],
@@ -4539,21 +4559,21 @@ db.delete(approvalOutbox);`,
 		["endpoint owner", "POST"],
 	] as const)(
 		"rejects an ordinary finalization from a %s",
-		(_label, functionName) => {
+		async (_label, functionName) => {
 			const path =
 				functionName === "POST"
 					? "src/app/api/approvals/finalize/route.ts"
 					: "src/lib/approvals/server/work-period-approvals.ts";
-			withApprovalWriteTree(
+			await withApprovalWriteTree(
 				{
 					[path]: `import { db, workPeriod } from "@/db";
 export function ${functionName}() {
   return db.update(workPeriod).set({ approvalStatus: "approved", pendingChanges: null });
 }`,
 				},
-				(workspaceRoot) => {
+				async (workspaceRoot) => {
 					expect(
-						scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+						await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 					).toEqual([
 						expect.objectContaining({
 							functionName,
@@ -4566,9 +4586,9 @@ export function ${functionName}() {
 		},
 	);
 
-	it("rejects a dynamic payload and a new bypass file while allowing the exact finalizer", () => {
+	it("rejects a dynamic payload and a new bypass file while allowing the exact finalizer", async () => {
 		const ownerPath = "src/lib/approvals/server/work-period-approvals.ts";
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{
 				[ownerPath]: `import { db, workPeriod } from "@/db";
 export function bindPreCanonicalOrdinaryWorkflow() {
@@ -4580,8 +4600,8 @@ export function dynamicFinalizer(patch: object) {
 				"src/lib/approvals/server/work-period-finalization-bypass.ts":
 					'import { db, workPeriod } from "@/db"; export function bypass() { return db.update(workPeriod).set({ approvalWorkflowId: "workflow" }); }',
 			},
-			(workspaceRoot) => {
-				const findings = scanApprovalWriteBoundary({
+			async (workspaceRoot) => {
+				const findings = await scanApprovalWriteBoundary({
 					roots: ["src"],
 					workspaceRoot,
 				});
@@ -4600,13 +4620,13 @@ export function dynamicFinalizer(patch: object) {
 		);
 	});
 
-	it("allows no ordinary finalizer and no terminal-split Drizzle owner of canonical records", () => {
+	it("allows no ordinary finalizer and no terminal-split Drizzle owner of canonical records", async () => {
 		// The ordinary finalizer decides through work records (#1227); its file owns no canonical write.
 		const finalizerPath = "src/lib/approvals/server/work-period-approvals.ts";
 		// The terminal break divides through work records (#1221); its file owns no write.
 		const splitPath =
 			"src/lib/time-tracking/policy-clock-out-terminal-break.ts";
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{
 				[finalizerPath]: `import { db, timeRecord } from "@/db";
 export function finalizeOrdinaryWorkPeriodTerminal() {
@@ -4620,9 +4640,9 @@ export function applyPolicyClockOutTerminalBreakInTransaction() {
   return db.insert(timeRecord).values({ organizationId, employeeId, startAt, endAt, durationMinutes, approvalState: "approved" });
 }`,
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					expect.objectContaining({
 						functionName: "finalizeOrdinaryWorkPeriodTerminal",
@@ -4644,11 +4664,11 @@ export function applyPolicyClockOutTerminalBreakInTransaction() {
 		);
 	});
 
-	it("allows only exact injected creation and correction owners", () => {
+	it("allows only exact injected creation and correction owners", async () => {
 		const canonicalPath = "src/lib/time-tracking/work-records/create.ts";
 		const correctionPath = "src/lib/time-tracking/work-records/amend.ts";
 		const recordPath = "src/lib/effect/services/time-record.service.ts";
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{
 				[canonicalPath]: `import { db, timeRecord } from "@/db";
 export function insertCanonicalRecord() {
@@ -4676,9 +4696,9 @@ export function renamedCreateTimeRecord() {
   return db.insert(timeRecord).values({ organizationId, employeeId, startAt, endAt, durationMinutes, approvalState: "approved" });
 }`,
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					// The generic canonical creation owner was retired (#327, W18).
 					expect.objectContaining({
@@ -4703,15 +4723,15 @@ export function renamedCreateTimeRecord() {
 		);
 	});
 
-	it("does not let a concrete canonical owner absorb an unresolved source write", () => {
-		withApprovalWriteTree(
+	it("does not let a concrete canonical owner absorb an unresolved source write", async () => {
+		await withApprovalWriteTree(
 			{
 				"src/lib/approvals/server/time-correction-approvals.ts":
 					'import { db, workPeriod } from "@/db";\nexport function bindTimeCorrectionWorkflowToWorkPeriod(patch: object) { return db.update(workPeriod).set({ approvalWorkflowId: "workflow-1", ...patch }); }',
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					expect.objectContaining({
 						columns: ["approval_workflow_id"],
@@ -4725,7 +4745,7 @@ export function renamedCreateTimeRecord() {
 		);
 	});
 
-	it("allows only an exact uncertainty-bearing source exception", () => {
+	it("allows only an exact uncertainty-bearing source exception", async () => {
 		const path = "src/lib/time-record/migration/backfill.ts";
 		const capabilities = SOURCE_WRITE_EXCEPTIONS[path] as unknown as Array<
 			Record<string, unknown>
@@ -4733,21 +4753,21 @@ export function renamedCreateTimeRecord() {
 		const original = capabilities[0];
 		const source =
 			'import { db, timeRecord } from "@/db";\nexport function upsertCanonicalAbsenceRecords(rows: object[]) { return db.insert(timeRecord).values(rows); }';
-		withApprovalWriteTree({ [path]: source }, (workspaceRoot) => {
-			const scan = () =>
-				scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
+		await withApprovalWriteTree({ [path]: source }, async (workspaceRoot) => {
+			const scan = async () =>
+				await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
 			try {
-				expect(scan()).toEqual([]);
+				expect(await scan()).toEqual([]);
 
 				capabilities[0] = { ...original, uncertainty: "dynamic_sql" };
-				expect(scan()).toEqual([
+				expect(await scan()).toEqual([
 					expect.objectContaining({ uncertainty: "dynamic_payload" }),
 				]);
 
 				const certain = { ...original };
 				delete certain.uncertainty;
 				capabilities[0] = certain;
-				expect(scan()).toEqual([
+				expect(await scan()).toEqual([
 					expect.objectContaining({ uncertainty: "dynamic_payload" }),
 				]);
 			} finally {
@@ -4756,7 +4776,7 @@ export function renamedCreateTimeRecord() {
 		});
 	});
 
-	it("keeps uncertainty exceptions scoped to their named helper", () => {
+	it("keeps uncertainty exceptions scoped to their named helper", async () => {
 		const path = "src/lib/time-record/migration/backfill.ts";
 		const source = `import { db, timeRecord } from "@/db";
 export async function upsertCanonicalAbsenceRecords(rows: object[]) {
@@ -4766,9 +4786,9 @@ export async function hiddenImport(rows: object[]) {
   return db.transaction(async (tx) => tx.insert(timeRecord).values(rows));
 }`;
 
-		withApprovalWriteTree({ [path]: source }, (workspaceRoot) => {
+		await withApprovalWriteTree({ [path]: source }, async (workspaceRoot) => {
 			expect(
-				scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+				await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 			).toEqual([
 				expect.objectContaining({
 					functionName: "hiddenImport",
@@ -4780,23 +4800,23 @@ export async function hiddenImport(rows: object[]) {
 		});
 	});
 
-	it("retains only the complete analyzer-proven direct absence exceptions", () => {
-		const analyzeOperations = (relativePath: string) => {
+	it("retains only the complete analyzer-proven direct absence exceptions", async () => {
+		const analyzeOperations = async (relativePath: string) => {
 			const fileName = join(process.cwd(), relativePath);
-			return analyzeApprovalWriteMutations(
+			return (await analyzeApprovalWriteMutations(
 				readFileSync(fileName, "utf8"),
 				fileName,
-			).map(({ operation, table }) => ({ operation, table }));
+			)).map(({ operation, table }) => ({ operation, table }));
 		};
 
 		expect(
-			analyzeOperations("src/lib/approvals/server/absence-approvals.ts"),
+			await analyzeOperations("src/lib/approvals/server/absence-approvals.ts"),
 		).toEqual([
 			{ operation: "update", table: "time_record" },
 			{ operation: "insert", table: "approval_request" },
 		]);
 		expect(
-			analyzeOperations("src/app/[locale]/(app)/absences/cancel-absence-core.ts"),
+			await analyzeOperations("src/app/[locale]/(app)/absences/cancel-absence-core.ts"),
 		).toEqual([
 			{ operation: "update", table: "approval_chain_stage_instance" },
 			{ operation: "update", table: "approval_chain_instance" },
@@ -4804,17 +4824,17 @@ export async function hiddenImport(rows: object[]) {
 		]);
 	});
 
-	it("keeps ownerless canonical tables deny-all", () => {
-		withApprovalWriteTree(
+	it("keeps ownerless canonical tables deny-all", async () => {
+		await withApprovalWriteTree(
 			{
 				"src/unowned-delivery.ts":
 					'import { approvalOutboxDelivery, db } from "@/db";\ndb.insert(approvalOutboxDelivery);',
 				"src/unowned-migration-issue.ts":
 					'import { approvalWorkflowMigrationIssue, db } from "@/db";\ndb.insert(approvalWorkflowMigrationIssue);',
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				expect(
-					scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
+					await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot }),
 				).toEqual([
 					expect.objectContaining({
 						kind: "mutation",
@@ -4831,7 +4851,7 @@ export async function hiddenImport(rows: object[]) {
 		);
 	});
 
-	it("admits a write through every protected approval table symbol to analysis", () => {
+	it("admits a write through every protected approval table symbol to analysis", async () => {
 		const files = Object.fromEntries(
 			PROTECTED_APPROVAL_TABLES.map((table, index) => {
 				const symbol = table.replaceAll(/_([a-z])/g, (_match, letter: string) =>
@@ -4844,9 +4864,9 @@ export async function hiddenImport(rows: object[]) {
 			}),
 		);
 
-		withApprovalWriteTree(files, (workspaceRoot) => {
+		await withApprovalWriteTree(files, async (workspaceRoot) => {
 			expect(
-				scanApprovalWriteInventory({ roots: ["src"], workspaceRoot })
+				(await scanApprovalWriteInventory({ roots: ["src"], workspaceRoot }))
 					.map((finding) =>
 						finding.kind === "mutation" ? finding.table : finding.detail,
 					)
@@ -4855,10 +4875,10 @@ export async function hiddenImport(rows: object[]) {
 		});
 	});
 
-	it("matches the production inventory exactly to declared owners and exceptions, with no unowned writes", () => {
+	it("matches the production inventory exactly to declared owners and exceptions, with no unowned writes", async () => {
 		// Exact set equality catches both unowned writes and stale declarations.
 		// Scan once: a second boundary-only scan repeats the same native analysis.
-		const inventory = scanApprovalWriteInventory({
+		const inventory = await scanApprovalWriteInventory({
 			roots: ["src", "scripts"],
 			workspaceRoot: process.cwd(),
 		});
@@ -4899,7 +4919,7 @@ export async function hiddenImport(rows: object[]) {
 		);
 	}, 300_000);
 
-	it("detects every required injected production mutation site", () => {
+	it("detects every required injected production mutation site", async () => {
 		const expected = [
 			{
 				path: "src/lib/time-tracking/work-records/create.ts",
@@ -4934,14 +4954,14 @@ export async function hiddenImport(rows: object[]) {
 		] as const;
 		const byPath = new Map<
 			string,
-			ReturnType<typeof analyzeApprovalWriteMutations>
+			Awaited<ReturnType<typeof analyzeApprovalWriteMutations>>
 		>();
 
 		for (const site of expected) {
 			let mutations = byPath.get(site.path);
 			if (!mutations) {
 				const fileName = join(process.cwd(), site.path);
-				mutations = analyzeApprovalWriteMutations(
+				mutations = await analyzeApprovalWriteMutations(
 					readFileSync(fileName, "utf8"),
 					fileName,
 				);
@@ -4984,11 +5004,11 @@ export async function hiddenImport(rows: object[]) {
 });
 
 /** Registers a fixture capability for one test; the registry is restored afterwards. */
-function withRegisteredSourceWrite(
+async function withRegisteredSourceWrite(
 	path: string,
 	capability: Record<string, unknown>,
-	run: () => void,
-): void {
+	run: () => void | Promise<void>,
+): Promise<void> {
 	const owners = CANONICAL_SOURCE_WRITE_OWNERS as unknown as Record<
 		string,
 		Array<Record<string, unknown>> | undefined
@@ -4996,7 +5016,7 @@ function withRegisteredSourceWrite(
 	const original = owners[path];
 	owners[path] = [...(original ?? []), capability];
 	try {
-		run();
+		await run();
 	} finally {
 		if (original) owners[path] = original;
 		else delete owners[path];
@@ -5004,7 +5024,7 @@ function withRegisteredSourceWrite(
 }
 
 describe("work records seam (Time Tracking ADR 0010)", () => {
-	it("reports updates and deletes of the canonical work tables and work periods", () => {
+	it("reports updates and deletes of the canonical work tables and work periods", async () => {
 		const source = `import { db, timeRecord, timeRecordAllocation, timeRecordWork, workPeriod } from "@/db";
 import { eq } from "drizzle-orm";
 export function amendDetail(id: string) {
@@ -5024,7 +5044,7 @@ export function dropPeriod(id: string) {
 }`;
 
 		expect(
-			analyzeApprovalWriteMutations(source, FILE_NAME).map(
+			(await analyzeApprovalWriteMutations(source, FILE_NAME)).map(
 				({ columns, functionName, operation, table }) => ({
 					columns,
 					functionName,
@@ -5066,13 +5086,13 @@ export function dropPeriod(id: string) {
 		]);
 	});
 
-	it("reports every work column of a work period, not only its approval columns", () => {
+	it("reports every work column of a work period, not only its approval columns", async () => {
 		const source = `import { db, workPeriod } from "@/db";
 export function retag() {
   return db.update(workPeriod).set({ projectId: "project", graphRevision: 2, updatedAt: new Date() });
 }`;
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([
 			expect.objectContaining({
 				columns: ["graph_revision", "project_id"],
 				functionName: "retag",
@@ -5081,7 +5101,7 @@ export function retag() {
 		]);
 	});
 
-	it("fails a writer of a canonical table outside work records, even once registered", () => {
+	it("fails a writer of a canonical table outside work records, even once registered", async () => {
 		const path = "src/lib/time-tracking/rogue-detail-writer.ts";
 		const capability = {
 			columns: ["work_category_id"],
@@ -5089,7 +5109,7 @@ export function retag() {
 			operation: "update",
 			table: "time_record_work",
 		};
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{
 				[path]: `import { db, timeRecordWork } from "@/db";
 import { eq } from "drizzle-orm";
@@ -5097,25 +5117,25 @@ export function rogueDetail(id: string) {
   return db.update(timeRecordWork).set({ workCategoryId: "category" }).where(eq(timeRecordWork.recordId, id));
 }`,
 			},
-			(workspaceRoot) => {
-				const scan = () => scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
+			async (workspaceRoot) => {
+				const scan = async () => await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
 				const failure = expect.objectContaining({
 					functionName: "rogueDetail",
 					path,
 					table: "time_record_work",
 					violation: expect.stringContaining("ADR 0010"),
 				});
-				expect(scan()).toEqual([failure]);
-				withRegisteredSourceWrite(path, capability, () => {
-					expect(scan()).toEqual([failure]);
+				expect(await scan()).toEqual([failure]);
+				await withRegisteredSourceWrite(path, capability, async () => {
+					expect(await scan()).toEqual([failure]);
 				});
 			},
 		);
 	});
 
-	it("lets work records write the canonical tables once the write is registered", () => {
+	it("lets work records write the canonical tables once the write is registered", async () => {
 		const path = "src/lib/time-tracking/work-records/fixture-writer.ts";
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{
 				[path]: `import { db, timeRecordWork } from "@/db";
 import { eq } from "drizzle-orm";
@@ -5123,13 +5143,13 @@ export function writeDetail(id: string) {
   return db.update(timeRecordWork).set({ workCategoryId: "category" }).where(eq(timeRecordWork.recordId, id));
 }`,
 			},
-			(workspaceRoot) => {
-				const scan = () => scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
-				expect(scan()).toEqual([
+			async (workspaceRoot) => {
+				const scan = async () => await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
+				expect(await scan()).toEqual([
 					expect.objectContaining({ functionName: "writeDetail", path }),
 				]);
-				expect(scan()[0]).not.toHaveProperty("violation");
-				withRegisteredSourceWrite(
+				expect((await scan())[0]).not.toHaveProperty("violation");
+				await withRegisteredSourceWrite(
 					path,
 					{
 						columns: ["work_category_id"],
@@ -5137,15 +5157,15 @@ export function writeDetail(id: string) {
 						operation: "update",
 						table: "time_record_work",
 					},
-					() => expect(scan()).toEqual([]),
+					async () => expect(await scan()).toEqual([]),
 				);
 			},
 		);
 	});
 
-	it("fails a writer of work periods and time entries outside work records and live work", () => {
+	it("fails a writer of work periods and time entries outside work records and live work", async () => {
 		const path = "src/lib/approvals/server/rogue-work-writer.ts";
-		withApprovalWriteTree(
+		await withApprovalWriteTree(
 			{
 				[path]: `import { db, timeEntry, workPeriod } from "@/db";
 import { eq } from "drizzle-orm";
@@ -5156,7 +5176,7 @@ export function appendEntry(values: { employeeId: string; organizationId: string
   return db.insert(timeEntry).values({ employeeId: values.employeeId, organizationId: values.organizationId, type: "clock_in", timestamp: values.timestamp });
 }`,
 			},
-			(workspaceRoot) => {
+			async (workspaceRoot) => {
 				const capabilities = [
 					{
 						columns: ["project_id"],
@@ -5171,7 +5191,7 @@ export function appendEntry(values: { employeeId: string; organizationId: string
 						table: "time_entry",
 					},
 				];
-				const scan = () => scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
+				const scan = async () => await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
 				const failures = [
 					expect.objectContaining({
 						functionName: "retagPeriod",
@@ -5184,18 +5204,18 @@ export function appendEntry(values: { employeeId: string; organizationId: string
 						violation: expect.stringContaining("ADR 0010"),
 					}),
 				];
-				expect(scan()).toEqual(expect.arrayContaining(failures));
-				withRegisteredSourceWrite(path, capabilities[0] ?? {}, () =>
-					withRegisteredSourceWrite(path, capabilities[1] ?? {}, () => {
-						expect(scan()).toEqual(expect.arrayContaining(failures));
-						expect(scan()).toHaveLength(2);
+				expect(await scan()).toEqual(expect.arrayContaining(failures));
+				await withRegisteredSourceWrite(path, capabilities[0] ?? {}, async () =>
+					await withRegisteredSourceWrite(path, capabilities[1] ?? {}, async () => {
+						expect(await scan()).toEqual(expect.arrayContaining(failures));
+						expect(await scan()).toHaveLength(2);
 					}),
 				);
 			},
 		);
 	});
 
-	it("fails a live-work function that ends a work period or writes one that has ended", () => {
+	it("fails a live-work function that ends a work period or writes one that has ended", async () => {
 		const path = "src/lib/time-tracking/clocking/vehicle-use.ts";
 		const live = `import { db, workPeriod } from "@/db";
 import { and, eq, isNull } from "drizzle-orm";
@@ -5212,8 +5232,8 @@ import { eq } from "drizzle-orm";
 export async function writeLive(id: string) {
   await db.update(workPeriod).set({ vehicleKind: null, vehicleId: null, odometerStartKm: null, odometerEndKm: null, drivenDistanceKm: null, updatedAt: new Date() }).where(eq(workPeriod.id, id));
 }`;
-		withApprovalWriteTree({ [path]: live }, (workspaceRoot) => {
-			expect(scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot })).toEqual([]);
+		await withApprovalWriteTree({ [path]: live }, async (workspaceRoot) => {
+			expect(await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot })).toEqual([]);
 		});
 		for (const [source, columns, reason] of [
 			[ending, ["duration_minutes", "end_time"], "ended"],
@@ -5229,16 +5249,16 @@ export async function writeLive(id: string) {
 				"ended",
 			],
 		] as const) {
-			withApprovalWriteTree({ [path]: source }, (workspaceRoot) => {
-				const scan = () => scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
+			await withApprovalWriteTree({ [path]: source }, async (workspaceRoot) => {
+				const scan = async () => await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot });
 				const failure = expect.objectContaining({
 					functionName: "writeLive",
 					table: "work_period",
 					violation: expect.stringMatching(new RegExp(`ADR 0010.*${reason}`)),
 				});
-				expect(scan()).toEqual([failure]);
+				expect(await scan()).toEqual([failure]);
 				// Registering the write does not make it live work.
-				withRegisteredSourceWrite(
+				await withRegisteredSourceWrite(
 					path,
 					{
 						columns: [...columns],
@@ -5247,7 +5267,7 @@ export async function writeLive(id: string) {
 						table: "work_period",
 						...(source === ending ? { semantic: "live_work" } : {}),
 					},
-					() => expect(scan()).toEqual([failure]),
+					async () => expect(await scan()).toEqual([failure]),
 				);
 			});
 		}

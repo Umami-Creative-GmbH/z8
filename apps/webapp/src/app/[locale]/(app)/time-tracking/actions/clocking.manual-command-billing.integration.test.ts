@@ -1,7 +1,7 @@
 /**
  * #317 / T52 runtime evidence: billing access around the manual work transaction.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real public `createManualTimeEntry` server action runs with the real billing

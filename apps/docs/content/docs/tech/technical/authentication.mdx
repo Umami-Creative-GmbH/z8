@@ -8,11 +8,11 @@ icon: Key
 
 Z8 uses Better Auth as the system authentication layer. System secrets, base URLs, and default social-provider credentials are environment-backed. Organization-specific identity settings are configured inside the product for each organization instead of through tenant-specific environment variables.
 
-Typical auth maintenance commands from the repo root use `pnpm`:
+Typical auth maintenance commands from the repo root use `bun`:
 
 ```bash
-pnpm --dir apps/webapp run auth:generate
-pnpm --dir apps/webapp run auth:migrate
+bun run --cwd apps/webapp auth:generate
+bun run --cwd apps/webapp auth:migrate
 ```
 
 In practice this means:

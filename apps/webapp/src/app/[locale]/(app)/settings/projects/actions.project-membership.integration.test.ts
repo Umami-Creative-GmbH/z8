@@ -1,7 +1,7 @@
 /**
  * #367 runtime evidence: project assignment and project manager settings.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real project settings server actions run against PostgreSQL. Only the

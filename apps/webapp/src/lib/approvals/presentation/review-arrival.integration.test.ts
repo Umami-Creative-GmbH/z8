@@ -1,7 +1,7 @@
 /**
  * #289 / T25 runtime evidence for exact-item authenticated approval review.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * A real legacy absence submission creates the compatibility approval. The

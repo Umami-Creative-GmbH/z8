@@ -85,10 +85,10 @@ src/db/schema/
 
 ```bash
 # Generate Better Auth schema
-pnpm --dir apps/webapp run auth:generate
+bun run --cwd apps/webapp auth:generate
 
 # Push Drizzle schema changes
-pnpm --dir apps/webapp drizzle-kit push
+bun run --cwd apps/webapp drizzle-kit push
 ```
 
 ---

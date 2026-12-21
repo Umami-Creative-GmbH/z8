@@ -1,7 +1,7 @@
 /**
  * Regenerates the API reference pages under content/docs/api-reference from
  * the webapp's committed OpenAPI spec (#763). Run after the spec changes:
- * `pnpm generate:api-reference` in apps/docs.
+ * `bun run generate:api-reference` in apps/docs.
  */
 import { generateFiles } from 'fumadocs-openapi';
 import { createOpenAPI } from 'fumadocs-openapi/server';

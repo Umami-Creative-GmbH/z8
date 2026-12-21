@@ -4,7 +4,7 @@
  * export, the audit pack timeline, the external audit service, and someone else's personal data
  * export. The employee's own export keeps them.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/absences/severe-disability
+ * Local contract: bun run --filter webapp test:integration src/lib/absences/severe-disability
  */
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,7 +1,7 @@
 /**
  * #320 / T55 runtime evidence: evidence-only repair of historical gaps.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Work is written by the real legacy `createManualTimeEntry` action; historical gaps

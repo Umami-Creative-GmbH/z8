@@ -6,6 +6,9 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { FixtureNativeCoverage } from "../../apps/webapp/src/lib/performance-fixture-native-coverage.ts";
+import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { nextStreamCompletionPatch } from "./next-stream-completion-patch.mjs";
 
 const require = createRequire(
 	new URL("../../apps/webapp/package.json", import.meta.url),
@@ -228,4 +231,16 @@ test("Next completes its real SDK request span after disconnect without skipping
 		await sdk.shutdown();
 		trace.disable();
 	}
+});
+
+test("the installed, patched Next pipe modules are the admitted runtime condition", async () => {
+	const sha = async (path) => createHash("sha256").update(await readFile(path)).digest("hex");
+	const cjs = require.resolve("next/dist/server/pipe-readable.js");
+	// Bun's isolated linker installs the patched package once under node_modules/.bun.
+	assert.match(realpathSync(cjs).replaceAll("\\", "/"), /\/node_modules\/\.bun\/next@[^/]+\/node_modules\/next\//);
+	assert.equal(await sha(cjs), nextStreamCompletionPatch.cjsSha256);
+	assert.equal(
+		await sha(require.resolve("next/dist/esm/server/pipe-readable.js")),
+		nextStreamCompletionPatch.esmSha256,
+	);
 });

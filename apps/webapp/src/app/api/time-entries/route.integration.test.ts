@@ -2,7 +2,7 @@
  * #327 / T62 runtime evidence: the legacy direct clock writer in adopted organizations,
  * and since #483 the route as a legacy command adapter over the Clocking module.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real legacy `POST /api/time-entries` handler (membership, employee, capture checks,

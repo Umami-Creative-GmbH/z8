@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner owns the disposable database and rejects any database outside its sentinel.
  */
 import { randomUUID } from "node:crypto";

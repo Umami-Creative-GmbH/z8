@@ -8,6 +8,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { bunInvocation } from "./bun-runner.mjs";
 import { authenticateFixture } from "./fixture-auth.mjs";
 import { fixtureBrowserPolicy } from "./fixture-browser.mjs";
 import { cleanObservationPolicy } from "./clean-evidence.mjs";
@@ -34,7 +35,6 @@ const docker = (...args) =>
 const save = (path, value) =>
 	writeFile(path, JSON.stringify(value, null, 2), { mode: 0o600 });
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
-const pnpm = process.env.npm_execpath;
 const collectorKinds = [
 	"z8-fixture-otlp-collector-v1",
 	"z8-fixture-otlp-collector-v2",
@@ -86,7 +86,7 @@ function fixtureOtlpEndpoint(env) {
 // The caller may use Phase for normal dev tooling; every service used by this fixture is overridden locally.
 const toolEnvironment = Object.fromEntries(
 	Object.entries(process.env).filter(([name]) =>
-		/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PNPM_HOME|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE|NODE_OPTIONS|SWC_NATIVE_BINDING_CACHE)$/i.test(
+		/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|BUN_INSTALL|Z8_BUN_BIN|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE|NODE_OPTIONS|SWC_NATIVE_BINDING_CACHE)$/i.test(
 			name,
 		),
 	),
@@ -129,8 +129,8 @@ const isolatedEnv = (env) =>
 	);
 const run = (args, env, log) =>
 	new Promise((done, reject) => {
-		if (!pnpm) throw new Error("Run this command through pnpm.");
-		const child = spawn(pnpm, ["--config.verifyDepsBeforeRun=false", ...args], {
+		const invocation = bunInvocation(args);
+		const child = spawn(invocation.file, invocation.args, {
 			cwd: app,
 			env: isolatedEnv(env),
 			stdio: ["ignore", log, log],
@@ -296,13 +296,13 @@ async function prepare(directory) {
 		await once(log, "open");
 		try {
 			await run(
-				["exec", "tsx", "scripts/verify-approval-migration-recovery.ts"],
+				["x", "tsx", "scripts/verify-approval-migration-recovery.ts"],
 				env,
 				log,
 			);
 			await run(
 				[
-					"exec",
+					"x",
 					"tsx",
 					"scripts/performance-fixture.ts",
 					"--write-private-manifest",
@@ -360,7 +360,7 @@ async function checkRuntime(directory) {
 		await readFile(join(directory, "runtime-private.json"), "utf8"),
 	);
 	await run(
-		["exec", "tsx", "scripts/check-performance-runtime.ts"],
+		["x", "tsx", "scripts/check-performance-runtime.ts"],
 		{ ...runtime.env, CI: "false" },
 		"inherit",
 	);
@@ -423,7 +423,7 @@ async function checkObserver(directory) {
 		await save(join(directory, "runtime-private.json"), runtime);
 	}
 	await run(
-		["exec", "tsx", "scripts/check-performance-observer.ts"],
+		["x", "tsx", "scripts/check-performance-observer.ts"],
 		{ ...runtime.env, CI: "false" },
 		"inherit",
 	);
@@ -454,7 +454,7 @@ async function upgrade(directory) {
 	await save(join(directory, "runtime-private.json"), runtime);
 	await run(
 		[
-			"exec",
+			"x",
 			"tsx",
 			"scripts/performance-fixture.ts",
 			"--upgrade-private-fixture",
@@ -818,7 +818,7 @@ if (
 		command !== "start" && args.some(value => value === "--app-dir" || value.startsWith("--app-dir=")))
 ) {
 	console.error(
-		"Usage: pnpm performance:fixture <prepare|start|cleanup|plan|authenticate|check-runtime|check-observer|initialize-projections|upgrade> <private-directory> [--build|--collector control.json|--as-of instant|plan-output.json] [start only: --app-dir /absolute/compiled-app without --build]",
+		"Usage: bun run performance:fixture <prepare|start|cleanup|plan|authenticate|check-runtime|check-observer|initialize-projections|upgrade> <private-directory> [--build|--collector control.json|--as-of instant|plan-output.json] [start only: --app-dir /absolute/compiled-app without --build]",
 	);
 	process.exitCode = 2;
 } else if (executingCli) {

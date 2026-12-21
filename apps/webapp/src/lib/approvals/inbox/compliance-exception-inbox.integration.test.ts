@@ -3,7 +3,7 @@
  * opened and decided in the Approval inbox through their own adapter, backed by the
  * `compliance_exception` rows alone.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
