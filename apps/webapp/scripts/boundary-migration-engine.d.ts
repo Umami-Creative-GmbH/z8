@@ -81,6 +81,17 @@ export const PRE_0318_CONCURRENT_INDEXES: readonly ConcurrentUniqueIndexSpec[];
 export const PRE_0324_CONCURRENT_INDEXES: readonly ConcurrentUniqueIndexSpec[];
 
 export function parseDrainGateConfig(env?: Record<string, string | undefined>): DrainGateConfig;
+export interface PostgresErrorDetails {
+	sqlState: string;
+	message?: string;
+	constraint?: string;
+	detail?: string;
+	table?: string;
+	column?: string;
+	schema?: string;
+}
+export function extractPostgresErrorDetails(error: unknown): PostgresErrorDetails | null;
+export function extractPostgresSqlState(error: unknown): string | null;
 export function extractPostgresErrorCode(error: unknown): string | null;
 export function isRetryableLockOrTimeoutError(error: unknown): boolean;
 export function withLockTimeoutRetry<T>(
