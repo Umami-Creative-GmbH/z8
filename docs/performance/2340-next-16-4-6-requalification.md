@@ -17,7 +17,7 @@ SHA-256 in 16.4.3, 16.4.6 and the installed, patched package.
 | `cacheDefinition` in `collector.mjs`; `observer.cacheHandler` in `fixture.mjs` and `team-directory-fixture.mjs` | Labels for the counts from that gate, so they use the harness's `qualifiedNextVersion`. |
 | Artifact admission in `multi-instance-fixture.mjs` | Its preload wraps the same identical handler. `server/config-shared.js`, which holds the config defaults, is identical, so the 50 MiB native-memory condition is unchanged. |
 | `targetedPrefetchProducerChain` in `fixture-browser.mjs` | All five size/SHA-256 pairs are identical, and no file in `client/components/segment-cache` or `client/components/router-reducer` changed. |
-| `nextStreamCompletionPatch` | Owned by #2336. The installed CJS/ESM hashes already matched. |
+| `nextStreamCompletionPatch` | #2336 updates `nextVersion` and `patchSha256`. The installed CJS/ESM hashes already matched. `lockSha256` is removed: every dependency change made it stale and nothing compared it with `bun.lock`. The patch and module hashes identify the patched runtime. |
 
 The version stays a reviewed constant and is not read from the installed package.
 Deriving it would admit every future Next version without a check.
@@ -31,6 +31,8 @@ version's `package.json`, and stay unchanged.
 - The `cacheHandler` label and the producer-chain digest (part of the targeted
   prefetch source epoch) changed. Evidence captured on 16.4.3 cannot be combined
   with evidence captured on 16.4.6.
+- Plans and artifacts that still carry `nextStreamCompletionPatch.lockSha256` are refused.
+  Generate a new plan.
 - `use-cache-wrapper.js` now waits for nested cache metadata before it completes an
   entry, and encodes binary form fields differently in cache keys. Cache counts or
   timings can differ between the versions without an application change.

@@ -175,7 +175,7 @@ operators remains pending.
 The separate file-only mixed-clock budget operator now uses policy metadata9,
 with the unchanged nearest-rank clock-ready ceiling
 `ceil(max(beforeP95 * 1.25, beforeP95 + 250ms, 500ms))`. Both independent run
-contexts must declare the canonical five-field `conditions.nextStreamCompletionPatch`
+contexts must declare the canonical `conditions.nextStreamCompletionPatch`
 from the [common validator](../../scripts/performance/next-stream-completion-patch.mjs).
 Missing fields, aliases, different hashes and equal unknown objects fail before
 derivation/comparison. The registration binds that validator's exact source hash

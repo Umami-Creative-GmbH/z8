@@ -364,7 +364,7 @@ test("resource eligibility rejects failed original and HEAD behavior even with c
   assert.equal(failed.failed, true);
   for (const change of [
     (a) => delete a.runtime.nextStreamCompletionPatch,
-    (a) => (a.runtime.nextStreamCompletionPatch.lockSha256 = "0".repeat(64)),
+    (a) => (a.runtime.nextStreamCompletionPatch.patchSha256 = "0".repeat(64)),
     (a) => a.samples.pop(),
     (a) => (a.samples[0].wireSettled.capped = true),
     (a) => (a.samples[0].failed = true),
