@@ -26,8 +26,9 @@ spec:
       serviceAccountName: z8-webapp
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1001
-        fsGroup: 1001
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
       containers:
         - name: webapp
           image: z8-webapp:latest
@@ -43,6 +44,11 @@ spec:
               value: "UTC"
             - name: PGOPTIONS
               value: "-c timezone=UTC"
+            # Bun and libraries write only to /tmp on the read-only root filesystem.
+            - name: HOME
+              value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
             - name: PORT
               value: "3000"
             - name: HOSTNAME
@@ -84,6 +90,12 @@ spec:
                 configMapKeyRef:
                   name: z8-config
                   key: redis-port
+            - name: REDIS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: z8-secrets
+                  key: redis-username
+                  optional: true
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
