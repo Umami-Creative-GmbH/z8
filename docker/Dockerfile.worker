@@ -49,8 +49,10 @@ COPY --from=assembler /runtime/bun.lock ./bun.lock
 COPY --from=assembler /runtime/bunfig.toml ./bunfig.toml
 COPY --from=assembler /runtime/patches ./patches
 
+# next lists sharp as an optional dependency; the worker never renders images, so its
+# image installs no optional packages (sharp, @img/sharp-libvips-*, native build helpers).
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
-    bun install --production --frozen-lockfile
+    bun install --production --frozen-lockfile --omit=optional
 
 COPY --from=assembler --chown=app:nodejs /runtime/ ./
 

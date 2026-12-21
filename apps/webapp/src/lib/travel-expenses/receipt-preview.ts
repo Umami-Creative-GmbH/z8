@@ -1,7 +1,6 @@
 import "server-only";
 import { createLogger } from "@/lib/logger";
 import {
-	deletePrivateObject,
 	deletePrivateObjectVersions,
 	privateObjectExists,
 	readPrivateObject,
@@ -9,28 +8,23 @@ import {
 } from "@/lib/storage/export-s3-client";
 import { isMissingObjectError } from "@/lib/storage/missing-object";
 import { isTravelExpenseImageMime } from "./attachment-validation";
+import {
+	RECEIPT_PREVIEW_MIME_TYPE,
+	RECEIPT_PREVIEW_SIZE,
+	type ReceiptObject,
+	receiptPreviewKey,
+} from "./receipt-object";
 
 /**
  * Small previews of receipt images (#690). An expense tile shows a 64 px
  * thumbnail, so it loads this preview instead of the full original. Previews
  * are rendered on first use and kept in private storage next to their
  * write-once original; access is decided by whoever serves them. Deleting a
- * receipt object deletes its preview too, so this module owns both.
+ * receipt object deletes its preview too (`receipt-object`, which stays free of
+ * `sharp` so the worker's cleanup job never loads it).
  */
 
 const logger = createLogger("TravelExpenseReceiptPreview");
-
-/** Edge of the square preview: the 64 px tile at up to 3x pixel density. */
-export const RECEIPT_PREVIEW_SIZE = 192;
-export const RECEIPT_PREVIEW_MIME_TYPE = "image/webp";
-
-/** A stored receipt object as recorded on the receipt. */
-interface ReceiptObject {
-	organizationId: string;
-	key: string;
-	bucket: string | null;
-	versionId: string | null;
-}
 
 /**
  * Renders the square, upright WebP preview of a receipt image, cropped like
@@ -52,11 +46,6 @@ export async function renderReceiptPreview(
 	} catch {
 		return null;
 	}
-}
-
-/** The original's key is write-once, so the preview stored beside it always matches it. */
-function receiptPreviewKey(storageKey: string) {
-	return `${storageKey}.preview-${RECEIPT_PREVIEW_SIZE}.webp`;
 }
 
 /** The stored preview, or null when none is stored yet (or it cannot be read). */
@@ -108,19 +97,4 @@ export async function loadReceiptPreview(
 	// An empty object records an image without a preview, so it is not rendered again.
 	await storePreview(input, key, preview ?? new Uint8Array());
 	return preview;
-}
-
-/**
- * Deletes a stored receipt object together with every version of its preview,
- * which is stored without a recorded version. The original goes first (see
- * `storePreview`); a failure keeps the cleanup work, and its retry deletes the
- * already deleted original again harmlessly.
- */
-export async function deleteTravelExpenseReceiptObject(input: ReceiptObject): Promise<void> {
-	await deletePrivateObject(input);
-	await deletePrivateObjectVersions({
-		organizationId: input.organizationId,
-		key: receiptPreviewKey(input.key),
-		bucket: input.bucket,
-	});
 }

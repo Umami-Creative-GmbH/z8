@@ -46,7 +46,6 @@
 		"resend": "^6.39.0",
 		"sanitize-html": "^2.18.2",
 		"server-only": "0.0.1",
-		"sharp": "^0.35.5",
 		"stripe": "^23.2.0",
 		"temporal-polyfill": "1.0.8",
 		"undici": "8.13.0",

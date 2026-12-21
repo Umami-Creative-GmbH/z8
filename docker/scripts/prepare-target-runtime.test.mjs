@@ -635,6 +635,24 @@ test("worker image checks its liveness with the checked-in Redis healthcheck scr
 	assert.doesNotMatch(dockerfile, /node -e/);
 });
 
+test("worker target and image carry no sharp or libvips", async () => {
+	const [result, workerPackage, dockerfile] = await Promise.all([
+		collectTarget("worker"),
+		fs.readFile(new URL("../targets/worker/package.json", import.meta.url), "utf8").then(JSON.parse),
+		fs.readFile(new URL("../Dockerfile.worker", import.meta.url), "utf8"),
+	]);
+
+	// The receipt cleanup job deletes receipt objects without loading the preview renderer.
+	assert.ok(!result.packages.includes("sharp"), "no worker module imports sharp");
+	assert.ok(
+		!result.files.some((file) => file.replaceAll("\\", "/") === "src/lib/travel-expenses/receipt-preview.ts"),
+		"the worker never loads the receipt preview renderer",
+	);
+	assert.equal(workerPackage.dependencies.sharp, undefined);
+	// next still lists sharp as an optional dependency, so the image installs without optional packages.
+	assert.match(dockerfile, /bun install --production --frozen-lockfile --omit=optional\b/);
+});
+
 test("production worker and migration manifests use the trimmed runtime layout", async () => {
   const [workerManifest, migrationManifest] = await Promise.all([
     fs.readFile(new URL("../../deploy/k8s/worker.yaml", import.meta.url), "utf8"),

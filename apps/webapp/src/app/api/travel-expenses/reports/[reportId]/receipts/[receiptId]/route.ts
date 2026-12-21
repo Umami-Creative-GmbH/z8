@@ -11,10 +11,8 @@ import {
 	isTravelExpenseImageMime,
 	TRAVEL_EXPENSE_RECEIPT_STORAGE_PROVIDER,
 } from "@/lib/travel-expenses/attachment-validation";
-import {
-	loadReceiptPreview,
-	RECEIPT_PREVIEW_MIME_TYPE,
-} from "@/lib/travel-expenses/receipt-preview";
+import { RECEIPT_PREVIEW_MIME_TYPE } from "@/lib/travel-expenses/receipt-object";
+import { loadReceiptPreview } from "@/lib/travel-expenses/receipt-preview";
 import {
 	authorizedReportCycle,
 	loadAuthorizedTravelExpenseReport,
