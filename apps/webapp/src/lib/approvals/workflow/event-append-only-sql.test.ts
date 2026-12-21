@@ -1,5 +1,5 @@
 import * as ts from "typescript/unstable/ast";
-import type { Checker } from "typescript/unstable/sync";
+import type { NativeChecker as Checker } from "@/lib/typescript/native-source-analysis";
 import { describe, expect, it } from "vitest";
 import { withNativeProgram } from "@/lib/typescript/native-source-analysis";
 import {
