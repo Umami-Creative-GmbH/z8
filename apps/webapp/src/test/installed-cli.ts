@@ -2,6 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 
+/** Bun, which runs the preload-free TypeScript scripts, whichever runtime runs Vitest. */
+export function bunExecutable(environment: NodeJS.ProcessEnv = process.env): string {
+	return process.versions.bun ? process.execPath : environment.Z8_BUN_BIN || "bun";
+}
+
 /**
  * The real Node executable on PATH. Vitest runs on Bun (`bun --bun vitest`), whose
  * `bun run` puts a `bun-node-*` directory first on PATH that aliases `node` to Bun.
