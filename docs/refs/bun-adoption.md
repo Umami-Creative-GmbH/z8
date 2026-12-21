@@ -1,6 +1,37 @@
 # Bun adoption assessment
 
-Assessed on 2026-11-16 with Bun 1.4.4, Node 26.13.0 and pnpm 12.21.0.
+## Current state
+
+Spec #2320 migrates Z8 to Bun `1.5.0` in four release phases. Each phase ships
+as its own Release PR.
+
+| Phase | Scope | Status |
+|-------|-------|--------|
+| 1 | Bun package manager, `bun check`, Vitest on `bun --bun vitest` | Current |
+| 2 | Bun container runtime on `oven/bun:1.5.0-slim`, Bun worker preload | Planned |
+| 3 | `Bun.SQL` and `Bun.Archive` in production | Planned |
+| 4 | `bun compile` for the migration and seed jobs, final reference | Planned |
+
+In Phase 1:
+
+- `bun@1.5.0` is the only package manager, and `bun.lock` the only lockfile.
+  pnpm is gone.
+- Typechecks run on `bun check`.
+- Vitest runs as `BUN_JSC_useConcurrentJIT=false bun --bun vitest`.
+  `node --test` suites stay on Node.
+- Preload-free TypeScript scripts run on `bun`. The worker and the operational
+  scripts that need `worker-preload.mjs` still run through
+  `tsx --import ./src/worker-preload.mjs`.
+- All six images are still built on Node 26 Alpine, with the Bun binary copied
+  in to install dependencies. Their commands still start `node` or `tsx`.
+- Production keeps `pg`. Performance evidence tools stay on Node.
+
+The sections below are the original assessment. They record what was true on
+2026-11-16 and are not updated.
+
+## Assessment of 2026-11-16
+
+Assessed with Bun 1.4.4, Node 26.13.0 and pnpm 12.21.0.
 
 Bun is viable as Z8's package manager. Completely replacing Node is not a
 drop-in change: the worker preload fails on Bun, and the performance evidence
@@ -8,7 +39,7 @@ tools intentionally depend on Node/V8 behavior. Keep Node and pnpm in the
 supported configuration until a coordinated migration is implemented. The
 oxlint/oxfmt migration is independent of that decision.
 
-## Tooling migration delivered
+### Tooling migration delivered
 
 Oxlint 1.94.0 and Oxfmt 0.79.0 replace Biome/Ultracite in dependencies, shared
 configuration, scripts, editor settings, workflows and catalog generation.
@@ -21,7 +52,7 @@ catalog generation produced the same file hash. The full source checks still
 report 90 lint errors, 229 warnings and 2,268 formatting differences. These
 are migration/source debt, not a clean baseline; no broad fixes were applied.
 
-## Package manager
+### Package manager
 
 A scratch copy of the manifests, patches and original lockfile was migrated
 with `bun pm migrate`, then installed with `bun install --frozen-lockfile`.
@@ -51,9 +82,9 @@ package scripts, Tauri commands, and performance scripts that explicitly invoke
 pnpm. Turbo pruning worked in isolation; it does not certify the final runtime
 images. See [Turbo prune](https://turborepo.com/docs/reference/prune).
 
-## Runtime
+### Runtime
 
-### Confirmed blockers
+#### Confirmed blockers
 
 From `apps/webapp`:
 
@@ -80,7 +111,7 @@ scripts/performance/action-result-observer.test.mjs` passed 51 tests. That is
 partial test compatibility, not evidence that the Vitest suites or V8 coverage
 can move unchanged. Keep the existing runners during initial adoption.
 
-### Remaining validation
+#### Remaining validation
 
 Bun's [Next.js guide](https://bun.sh/guides/ecosystem/nextjs) documents running
 Next through `bun --bun`. Z8 still needs production builds and route smoke
@@ -89,9 +120,9 @@ native dependencies, timezone suites, and graceful shutdown tests on its actual
 images. `bun run` alone can still invoke Node through executable shebangs;
 successful scripts are not proof of a Bun-only runtime.
 
-## Built-in APIs
+### Built-in APIs
 
-### S3: suitable for basic object storage, not complete SDK removal
+#### S3: suitable for basic object storage, not complete SDK removal
 
 The installed runtime exposes `Bun.S3Client`. A local, offline presigning probe
 with dummy credentials produced an AWS4-HMAC-SHA256 URL with the expected
@@ -114,7 +145,7 @@ object reads/writes would not remove that dependency.
 Validate RustFS/MinIO and configured production providers, path-style addressing,
 expiry, streaming failures and multipart abort behavior before changing adapters.
 
-### Images: useful subset, retain Sharp for current full behavior
+#### Images: useful subset, retain Sharp for current full behavior
 
 Bun 1.4.4 includes `Bun.Image`. A real probe decoded Z8's 512×512 PNG icon,
 resized it to 128×128, encoded WebP at quality 82, and read back its dimensions
@@ -134,7 +165,7 @@ flattening, compositing and SVG masks, which the inspected Bun Image prototype
 does not expose. Next's own image optimizer also uses Sharp. A thumbnail
 migration therefore would not eliminate Sharp from the repo.
 
-### PostgreSQL: feasible driver migration, not an import substitution
+#### PostgreSQL: feasible driver migration, not an import substitution
 
 The installed runtime exposes `Bun.SQL`. Bun supports pooling, transactions and
 reserved connections; Drizzle provides a `drizzle-orm/bun-sql` adapter. See
@@ -153,7 +184,7 @@ Migration advisory locks and PgBouncer behavior need verification too. Run the
 timezone, concurrency, billing and PostgreSQL integration suites against the
 new driver before removing `pg`. No database-backed Bun SQL probe was performed.
 
-## Suggested adoption order
+### Suggested adoption order
 
 1. Migrate the package manager, retaining Node and the existing test runners.
    Verify frozen installs, all Docker targets and cross-platform desktop/mobile CI.

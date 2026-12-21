@@ -42,7 +42,7 @@ type Einzugsstelle = {
 
 const file = process.argv[2];
 if (!file) {
-	console.error("Usage: tsx scripts/update-statutory-health-insurers.ts <Stammdatendatei XML>");
+	console.error("Usage: bunx tsx scripts/update-statutory-health-insurers.ts <Stammdatendatei XML>");
 	process.exit(1);
 }
 
