@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, gt, inArray, isNotNull, lt, ne, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { isPostgresError } from "@/db/postgres-error";
 import {
 	type ApprovalDeliveryEffect,
 	type ApprovalDeliveryLifecycle,
@@ -1945,11 +1946,7 @@ export type RecordDeliveredMessageResult =
 class LegacyLifecyclePurgedError extends Error {}
 
 function isForeignKeyViolation(error: unknown): boolean {
-	for (let current = error; current && typeof current === "object";) {
-		if ("code" in current && current.code === "23503") return true;
-		current = "cause" in current ? current.cause : undefined;
-	}
-	return false;
+	return isPostgresError(error, "23503");
 }
 
 /**

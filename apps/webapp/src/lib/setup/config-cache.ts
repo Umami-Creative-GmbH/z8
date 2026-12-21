@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
+import { isPostgresError } from "@/db/postgres-error";
 import { env } from "@/env";
 import { secondaryStorage } from "@/lib/redis";
 import { createLogger } from "../logger";
@@ -37,10 +38,7 @@ async function checkPlatformConfiguredFromDb(): Promise<boolean> {
 	} catch (error) {
 		// Check if this is a "relation does not exist" error (42P01)
 		// This is expected on fresh instances before migrations are run
-		// Note: Drizzle wraps pg errors, so code may be at error.code or error.cause.code
-		const pgError = error as { code?: string; cause?: { code?: string } };
-		const errorCode = pgError.code || pgError.cause?.code;
-		if (errorCode === "42P01") {
+		if (isPostgresError(error, "42P01")) {
 			logger.info("Database tables not yet created - assuming fresh instance needs setup");
 		} else {
 			logger.error({ error }, "Failed to check platform configuration status");

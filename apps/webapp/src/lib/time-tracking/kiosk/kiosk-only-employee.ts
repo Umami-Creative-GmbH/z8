@@ -4,6 +4,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { db as rootDatabase } from "@/db";
 import { member, user } from "@/db/auth-schema";
+import { isPostgresError } from "@/db/postgres-error";
 import { employee, team } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
 import { withAuditTrail } from "@/lib/audit-trail";
@@ -68,11 +69,7 @@ function namePart(value: string | null | undefined): string {
 }
 
 function isUniqueViolation(error: unknown): boolean {
-	for (let current = error; current && typeof current === "object"; ) {
-		if ((current as { code?: unknown }).code === "23505") return true;
-		current = (current as { cause?: unknown }).cause;
-	}
-	return false;
+	return isPostgresError(error, "23505");
 }
 
 /**

@@ -1,24 +1,14 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lte } from "drizzle-orm";
 import { appAuthCode, db } from "@/db";
+import { extractPostgresSqlState } from "@/db/postgres-error";
 
 /** Never let Drizzle's query/params or PostgreSQL row details reach route errors. */
 async function authCodeStorage<T>(operation: () => PromiseLike<T>): Promise<T> {
 	try {
 		return await operation();
 	} catch (error) {
-		const databaseError =
-			error && typeof error === "object" && "cause" in error
-				? error.cause
-				: error;
-		const code =
-			databaseError &&
-			typeof databaseError === "object" &&
-			"code" in databaseError &&
-			typeof databaseError.code === "string" &&
-			/^[0-9A-Z]{5}$/.test(databaseError.code)
-				? databaseError.code
-				: undefined;
+		const code = extractPostgresSqlState(error);
 		throw new Error(
 			`App sign-in code storage failed${code ? ` (SQLSTATE ${code})` : ""}`,
 		);

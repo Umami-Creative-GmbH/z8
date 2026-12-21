@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { member } from "@/db/auth-schema";
+import { extractPostgresErrorDetails } from "@/db/postgres-error";
 import { employee } from "@/db/schema";
 import { withAuditTrail } from "@/lib/audit-trail";
 import { auth, runAuthMutation } from "@/lib/auth";
@@ -74,25 +75,12 @@ type ReactivationTransactionResult =
 	| LifecycleRefusal;
 
 function isOwnerInvariantViolation(error: DatabaseError) {
-	let cause: unknown = error.cause;
-
-	for (let depth = 0; depth < 4 && cause && typeof cause === "object"; depth += 1) {
-		const candidate = cause as {
-			code?: unknown;
-			message?: unknown;
-			cause?: unknown;
-		};
-		if (
-			candidate.code === "23514" &&
-			typeof candidate.message === "string" &&
-			candidate.message.includes(ownerInvariantViolationMessage)
-		) {
-			return true;
-		}
-		cause = candidate.cause;
-	}
-
-	return false;
+	const details = extractPostgresErrorDetails(error.cause);
+	return (
+		details?.sqlState === "23514" &&
+		details.message !== undefined &&
+		details.message.includes(ownerInvariantViolationMessage)
+	);
 }
 
 function isRequestConflict(error: DatabaseError) {

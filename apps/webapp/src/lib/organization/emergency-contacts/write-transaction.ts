@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import type { db as applicationDatabase } from "@/db";
+import { extractPostgresSqlState } from "@/db/postgres-error";
 import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { EmergencyContactsRefusal } from "./types";
 
@@ -24,21 +25,6 @@ export class EmergencyContactsWriteFailure extends Error {
 
 type Database = typeof applicationDatabase;
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-
-const SQLSTATE = /^[0-9A-Z]{5}$/;
-
-/** The PostgreSQL error code along `error`'s cause chain, and nothing else of it. */
-function sqlStateOf(error: unknown): string | undefined {
-	const seen = new Set<unknown>();
-	let current = error;
-	while (current !== null && typeof current === "object" && !seen.has(current)) {
-		seen.add(current);
-		const code = (current as { code?: unknown }).code;
-		if (typeof code === "string" && SQLSTATE.test(code)) return code;
-		current = (current as { cause?: unknown }).cause;
-	}
-	return undefined;
-}
 
 type Scope = { organizationId: string; employeeId: string };
 
@@ -67,7 +53,7 @@ export async function inEmergencyContactsWriteTransaction<T>(
 	} catch (error) {
 		throw error instanceof EmergencyContactsRefusal
 			? error
-			: new EmergencyContactsWriteFailure(sqlStateOf(error));
+			: new EmergencyContactsWriteFailure(extractPostgresSqlState(error));
 	}
 }
 

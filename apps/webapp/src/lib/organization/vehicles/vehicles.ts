@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { db } from "@/db";
 import { user } from "@/db/auth-schema";
+import { extractPostgresErrorDetails, isPostgresError } from "@/db/postgres-error";
 import {
 	approvalRequest,
 	approvalWorkflow,
@@ -17,7 +18,6 @@ import {
 	addedEmployeeIds,
 	findEmployeesNotOnCurrentRoster,
 } from "@/lib/employee-lifecycle/current-roster-guard";
-import { isConstraintViolation } from "@/lib/projects/constraint-violation";
 import { queueVehiclePhotoDeletion } from "./vehicle-photos";
 import {
 	parseVehicleChange,
@@ -493,44 +493,12 @@ async function applyChange(context: ChangeContext, change: VehicleChange) {
 	}
 }
 
-/** The PostgreSQL error code and constraint of a database error, or of one it wraps. */
-function databaseError(
-	error: unknown,
-): { code: string; constraint?: string } | null {
-	let candidate: unknown = error;
-	for (
-		let depth = 0;
-		depth < 4 && candidate && typeof candidate === "object";
-		depth += 1
-	) {
-		const current = candidate as {
-			code?: unknown;
-			constraint?: unknown;
-			cause?: unknown;
-		};
-		if (
-			typeof current.code === "string" &&
-			/^[0-9A-Z]{5}$/.test(current.code)
-		) {
-			return {
-				code: current.code,
-				constraint:
-					typeof current.constraint === "string"
-						? current.constraint
-						: undefined,
-			};
-		}
-		candidate = current.cause;
-	}
-	return null;
-}
-
 function refusalOfDatabaseError(
 	error: unknown,
 	change: VehicleChange,
 ): VehicleRefusal | null {
 	if (
-		isConstraintViolation(
+		isPostgresError(
 			error,
 			"23505",
 			"organization_vehicle_licence_plate_key_idx",
@@ -538,8 +506,8 @@ function refusalOfDatabaseError(
 	) {
 		return "licence_plate_taken";
 	}
-	const failure = databaseError(error);
-	if (failure?.code !== "23503") return null;
+	const failure = extractPostgresErrorDetails(error);
+	if (failure?.sqlState !== "23503") return null;
 	// A driver deleted meanwhile, or (for a delete) any table that records the vehicle:
 	// each references it without a cascade, so a new one refuses without being listed here.
 	if (failure.constraint?.startsWith("organization_vehicle_driver_"))

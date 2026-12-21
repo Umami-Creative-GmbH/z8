@@ -4,6 +4,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { Temporal } from "temporal-polyfill";
 import type { db as database } from "@/db";
 import { organization } from "@/db/auth-schema";
+import { isPostgresError } from "@/db/postgres-error";
 import {
 	equipmentItem,
 	equipmentPolicy,
@@ -623,18 +624,7 @@ async function applyAnyEquipmentSetupChange(
 			return outcome;
 		});
 	} catch (error) {
-		const cause =
-			error && typeof error === "object" && "cause" in error
-				? error.cause
-				: error;
-		if (
-			cause &&
-			typeof cause === "object" &&
-			"code" in cause &&
-			cause.code === "23505" &&
-			"constraint" in cause &&
-			cause.constraint === "equipment_item_identifier_org_unique"
-		)
+		if (isPostgresError(error, "23505", "equipment_item_identifier_org_unique"))
 			return { ok: false, reason: "identifier_taken" };
 		throw error;
 	}

@@ -5,6 +5,7 @@
  * money to scoped managers (see `redaction.ts`). Rows are never edited: void and record again.
  */
 import { and, asc, eq, gt, gte, inArray, isNull, lt, or } from "drizzle-orm";
+import { isPostgresError } from "@/db/postgres-error";
 import {
 	type ApprenticeReleaseKind,
 	type EmployeeApprenticeRelease,
@@ -79,11 +80,7 @@ function checkCount(value: number, max: number): void {
 }
 
 function isExclusionViolation(error: unknown): boolean {
-	for (let current: unknown = error; current; current = (current as { cause?: unknown }).cause) {
-		if ((current as { code?: unknown }).code === "23P01") return true;
-		if (typeof current !== "object") break;
-	}
-	return false;
+	return isPostgresError(error, "23P01");
 }
 
 async function insertWithoutOverlap<T>(insert: () => Promise<T>): Promise<T> {

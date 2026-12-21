@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Effect, Exit } from "effect";
 import { member } from "@/db/auth-schema";
+import { isPostgresError } from "@/db/postgres-error";
 import {
 	approvalChainStageInstance,
 	approvalRequest,
@@ -3604,12 +3605,10 @@ function ensureWorkPeriod(
 }
 
 function isPendingApprovalUniqueConflict(error: DatabaseError) {
-	const cause = error.cause as
-		| { code?: unknown; constraint?: unknown }
-		| undefined;
-	return (
-		cause?.code === "23505" &&
-		cause.constraint === "approvalRequest_pending_entity_unique_idx"
+	return isPostgresError(
+		error.cause,
+		"23505",
+		"approvalRequest_pending_entity_unique_idx",
 	);
 }
 

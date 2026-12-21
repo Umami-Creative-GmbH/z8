@@ -1,3 +1,5 @@
+import { extractPostgresSqlState } from "@/db/postgres-error";
+
 /**
  * An error as a log may name it when the failure may carry user-written text: its name, tag,
  * code, operation, the database identifiers it hit and its stack frames, never a message,
@@ -87,6 +89,10 @@ export function errorLogSummary(error: unknown): ErrorLogSummary {
 		name: error instanceof Error ? errorName(error) : typeof error,
 		...(error instanceof Error ? { frames: stackFrames(error) } : {}),
 	};
+	// A PostgreSQL error's SQLSTATE wins over the codes around it: Bun.SQL keeps its own
+	// `ERR_POSTGRES_*` in `.code` and the SQLSTATE in `.errno`.
+	const sqlState = extractPostgresSqlState(error);
+	if (sqlState) summary.code = sqlState;
 	const seen = new Set<unknown>();
 	let current: unknown = error;
 	for (let depth = 0; depth < MAX_CAUSE_DEPTH && current && !seen.has(current); depth++) {

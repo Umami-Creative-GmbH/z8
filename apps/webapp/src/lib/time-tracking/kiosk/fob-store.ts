@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { db as rootDatabase } from "@/db";
+import { isPostgresError } from "@/db/postgres-error";
 import { employee, employeeKioskFob, kiosk } from "@/db/schema";
 import { employeeEmploymentPeriod } from "@/db/schema/employee-lifecycle";
 import { AuditAction } from "@/lib/audit-logger";
@@ -68,14 +69,8 @@ export type KioskFobRegistration = {
 	replacedFobId: string | null;
 };
 
-const PG_UNIQUE_VIOLATION = "23505";
-
 function isUniqueViolation(error: unknown): boolean {
-	for (let current = error; current; current = (current as { cause?: unknown }).cause) {
-		if (typeof current !== "object") return false;
-		if ((current as { code?: unknown }).code === PG_UNIQUE_VIOLATION) return true;
-	}
-	return false;
+	return isPostgresError(error, "23505");
 }
 
 function linkedToOtherEmployee() {

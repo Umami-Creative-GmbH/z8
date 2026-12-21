@@ -13,6 +13,7 @@
 import { and, asc, desc, eq, gt, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { db } from "@/db";
 import { organization } from "@/db/auth-schema";
+import { isPostgresError } from "@/db/postgres-error";
 import {
 	employee,
 	type PersonalDataExportKind,
@@ -49,13 +50,7 @@ function lifetimeEnd(from: Instant): Date {
 }
 
 function isInProgressConflict(error: unknown): boolean {
-	let candidate: unknown = error;
-	for (let depth = 0; depth < 4 && candidate && typeof candidate === "object"; depth += 1) {
-		const current = candidate as { code?: unknown; constraint?: unknown; cause?: unknown };
-		if (current.code === "23505" && current.constraint === IN_PROGRESS_INDEX) return true;
-		candidate = current.cause;
-	}
-	return false;
+	return isPostgresError(error, "23505", IN_PROGRESS_INDEX);
 }
 
 // ============================================
