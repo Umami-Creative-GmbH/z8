@@ -1,24 +1,20 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeNativeSourceAnalysis, withNativeSource } from "./native-source-analysis";
 
-// Vitest's threads pool runs every test file of a run in one process. TypeScript 7's
-// synchronous API names its Windows pipe `tsgo-sync-<pid>-<Date.now()>`, so two test
-// threads opening native source analysis in the same millisecond collided: tsgo logged
-// "failed to create pipe transport: ... access denied" and the other side failed with
-// "SyncRpcChannel: timed out connecting to named pipe". Frozen fake clocks made every
-// thread pick the same name.
+// Vitest's threads pool runs every test file of a run in one process, so several threads open
+// native source analysis at once. TypeScript 7's synchronous client named a Windows pipe after
+// the pid and Date.now() and collided; the asynchronous client analysis now uses talks to tsgo
+// over the child's stdio, which no other thread shares. These tests keep opening it from
+// parallel threads, under frozen clocks and under fake timers.
 const analysisModule = fileURLToPath(new URL("./native-source-analysis.ts", import.meta.url));
 const BARRIER_TIMEOUT_MS = 20_000;
 const workerSource = `
 const { parentPort, workerData } = require("node:worker_threads");
 const { pathToFileURL } = require("node:url");
 const { analysisModule, barrier, threads, frozenNow, barrierTimeoutMs } = workerData;
-import(pathToFileURL(analysisModule).href).then((analysis) => {
+import(pathToFileURL(analysisModule).href).then(async (analysis) => {
 	if (frozenNow !== undefined) Date.now = () => frozenNow;
 	Atomics.add(barrier, 0, 1);
 	Atomics.notify(barrier, 0);
@@ -28,12 +24,12 @@ import(pathToFileURL(analysisModule).href).then((analysis) => {
 		Atomics.wait(barrier, 0, seen, 50);
 	}
 	try {
-		const statements = analysis.withNativeSource(
+		const statements = await analysis.withNativeSource(
 			"export const answer = 42;",
 			"/fixture/answer.ts",
 			({ sourceFile }) => sourceFile.statements.length,
 		);
-		analysis.closeNativeSourceAnalysis();
+		await analysis.closeNativeSourceAnalysis();
 		parentPort.postMessage(frozenNow === undefined || Date.now() === frozenNow ? statements : "clock not restored");
 	} catch (error) {
 		parentPort.postMessage(String(error && error.message));
@@ -75,9 +71,9 @@ async function openInParallelThreads(threads: number, frozenNow?: number): Promi
 }
 
 describe("native source analysis across threads of one process", () => {
-	afterEach(() => {
+	afterEach(async () => {
 		vi.useRealTimers();
-		closeNativeSourceAnalysis();
+		await closeNativeSourceAnalysis();
 	});
 
 	it("opens in every thread when parallel test files start it at the same moment", async () => {
@@ -88,45 +84,34 @@ describe("native source analysis across threads of one process", () => {
 		expect(await openInParallelThreads(4, Date.UTC(2026, 0, 1))).toEqual([1, 1, 1, 1]);
 	}, 60_000);
 
-	it("opens under fake timers and leaves the faked clock as it found it", () => {
+	it("refuses fake timers clearly instead of waiting on them forever", async () => {
+		await closeNativeSourceAnalysis();
 		vi.useFakeTimers({ now: Date.UTC(2026, 0, 1) });
-		closeNativeSourceAnalysis();
 
-		const statements = withNativeSource(
-			"export const a = 1;",
-			"/fixture/a.ts",
-			({ sourceFile }) => sourceFile.statements.length,
-		);
-
-		expect(statements).toBe(1);
+		await expect(
+			withNativeSource(
+				"export const a = 1;",
+				"/fixture/a.ts",
+				({ sourceFile }) => sourceFile.statements.length,
+			),
+		).rejects.toThrowError("Native source analysis needs real timers");
 		expect(Date.now()).toBe(Date.UTC(2026, 0, 1));
+
+		vi.useRealTimers();
+		expect(
+			await withNativeSource(
+				"export const a = 1;",
+				"/fixture/a.ts",
+				({ sourceFile }) => sourceFile.statements.length,
+			),
+		).toBe(1);
 	}, 30_000);
 
-	it("relies on TypeScript reading the clock only to name the pipe while the API opens", () => {
-		// openNativeApi answers Date.now() during `new API()` with a fixed identity. That is
-		// safe only while the pipe name is the sole clock read on that path; a TypeScript
-		// upgrade that used Date.now() for, say, a connect deadline would spin forever.
-		const api = join(
-			dirname(createRequire(import.meta.url).resolve("typescript/package.json")),
-			"dist/api",
-		);
-		const clockReads = (file: string) =>
-			readFileSync(join(api, file), "utf8").match(/Date\.now\(\)/g)?.length ?? 0;
-
-		const channel = readFileSync(join(api, "syncChannel.js"), "utf8");
-		expect(clockReads("syncChannel.js")).toBe(1);
-		expect(channel).toMatch(
-			/const pipePath = `[^`]*tsgo-sync-\$\{process\.pid\}-\$\{Date\.now\(\)\}`;/,
-		);
-		expect(clockReads("sync/api.js")).toBe(0);
-		expect(clockReads("sync/client.js")).toBe(0);
-	});
-
-	it("reopens after closing in the same thread", () => {
+	it("reopens after closing in the same thread", async () => {
 		for (let round = 0; round < 3; round++) {
-			closeNativeSourceAnalysis();
+			await closeNativeSourceAnalysis();
 			expect(
-				withNativeSource(
+				await withNativeSource(
 					"export const b = 2;",
 					"/fixture/b.ts",
 					({ sourceFile }) => sourceFile.statements.length,

@@ -1,14 +1,11 @@
 import typescriptPackage from "typescript/package.json";
 import { type Identifier, isIdentifier } from "typescript/unstable/ast";
-import {
-	API,
-	Snapshot,
-	type Symbol as TypeScriptSymbol,
-} from "typescript/unstable/sync";
+import { API, Snapshot } from "typescript/unstable/async";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import {
 	closeNativeSourceAnalysis,
 	type NativeSourceContext,
+	type NativeSymbol,
 	normalizeNativeSourceFileName,
 	withNativeProgram,
 	withNativeSource,
@@ -46,7 +43,7 @@ function assertSyncCallbackTypes(): void {
 	withNativeSource("", "checker.ts", ({ checker }) => checker);
 	// @ts-expect-error Native analysis callbacks must not return remote AST nodes.
 	withNativeSource("", "source-file.ts", ({ sourceFile }) => sourceFile);
-	const symbol = null as TypeScriptSymbol | null;
+	const symbol = null as NativeSymbol | null;
 	// @ts-expect-error Native analysis callbacks must not return remote symbols.
 	withNativeSource("", "symbol.ts", () => symbol);
 	// @ts-expect-error Native analysis callbacks must not return synchronous iterators.
@@ -62,8 +59,8 @@ function assertSyncCallbackTypes(): void {
 }
 void assertSyncCallbackTypes;
 
-afterAll(() => {
-	closeNativeSourceAnalysis();
+afterAll(async () => {
+	await closeNativeSourceAnalysis();
 });
 
 describe("native source analysis", () => {
@@ -71,8 +68,8 @@ describe("native source analysis", () => {
 		expect(typescriptPackage.version).toBe("7.0.2");
 	});
 
-	it("parses one source and returns a plain derived value", () => {
-		const result = withNativeSource(
+	it("parses one source and returns a plain derived value", async () => {
+		const result = await withNativeSource(
 			"const answer = 42;",
 			"fixture.ts",
 			({ sourceFile }) => ({
@@ -87,8 +84,8 @@ describe("native source analysis", () => {
 		});
 	});
 
-	it("queries symbol names for identifier nodes in one batch", () => {
-		const symbolNames = withNativeSource(
+	it("queries symbol names for identifier nodes in one batch", async () => {
+		const symbolNames = await withNativeSource(
 			"const first = 1; const second = first;",
 			"batched-symbols.ts",
 			({ checker, sourceFile }) => {
@@ -107,8 +104,8 @@ describe("native source analysis", () => {
 		expect(symbolNames).toEqual(["first", "second", "first"]);
 	});
 
-	it("allows common plain derived result containers", () => {
-		const result = withNativeSource(
+	it("allows common plain derived result containers", async () => {
+		const result = await withNativeSource(
 			"const answer = 42;",
 			"plain-results.ts",
 			({ sourceFile }) => ({
@@ -123,13 +120,13 @@ describe("native source analysis", () => {
 		});
 	});
 
-	it("returns fresh source content across sequential calls", () => {
-		const first = withNativeSource(
+	it("returns fresh source content across sequential calls", async () => {
+		const first = await withNativeSource(
 			"const first = 1;",
 			"/fixture.ts",
 			({ sourceFile }) => sourceFile.statements[0]?.getText(sourceFile),
 		);
-		const second = withNativeSource(
+		const second = await withNativeSource(
 			"const second = 2;",
 			"/fixture.ts",
 			({ sourceFile }) => sourceFile.statements[0]?.getText(sourceFile),
@@ -139,8 +136,8 @@ describe("native source analysis", () => {
 		expect(second).toBe("const second = 2;");
 	});
 
-	it("does not bind script globals across source files", () => {
-		const declarationFile = withNativeProgram(
+	it("does not bind script globals across source files", async () => {
+		const declarationFile = await withNativeProgram(
 			new Map([
 				["declaration.ts", "const sharedValue = 1;"],
 				["use.ts", "const result = sharedValue;"],
@@ -169,8 +166,8 @@ describe("native source analysis", () => {
 		expect(declarationFile).toBeUndefined();
 	});
 
-	it("returns syntactic diagnostic 1160 for malformed source", () => {
-		const codes = withNativeSource(
+	it("returns syntactic diagnostic 1160 for malformed source", async () => {
+		const codes = await withNativeSource(
 			"const broken = `unterminated",
 			"broken.ts",
 			({ program }) =>
@@ -217,8 +214,8 @@ describe("native source analysis", () => {
 		],
 	] as const)(
 		"retrieves secondary batch sources with %s and retains their diagnostics",
-		(_name, entry, secondary, broken, expectedSecondary, expectedBroken) => {
-			const result = withNativeProgram(
+		async (_name, entry, secondary, broken, expectedSecondary, expectedBroken) => {
+			const result = await withNativeProgram(
 				new Map([
 					[entry, "const entryOnly = true;"],
 					[secondary, "const secondaryAnswer = 42;"],
@@ -264,14 +261,13 @@ describe("native source analysis", () => {
 		},
 	);
 
-	it("throws a normalized path-bearing error when the entry is absent", () => {
-		expect(() =>
-			withNativeProgram(
+	it("throws a normalized path-bearing error when the entry is absent", async () => {
+		await expect(withNativeProgram(
 				new Map([["other.ts", "const other = true;"]]),
 				"fixture\\missing.ts",
 				() => null,
 			),
-		).toThrowError("Native source entry is missing: /fixture/missing.ts");
+		).rejects.toThrowError("Native source entry is missing: /fixture/missing.ts");
 	});
 
 	it.each([
@@ -282,9 +278,9 @@ describe("native source analysis", () => {
 			"C:\\repo\\nested\\..\\fixture.ts",
 			"/C:/repo/fixture.ts",
 		],
-	] as const)("normalizes %s lexically", (_name, fileName, expected) => {
+	] as const)("normalizes %s lexically", async (_name, fileName, expected) => {
 		expect(
-			withNativeSource(
+			await withNativeSource(
 				"const normalized = true;",
 				fileName,
 				({ sourceFile }) => sourceFile.fileName,
@@ -302,9 +298,8 @@ describe("native source analysis", () => {
 		],
 	] as const)(
 		"rejects normalized %s collisions before analysis",
-		(_name, first, second, normalized) => {
-			expect(() =>
-				withNativeProgram(
+		async (_name, first, second, normalized) => {
+			await expect(withNativeProgram(
 					new Map([
 						[first, "const first = true;"],
 						[second, "const second = true;"],
@@ -312,7 +307,7 @@ describe("native source analysis", () => {
 					first,
 					() => null,
 				),
-			).toThrowError(
+			).rejects.toThrowError(
 				`Native source path collision at ${normalized}: ${first}, ${second}`,
 			);
 		},
@@ -320,9 +315,8 @@ describe("native source analysis", () => {
 
 	it.each(["array", "map", "set", "object"] as const)(
 		"rejects a remote node nested in a %s",
-		(container) => {
-			expect(() =>
-				withNativeSource("const nested = true;", `nested-${container}.ts`, (({
+		async (container) => {
+			await expect(withNativeSource("const nested = true;", `nested-${container}.ts`, (({
 					sourceFile,
 				}: NativeSourceContext): unknown => {
 					if (container === "array") return [sourceFile];
@@ -330,7 +324,7 @@ describe("native source analysis", () => {
 					if (container === "set") return new Set([sourceFile]);
 					return { nested: { sourceFile } };
 				}) as never),
-			).toThrowError(CALLBACK_SCOPE_ERROR);
+			).rejects.toThrowError(CALLBACK_SCOPE_ERROR);
 		},
 	);
 
@@ -348,20 +342,19 @@ describe("native source analysis", () => {
 				},
 			}),
 		],
-	] as const)("rejects a nested %s", (_name, result) => {
-		expect(() =>
-			withNativeSource(
+	] as const)("rejects a nested %s", async (_name, result) => {
+		await expect(withNativeSource(
 				"const nested = true;",
 				"nested-lazy.ts",
 				result as never,
 			),
-		).toThrowError(CALLBACK_SCOPE_ERROR);
+		).rejects.toThrowError(CALLBACK_SCOPE_ERROR);
 	});
 
 	it.each(["array", "map", "set", "object"] as const)(
 		"handles a rejected Promise nested in a %s before rejecting the result",
 		async (container) => {
-			closeNativeSourceAnalysis();
+			await closeNativeSourceAnalysis();
 			const unhandledRejections: unknown[] = [];
 			const disposeSpy = vi.spyOn(Snapshot.prototype, "dispose");
 			const onUnhandledRejection = (reason: unknown) => {
@@ -371,8 +364,7 @@ describe("native source analysis", () => {
 
 			try {
 				const rejection = new Error(`nested ${container} rejection`);
-				expect(() =>
-					withNativeSource(
+				await expect(withNativeSource(
 						"const nested = true;",
 						`nested-rejected-promise-${container}.ts`,
 						((): unknown => {
@@ -383,7 +375,7 @@ describe("native source analysis", () => {
 							return { nested: { promise } };
 						}) as never,
 					),
-				).toThrowError(CALLBACK_SCOPE_ERROR);
+				).rejects.toThrowError(CALLBACK_SCOPE_ERROR);
 				expect(disposeSpy).toHaveBeenCalledTimes(1);
 
 				await new Promise((resolve) => setTimeout(resolve, 0));
@@ -398,7 +390,7 @@ describe("native source analysis", () => {
 
 	it.each(["array", "map", "set", "object"] as const)(
 		"rejects a nested %s accessor without invoking it",
-		(container) => {
+		async (container) => {
 			let getterCalls = 0;
 			const value: object =
 				container === "array"
@@ -417,19 +409,18 @@ describe("native source analysis", () => {
 				},
 			});
 
-			expect(() =>
-				withNativeSource(
+			await expect(withNativeSource(
 					"const accessor = true;",
 					`nested-${container}-accessor.ts`,
 					(() => ({ nested: value })) as never,
 				),
-			).toThrowError(CALLBACK_SCOPE_ERROR);
+			).rejects.toThrowError(CALLBACK_SCOPE_ERROR);
 			expect(getterCalls).toBe(0);
 		},
 	);
 
-	it("allows cyclic plain result containers", () => {
-		const result = withNativeSource("const cyclic = true;", "cyclic.ts", () => {
+	it("allows cyclic plain result containers", async () => {
+		const result = await withNativeSource("const cyclic = true;", "cyclic.ts", () => {
 			const object: { self?: unknown; value: string } = { value: "plain" };
 			const map = new Map<string, unknown>();
 			const set = new Set<unknown>();
@@ -444,15 +435,14 @@ describe("native source analysis", () => {
 		expect(result.set.has(result.set)).toBe(true);
 	});
 
-	it("disposes a failed callback snapshot before the next call", () => {
-		expect(() =>
-			withNativeSource("const failure = true;", "failure.ts", () => {
+	it("disposes a failed callback snapshot before the next call", async () => {
+		await expect(withNativeSource("const failure = true;", "failure.ts", () => {
 				throw new Error("callback failed");
 			}),
-		).toThrowError("callback failed");
+		).rejects.toThrowError("callback failed");
 
 		expect(
-			withNativeSource(
+			await withNativeSource(
 				"const recovered = true;",
 				"recovered.ts",
 				({ sourceFile }) => sourceFile.text,
@@ -460,12 +450,12 @@ describe("native source analysis", () => {
 		).toBe("const recovered = true;");
 	});
 
-	it("closes idempotently and lazily recreates the runtime", () => {
-		closeNativeSourceAnalysis();
-		closeNativeSourceAnalysis();
+	it("closes idempotently and lazily recreates the runtime", async () => {
+		await closeNativeSourceAnalysis();
+		await closeNativeSourceAnalysis();
 
 		expect(
-			withNativeSource(
+			await withNativeSource(
 				"const recreated = true;",
 				"recreated.ts",
 				({ sourceFile }) => sourceFile.text,
@@ -477,8 +467,7 @@ describe("native source analysis", () => {
 		let invoked = false;
 		let continuationError: unknown;
 
-		expect(() =>
-			withNativeSource("const escaped = true;", "escaped.ts", (async ({
+		await expect(withNativeSource("const escaped = true;", "escaped.ts", (async ({
 				program,
 			}: NativeSourceContext) => {
 				invoked = true;
@@ -489,14 +478,14 @@ describe("native source analysis", () => {
 					continuationError = error;
 				}
 			}) as never),
-		).toThrowError("Native source analysis callbacks must be synchronous");
+		).rejects.toThrowError("Native source analysis callbacks must be synchronous");
 
 		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(invoked).toBe(false);
 		expect(continuationError).toBeUndefined();
 	});
 
-	it("rejects an async generator callback before invoking it", () => {
+	it("rejects an async generator callback before invoking it", async () => {
 		let invoked = false;
 		const callback = new Proxy(
 			async function* (_context: NativeSourceContext) {
@@ -510,17 +499,16 @@ describe("native source analysis", () => {
 			},
 		);
 
-		expect(() =>
-			withNativeSource(
+		await expect(withNativeSource(
 				"const escaped = true;",
 				"generator.ts",
 				callback as never,
 			),
-		).toThrowError("Native source analysis callbacks must be synchronous");
+		).rejects.toThrowError("Native source analysis callbacks must be synchronous");
 		expect(invoked).toBe(false);
 	});
 
-	it("rejects a synchronous generator callback before invoking it", () => {
+	it("rejects a synchronous generator callback before invoking it", async () => {
 		let invoked = false;
 		const callback = new Proxy(
 			function* (_context: NativeSourceContext) {
@@ -534,16 +522,15 @@ describe("native source analysis", () => {
 			},
 		);
 
-		expect(() =>
-			withNativeSource(
+		await expect(withNativeSource(
 				"const escaped = true;",
 				"sync-generator.ts",
 				callback as never,
 			),
-		).toThrowError(CALLBACK_SCOPE_ERROR);
+		).rejects.toThrowError(CALLBACK_SCOPE_ERROR);
 		expect(invoked).toBe(false);
 		expect(
-			withNativeSource(
+			await withNativeSource(
 				"const recovered = true;",
 				"after-sync-generator.ts",
 				({ sourceFile }) => sourceFile.text,
@@ -562,21 +549,20 @@ describe("native source analysis", () => {
 		["iterator result", () => ["lazy"][Symbol.iterator]()],
 	] as const)(
 		"rejects a synchronous %s and disposes its snapshot",
-		(_name, result) => {
-			closeNativeSourceAnalysis();
+		async (_name, result) => {
+			await closeNativeSourceAnalysis();
 			const disposeSpy = vi.spyOn(Snapshot.prototype, "dispose");
 
 			try {
-				expect(() =>
-					withNativeSource(
+				await expect(withNativeSource(
 						"const escaped = true;",
 						"sync-iterator-result.ts",
 						result as never,
 					),
-				).toThrowError(CALLBACK_SCOPE_ERROR);
+				).rejects.toThrowError(CALLBACK_SCOPE_ERROR);
 				expect(disposeSpy).toHaveBeenCalledTimes(1);
 				expect(
-					withNativeSource(
+					await withNativeSource(
 						"const recovered = true;",
 						"after-sync-iterator-result.ts",
 						({ sourceFile }) => sourceFile.text,
@@ -591,13 +577,12 @@ describe("native source analysis", () => {
 
 	it.each(["program", "checker", "sourceFile", "node", "symbol"] as const)(
 		"rejects a direct remote %s result, disposes, and recovers",
-		(remoteResult) => {
-			closeNativeSourceAnalysis();
+		async (remoteResult) => {
+			await closeNativeSourceAnalysis();
 			const disposeSpy = vi.spyOn(Snapshot.prototype, "dispose");
 
 			try {
-				expect(() =>
-					withNativeSource(
+				await expect(withNativeSource(
 						"const escapedSymbol = true;",
 						`remote-${remoteResult}.ts`,
 						((context: NativeSourceContext): unknown => {
@@ -617,10 +602,10 @@ describe("native source analysis", () => {
 							return context.checker.getSymbolAtLocation(identifier);
 						}) as never,
 					),
-				).toThrowError(CALLBACK_SCOPE_ERROR);
+				).rejects.toThrowError(CALLBACK_SCOPE_ERROR);
 				expect(disposeSpy).toHaveBeenCalledTimes(1);
 				expect(
-					withNativeSource(
+					await withNativeSource(
 						"const recovered = true;",
 						`after-remote-${remoteResult}.ts`,
 						({ sourceFile }) => sourceFile.text,
@@ -633,23 +618,22 @@ describe("native source analysis", () => {
 		},
 	);
 
-	it("rejects a returned closure, disposes its snapshot, and recovers", () => {
-		closeNativeSourceAnalysis();
+	it("rejects a returned closure, disposes its snapshot, and recovers", async () => {
+		await closeNativeSourceAnalysis();
 		const disposeSpy = vi.spyOn(Snapshot.prototype, "dispose");
 
 		try {
-			expect(() =>
-				withNativeSource(
+			await expect(withNativeSource(
 					"const escaped = true;",
 					"closure-result.ts",
 					(({ program }: NativeSourceContext) =>
 						() =>
 							program.getSyntacticDiagnostics("/closure-result.ts")) as never,
 				),
-			).toThrowError(CALLBACK_SCOPE_ERROR);
+			).rejects.toThrowError(CALLBACK_SCOPE_ERROR);
 			expect(disposeSpy).toHaveBeenCalledTimes(1);
 			expect(
-				withNativeSource(
+				await withNativeSource(
 					"const recovered = true;",
 					"after-closure-result.ts",
 					({ sourceFile }) => sourceFile.text,
@@ -662,7 +646,7 @@ describe("native source analysis", () => {
 	});
 
 	it("disposes immediately and handles rejection for returned Promises", async () => {
-		closeNativeSourceAnalysis();
+		await closeNativeSourceAnalysis();
 		let continuationError: unknown;
 		const unhandledRejections: unknown[] = [];
 		const disposeSpy = vi.spyOn(Snapshot.prototype, "dispose");
@@ -672,8 +656,7 @@ describe("native source analysis", () => {
 		process.on("unhandledRejection", onUnhandledRejection);
 
 		try {
-			expect(() =>
-				withNativeSource(
+			await expect(withNativeSource(
 					"const delayed = true;",
 					"delayed.ts",
 					(({ program }: NativeSourceContext) =>
@@ -689,7 +672,7 @@ describe("native source analysis", () => {
 							}, 5);
 						})) as never,
 				),
-			).toThrowError("Native source analysis callbacks must be synchronous");
+			).rejects.toThrowError("Native source analysis callbacks must be synchronous");
 			expect(disposeSpy).toHaveBeenCalledTimes(1);
 
 			await new Promise((resolve) => setTimeout(resolve, 10));
@@ -702,29 +685,31 @@ describe("native source analysis", () => {
 		}
 	});
 
-	it("rejects a top-level AsyncIterable accessor without invoking it", () => {
-		closeNativeSourceAnalysis();
+	it("rejects a top-level AsyncIterable accessor without invoking it", async () => {
+		await closeNativeSourceAnalysis();
 		let escaped: unknown;
 		let getterReads = 0;
 		let iteratorInvoked = false;
 		const disposeSpy = vi.spyOn(Snapshot.prototype, "dispose");
 
 		try {
-			expect(() => {
-				escaped = withNativeSource(
-					"const iterable = true;",
-					"iterable-getter.ts",
-					((): unknown => ({
-						get [Symbol.asyncIterator]() {
-							getterReads += 1;
-							return async function* () {
-								iteratorInvoked = true;
-								yield "value";
-							};
-						},
-					})) as never,
-				);
-			}).toThrowError(CALLBACK_SCOPE_ERROR);
+			await expect(
+				(async () => {
+					escaped = await withNativeSource(
+						"const iterable = true;",
+						"iterable-getter.ts",
+						((): unknown => ({
+							get [Symbol.asyncIterator]() {
+								getterReads += 1;
+								return async function* () {
+									iteratorInvoked = true;
+									yield "value";
+								};
+							},
+						})) as never,
+					);
+				})(),
+			).rejects.toThrowError(CALLBACK_SCOPE_ERROR);
 			expect(escaped).toBeUndefined();
 			expect(getterReads).toBe(0);
 			expect(iteratorInvoked).toBe(false);
@@ -734,8 +719,8 @@ describe("native source analysis", () => {
 		}
 	});
 
-	it("rejects an AsyncIterable exposed through a proxy without iterating it", () => {
-		closeNativeSourceAnalysis();
+	it("rejects an AsyncIterable exposed through a proxy without iterating it", async () => {
+		await closeNativeSourceAnalysis();
 		let escaped: unknown;
 		let proxyReads = 0;
 		let iteratorInvoked = false;
@@ -757,13 +742,15 @@ describe("native source analysis", () => {
 		const disposeSpy = vi.spyOn(Snapshot.prototype, "dispose");
 
 		try {
-			expect(() => {
-				escaped = withNativeSource(
-					"const iterable = true;",
-					"iterable-proxy.ts",
-					((): unknown => iterable) as never,
-				);
-			}).toThrowError("Native source analysis callbacks must be synchronous");
+			await expect(
+				(async () => {
+					escaped = await withNativeSource(
+						"const iterable = true;",
+						"iterable-proxy.ts",
+						((): unknown => iterable) as never,
+					);
+				})(),
+			).rejects.toThrowError("Native source analysis callbacks must be synchronous");
 			expect(escaped).toBeUndefined();
 			expect(proxyReads).toBeGreaterThan(0);
 			expect(iteratorInvoked).toBe(false);
@@ -773,9 +760,9 @@ describe("native source analysis", () => {
 		}
 	});
 
-	it("clears the runtime before close errors and remains idempotent", () => {
-		closeNativeSourceAnalysis();
-		withNativeSource(
+	it("clears the runtime before close errors and remains idempotent", async () => {
+		await closeNativeSourceAnalysis();
+		await withNativeSource(
 			"const closeFailure = true;",
 			"close-failure.ts",
 			() => null,
@@ -783,17 +770,17 @@ describe("native source analysis", () => {
 		const originalClose = API.prototype.close;
 		const closeSpy = vi
 			.spyOn(API.prototype, "close")
-			.mockImplementationOnce(function closeThenFail(this: API) {
-				originalClose.call(this);
+			.mockImplementationOnce(async function closeThenFail(this: API) {
+				await originalClose.call(this);
 				throw new Error("close failed");
 			});
 
 		try {
-			expect(() => closeNativeSourceAnalysis()).toThrowError("close failed");
-			expect(() => closeNativeSourceAnalysis()).not.toThrow();
+			await expect(closeNativeSourceAnalysis()).rejects.toThrowError("close failed");
+			await expect(closeNativeSourceAnalysis()).resolves.toBeUndefined();
 			expect(closeSpy).toHaveBeenCalledTimes(1);
 			expect(
-				withNativeSource(
+				await withNativeSource(
 					"const recreated = true;",
 					"after-close-failure.ts",
 					({ sourceFile }) => sourceFile.text,
@@ -804,8 +791,8 @@ describe("native source analysis", () => {
 		}
 	});
 
-	it("preserves callback errors when snapshot disposal also fails", () => {
-		closeNativeSourceAnalysis();
+	it("preserves callback errors when snapshot disposal also fails", async () => {
+		await closeNativeSourceAnalysis();
 		const closeSpy = vi.spyOn(API.prototype, "close");
 		const disposeSpy = vi
 			.spyOn(Snapshot.prototype, "dispose")
@@ -814,15 +801,14 @@ describe("native source analysis", () => {
 			});
 
 		try {
-			expect(() =>
-				withNativeSource(
+			await expect(withNativeSource(
 					"const callbackFailure = true;",
 					"callback-failure.ts",
 					() => {
 						throw new Error("callback failed");
 					},
 				),
-			).toThrowError("callback failed");
+			).rejects.toThrowError("callback failed");
 			expect(closeSpy).toHaveBeenCalledTimes(1);
 		} finally {
 			disposeSpy.mockRestore();
@@ -830,7 +816,7 @@ describe("native source analysis", () => {
 		}
 
 		expect(
-			withNativeSource(
+			await withNativeSource(
 				"const recreated = true;",
 				"after-dispose-failure.ts",
 				({ sourceFile }) => sourceFile.text,
@@ -838,8 +824,8 @@ describe("native source analysis", () => {
 		).toBe("const recreated = true;");
 	});
 
-	it("surfaces snapshot disposal errors when the callback succeeds", () => {
-		closeNativeSourceAnalysis();
+	it("surfaces snapshot disposal errors when the callback succeeds", async () => {
+		await closeNativeSourceAnalysis();
 		const closeSpy = vi.spyOn(API.prototype, "close");
 		const disposeSpy = vi
 			.spyOn(Snapshot.prototype, "dispose")
@@ -848,13 +834,12 @@ describe("native source analysis", () => {
 			});
 
 		try {
-			expect(() =>
-				withNativeSource(
+			await expect(withNativeSource(
 					"const disposalFailure = true;",
 					"disposal-failure.ts",
 					() => null,
 				),
-			).toThrowError("dispose failed");
+			).rejects.toThrowError("dispose failed");
 			expect(closeSpy).toHaveBeenCalledTimes(1);
 		} finally {
 			disposeSpy.mockRestore();
@@ -862,7 +847,7 @@ describe("native source analysis", () => {
 		}
 
 		expect(
-			withNativeSource(
+			await withNativeSource(
 				"const recreated = true;",
 				"after-cleanup-failure.ts",
 				({ sourceFile }) => sourceFile.text,
@@ -870,27 +855,27 @@ describe("native source analysis", () => {
 		).toBe("const recreated = true;");
 	});
 
-	it("uses separate invalidation and detail snapshots to preserve freshness", () => {
-		closeNativeSourceAnalysis();
-		withNativeSource("const initial = true;", "initial.ts", () => null);
+	it("uses separate invalidation and detail snapshots to preserve freshness", async () => {
+		await closeNativeSourceAnalysis();
+		await withNativeSource("const initial = true;", "initial.ts", () => null);
 		const updateSpy = vi.spyOn(API.prototype, "updateSnapshot");
 
 		try {
-			withNativeSource("const next = true;", "next.ts", () => null);
-			withNativeSource("const final = true;", "final.ts", () => null);
+			await withNativeSource("const next = true;", "next.ts", () => null);
+			await withNativeSource("const final = true;", "final.ts", () => null);
 			expect(updateSpy).toHaveBeenCalledTimes(4);
 		} finally {
 			updateSpy.mockRestore();
 		}
 	});
 
-	it("refreshes an unchanged source batch without an invalidation snapshot", () => {
-		closeNativeSourceAnalysis();
-		withNativeSource("const stable = true;", "stable.ts", () => null);
+	it("refreshes an unchanged source batch without an invalidation snapshot", async () => {
+		await closeNativeSourceAnalysis();
+		await withNativeSource("const stable = true;", "stable.ts", () => null);
 		const updateSpy = vi.spyOn(API.prototype, "updateSnapshot");
 
 		try {
-			withNativeSource("const stable = true;", "stable.ts", () => null);
+			await withNativeSource("const stable = true;", "stable.ts", () => null);
 			expect(updateSpy).toHaveBeenCalledTimes(1);
 		} finally {
 			updateSpy.mockRestore();
@@ -899,9 +884,9 @@ describe("native source analysis", () => {
 
 	it.each([1, 2] as const)(
 		"invalidates and closes the runtime when changed-source updateSnapshot call %s fails before returning",
-		(failingCall) => {
-			closeNativeSourceAnalysis();
-			withNativeSource("const initial = true;", "setup-initial.ts", () => null);
+		async (failingCall) => {
+			await closeNativeSourceAnalysis();
+			await withNativeSource("const initial = true;", "setup-initial.ts", () => null);
 			const originalUpdateSnapshot = API.prototype.updateSnapshot;
 			const originalClose = API.prototype.close;
 			let updateCalls = 0;
@@ -918,20 +903,19 @@ describe("native source analysis", () => {
 				});
 			const closeSpy = vi
 				.spyOn(API.prototype, "close")
-				.mockImplementation(function countClose(this: API) {
+				.mockImplementation(async function countClose(this: API) {
 					closeCalls += 1;
-					originalClose.call(this);
+					await originalClose.call(this);
 					throw new Error("setup close failed");
 				});
 
 			try {
-				expect(() =>
-					withNativeSource(
+				await expect(withNativeSource(
 						"const changed = true;",
 						"setup-changed.ts",
 						() => null,
 					),
-				).toThrowError(`setup update ${failingCall} failed`);
+				).rejects.toThrowError(`setup update ${failingCall} failed`);
 				expect(closeCalls).toBe(1);
 				expect(disposeSpy).toHaveBeenCalledTimes(failingCall === 1 ? 0 : 1);
 
@@ -939,7 +923,7 @@ describe("native source analysis", () => {
 				closeSpy.mockRestore();
 				disposeSpy.mockRestore();
 				expect(
-					withNativeSource(
+					await withNativeSource(
 						"const recovered = true;",
 						`after-setup-update-${failingCall}.ts`,
 						({ sourceFile }) => sourceFile.text,

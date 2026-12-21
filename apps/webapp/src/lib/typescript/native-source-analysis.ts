@@ -1,20 +1,91 @@
-import { threadId } from "node:worker_threads";
-import type { Node, SourceFile } from "typescript/unstable/ast";
-import {
-	createVirtualFileSystem,
-	type FileSystem,
-} from "typescript/unstable/fs";
+import { isShorthandPropertyAssignment, type Node, type SourceFile } from "typescript/unstable/ast";
 import {
 	API,
-	type Checker,
-	type Program,
+	type Checker as RemoteChecker,
+	type Diagnostic,
+	type NodeHandle as RemoteNodeHandle,
+	type Project,
 	type Snapshot,
-	type Symbol as TypeScriptSymbol,
-} from "typescript/unstable/sync";
+	type Symbol as RemoteSymbol,
+} from "typescript/unstable/async";
+import { createVirtualFileSystem, type FileSystem } from "typescript/unstable/fs";
+
+/*
+ * TypeScript 7's native API, driven through its asynchronous client. The synchronous client
+ * reads Node's private `child.stdout._handle.fd`, which Bun's child processes do not have
+ * (oven-sh/bun#39747, microsoft/TypeScript#64387), so it cannot open under Bun on Linux.
+ *
+ * The analyzers built on this module walk the AST and ask the checker synchronously, often
+ * per node. Rather than turning thousands of those questions into round trips, everything
+ * they can ask is fetched before the callback runs: each file's AST, every node's symbol in
+ * one batch per file, shorthand-assignment value symbols, the nodes every such symbol
+ * declares, and the syntactic diagnostics. The callback then runs synchronously against
+ * that prefetched view, so the analyzers keep their logic and results.
+ */
 
 const CONFIG_FILE_NAME = "/__native_source_analysis__/tsconfig.json";
 const CALLBACK_SCOPE_ERROR =
 	"Native source analysis callback results must not escape callback-scoped TypeScript objects or lazy iterators";
+
+export type { Diagnostic };
+
+/** A declaration of a {@link NativeSymbol}, resolved to its node before the callback ran. */
+export interface NativeNodeHandle {
+	readonly kind: number;
+	readonly path: string;
+	resolve(): Node | undefined;
+}
+
+/** A checker symbol: the fields of TypeScript's own, with declarations resolvable synchronously. */
+export interface NativeSymbol {
+	readonly id: number;
+	readonly name: string;
+	readonly escapedName: string;
+	readonly flags: number;
+	readonly declarations: readonly NativeNodeHandle[];
+	readonly valueDeclaration: NativeNodeHandle | undefined;
+}
+
+/** The checker questions the analyzers ask, answered from what was prefetched. */
+export interface NativeChecker {
+	getSymbolAtLocation(node: Node): NativeSymbol | undefined;
+	getSymbolAtLocation(nodes: readonly Node[]): (NativeSymbol | undefined)[];
+	getShorthandAssignmentValueSymbol(node: Node): NativeSymbol | undefined;
+}
+
+export interface NativeProgram {
+	getSourceFile(fileName: string): SourceFile | undefined;
+	getSyntacticDiagnostics(fileName?: string): readonly Diagnostic[];
+}
+
+export interface NativeSourceContext {
+	checker: NativeChecker;
+	program: NativeProgram;
+	sourceFile: SourceFile;
+}
+
+export interface NativeProgramOptions {
+	/**
+	 * Prefetch symbols so the callback may use the checker (default). A callback that only
+	 * reads the AST passes false and skips that work; its checker then throws.
+	 */
+	checker?: boolean;
+}
+
+type DisallowedResult =
+	| PromiseLike<unknown>
+	| AsyncIterable<unknown>
+	| Iterator<unknown>
+	| CallableFunction
+	| Node
+	| NativeProgram
+	| NativeChecker
+	| NativeSymbol;
+type IsAny<T> = 0 extends 1 & T ? true : false;
+type ContainsDisallowedResult<T> =
+	IsAny<T> extends true ? true : [Extract<T, DisallowedResult>] extends [never] ? false : true;
+type SynchronousCallback<T> = ((context: NativeSourceContext) => T) &
+	(ContainsDisallowedResult<T> extends true ? never : unknown);
 
 interface NativeRuntime {
 	api: API;
@@ -24,32 +95,13 @@ interface NativeRuntime {
 	sources: Map<string, string>;
 }
 
-export interface NativeSourceContext {
-	checker: Checker;
-	program: Program;
-	sourceFile: SourceFile;
-}
-
-type DisallowedResult =
-	| PromiseLike<unknown>
-	| AsyncIterable<unknown>
-	| Iterator<unknown>
-	| CallableFunction
-	| Node
-	| Program
-	| Checker
-	| TypeScriptSymbol;
-type IsAny<T> = 0 extends 1 & T ? true : false;
-type ContainsDisallowedResult<T> =
-	IsAny<T> extends true
-		? true
-		: [Extract<T, DisallowedResult>] extends [never]
-			? false
-			: true;
-type SynchronousCallback<T> = ((context: NativeSourceContext) => T) &
-	(ContainsDisallowedResult<T> extends true ? never : unknown);
+// The asynchronous client schedules its message handling on timers; with fake timers on it
+// would wait forever. These are the real ones, as this module loaded.
+const realTimers = { setTimeout: globalThis.setTimeout, setImmediate: globalThis.setImmediate };
 
 let runtime: NativeRuntime | undefined;
+/** Calls share one runtime and its virtual file system, so they run one after another. */
+let queue: Promise<unknown> = Promise.resolve();
 
 export function normalizeNativeSourceFileName(fileName: string): string {
 	const segments: string[] = [];
@@ -64,39 +116,6 @@ export function normalizeNativeSourceFileName(fileName: string): string {
 	return `/${segments.join("/")}`;
 }
 
-let nativeApiOpenings = 0;
-
-/**
- * On Windows the synchronous API talks to tsgo over a named pipe called
- * `tsgo-sync-<pid>-<Date.now()>`. Threads of one process (Vitest's threads pool) share the
- * pid, so two of them opening the API in the same millisecond, or under fake clocks frozen
- * at the same instant, picked the same name: one tsgo could not create its pipe and the
- * other client timed out or connected to the wrong tsgo.
- *
- * The name's last part is the only thing that reads the clock while the API opens, so this
- * thread answers it with an identity no other opening in the process can have: its thread
- * id (never reused within a process) and how many times this thread has opened the API.
- * The previous `Date.now` (real or faked) is put back before returning. No lock, no wait,
- * nothing left behind if a thread dies mid-opening.
- */
-function openNativeApi(fileSystem: FileSystem): API {
-	if (process.platform !== "win32") return new API({ fs: fileSystem });
-
-	nativeApiOpenings += 1;
-	if (nativeApiOpenings >= 1_000_000) {
-		throw new Error("Native source analysis was opened a million times in one thread");
-	}
-	const channelIdentity = threadId * 1_000_000 + nativeApiOpenings;
-	const clock = Object.getOwnPropertyDescriptor(Date, "now");
-	if (!clock) throw new Error("Date.now is missing");
-	Object.defineProperty(Date, "now", { ...clock, value: () => channelIdentity });
-	try {
-		return new API({ fs: fileSystem });
-	} finally {
-		Object.defineProperty(Date, "now", clock);
-	}
-}
-
 function getRuntime(): NativeRuntime {
 	if (runtime) {
 		return runtime;
@@ -104,7 +123,7 @@ function getRuntime(): NativeRuntime {
 
 	const fileSystem = createVirtualFileSystem({});
 	runtime = {
-		api: openNativeApi(fileSystem),
+		api: new API({ fs: fileSystem }),
 		fileSystem,
 		projectOpen: false,
 		sourceFileNames: new Set(),
@@ -115,26 +134,18 @@ function getRuntime(): NativeRuntime {
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
 	return (
-		((typeof value === "object" && value !== null) ||
-			typeof value === "function") &&
+		((typeof value === "object" && value !== null) || typeof value === "function") &&
 		"then" in value &&
 		typeof value.then === "function"
 	);
 }
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
-	if (
-		!(
-			(typeof value === "object" && value !== null) ||
-			typeof value === "function"
-		)
-	) {
+	if (!((typeof value === "object" && value !== null) || typeof value === "function")) {
 		return false;
 	}
 	return (
-		typeof (value as { [Symbol.asyncIterator]?: unknown })[
-			Symbol.asyncIterator
-		] === "function"
+		typeof (value as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === "function"
 	);
 }
 
@@ -151,9 +162,7 @@ function ownResultData(value: object): {
 	const values: unknown[] = [];
 	let hasAccessor = false;
 	for (const key of Reflect.ownKeys(descriptors)) {
-		const descriptor = Reflect.get(descriptors, key) as
-			| PropertyDescriptor
-			| undefined;
+		const descriptor = Reflect.get(descriptors, key) as PropertyDescriptor | undefined;
 		if (!descriptor || !("value" in descriptor)) {
 			hasAccessor = true;
 		} else {
@@ -168,10 +177,7 @@ function hasOwnAccessor(value: unknown): boolean {
 	return ownResultData(value).hasAccessor;
 }
 
-function isCallbackScopedResult(
-	value: unknown,
-	seen = new WeakSet<object>(),
-): boolean {
+function isCallbackScopedResult(value: unknown, seen = new WeakSet<object>()): boolean {
 	if (typeof value === "function") return true;
 	if (typeof value !== "object" || value === null) return false;
 	if (seen.has(value)) return false;
@@ -208,63 +214,201 @@ function isCallbackScopedResult(
 	return disallowed;
 }
 
-function isAsyncFunction(
-	callback: (context: NativeSourceContext) => unknown,
-): boolean {
+function isAsyncFunction(callback: (context: NativeSourceContext) => unknown): boolean {
 	const tag = Object.prototype.toString.call(callback);
-	return (
-		tag === "[object AsyncFunction]" ||
-		tag === "[object AsyncGeneratorFunction]"
-	);
+	return tag === "[object AsyncFunction]" || tag === "[object AsyncGeneratorFunction]";
 }
 
-function isGeneratorFunction(
-	callback: (context: NativeSourceContext) => unknown,
-): boolean {
-	return (
-		Object.prototype.toString.call(callback) === "[object GeneratorFunction]"
-	);
+function isGeneratorFunction(callback: (context: NativeSourceContext) => unknown): boolean {
+	return Object.prototype.toString.call(callback) === "[object GeneratorFunction]";
 }
 
-function invalidateRuntime(currentRuntime: NativeRuntime): void {
+async function invalidateRuntime(currentRuntime: NativeRuntime): Promise<void> {
 	if (runtime === currentRuntime) {
 		runtime = undefined;
 	}
 	try {
-		currentRuntime.api.close();
+		await currentRuntime.api.close();
 	} catch {
 		// The disposal failure remains the useful error; this close is best-effort cleanup.
 	}
 }
 
-function disposeSnapshot(
+async function disposeSnapshot(
 	snapshot: Snapshot,
 	currentRuntime: NativeRuntime,
 	suppressError: boolean,
-): void {
+): Promise<void> {
 	try {
-		snapshot.dispose();
+		await snapshot.dispose();
 	} catch (error) {
-		invalidateRuntime(currentRuntime);
+		await invalidateRuntime(currentRuntime);
 		if (!suppressError) {
 			throw error;
 		}
 	}
 }
 
-/**
- * The callback must synchronously derive plain values without retaining remote TypeScript
- * objects. Remote and lazy values are rejected throughout arrays, maps, sets, and plain object
- * graphs without invoking accessors. Top-level unknown proxies may observe promise/async-iterator
- * probes after their own descriptors have been checked.
- */
-export function withNativeProgram<T>(
+function collectNodes(sourceFile: SourceFile): Node[] {
+	const nodes: Node[] = [];
+	const visit = (node: Node): void => {
+		nodes.push(node);
+		node.forEachChild(visit);
+	};
+	visit(sourceFile);
+	return nodes;
+}
+
+/** Fetches everything the synchronous context can be asked, then builds that context. */
+async function prefetchContext(
+	project: Project,
+	fileNames: readonly string[],
+	withChecker: boolean,
+	scope: { open: boolean },
+): Promise<{ checker: NativeChecker; program: NativeProgram }> {
+	// Like the remote objects they stand for, these answers end with the callback.
+	const inScope =
+		<A extends unknown[], R>(answer: (...args: A) => R) =>
+		(...args: A): R => {
+			if (!scope.open)
+				throw new Error("Native source analysis was used after its callback returned");
+			return answer(...args);
+		};
+	const sourceFiles = new Map<string, SourceFile>();
+	for (const fileName of fileNames) {
+		const sourceFile = await project.program.getSourceFile(fileName);
+		if (sourceFile) sourceFiles.set(fileName, sourceFile);
+	}
+	const diagnostics = await project.program.getSyntacticDiagnostics();
+	const program: NativeProgram = {
+		getSourceFile: inScope((fileName: string) =>
+			sourceFiles.get(normalizeNativeSourceFileName(fileName)),
+		),
+		getSyntacticDiagnostics: inScope((fileName?: string) =>
+			fileName === undefined
+				? diagnostics
+				: diagnostics.filter(
+						(diagnostic) =>
+							diagnostic.fileName !== undefined &&
+							normalizeNativeSourceFileName(diagnostic.fileName) ===
+								normalizeNativeSourceFileName(fileName),
+					),
+		),
+	};
+	if (!withChecker) {
+		const unavailable = (): never => {
+			throw new Error("This native source analysis was opened without the checker");
+		};
+		return {
+			program,
+			checker: {
+				getSymbolAtLocation: unavailable as NativeChecker["getSymbolAtLocation"],
+				getShorthandAssignmentValueSymbol: unavailable,
+			},
+		};
+	}
+
+	const remoteChecker: RemoteChecker = project.checker;
+	const symbolAt = new Map<Node, RemoteSymbol | undefined>();
+	const shorthandValue = new Map<Node, RemoteSymbol | undefined>();
+	for (const sourceFile of sourceFiles.values()) {
+		const nodes = collectNodes(sourceFile);
+		const symbols = await remoteChecker.getSymbolAtLocation(nodes);
+		nodes.forEach((node, index) => symbolAt.set(node, symbols[index]));
+		const shorthands = nodes.filter(isShorthandPropertyAssignment);
+		const values = await Promise.all(
+			shorthands.map((node) => remoteChecker.getShorthandAssignmentValueSymbol(node)),
+		);
+		shorthands.forEach((node, index) => shorthandValue.set(node, values[index]));
+	}
+
+	const remoteSymbols = new Set<RemoteSymbol>();
+	for (const symbol of [...symbolAt.values(), ...shorthandValue.values()]) {
+		if (symbol) remoteSymbols.add(symbol);
+	}
+	const resolvedHandles = new Map<RemoteNodeHandle, Node | undefined>();
+	await Promise.all(
+		[...remoteSymbols]
+			.flatMap((symbol) => [...symbol.declarations, symbol.valueDeclaration])
+			.filter((handle): handle is RemoteNodeHandle => handle !== undefined)
+			.map(async (handle) => {
+				if (!resolvedHandles.has(handle)) resolvedHandles.set(handle, await handle.resolve());
+			}),
+	);
+
+	const handles = new Map<RemoteNodeHandle, NativeNodeHandle>();
+	const nativeHandle = (handle: RemoteNodeHandle): NativeNodeHandle => {
+		let native = handles.get(handle);
+		if (!native) {
+			native = {
+				kind: handle.kind,
+				path: handle.path,
+				resolve: inScope(() => resolvedHandles.get(handle)),
+			};
+			handles.set(handle, native);
+		}
+		return native;
+	};
+	const symbolsById = new Map<number, NativeSymbol>();
+	const nativeSymbol = (symbol: RemoteSymbol | undefined): NativeSymbol | undefined => {
+		if (!symbol) return undefined;
+		let native = symbolsById.get(symbol.id);
+		if (!native) {
+			native = {
+				id: symbol.id,
+				name: symbol.name,
+				escapedName: symbol.escapedName,
+				flags: symbol.flags,
+				declarations: symbol.declarations.map(nativeHandle),
+				valueDeclaration: symbol.valueDeclaration && nativeHandle(symbol.valueDeclaration),
+			};
+			symbolsById.set(symbol.id, native);
+		}
+		return native;
+	};
+	const symbolOf = (node: Node): NativeSymbol | undefined => {
+		if (!symbolAt.has(node)) {
+			throw new Error("Native source analysis has no symbol for a node outside its source files");
+		}
+		return nativeSymbol(symbolAt.get(node));
+	};
+	function getSymbolAtLocation(node: Node): NativeSymbol | undefined;
+	function getSymbolAtLocation(nodes: readonly Node[]): (NativeSymbol | undefined)[];
+	function getSymbolAtLocation(
+		nodeOrNodes: Node | readonly Node[],
+	): NativeSymbol | undefined | (NativeSymbol | undefined)[] {
+		return Array.isArray(nodeOrNodes) ? nodeOrNodes.map(symbolOf) : symbolOf(nodeOrNodes as Node);
+	}
+	return {
+		program,
+		checker: {
+			getSymbolAtLocation: inScope(getSymbolAtLocation) as NativeChecker["getSymbolAtLocation"],
+			getShorthandAssignmentValueSymbol: inScope((node: Node) => {
+				if (!shorthandValue.has(node)) {
+					throw new Error("Native source analysis has no shorthand value for this node");
+				}
+				return nativeSymbol(shorthandValue.get(node));
+			}),
+		},
+	};
+}
+
+async function runNativeProgram<T>(
 	sources: ReadonlyMap<string, string>,
 	entryFileName: string,
 	callback: SynchronousCallback<T>,
-): T {
+	{ checker: withChecker = true }: NativeProgramOptions,
+): Promise<T> {
 	if (isAsyncFunction(callback)) {
 		throw new Error("Native source analysis callbacks must be synchronous");
+	}
+	if (
+		globalThis.setTimeout !== realTimers.setTimeout ||
+		globalThis.setImmediate !== realTimers.setImmediate
+	) {
+		throw new Error(
+			"Native source analysis needs real timers: its TypeScript client would wait on fake ones forever",
+		);
 	}
 	if (isGeneratorFunction(callback)) {
 		throw new Error(CALLBACK_SCOPE_ERROR);
@@ -286,15 +430,14 @@ export function withNativeProgram<T>(
 	}
 
 	if (!normalizedSources.has(normalizedEntryFileName)) {
-		throw new Error(
-			`Native source entry is missing: ${normalizedEntryFileName}`,
-		);
+		throw new Error(`Native source entry is missing: ${normalizedEntryFileName}`);
 	}
 
 	const currentRuntime = getRuntime();
 	let snapshot: Snapshot | undefined;
 	let setupComplete = false;
 	let failed = false;
+	const scope = { open: true };
 	try {
 		const previousSourceFileNames = currentRuntime.sourceFileNames;
 		const sourcesUnchanged =
@@ -332,12 +475,12 @@ export function withNativeProgram<T>(
 
 		if (currentRuntime.projectOpen) {
 			if (!sourcesUnchanged) {
-				const invalidationSnapshot = currentRuntime.api.updateSnapshot({
+				const invalidationSnapshot = await currentRuntime.api.updateSnapshot({
 					fileChanges: { invalidateAll: true },
 				});
-				disposeSnapshot(invalidationSnapshot, currentRuntime, false);
+				await disposeSnapshot(invalidationSnapshot, currentRuntime, false);
 			}
-			snapshot = currentRuntime.api.updateSnapshot({
+			snapshot = await currentRuntime.api.updateSnapshot({
 				fileChanges: {
 					changed: sourcesUnchanged
 						? []
@@ -356,7 +499,7 @@ export function withNativeProgram<T>(
 				},
 			});
 		} else {
-			snapshot = currentRuntime.api.updateSnapshot({
+			snapshot = await currentRuntime.api.updateSnapshot({
 				fileChanges: { invalidateAll: true },
 				openProjects: [CONFIG_FILE_NAME],
 			});
@@ -365,23 +508,21 @@ export function withNativeProgram<T>(
 		currentRuntime.api.clearSourceFileCache();
 		const project = snapshot.getProject(CONFIG_FILE_NAME);
 		if (!project) {
-			throw new Error(
-				`Native project could not be retrieved for: ${normalizedEntryFileName}`,
-			);
+			throw new Error(`Native project could not be retrieved for: ${normalizedEntryFileName}`);
 		}
-		const sourceFile = project.program.getSourceFile(normalizedEntryFileName);
+		const { checker, program } = await prefetchContext(
+			project,
+			[...normalizedSources.keys()],
+			withChecker,
+			scope,
+		);
+		const sourceFile = program.getSourceFile(normalizedEntryFileName);
 		if (!sourceFile) {
-			throw new Error(
-				`Native entry source could not be retrieved: ${normalizedEntryFileName}`,
-			);
+			throw new Error(`Native entry source could not be retrieved: ${normalizedEntryFileName}`);
 		}
 		setupComplete = true;
 
-		const result = callback({
-			checker: project.checker,
-			program: project.program,
-			sourceFile,
-		});
+		const result = callback({ checker, program, sourceFile });
 		const resultHasOwnAccessor = hasOwnAccessor(result);
 		if (!resultHasOwnAccessor && isPromiseLike(result)) {
 			void Promise.resolve(result).then(
@@ -399,27 +540,57 @@ export function withNativeProgram<T>(
 		return result;
 	} catch (error) {
 		failed = true;
-		if (!setupComplete) invalidateRuntime(currentRuntime);
+		if (!setupComplete) await invalidateRuntime(currentRuntime);
 		throw error;
 	} finally {
-		if (snapshot) disposeSnapshot(snapshot, currentRuntime, failed);
+		scope.open = false;
+		if (snapshot) await disposeSnapshot(snapshot, currentRuntime, failed);
 	}
+}
+
+/**
+ * Opens `sources` as one program and runs `callback` on the entry file. The callback must
+ * synchronously derive plain values without retaining TypeScript objects. Remote and lazy
+ * values are rejected throughout arrays, maps, sets, and plain object graphs without invoking
+ * accessors. Top-level unknown proxies may observe promise/async-iterator probes after their
+ * own descriptors have been checked.
+ */
+export function withNativeProgram<T>(
+	sources: ReadonlyMap<string, string>,
+	entryFileName: string,
+	callback: SynchronousCallback<T>,
+	options: NativeProgramOptions = {},
+): Promise<T> {
+	const run = queue.then(() => runNativeProgram(sources, entryFileName, callback, options));
+	queue = run.then(
+		() => undefined,
+		() => undefined,
+	);
+	return run;
 }
 
 export function withNativeSource<T>(
 	source: string,
 	fileName: string,
 	callback: SynchronousCallback<T>,
-): T {
-	return withNativeProgram(new Map([[fileName, source]]), fileName, callback);
+	options: NativeProgramOptions = {},
+): Promise<T> {
+	return withNativeProgram(new Map([[fileName, source]]), fileName, callback, options);
 }
 
-export function closeNativeSourceAnalysis(): void {
-	const currentRuntime = runtime;
-	runtime = undefined;
-	if (!currentRuntime) {
-		return;
-	}
+export function closeNativeSourceAnalysis(): Promise<void> {
+	const close = queue.then(async () => {
+		const currentRuntime = runtime;
+		runtime = undefined;
+		if (!currentRuntime) {
+			return;
+		}
 
-	currentRuntime.api.close();
+		await currentRuntime.api.close();
+	});
+	queue = close.then(
+		() => undefined,
+		() => undefined,
+	);
+	return close;
 }
