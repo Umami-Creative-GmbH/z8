@@ -69,7 +69,8 @@ export class NativeSourceAnalysisAbandonedError extends Error {
 export function endTsgo(api: API): void {
 	const child = (api as unknown as { client?: { process?: ChildProcess } }).client?.process;
 	child?.stdin?.end();
-	child?.kill();
+	// SIGKILL: with a request in flight, tsgo does not exit on SIGTERM (seen on Linux).
+	child?.kill("SIGKILL");
 }
 
 /*

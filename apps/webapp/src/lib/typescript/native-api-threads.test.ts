@@ -211,7 +211,7 @@ describe("native source analysis across threads of one process", () => {
 			updateSnapshot.mockRestore();
 			kill.mockRestore();
 			endStdin.mockRestore();
-			child.kill();
+			child.kill("SIGKILL");
 		}
 		expect(await exited(child)).toBe(true);
 	}, 15_000);
