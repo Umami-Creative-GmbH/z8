@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { afterAll, afterEach, vi } from "vitest";
 import { assertNoUnitProjectDatabaseRefusals } from "@/db/unit-project-guard";
+import { closeLoadedNativeSourceAnalysis } from "./native-source-analysis-teardown";
 import { type PreactOptions, trackPreactAfterPaint } from "./preact-after-paint-tracking";
 import { type ReactScheduler, trackReactScheduler } from "./react-scheduler-tracking";
 import { createTestTemporalNow } from "./temporal-test-clock";
@@ -74,6 +75,10 @@ afterAll(async () => {
 	await preactAfterPaintTracking.drain();
 	await reactSchedulerTracking.drain();
 });
+
+// A file that used native source analysis closes its TypeScript client (tsgo) here, rather than
+// leaving the process to the worker's termination. Files that never loaded it pay nothing.
+afterAll(closeLoadedNativeSourceAnalysis);
 
 // The unit project's setupFiles. A refused PostgreSQL connection fails the test
 // that caused it, even when the code under test caught and swallowed the error.

@@ -61,6 +61,7 @@ export function withRealDeadline<T>(work: Promise<T>, timeoutMs: number, message
 	return Promise.race([work, deadline]).finally(() => nodeTimers.clearTimeout(timer));
 }
 
+const CLOSERS = Symbol.for("z8.nativeSourceAnalysis.closers");
 const CONFIG_FILE_NAME = "/__native_source_analysis__/tsconfig.json";
 const CALLBACK_SCOPE_ERROR =
 	"Native source analysis callback results must not escape callback-scoped TypeScript objects or lazy iterators";
@@ -668,3 +669,10 @@ export function closeNativeSourceAnalysis(): Promise<void> {
 	);
 	return close;
 }
+
+// Test setup closes every client a worker opened after each file
+// (src/test/native-source-analysis-teardown.ts), so no tsgo process outlives the file that
+// started it. Only a worker that loaded this module registers anything.
+const registry = globalThis as { [CLOSERS]?: Set<() => Promise<void>> };
+registry[CLOSERS] ??= new Set();
+registry[CLOSERS].add(closeNativeSourceAnalysis);
