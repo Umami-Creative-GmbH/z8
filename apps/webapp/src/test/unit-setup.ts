@@ -29,6 +29,22 @@ vi.mock("temporal-polyfill", async (importOriginal) => {
 // Temporal. Only the imported Now view is replaced; constructors stay shared.
 await import("temporal-polyfill");
 
+// Bun declares Crypto.prototype methods non-configurable (WebIDL says configurable),
+// so vi.spyOn(crypto, "randomUUID") would copy that onto the instance and no restore
+// could ever remove it. Own configurable copies make crypto spies restorable on both
+// runtimes; on Node the prototype is already configurable and nothing changes.
+const cryptoPrototype = Object.getPrototypeOf(globalThis.crypto) as object;
+for (const name of Object.getOwnPropertyNames(cryptoPrototype)) {
+	const descriptor = Object.getOwnPropertyDescriptor(cryptoPrototype, name);
+	if (
+		descriptor?.configurable === false &&
+		typeof descriptor.value === "function" &&
+		!Object.hasOwn(globalThis.crypto, name)
+	) {
+		Object.defineProperty(globalThis.crypto, name, { ...descriptor, configurable: true });
+	}
+}
+
 // The unit project's setupFiles. A refused PostgreSQL connection fails the test
 // that caused it, even when the code under test caught and swallowed the error.
 afterEach(assertNoUnitProjectDatabaseRefusals);

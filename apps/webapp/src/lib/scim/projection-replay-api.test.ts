@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { BetterAuthError } from "@better-auth/core/error";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -99,7 +99,9 @@ describe("isSCIMProjectionSubjectConflict", () => {
 	it("pins the message the installed @better-auth/scim throws for a subject conflict", async () => {
 		// The upstream predicate is module-private, so the replayer matches the message.
 		// If Better Auth rewords it, this fails instead of silently disabling the retry.
-		const source = await readFile(fileURLToPath(import.meta.resolve("@better-auth/scim")), "utf8");
+		// Vitest's module runner on Bun cannot `import.meta.resolve` bare packages; require.resolve
+		// reaches the same installed entry (`dist/index.mjs`) on both runtimes.
+		const source = await readFile(createRequire(import.meta.url).resolve("@better-auth/scim"), "utf8");
 
 		expect(source).toContain(
 			`new BetterAuthError(${JSON.stringify(SCIM_PROJECTION_SUBJECT_CONFLICT_MESSAGE)})`,
