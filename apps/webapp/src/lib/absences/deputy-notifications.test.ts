@@ -166,7 +166,7 @@ describe("buildDeputyNotification", () => {
 			type: "absence_deputy_assigned",
 			title: "You're an absence deputy",
 			// ICU versions differ in the space around the range dash (thin or plain).
-			message: expect.stringMatching(/^You're covering for Sam Lee \(12\s–\s14 Oct 2026\)\.$/),
+			message: expect.stringMatching(/^You're covering for Sam Lee \(12[ \u2009]–[ \u2009]14 Oct 2026\)\.$/),
 			actionUrl: "/",
 			idempotencyKey: `absence-deputy-assigned:absence-1:${DEPUTY}:approved`,
 			metadata: {
@@ -174,7 +174,7 @@ describe("buildDeputyNotification", () => {
 				i18n: {
 					titleKey: "common:notifications.content.absenceDeputyAssigned.title",
 					messageKey: "common:notifications.content.absenceDeputyAssigned.message",
-					params: { name: "Sam Lee", dateRange: expect.stringMatching(/^12\s–\s14 Oct 2026$/) },
+					params: { name: "Sam Lee", dateRange: expect.stringMatching(/^12[ \u2009]–[ \u2009]14 Oct 2026$/) },
 				},
 			},
 		});
@@ -192,7 +192,7 @@ describe("buildDeputyNotification", () => {
 		});
 		expect([removed.type, removed.message, removed.idempotencyKey]).toEqual([
 			"absence_deputy_removed",
-			expect.stringMatching(/^You no longer cover for Sam Lee \(12\s–\s14 Oct 2026\)\.$/),
+			expect.stringMatching(/^You no longer cover for Sam Lee \(12[ \u2009]–[ \u2009]14 Oct 2026\)\.$/),
 			`absence-deputy-removed:absence-1:${DEPUTY}:cancelled`,
 		]);
 		const moved = buildDeputyNotification({

@@ -44,6 +44,13 @@ test("every Vitest-on-Bun entry point disables JSC's concurrent JIT", () => {
   }
 });
 
+test("the Temporal timezone smoke runs Vitest on Bun with concurrent JIT off", () => {
+  const smoke = read("scripts/test-temporal-timezone-smoke.mjs");
+  assert.match(smoke, /\["--bun", "vitest", "run", \.\.\.testFiles\]/);
+  assert.match(smoke, /BUN_JSC_useConcurrentJIT: "false"/);
+  assert.doesNotMatch(smoke, /\["x", "vitest"/);
+});
+
 test("the PostgreSQL suite runner verifies migrations and runs the integration project on Bun", () => {
   const runner = read("apps/webapp/scripts/run-postgres-integration-suites.sh");
   assert.match(runner, /^SKIP_ENV_VALIDATION=1 bun \.\/scripts\/verify-approval-migration-recovery\.ts$/m);

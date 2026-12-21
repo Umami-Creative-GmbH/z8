@@ -8,6 +8,14 @@ export function bunExecutable(environment: NodeJS.ProcessEnv = process.env): str
 }
 
 /**
+ * Arguments that keep a `process.execPath` child from reading `.env` files: Bun loads them
+ * from the working directory by default (refilling variables a test deleted); Node does not.
+ */
+export function noEnvFileArgs(): string[] {
+	return process.versions.bun ? ["--no-env-file"] : [];
+}
+
+/**
  * The real Node executable on PATH. Vitest runs on Bun (`bun --bun vitest`), whose
  * `bun run` puts a `bun-node-*` directory first on PATH that aliases `node` to Bun.
  */

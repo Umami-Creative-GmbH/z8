@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { PgDialect, type SQL } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { bunExecutable } from "@/test/installed-cli";
@@ -30,7 +31,7 @@ function expectChildCompleted(result: ReturnType<typeof spawnSync>): void {
 	}
 }
 
-function cli(args: readonly string[]) {
+function cli(args: readonly string[], cwd = webappRoot) {
 	const environment = { ...process.env };
 	for (const name of [
 		"POSTGRES_HOST",
@@ -41,8 +42,8 @@ function cli(args: readonly string[]) {
 	]) {
 		delete environment[name];
 	}
-	return spawnSync(bunExecutable(), [scriptPath, ...args], {
-		cwd: webappRoot,
+	return spawnSync(bunExecutable(), ["--no-env-file", resolve(webappRoot, scriptPath), ...args], {
+		cwd,
 		env: environment,
 		encoding: "utf8",
 		timeout: 12_000,
@@ -60,7 +61,7 @@ describe("approval workflow rollout CLI", () => {
 		const source = readFileSync(import.meta.filename, "utf8");
 		const timeoutOption = ["timeout", "12_000"].join(": ");
 		expect(source.split(timeoutOption)).toHaveLength(3);
-		expect(source.match(/expectChildCompleted\(result\)/g)).toHaveLength(3);
+		expect(source.match(/expectChildCompleted\(result\)/g)).toHaveLength(4);
 	});
 
 	it("wires the dedicated workflow contract check into the webapp typecheck", () => {
@@ -75,7 +76,7 @@ describe("approval workflow rollout CLI", () => {
 	it("can be imported through Bun without executing main", () => {
 		const result = spawnSync(
 			bunExecutable(),
-			["--eval", `import('./${scriptPath}')`],
+			["--no-env-file", "--eval", `import('./${scriptPath}')`],
 			{ cwd: webappRoot, encoding: "utf8", timeout: 12_000 },
 		);
 		expectChildCompleted(result);
@@ -109,6 +110,22 @@ describe("approval workflow rollout CLI", () => {
 			/temporal-polyfill|package_path_not_exported/i
 		);
 	});
+
+	it("never takes database settings from a .env file beside the CLI", () => {
+		// Bun loads .env from the working directory; the stripped POSTGRES_* must stay unset.
+		const directory = mkdtempSync(join(tmpdir(), "approval-rollout-env-"));
+		try {
+			writeFileSync(join(directory, ".env"), "POSTGRES_HOST=env-file-host\n");
+			const result = cli(["bootstrap"], directory);
+			expectChildCompleted(result);
+			expect(result.status).not.toBe(0);
+			expect(result.stderr).toMatch(
+				/missing required environment variable postgres_host/i
+			);
+		} finally {
+			rmSync(directory, { recursive: true, force: true });
+		}
+	}, 15_000);
 
 	it("closes the dynamically loaded CLI pool after success", async () => {
 		const runCli = (

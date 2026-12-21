@@ -10,6 +10,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import type { Pool } from "pg";
 import { expect, it } from "vitest";
+import { noEnvFileArgs } from "@/test/installed-cli";
 import {
 	integrationAdminPool,
 	openIntegrationPool,
@@ -87,7 +88,7 @@ it(
 		delete env.POSTGRES_SSL_CA_CERT;
 		delete env.POSTGRES_SSL_ROOT_CERT_PATH;
 		const run = () =>
-			execute(process.execPath, ["./scripts/migrate-with-lock.js"], {
+			execute(process.execPath, [...noEnvFileArgs(), "./scripts/migrate-with-lock.js"], {
 				cwd: appDirectory,
 				env,
 				timeout: 25000,

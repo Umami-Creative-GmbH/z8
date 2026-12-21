@@ -37,6 +37,7 @@ const cryptoPrototype = Object.getPrototypeOf(globalThis.crypto) as object;
 for (const name of Object.getOwnPropertyNames(cryptoPrototype)) {
 	const descriptor = Object.getOwnPropertyDescriptor(cryptoPrototype, name);
 	if (
+		name !== "constructor" &&
 		descriptor?.configurable === false &&
 		typeof descriptor.value === "function" &&
 		!Object.hasOwn(globalThis.crypto, name)
