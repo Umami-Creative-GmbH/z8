@@ -3238,21 +3238,37 @@ sql\`select \${table}, \${table}, \${table}, \${table}, \${table}\`;`,
 		});
 	});
 
-	it("handles thousands of prior writes and uses within a practical bound", {
-		timeout: 5_000,
-	}, () => {
-		const source = [
-			'import { approvalRequest, db } from "@/db";',
-			"let table = unrelatedTable;",
-			...Array.from(
-				{ length: 3_000 },
-				(_, index) =>
-					`table = ${index === 2_999 ? "approvalRequest" : "unrelatedTable"};`,
-			),
-			...Array.from({ length: 500 }, () => "db.delete(table);"),
-		].join("\n");
+	it("handles thousands of prior writes and uses within a practical bound", () => {
+		const source = (writes: number, uses: number) =>
+			[
+				'import { approvalRequest, db } from "@/db";',
+				"let table = unrelatedTable;",
+				...Array.from(
+					{ length: writes },
+					(_, index) =>
+						`table = ${index === writes - 1 ? "approvalRequest" : "unrelatedTable"};`,
+				),
+				...Array.from({ length: uses }, () => "db.delete(table);"),
+			].join("\n");
+		const quarter = source(750, 125);
+		const full = source(3_000, 500);
+		const fastest = (input: string, expected: number) => {
+			let best = Number.POSITIVE_INFINITY;
+			for (let round = 0; round < 2; round++) {
+				const started = performance.now();
+				expect(analyzeApprovalWriteMutations(input, FILE_NAME)).toHaveLength(expected);
+				best = Math.min(best, performance.now() - started);
+			}
+			return best;
+		};
 
-		expect(analyzeApprovalWriteMutations(source, FILE_NAME)).toHaveLength(500);
+		// A wall-clock limit measured how busy the machine was: alone this takes ~1 s on
+		// Node and Bun, but 4-7 s beside a full parallel unit run. The bound is about
+		// growth instead. Four times the writes and uses cost about 4x (measured 4.3-4.9x);
+		// pairing every write with every use would cost 16x. The fastest of two rounds
+		// filters out moments when other workers held the CPU.
+		const ratio = fastest(full, 500) / fastest(quarter, 125);
+		expect(ratio).toBeLessThan(8);
 	});
 });
 
