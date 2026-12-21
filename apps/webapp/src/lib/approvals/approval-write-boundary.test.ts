@@ -3252,24 +3252,27 @@ sql\`select \${table}, \${table}, \${table}, \${table}, \${table}\`;`,
 			].join("\n");
 		const quarter = source(750, 125);
 		const full = source(3_000, 500);
-		const fastest = (input: string, expected: number) => {
-			let best = Number.POSITIVE_INFINITY;
-			for (let round = 0; round < 2; round++) {
-				const started = performance.now();
-				expect(analyzeApprovalWriteMutations(input, FILE_NAME)).toHaveLength(expected);
-				best = Math.min(best, performance.now() - started);
-			}
-			return best;
+		const elapsed = (input: string, expected: number) => {
+			const started = performance.now();
+			expect(analyzeApprovalWriteMutations(input, FILE_NAME)).toHaveLength(expected);
+			return performance.now() - started;
 		};
 
-		// A wall-clock limit measured how busy the machine was: alone this takes ~1 s on
-		// Node and Bun, but 4-7 s beside a full parallel unit run. The bound is about
-		// growth instead. Four times the writes and uses cost about 4x (measured 4.3-4.9x);
-		// pairing every write with every use would cost 16x. The fastest of two rounds
-		// filters out moments when other workers held the CPU.
-		const ratio = fastest(full, 500) / fastest(quarter, 125);
-		expect(ratio).toBeLessThan(8);
-	});
+		// An absolute limit measured how busy the machine was: alone this takes ~1 s on
+		// Node and Bun, but 4-7 s beside a full parallel unit run. The bound is about growth
+		// instead: four times the writes and uses cost about 4x (measured 4.3-4.9x alone),
+		// while pairing every write with every use would cost 16x. The analysis runs partly
+		// in the native TypeScript process, so neither wall-clock nor this thread's CPU time
+		// escapes contention; a single pair reached 9.5-15x beside a parallel run with
+		// coverage. Each pair is therefore measured back to back, and the least disturbed
+		// of three pairs is judged. The first quarter-size run only warms up the JIT.
+		elapsed(quarter, 125);
+		const ratios = Array.from({ length: 3 }, () => {
+			const small = elapsed(quarter, 125);
+			return elapsed(full, 500) / small;
+		});
+		expect(Math.min(...ratios)).toBeLessThan(8);
+	}, 60_000);
 });
 
 function withApprovalWriteTree(
