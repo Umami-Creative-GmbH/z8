@@ -1,7 +1,7 @@
 import { join, posix, resolve } from "node:path";
 import * as ts from "typescript/unstable/ast";
 import { API, type Checker, type Type } from "typescript/unstable/async";
-import { assertRealTimers, withRealDeadline } from "@/lib/typescript/real-timers";
+import { assertRealTimers, withRealDeadline } from "@/lib/typescript/native-source-analysis";
 
 /**
  * Finds every place that writes an `audit_log` row (#2208), for the guard tests in
