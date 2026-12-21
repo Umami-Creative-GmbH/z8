@@ -9,7 +9,7 @@ import type {
 
 const HELP = `Approval pilot readiness (server operator access and database credentials required)
 
-  pnpm approvals:pilot-readiness --organization-id <org-id> [--json]
+  bun run approvals:pilot-readiness --organization-id <org-id> [--json]
 
 Reports, from one read-only snapshot, whether the organization's absence and
 expense card combinations (#328) and time approval card combinations (#330)

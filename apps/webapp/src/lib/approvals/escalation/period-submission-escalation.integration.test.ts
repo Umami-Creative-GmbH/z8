@@ -3,7 +3,7 @@
  * scheduled processor moves the pending assignment to the employee's backup manager, who then
  * decides it like the original approver would have.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

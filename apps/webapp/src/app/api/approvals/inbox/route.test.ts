@@ -177,6 +177,36 @@ describe("GET /api/approvals/inbox", () => {
 		});
 	});
 
+	it.each([
+		["manager", "/scheduling?employeeId=requester-1&date=2026-10-23"],
+		["employee", undefined],
+	])("links an understaffed shift only for a planner: %s (#2275)", async (role, shiftHref) => {
+		mockState.findEmployee.mockResolvedValue({
+			id: "employee-1",
+			userId: "user-1",
+			organizationId: "org-1",
+			role,
+		});
+		mockState.getAbility.mockResolvedValue(createEmployeeAbility("admin"));
+		mockState.getApprovalInboxList.mockResolvedValue({
+			items: [
+				{
+					requester: { id: "requester-1" },
+					triage: {
+						requestKind: "absence",
+						reasons: [{ code: "staffing_shortfall", facts: { shiftDate: "2026-10-23" } }],
+					},
+				},
+			],
+		});
+
+		const response = await GET(createRequest("https://app.example.com/api/approvals/inbox"));
+
+		expect(response.status).toBe(200);
+		const body = await response.json();
+		expect(body.items[0].triage.reasons[0].facts.shiftHref).toBe(shiftHref);
+	});
+
 	it("rejects unauthorized requests before delegating", async () => {
 		mockState.getSession.mockResolvedValue(null);
 

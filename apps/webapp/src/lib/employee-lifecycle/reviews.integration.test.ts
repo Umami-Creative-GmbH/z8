@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * Open timer repairs block payroll for the affected employee and range only.
  */
 import { randomUUID } from "node:crypto";

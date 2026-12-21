@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The existing runner owns, migrates, and removes the disposable database.
  *
  * Drives the real worker dispatch (queued/manual and scheduler-created job

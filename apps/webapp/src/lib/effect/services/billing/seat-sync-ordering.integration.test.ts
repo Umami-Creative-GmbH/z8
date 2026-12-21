@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * Seat quantities reach Stripe in order, and ambiguous sends are reconciled.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

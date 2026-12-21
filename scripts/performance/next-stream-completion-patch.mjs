@@ -4,7 +4,7 @@ export const nextStreamCompletionPatch = Object.freeze({
   patchSha256:
     "0e7fd3eef6034e754a9ef87ad3887b564baf544dce77b046c6f4b805a51b7558",
   lockSha256:
-    "ca09eedb38131207b4a780c00c6dca4238743036a41560c8d4868cab38f8b9b8",
+    "f75d0c30942d665b477dd54cad4f9568edd2c1780072a6885ac1fc659b3a6380",
   cjsSha256: "13d6b042e0a52e8845a7c04086515418a26bb45eec00fca2ea2b728ecc2aad4e",
   esmSha256: "098cae63c84dad74f95b1121981cb04dfb71b8ee9614e547de853a693332bf81",
 });

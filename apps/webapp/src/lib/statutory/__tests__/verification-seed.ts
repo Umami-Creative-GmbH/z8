@@ -1,7 +1,7 @@
 /**
  * The statutory verification seed (#2018): one fictional organization whose employees produce
  * every statutory warning in Scheduling and Staffing, dated around `now`. The CLI
- * (`scripts/seed-statutory-verification.ts`, `pnpm db:seed:statutory-verification`) runs it
+ * (`scripts/seed-statutory-verification.ts`, `bun run db:seed:statutory-verification`) runs it
  * against a disposable development database; `statutory-verification-seed.integration.test.ts`
  * runs it against the test database. It lives under `__tests__` because it is a fixture, never
  * production code. Raw SQL on purpose, like the statutory test fixtures: the seed must not depend

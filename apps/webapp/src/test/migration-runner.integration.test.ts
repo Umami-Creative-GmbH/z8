@@ -10,6 +10,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import type { Pool } from "pg";
 import { expect, it } from "vitest";
+import { noEnvFileArgs } from "@/test/installed-cli";
 import {
 	integrationAdminPool,
 	openIntegrationPool,
@@ -87,7 +88,7 @@ it(
 		delete env.POSTGRES_SSL_CA_CERT;
 		delete env.POSTGRES_SSL_ROOT_CERT_PATH;
 		const run = () =>
-			execute(process.execPath, ["./scripts/migrate-with-lock.js"], {
+			execute(process.execPath, [...noEnvFileArgs(), "./scripts/migrate-with-lock.js"], {
 				cwd: appDirectory,
 				env,
 				timeout: 25000,
@@ -147,7 +148,13 @@ it(
 			expect(legacy).toBeDefined();
 			expect(legacy).not.toHaveProperty("code_challenge");
 
-			await run();
+			const firstRun = await run();
+			const firstSummary = firstRun.stdout.trim().split("\n").at(-1);
+			expect(firstSummary).toMatch(
+				new RegExp(`^\\[migration\\] boundary engine: applied \\d+ migrations \\(${recoveryTag}, `),
+			);
+			expect(firstSummary).toMatch(/; stopped at gate: none$/);
+			expect(firstRun.stdout).not.toContain(decodeURIComponent(url.password));
 			const restored = (
 				await pool.query("select * from public.app_auth_code where code='runner-fixture-code'")
 			).rows[0];
@@ -156,7 +163,10 @@ it(
 			expect(applied).toEqual(expectedLedger);
 			expect(applied.filter((r) => r.created_at === String(timestamp))).toHaveLength(1);
 
-			await run();
+			const secondRun = await run();
+			expect(secondRun.stdout.trim()).toBe(
+				"[migration] boundary engine: up to date, 0 migrations applied",
+			);
 			expect((await pool.query(ledgerQuery)).rows).toEqual(applied);
 			expect(
 				(await pool.query("select * from public.app_auth_code where code='runner-fixture-code'"))

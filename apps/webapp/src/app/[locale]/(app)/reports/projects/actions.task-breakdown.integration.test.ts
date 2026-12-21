@@ -1,7 +1,7 @@
 /**
  * #876 runtime evidence: the project report's "By task" section.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real project report action runs against PostgreSQL. Only the

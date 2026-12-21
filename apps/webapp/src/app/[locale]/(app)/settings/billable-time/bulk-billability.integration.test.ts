@@ -1,7 +1,7 @@
 /**
  * #901: bulk-marking a project's work billable or non-billable, on PostgreSQL.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * Real work is recorded with the web clock-in/out actions in both admissions
  * (legacy and adopted append). The bulk preview and apply actions then run over a

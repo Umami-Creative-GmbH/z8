@@ -5,7 +5,7 @@ import type { PurgedDocumentAuditBackfillReport } from "@/lib/personnel-file/aud
 
 const HELP = `Remove purged personnel file documents' descriptions from audit records (one-time backfill, #923)
 
-  pnpm personnel-files:minimise-purged-audits [--organization-id <org-id>] [--json]
+  bun run personnel-files:minimise-purged-audits [--organization-id <org-id>] [--json]
 
 Run once after the release that minimises audit records at purge. Purges
 before it kept the document's title, file name, ZIP entry name, title-change

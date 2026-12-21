@@ -24,7 +24,7 @@ vi.mock("@/lib/logger", () => ({
 	}),
 }));
 
-vi.mock("undici", () => ({
+vi.mock("undici/index.js", () => ({
 	Agent: class MockAgent {
 		constructor(options: unknown) {
 			mockState.agentOptions = options;

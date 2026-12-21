@@ -1,7 +1,7 @@
 /**
  * #273 / T09 runtime evidence for evidence-based live clock-in append admission.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real `clockIn` server action runs against that database; the shared

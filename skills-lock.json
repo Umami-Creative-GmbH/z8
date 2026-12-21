@@ -67,6 +67,13 @@
       "skillPath": "better-auth/emailAndPassword/SKILL.md",
       "computedHash": "407c1244202876daa748818ed41dc55afde1b3f7aec48ae3a1f1c8a7ee40465e"
     },
+    "getting-started": {
+      "source": "TanStack/table",
+      "sourceType": "github",
+      "ref": "95c4768496c07b45b1e65d8e33c3291ac66eae9b",
+      "skillPath": "packages/react-table/skills/getting-started/SKILL.md",
+      "computedHash": "1aa66f224d3d44a3871ab89c8b57e6f0ff637bac1dfca891f29cb7dfbb78d051"
+    },
     "git-guardrails-claude-code": {
       "source": "mattpocock/skills",
       "sourceType": "github",
@@ -133,6 +140,13 @@
       "skillPath": "skills/migrate-to-temporal-api/SKILL.md",
       "computedHash": "90758f89ed33bba449f65e6d63fe462e2238668ec6c6aa24d1f199f810044ab0"
     },
+    "migrate-v8-to-v9": {
+      "source": "TanStack/table",
+      "sourceType": "github",
+      "ref": "95c4768496c07b45b1e65d8e33c3291ac66eae9b",
+      "skillPath": "packages/react-table/skills/migrate-v8-to-v9/SKILL.md",
+      "computedHash": "c4804517aa3757587976b01036abf40639aff0a84e5002e4d30dcd760e98c0bc"
+    },
     "next-cache-components-adoption": {
       "source": "vercel-labs/next.js",
       "sourceType": "github",
@@ -174,6 +188,13 @@
       "sourceType": "github",
       "skillPath": "skills/engineering/prototype/SKILL.md",
       "computedHash": "1e3ba2202a5b77b8aa50bc4447432331d6e42590e53ec0935689662cfed199ca"
+    },
+    "react-hotkeys": {
+      "source": "TanStack/hotkeys",
+      "sourceType": "github",
+      "ref": "5bfc1a03ad9987034dfee6f0f0e6a35fd06466a3",
+      "skillPath": "packages/react-hotkeys/skills/react-hotkeys/SKILL.md",
+      "computedHash": "7dd4e5a31b1cbede5b0def0460b2006400ddfd2b89f87f837b36f965ef8f1208"
     },
     "research": {
       "source": "mattpocock/skills",
@@ -222,6 +243,13 @@
       "sourceType": "github",
       "skillPath": "skills/stripe-projects/SKILL.md",
       "computedHash": "e1afae1bb8810c4e56419eb750b83da4f2a6405e3150dc2ecfabd6ae20dd7da3"
+    },
+    "table-state": {
+      "source": "TanStack/table",
+      "sourceType": "github",
+      "ref": "95c4768496c07b45b1e65d8e33c3291ac66eae9b",
+      "skillPath": "packages/react-table/skills/table-state/SKILL.md",
+      "computedHash": "e2464a131077ffbef95a4832316a15d88a280597a01cc4a527ef5439bb0e1350"
     },
     "tdd": {
       "source": "mattpocock/skills",

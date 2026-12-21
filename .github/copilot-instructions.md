@@ -8,12 +8,12 @@ This project uses **oxlint** for JavaScript/TypeScript linting and **oxfmt** for
 
 ## Quick Reference
 
-- **Format code**: `pnpm format`
-- **Check formatting**: `pnpm format:check`
-- **Lint code**: `pnpm lint`
-- **Fix lint issues**: `pnpm lint:fix`
+- **Format code**: `bun run format`
+- **Check formatting**: `bun run format:check`
+- **Lint code**: `bun run lint`
+- **Fix lint issues**: `bun run lint:fix`
 
-Run these commands from the repository root. For a focused change, pass file paths to `pnpm exec oxlint` and `pnpm exec oxfmt`.
+Run these commands from the repository root. For a focused change, pass file paths to `bunx oxlint` and `bunx oxfmt`.
 
 ---
 

@@ -4,7 +4,7 @@
  * scoped to the organization and to a manager's employees. Against PostgreSQL; only the session
  * is replaced.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { randomUUID } from "node:crypto";

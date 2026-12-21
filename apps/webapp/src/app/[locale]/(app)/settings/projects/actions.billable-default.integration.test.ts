@@ -1,7 +1,7 @@
 /**
  * #900 runtime evidence: a project's billable default.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The real project settings server actions run against PostgreSQL. Only the
  * request/session, SSO proof, billing, notification delivery, audit sink and

@@ -4,7 +4,7 @@
  * record, notifies the employee (or a kiosk-only employee's managers), and
  * lists the refusals for owners and admins in the kiosk settings.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The ledger, notifications, PIN judgment, sealing and anchors are the real
  * ones; billing, the Next boundaries and the user session are replaced.

@@ -6,7 +6,7 @@ const WORKFLOW_FILE_NAME =
 	"/repo/apps/webapp/src/lib/approvals/workflow/fixture.ts";
 
 describe("analyzeApprovalWorkflowEventMutations", () => {
-	it("does not retain source or provenance when analyzing the same file again", () => {
+	it("does not retain source or provenance when analyzing the same file again", async () => {
 		const protectedSource = `import { approvalWorkflowEvent, db } from "@/db";
 db.delete(approvalWorkflowEvent);`;
 		const harmlessSource = `const approvalWorkflowEvent = localTable;
@@ -14,21 +14,21 @@ const db = formatter;
 db.delete(approvalWorkflowEvent);`;
 
 		expect(
-			analyzeApprovalWorkflowEventMutations(protectedSource, FILE_NAME),
+			await analyzeApprovalWorkflowEventMutations(protectedSource, FILE_NAME),
 		).toHaveLength(1);
 		expect(
-			analyzeApprovalWorkflowEventMutations(harmlessSource, FILE_NAME),
+			await analyzeApprovalWorkflowEventMutations(harmlessSource, FILE_NAME),
 		).toEqual([]);
 	});
 
-	it("rejects malformed source before returning a partial violation result", () => {
+	it("rejects malformed source before returning a partial violation result", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 db.delete(approvalWorkflowEvent);
 const unfinished = \`delete from approval_workflow_event`;
 		let error: unknown;
 
 		try {
-			analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
+			await analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
 		} catch (caught) {
 			error = caught;
 		}
@@ -40,14 +40,14 @@ const unfinished = \`delete from approval_workflow_event`;
 		});
 	});
 
-	it("resolves a relative schema import from a Windows-style source file name", () => {
+	it("resolves a relative schema import from a Windows-style source file name", async () => {
 		const source = `import { approvalWorkflowEvent } from "../../../db/schema/approval-workflow";
 import { db } from "../../../db";
 db.delete(approvalWorkflowEvent);`;
 		const fileName =
 			"C:\\repo\\apps\\webapp\\src\\lib\\approvals\\workflow\\fixture.ts";
 
-		expect(analyzeApprovalWorkflowEventMutations(source, fileName)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, fileName)).toEqual([
 			{
 				column: 1,
 				fileName,
@@ -57,14 +57,14 @@ db.delete(approvalWorkflowEvent);`;
 		]);
 	});
 
-	it("canonicalizes Windows dot segments before resolving relative DB imports", () => {
+	it("canonicalizes Windows dot segments before resolving relative DB imports", async () => {
 		const source = `import { approvalWorkflowEvent } from "../../../db/schema/approval-workflow";
 import { db } from "../../../db";
 db.delete(approvalWorkflowEvent);`;
 		const fileName =
 			"C:\\repo\\apps\\webapp\\src\\junk\\..\\lib\\approvals\\workflow\\fixture.ts";
 
-		expect(analyzeApprovalWorkflowEventMutations(source, fileName)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, fileName)).toEqual([
 			{
 				column: 1,
 				fileName,
@@ -74,14 +74,14 @@ db.delete(approvalWorkflowEvent);`;
 		]);
 	});
 
-	it("resolves a relative workflow ports receiver from a Windows-style source file name", () => {
+	it("resolves a relative workflow ports receiver from a Windows-style source file name", async () => {
 		const source = `import type { ApprovalTransactionClient as Transaction } from "./ports";
 declare const transaction: Transaction;
 transaction.execute("update approval_workflow_event set version = 2");`;
 		const fileName =
 			"C:\\repo\\apps\\webapp\\src\\lib\\approvals\\workflow\\fixture.ts";
 
-		expect(analyzeApprovalWorkflowEventMutations(source, fileName)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, fileName)).toEqual([
 			{
 				column: 1,
 				fileName,
@@ -97,12 +97,12 @@ transaction.execute("update approval_workflow_event set version = 2");`;
 		"<unknown>approvalWorkflowEvent",
 		"approvalWorkflowEvent!",
 		"approvalWorkflowEvent satisfies unknown",
-	] as const)("unwraps a protected event table: %s", (table) => {
+	] as const)("unwraps a protected event table: %s", async (table) => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 
 db.update(${table});`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -112,12 +112,12 @@ db.update(${table});`;
 		]);
 	});
 
-	it("resolves sql destructured from a Drizzle namespace", () => {
+	it("resolves sql destructured from a Drizzle namespace", async () => {
 		const source = `import * as drizzle from "drizzle-orm";
 const { sql } = drizzle;
 sql\`delete from approval_workflow_event\`;`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -127,12 +127,12 @@ sql\`delete from approval_workflow_event\`;`;
 		]);
 	});
 
-	it("resolves a direct declaration alias of the event table", () => {
+	it("resolves a direct declaration alias of the event table", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 const events = approvalWorkflowEvent;
 db.delete(events);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -142,13 +142,13 @@ db.delete(events);`;
 		]);
 	});
 
-	it("resolves transitive declaration aliases of the event table", () => {
+	it("resolves transitive declaration aliases of the event table", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 const first = approvalWorkflowEvent;
 const events = first;
 db.update(events);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -158,13 +158,13 @@ db.update(events);`;
 		]);
 	});
 
-	it("resolves a renamed default-valued destructuring declaration", () => {
+	it("resolves a renamed default-valued destructuring declaration", async () => {
 		const source = `import * as schema from "@/db/schema";
 import { db } from "@/db";
 const { approvalWorkflowEvent: events = fallbackTable } = schema;
 db.delete(events);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -174,7 +174,7 @@ db.delete(events);`;
 		]);
 	});
 
-	it("resolves direct and transitive assignment aliases", () => {
+	it("resolves direct and transitive assignment aliases", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 let first;
 let events;
@@ -182,7 +182,7 @@ first = approvalWorkflowEvent;
 events = first;
 db.update(events);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -192,7 +192,7 @@ db.update(events);`;
 		]);
 	});
 
-	it("resolves every simple chained assignment without aliasing compound assignments", () => {
+	it("resolves every simple chained assignment without aliasing compound assignments", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 let first;
 let second;
@@ -203,7 +203,7 @@ db.delete(first);
 db.update(second);
 db.delete(compound);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -222,7 +222,7 @@ db.delete(compound);`;
 	it.each([
 		"({ approvalWorkflowEvent: events = fallbackTable } = schema);",
 		"({ approvalWorkflowEvent } = schema);",
-	] as const)("resolves a destructuring assignment: %s", (assignment) => {
+	] as const)("resolves a destructuring assignment: %s", async (assignment) => {
 		const localName = assignment.includes(": events")
 			? "events"
 			: "approvalWorkflowEvent";
@@ -233,7 +233,7 @@ let approvalWorkflowEvent;
 ${assignment}
 db.delete(${localName});`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -243,7 +243,7 @@ db.delete(${localName});`;
 		]);
 	});
 
-	it("uses the latest write strictly before each mutable alias use", () => {
+	it("uses the latest write strictly before each mutable alias use", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 let table = otherTable;
 db.update(table);
@@ -252,7 +252,7 @@ db.delete(table);
 table = otherTable;
 db.update(table);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -285,13 +285,13 @@ catch { table = otherTable; }`,
 		table = otherTable;
 }`,
 		],
-	] as const)("keeps a protected write from any %s path", (_name, branch) => {
+	] as const)("keeps a protected write from any %s path", async (_name, branch) => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 let table = otherTable;
 ${branch}
 db.delete(table);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -301,14 +301,14 @@ db.delete(table);`;
 		]);
 	});
 
-	it("lets an unconditional reassignment away clear conditional protection", () => {
+	it("lets an unconditional reassignment away clear conditional protection", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 let table = otherTable;
 if (condition) table = approvalWorkflowEvent;
 table = otherTable;
 db.delete(table);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
 			[],
 		);
 	});
@@ -317,13 +317,13 @@ db.delete(table);`;
 		"condition && (table = otherTable);",
 		"condition || (table = otherTable);",
 		"condition ?? (table = otherTable);",
-	] as const)("keeps protection across a short-circuit write: %s", (branch) => {
+	] as const)("keeps protection across a short-circuit write: %s", async (branch) => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 let table = approvalWorkflowEvent;
 ${branch}
 db.delete(table);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -333,7 +333,7 @@ db.delete(table);`;
 		]);
 	});
 
-	it("lets a finally overwrite clear protected provenance after its try statement", () => {
+	it("lets a finally overwrite clear protected provenance after its try statement", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 let table = approvalWorkflowEvent;
 try {
@@ -342,12 +342,12 @@ try {
 }
 db.delete(table);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
 			[],
 		);
 	});
 
-	it("keeps a try-only overwrite conditional after the try statement", () => {
+	it("keeps a try-only overwrite conditional after the try statement", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 let table = approvalWorkflowEvent;
 try {
@@ -356,7 +356,7 @@ try {
 }
 db.delete(table);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -366,14 +366,14 @@ db.delete(table);`;
 		]);
 	});
 
-	it("requires known database provenance for Drizzle update and delete receivers", () => {
+	it("requires known database provenance for Drizzle update and delete receivers", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 db.update(approvalWorkflowEvent);
 const dbAlias = db;
 dbAlias.delete(approvalWorkflowEvent);
 formatter.update(approvalWorkflowEvent);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -389,7 +389,7 @@ formatter.update(approvalWorkflowEvent);`;
 		]);
 	});
 
-	it("indexes typed destructured database parameters without trusting unrelated objects", () => {
+	it("indexes typed destructured database parameters without trusting unrelated objects", async () => {
 		const source = `import type { ApprovalDbService } from "@/lib/approvals/server/types";
 function mutate({ db: connection }: ApprovalDbService) {
 	connection.execute("delete from approval_workflow_event");
@@ -401,7 +401,7 @@ function unrelated({ db }: { db: { execute(sql: string): unknown } }) {
 	db.execute("delete from approval_workflow_event");
 }`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 2,
 				fileName: FILE_NAME,
@@ -476,8 +476,8 @@ declare const database: ApprovalDbService["db"];
 database.execute("update approval_workflow_event set version = 2");`,
 			"raw_sql_update",
 		],
-	] as const)("trusts a known %s receiver", (_name, source, kind) => {
-		const result = analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
+	] as const)("trusts a known %s receiver", async (_name, source, kind) => {
+		const result = await analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
 
 		expect(result).toHaveLength(1);
 		expect(result[0]).toMatchObject({ fileName: FILE_NAME, kind });
@@ -510,8 +510,8 @@ client.query("delete from approval_workflow_event");`,
 		],
 	] as const)(
 		"tracks a trusted pg Client receiver from %s",
-		(_name, source) => {
-			expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		async (_name, source) => {
+			expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 				{
 					column: 1,
 					fileName: FILE_NAME,
@@ -522,7 +522,7 @@ client.query("delete from approval_workflow_event");`,
 		},
 	);
 
-	it("does not trust pg Client names from unrelated sources", () => {
+	it("does not trust pg Client names from unrelated sources", async () => {
 		const source = `import { Client } from "unrelated-pg";
 import * as pg from "unrelated-pg-namespace";
 const importedClient = new Client();
@@ -530,7 +530,7 @@ const namespaceClient = new pg.Client();
 importedClient.query("delete from approval_workflow_event");
 namespaceClient.query("delete from approval_workflow_event");`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
 			[],
 		);
 	});
@@ -552,8 +552,8 @@ database.delete(approvalWorkflowEvent);`,
 		],
 	] as const)(
 		"tracks a locally constructed Drizzle receiver from a trusted %s",
-		(_name, source) => {
-			expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		async (_name, source) => {
+			expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 				{
 					column: 1,
 					fileName: FILE_NAME,
@@ -564,7 +564,7 @@ database.delete(approvalWorkflowEvent);`,
 		},
 	);
 
-	it("does not trust local or unrelated drizzle factories", () => {
+	it("does not trust local or unrelated drizzle factories", async () => {
 		const source = `import { drizzle as importedDrizzle } from "unrelated-drizzle";
 import * as unrelated from "unrelated-drizzle-namespace";
 import { approvalWorkflowEvent } from "@/db";
@@ -576,7 +576,7 @@ localDatabase.delete(approvalWorkflowEvent);
 importedDatabase.delete(approvalWorkflowEvent);
 namespaceDatabase.delete(approvalWorkflowEvent);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
 			[],
 		);
 	});
@@ -586,7 +586,7 @@ namespaceDatabase.delete(approvalWorkflowEvent);`;
 		["alias", "@/lib/approvals/workflow/ports"],
 	] as const)(
 		"recognizes aliased workflow DB types from an approved %s module",
-		(_name, moduleName) => {
+		async (_name, moduleName) => {
 			const source = `import type {
 	ApprovalDbService as WorkflowDbService,
 	ApprovalTransactionClient as Transaction,
@@ -597,7 +597,7 @@ service.db.execute("delete from approval_workflow_event");
 transaction.execute("update approval_workflow_event set version = 2");`;
 
 			expect(
-				analyzeApprovalWorkflowEventMutations(source, WORKFLOW_FILE_NAME),
+				await analyzeApprovalWorkflowEventMutations(source, WORKFLOW_FILE_NAME),
 			).toEqual([
 				{
 					column: 1,
@@ -617,7 +617,7 @@ transaction.execute("update approval_workflow_event set version = 2");`;
 
 	it.each(["workflow-ports-lookalike", "@/lib/approvals/other/ports"] as const)(
 		"does not trust workflow DB type names from unrelated module %s",
-		(moduleName) => {
+		async (moduleName) => {
 			const source = `import type {
 	ApprovalDbService,
 	ApprovalTransactionClient,
@@ -628,12 +628,12 @@ service.db.execute("delete from approval_workflow_event");
 transaction.execute("update approval_workflow_event set version = 2");`;
 
 			expect(
-				analyzeApprovalWorkflowEventMutations(source, WORKFLOW_FILE_NAME),
+				await analyzeApprovalWorkflowEventMutations(source, WORKFLOW_FILE_NAME),
 			).toEqual([]);
 		},
 	);
 
-	it("does not trust an unrelated query or execute receiver", () => {
+	it("does not trust an unrelated query or execute receiver", async () => {
 		const source = `declare const runner: {
 	query(sql: string): unknown;
 	execute(sql: string): unknown;
@@ -641,18 +641,18 @@ transaction.execute("update approval_workflow_event set version = 2");`;
 runner.query("update approval_workflow_event set version = 2");
 runner.execute("delete from approval_workflow_event");`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
 			[],
 		);
 	});
 
-	it("trusts db only on the @/db namespace, not a schema namespace", () => {
+	it("trusts db only on the @/db namespace, not a schema namespace", async () => {
 		const source = `import * as database from "@/db";
 import * as schema from "@/db/schema";
 database.db.execute("delete from approval_workflow_event");
 schema.db.execute("update approval_workflow_event set version = 2");`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -662,14 +662,14 @@ schema.db.execute("update approval_workflow_event set version = 2");`;
 		]);
 	});
 
-	it("evaluates constant and aliased substitutions in a Drizzle SQL tag", () => {
+	it("evaluates constant and aliased substitutions in a Drizzle SQL tag", async () => {
 		const source = `import { sql } from "drizzle-orm";
 const action = "up" + "date";
 const tableName = "approval_workflow_event";
 const target = tableName;
 sql\`\${action} \${target} set version = 2\`;`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -679,14 +679,14 @@ sql\`\${action} \${target} set version = 2\`;`;
 		]);
 	});
 
-	it("evaluates constant concatenated SQL passed through an alias", () => {
+	it("evaluates constant concatenated SQL passed through an alias", async () => {
 		const source = `import { db } from "@/db";
 const target = "approval_workflow" + "_event";
 const statement = "delete from " + target;
 const aliasedStatement = statement;
 db.execute(aliasedStatement);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -703,8 +703,8 @@ sql\`delete from \${dynamicTable}\`;`,
 		`import { db } from "@/db";
 declare const dynamicSql: string;
 db.execute("update " + dynamicSql);`,
-	] as const)("does not infer a mutation from dynamic SQL", (source) => {
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
+	] as const)("does not infer a mutation from dynamic SQL", async (source) => {
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual(
 			[],
 		);
 	});
@@ -725,20 +725,20 @@ const rawAlias = raw;
 rawAlias("delete from approval_workflow_event");`,
 			5,
 		],
-	] as const)("resolves a direct or assigned sql.raw alias", (source, line) => {
-		const result = analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
+	] as const)("resolves a direct or assigned sql.raw alias", async (source, line) => {
+		const result = await analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
 
 		expect(result).toHaveLength(1);
 		expect(result[0]).toMatchObject({ kind: "raw_sql_delete", line });
 	});
 
-	it("returns exact sorted and deduplicated violations for bracket calls", () => {
+	it("returns exact sorted and deduplicated violations for bracket calls", async () => {
 		const source = `import { sql } from "drizzle-orm";
 import { approvalWorkflowEvent, db } from "@/db";
 sql\`update approval_workflow_event set version = 2; delete from approval_workflow_event; delete from approval_workflow_event\`;
 db["delete"](approvalWorkflowEvent);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -760,7 +760,7 @@ db["delete"](approvalWorkflowEvent);`;
 		]);
 	});
 
-	it("honors nested and loop-local shadowing", () => {
+	it("honors nested and loop-local shadowing", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 function nested(approvalWorkflowEvent: unknown) {
 	db.update(approvalWorkflowEvent);
@@ -768,7 +768,7 @@ function nested(approvalWorkflowEvent: unknown) {
 for (const approvalWorkflowEvent of tables) db.delete(approvalWorkflowEvent);
 db.delete(approvalWorkflowEvent);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 1,
 				fileName: FILE_NAME,
@@ -778,7 +778,7 @@ db.delete(approvalWorkflowEvent);`;
 		]);
 	});
 
-	it("retains protection across a for-of assignment target", () => {
+	it("retains protection across a for-of assignment target", async () => {
 		const source = `import { approvalWorkflowEvent, db } from "@/db";
 let events = approvalWorkflowEvent;
 for (events of tables) {
@@ -786,7 +786,7 @@ for (events of tables) {
 }
 db.delete(events);`;
 
-		expect(analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
+		expect(await analyzeApprovalWorkflowEventMutations(source, FILE_NAME)).toEqual([
 			{
 				column: 2,
 				fileName: FILE_NAME,
@@ -802,7 +802,7 @@ db.delete(events);`;
 		]);
 	});
 
-	it("rethrows analysis limits as deterministic guard failures", () => {
+	it("rethrows analysis limits as deterministic guard failures", async () => {
 		const source = [
 			'import { db } from "@/db";',
 			'const sql0 = "delete from approval_workflow_event";',
@@ -815,7 +815,7 @@ db.delete(events);`;
 		let error: unknown;
 
 		try {
-			analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
+			await analyzeApprovalWorkflowEventMutations(source, FILE_NAME);
 		} catch (caught) {
 			error = caught;
 		}

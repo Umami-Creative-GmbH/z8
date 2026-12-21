@@ -129,8 +129,8 @@ const inserts = () => scan.inserts.filter((site) => !isFixture(site));
 const place = ({ file, line }: AuditInsertSite) => `${file}:${line}`;
 
 describe("audit write guards (#2208)", () => {
-	beforeAll(() => {
-		scan = scanAuditWrites(resolve(import.meta.dirname, "../../.."), {
+	beforeAll(async () => {
+		scan = await scanAuditWrites(resolve(import.meta.dirname, "../../.."), {
 			[FIXTURE]: FIXTURE_SOURCE,
 			...ALIAS_SOURCES,
 		});

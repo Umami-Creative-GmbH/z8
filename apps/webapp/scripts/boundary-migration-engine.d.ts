@@ -42,8 +42,13 @@ export interface BackfillStepStats {
 
 export interface BoundaryMigrationRunResult {
 	appliedStages: string[];
+	/** Journal tags of every migration in `appliedStages`, in apply order. */
+	appliedMigrations: string[];
 	indexActions: Array<{ action: "reused" | "created" | "rebuilt"; indexName: string }>;
+	/** The Phase 1 chunked backfill (`runPhase1ChunkedBackfill`) only; null when it did not run. */
 	backfillStats: BackfillStepStats[] | null;
+	/** Stats of each pre-clean pass that ran before 0322, 0323 and 0324, in run order; empty when none ran. */
+	preCleanStats: BackfillStepStats[];
 	stoppedAtGate: "drain_gate_1" | "drain_gate_2" | null;
 }
 

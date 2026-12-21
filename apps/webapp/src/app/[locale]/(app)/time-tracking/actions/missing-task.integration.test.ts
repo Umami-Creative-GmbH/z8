@@ -5,7 +5,7 @@
  * #1296: the marker ends when a task is added, the project changes, or the
  * project's requirement is turned off; a lapse keeps it.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real public server actions run against PostgreSQL in a legacy and an

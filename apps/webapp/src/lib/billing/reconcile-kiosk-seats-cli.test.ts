@@ -60,7 +60,7 @@ describe("reconcile kiosk seats CLI (deploy step after creating the kiosk seat p
 		await runReconcileKioskSeatsCli(["--help"], {}, { loadDatabase, output });
 
 		expect(loadDatabase).not.toHaveBeenCalled();
-		expect(lines.join("\n")).toContain("pnpm billing:reconcile-kiosk-seats");
+		expect(lines.join("\n")).toContain("bun run billing:reconcile-kiosk-seats");
 	});
 
 	it.each([

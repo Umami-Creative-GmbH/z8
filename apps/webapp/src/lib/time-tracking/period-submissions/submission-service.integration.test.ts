@@ -1,7 +1,7 @@
 /**
  * #1059 runtime evidence: submitting a period and deciding the period submission, on real rows.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

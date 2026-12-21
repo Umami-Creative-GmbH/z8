@@ -5,7 +5,7 @@
  * additional leave, never below 0, and it is the severe disability record's data, under the same
  * permission, audit and personal data export.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/absences/severe-disability
+ * Local contract: bun run --filter webapp test:integration src/lib/absences/severe-disability
  */
 
 import { randomUUID } from "node:crypto";

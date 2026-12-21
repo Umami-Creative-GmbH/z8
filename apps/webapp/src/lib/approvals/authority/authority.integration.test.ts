@@ -1,7 +1,7 @@
 /**
  * #474 runtime evidence for the approval authority module against PostgreSQL.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The gated read, the snapshot read, the review-binding read and the SQL

@@ -2,7 +2,7 @@
  * #304 / T40 runtime evidence: calendar splits through the completed-work split
  * operation.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Both real calendar entry points (`splitWorkPeriod` in `../actions` and in

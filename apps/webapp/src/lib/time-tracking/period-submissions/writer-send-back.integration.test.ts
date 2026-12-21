@@ -4,7 +4,7 @@
  * they do in production; only the request/session, billing guard, Next cache, the change-policy
  * capability, the CASL preflights and e-mail/notification/calendar delivery are replaced.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { randomUUID } from "node:crypto";

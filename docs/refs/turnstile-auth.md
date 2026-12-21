@@ -56,7 +56,7 @@ The desktop app opens browser sign-in, which uses the updated web flow. The avai
 From the repository root, without Phase secrets:
 
 ```bash
-pnpm --filter webapp test src/lib/turnstile/auth-plugin.test.ts src/lib/turnstile/verify.test.ts src/components/signup-form.test.tsx src/components/login/login-form-content.test.tsx src/components/forgot-password-form.test.tsx
+bun run --filter webapp test src/lib/turnstile/auth-plugin.test.ts src/lib/turnstile/verify.test.ts src/components/signup-form.test.tsx src/components/login/login-form-content.test.tsx src/components/forgot-password-form.test.tsx
 ```
 
 The guard suite uses installed Better Auth with its memory adapter, real before middleware, and synthetic domain/Vault/Cloudflare configuration. It checks missing-token rejection before hashing, password checks, user/account/session/verification writes and email effects; replay rejection; valid and disabled-policy paths; tenant isolation; host validation; failure handling; and actual Better Auth client header transport. Self-hosted bootstrap regressions exercise the real allowed-host helper and dynamic Better Auth base URL using `APP_URL`, plus global-policy and hostname-binding checks for all three deployment URL settings.

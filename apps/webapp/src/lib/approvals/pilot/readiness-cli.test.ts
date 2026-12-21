@@ -106,7 +106,7 @@ describe("approval pilot readiness CLI", () => {
 		await runApprovalPilotReadinessCli(["--help"], {}, { loadDatabase, output });
 
 		expect(loadDatabase).not.toHaveBeenCalled();
-		expect(lines.join("\n")).toContain("pnpm approvals:pilot-readiness --organization-id");
+		expect(lines.join("\n")).toContain("bun run approvals:pilot-readiness --organization-id");
 	});
 
 	it("requires the database environment before connecting", async () => {

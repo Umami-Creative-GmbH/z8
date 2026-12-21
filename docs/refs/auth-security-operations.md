@@ -58,9 +58,9 @@ See [Turnstile authentication guard](turnstile-auth.md). Browser and direct/nati
 Unit, route, component and installed-Better-Auth integration tests use synthetic credentials. Bootstrap concurrency/expiry tests can run against a disposable Redis:
 
 ```bash
-SETUP_REDIS_TEST_URL=redis://127.0.0.1:<disposable-port> pnpm --filter webapp test src/lib/setup/bootstrap.test.ts
-pnpm --filter webapp test src/lib/enterprise-identity/auth-composition.test.ts
-pnpm --filter webapp typecheck
+SETUP_REDIS_TEST_URL=redis://127.0.0.1:<disposable-port> bun run --filter webapp test src/lib/setup/bootstrap.test.ts
+bun run --filter webapp test src/lib/enterprise-identity/auth-composition.test.ts
+bun run --filter webapp typecheck
 ```
 
 `SETUP_REDIS_TEST_URL` must point to an isolated test instance: these tests delete their fixed bootstrap keys. Live IdP, Cloudflare, production startup and migration verification require the deployment's operator-managed configuration.

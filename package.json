@@ -15,7 +15,7 @@
 		"performance:mixed": "node scripts/performance/mixed-load-probe.mjs",
 		"performance:test:mixed": "node --test scripts/performance/mixed-load-probe.test.mjs scripts/performance/mixed-load-observation.test.mjs",
 		"performance:absence-indexes": "node scripts/performance/absence-indexes.mjs",
-		"performance:test": "node --test scripts/performance/clean-evidence.test.mjs scripts/performance/action-result-observer.test.mjs scripts/performance/run-baseline.test.mjs scripts/performance/browser-performance.test.mjs scripts/performance/collector.test.mjs scripts/performance/collector-capacity.test.mjs scripts/performance/collector-lifecycle.test.mjs scripts/performance/collector-client.test.mjs scripts/performance/native-coverage.test.mjs scripts/performance/trace-transport.test.mjs scripts/performance/proxy-wire-observer.test.mjs scripts/performance/absence-indexes.test.mjs scripts/performance/mixed-load-probe.test.mjs scripts/performance/mixed-load-observation.test.mjs scripts/performance/projection-initialization.test.mjs scripts/performance/next-stream-completion.test.mjs",
+		"performance:test": "node --test scripts/performance/clean-evidence.test.mjs scripts/performance/action-result-observer.test.mjs scripts/performance/run-baseline.test.mjs scripts/performance/browser-performance.test.mjs scripts/performance/collector.test.mjs scripts/performance/collector-capacity.test.mjs scripts/performance/collector-lifecycle.test.mjs scripts/performance/collector-client.test.mjs scripts/performance/native-coverage.test.mjs scripts/performance/trace-transport.test.mjs scripts/performance/proxy-wire-observer.test.mjs scripts/performance/absence-indexes.test.mjs scripts/performance/mixed-load-probe.test.mjs scripts/performance/mixed-load-observation.test.mjs scripts/performance/projection-initialization.test.mjs scripts/performance/next-stream-completion.test.mjs scripts/performance/bun-runner.test.mjs",
 		"performance:multi": "node scripts/performance/multi-instance-fixture.mjs",
 		"performance:multi:probe": "node scripts/performance/multi-instance-probe.mjs",
 		"performance:test:multi": "node --test scripts/performance/multi-instance-fixture.test.mjs",
@@ -27,12 +27,12 @@
 		"performance:test:projection:runtime": "node --test scripts/performance/fixture-projection.runtime.test.mjs",
 		"dev": "turbo dev",
 		"build": "node scripts/build.mjs",
-		"test": "pnpm node --test scripts/performance/clean-evidence.test.mjs scripts/performance/action-result-observer.test.mjs docker/scripts/prepare-target-runtime.test.mjs docker/scripts/verify-standalone.test.mjs docker/scripts/cache-mounts.test.mjs scripts/build.test.mjs scripts/next-config.test.mjs scripts/performance/run-baseline.test.mjs scripts/performance/collector.test.mjs scripts/performance/absence-indexes.test.mjs scripts/performance/mixed-load-probe.test.mjs scripts/performance/mixed-load-observation.test.mjs scripts/performance/projection-initialization.test.mjs scripts/performance/next-stream-completion.test.mjs && turbo test --output-logs=full --log-order=stream",
-		"test:temporal-timezone-smoke": "pnpm node scripts/test-temporal-timezone-smoke.mjs",
+		"test": "node --test scripts/performance/clean-evidence.test.mjs scripts/performance/action-result-observer.test.mjs docker/scripts/prepare-target-runtime.test.mjs docker/scripts/verify-standalone.test.mjs docker/scripts/cache-mounts.test.mjs scripts/build.test.mjs scripts/next-config.test.mjs scripts/performance/run-baseline.test.mjs scripts/performance/collector.test.mjs scripts/performance/absence-indexes.test.mjs scripts/performance/mixed-load-probe.test.mjs scripts/performance/mixed-load-observation.test.mjs scripts/performance/projection-initialization.test.mjs scripts/performance/next-stream-completion.test.mjs && turbo test --output-logs=full --log-order=stream",
+		"test:temporal-timezone-smoke": "node scripts/test-temporal-timezone-smoke.mjs",
 		"test:watch": "turbo test:watch",
-		"approvals:list": "pnpm --filter webapp approvals:list",
-		"approvals:delete": "pnpm --filter webapp approvals:delete",
-		"approvals:pilot-readiness": "pnpm --filter webapp approvals:pilot-readiness",
+		"approvals:list": "bun run --filter webapp approvals:list",
+		"approvals:delete": "bun run --filter webapp approvals:delete",
+		"approvals:pilot-readiness": "bun run --filter webapp approvals:pilot-readiness",
 		"dev:webapp": "turbo dev --filter=webapp",
 		"dev:desktop": "turbo dev --filter=desktop",
 		"build:webapp": "node scripts/build.mjs --filter=webapp",
@@ -51,7 +51,7 @@
 		"docker:build:migration": "docker build -f docker/Dockerfile.migration -t z8-migration:latest .",
 		"docker:build:seed": "docker build -f docker/Dockerfile.db-seed -t z8-db-seed:latest .",
 		"docker:build:all": "docker build -f docker/Dockerfile.webapp -t z8-webapp:latest . && docker build -f docker/Dockerfile.worker -t z8-worker:latest . && docker build -f docker/Dockerfile.migration -t z8-migration:latest . && docker build -f docker/Dockerfile.db-seed -t z8-db-seed:latest .",
-		"docker:sync:non-web-targets": "pnpm node docker/scripts/prepare-target-runtime.mjs manifest worker && pnpm node docker/scripts/prepare-target-runtime.mjs manifest migration && pnpm node docker/scripts/prepare-target-runtime.mjs manifest db-seed && pnpm --dir docker/targets/worker install --lockfile-only && pnpm --dir docker/targets/migration install --lockfile-only && pnpm --dir docker/targets/db-seed install --lockfile-only",
+		"docker:sync:non-web-targets": "node docker/scripts/prepare-target-runtime.mjs sync worker migration db-seed",
 		"docker:prod:up": "docker compose -f docker-compose.prod.yml up -d",
 		"docker:prod:down": "docker compose -f docker-compose.prod.yml down",
 		"docker:prod:logs": "docker compose -f docker-compose.prod.yml logs -f",
@@ -59,8 +59,8 @@
 		"lint:fix": "oxlint --fix apps/webapp/src apps/marketing/src",
 		"format": "oxfmt apps/webapp/src apps/marketing/src",
 		"format:check": "oxfmt --check apps/webapp/src apps/marketing/src",
-		"test:next-runtime": "pnpm exec node --test scripts/next-config.test.mjs scripts/performance/next-stream-completion.test.mjs",
-		"test:delivery": "pnpm exec node --test scripts/build.test.mjs docker/scripts/prepare-target-runtime.test.mjs docker/scripts/verify-standalone.test.mjs docker/scripts/cache-mounts.test.mjs"
+		"test:next-runtime": "node --test scripts/next-config.test.mjs scripts/performance/next-stream-completion.test.mjs",
+		"test:delivery": "node --test scripts/build.test.mjs docker/scripts/prepare-target-runtime.test.mjs docker/scripts/verify-standalone.test.mjs docker/scripts/cache-mounts.test.mjs"
 	},
 	"devDependencies": {
 		"@esbuild/win32-x64": "^0.28.2",
@@ -69,7 +69,30 @@
 		"puppeteer-core": "^25.18.1",
 		"react-doctor": "^0.9.23",
 		"shadcn": "^4.23.0",
-		"turbo": "^2.11.13"
+		"turbo": "2.11.13"
 	},
-	"packageManager": "pnpm@12.21.0"
+	"overrides": {
+		"@types/react": "19.3.0",
+		"@types/react-dom": "19.3.0",
+		"esbuild": "0.25.12",
+		"pako": "1.0.11",
+		"uuid": "14.0.3",
+		"gcp-metadata@8.1.4>gaxios": "7.3.1",
+		"@ts-morph/common@0.27.0>minimatch": "11.0.9"
+	},
+	"patchedDependencies": {
+		"drizzle-kit@0.31.11": "patches/drizzle-kit@0.31.11.patch",
+		"next@16.4.6": "patches/next@16.4.6.patch"
+	},
+	"trustedDependencies": [
+		"@parcel/watcher",
+		"@posthog/cli",
+		"@swc/core",
+		"esbuild",
+		"msgpackr-extract",
+		"msw",
+		"protobufjs",
+		"sharp"
+	],
+	"packageManager": "bun@1.5.0"
 }

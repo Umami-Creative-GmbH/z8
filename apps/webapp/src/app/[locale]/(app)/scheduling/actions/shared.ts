@@ -12,12 +12,11 @@ import {
 import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { createLogger } from "@/lib/logger";
+import { isPlannerRole } from "@/lib/scheduling/planner-access";
 import { findCurrentEmployeeByUserId } from "./current-employee-scope";
 
 export const logger = createLogger("SchedulingActions");
 export type CurrentEmployee = typeof employee.$inferSelect;
-
-const MANAGER_ROLES = new Set(["manager", "admin"]);
 
 export interface LocationWithSubareas {
 	id: string;
@@ -73,7 +72,7 @@ export function ensureManagerAccess(input: {
 	action: string;
 	message: string;
 }) {
-	if (MANAGER_ROLES.has(input.currentEmployee.role)) {
+	if (isPlannerRole(input.currentEmployee.role)) {
 		return Effect.void;
 	}
 

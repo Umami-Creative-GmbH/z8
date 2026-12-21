@@ -5,7 +5,7 @@
  * final decision's reason, an adjustment names the report it adjusts, and nothing crosses
  * employees or organizations.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/travel-expenses/report-own-requests
+ * Local contract: bun run --filter webapp test:integration src/lib/travel-expenses/report-own-requests
  */
 
 import { sql, TransactionRollbackError } from "drizzle-orm";

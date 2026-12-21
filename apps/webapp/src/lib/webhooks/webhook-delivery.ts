@@ -5,7 +5,10 @@
  */
 
 import type { LookupFunction } from "node:net";
-import { Agent, fetch } from "undici";
+// The installed undici package, not the bare `undici` specifier: Bun answers that with
+// a built-in stub whose Agent has no close() and whose fetch ignores the dispatcher,
+// which would silently drop the connection pin below.
+import { Agent, fetch } from "undici/index.js";
 import { WEBHOOK_HEADERS } from "@/lib/events/types";
 import { createLogger } from "@/lib/logger";
 import { generateWebhookSignature } from "./signature";

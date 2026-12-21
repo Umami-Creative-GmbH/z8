@@ -14,6 +14,8 @@ import {
 	evaluateAbsenceCoverage,
 	findAffectedShifts,
 } from "./coverage-evidence";
+import { type CoverageLeaveEvidence, toCoverageLeave } from "./coworker-leave";
+import { loadCoworkerLeave } from "./coworker-leave.server";
 import type { AbsenceDurationInput } from "./duration";
 
 const logger = createLogger("AbsenceCoverageEvidence");
@@ -30,12 +32,13 @@ interface ShiftRow {
 	date: Date;
 	startTime: string;
 	endTime: string;
-	subarea?: { name: string } | null;
+	subarea?: { name: string; location?: { organizationId: string } } | null;
+	employee?: { organizationId: string } | null;
 }
 
 /**
- * Loads the published-schedule coverage evidence of one previewed absence for the requester
- * (#1341). Scope comes from the caller's authenticated context; every read is limited to the
+ * Loads the coverage evidence of one previewed absence for the requester (#1341): published shifts,
+ * coverage rules and the colleagues' leave (#2275), which never leaves the server. Scope comes from the caller's authenticated context; every read is limited to the
  * organization. Never throws: failed reads become incomplete evidence, so the rest of the preview
  * survives.
  */
@@ -49,6 +52,7 @@ export async function loadAbsenceCoverageEvidence(input: {
 
 	let bounds: { start: Date; endExclusive: Date };
 	let requesterShifts: CoverageShiftEvidence[];
+	const knownGaps: CoverageEvidenceGap[] = [];
 	try {
 		const window = coverageShiftDateWindow(request);
 		bounds = shiftDateRangeBounds(window.firstDate, window.lastDate.add({ days: 1 }), timezone);
@@ -60,9 +64,19 @@ export async function loadAbsenceCoverageEvidence(input: {
 				gte(shift.date, bounds.start),
 				lt(shift.date, bounds.endExclusive),
 			),
-			with: { subarea: { columns: { name: true } } },
+			with: {
+				subarea: {
+					columns: { name: true },
+					with: { location: { columns: { organizationId: true } } },
+				},
+			},
 		});
-		requesterShifts = toShiftEvidence(rows, timezone);
+		// Work planned in another organization's subarea is not shown, only reported as unread.
+		const ownRows = rows.filter(
+			({ subarea }) => !subarea?.location || subarea.location.organizationId === organizationId,
+		);
+		if (ownRows.length < rows.length) knownGaps.push("read_failed");
+		requesterShifts = toShiftEvidence(ownRows, timezone);
 	} catch (error) {
 		logger.error(
 			{ error, organizationId, employeeId },
@@ -72,11 +86,12 @@ export async function loadAbsenceCoverageEvidence(input: {
 	}
 
 	const { affected, unsupported } = findAffectedShifts({ timezone, request, requesterShifts });
-	const knownGaps: CoverageEvidenceGap[] = unsupported ? ["unsupported"] : [];
+	if (unsupported) knownGaps.push("unsupported");
 	if (affected.length === 0) {
 		return {
 			affectedShifts: [],
-			coverage: unsupported ? incomplete(knownGaps) : { status: "complete", gaps: [], risks: [] },
+			coverage:
+				knownGaps.length > 0 ? incomplete(knownGaps) : { status: "complete", gaps: [], risks: [] },
 		};
 	}
 
@@ -100,6 +115,7 @@ export async function loadAbsenceCoverageEvidence(input: {
 					gte(shift.date, bounds.start),
 					lt(shift.date, bounds.endExclusive),
 				),
+				with: { employee: { columns: { organizationId: true } } },
 			}),
 		]);
 		rules = ruleRows.map((rule) => ({
@@ -110,7 +126,11 @@ export async function loadAbsenceCoverageEvidence(input: {
 			endTime: rule.endTime,
 			minimumStaffCount: rule.minimumStaffCount,
 		}));
-		publishedShifts = toShiftEvidence(shiftRows, timezone);
+		publishedShifts = toShiftEvidence(
+			// Someone of another organization never staffs this one's work.
+			shiftRows.filter((row) => !row.employee || row.employee.organizationId === organizationId),
+			timezone,
+		);
 	} catch (error) {
 		logger.error(
 			{ error, organizationId, employeeId, subareaIds },
@@ -119,14 +139,45 @@ export async function loadAbsenceCoverageEvidence(input: {
 		return { affectedShifts: affected, coverage: incomplete([...knownGaps, "read_failed"]) };
 	}
 
-	return evaluateAbsenceCoverage({
+	let leave: CoverageLeaveEvidence[] = [];
+	try {
+		const window = coverageShiftDateWindow(request);
+		leave = toCoverageLeave(
+			await loadCoworkerLeave(db, {
+				organizationId,
+				employeeIds: publishedShifts.flatMap(({ employeeId: colleagueId }) =>
+					colleagueId && colleagueId !== employeeId ? [colleagueId] : [],
+				),
+				startDate: window.firstDate.toString(),
+				endDate: window.lastDate.toString(),
+			}),
+		);
+	} catch (error) {
+		logger.error(
+			{ error, organizationId, employeeId },
+			"Failed to read colleagues' leave for coverage evidence",
+		);
+		// A shortage on the published roster alone holds whoever else is away.
+		knownGaps.push("leave_unverified");
+	}
+
+	const evidence = evaluateAbsenceCoverage({
 		timezone,
 		request,
 		requesterEmployeeId: employeeId,
 		requesterShifts,
 		publishedShifts,
 		rules,
+		leave,
 	});
+	if (knownGaps.length === 0) return evidence;
+	return {
+		...evidence,
+		coverage: {
+			...incomplete([...evidence.coverage.gaps, ...knownGaps]),
+			risks: evidence.coverage.risks,
+		},
+	};
 }
 
 function incomplete(gaps: CoverageEvidenceGap[]): CoverageEvaluation {

@@ -92,7 +92,7 @@ describe("errorLogSummary (#1975)", () => {
 		expect(errorLogSummary(failure).frames).toEqual(frames);
 	});
 
-	it("keeps the frame of a real getter that threw, as V8 writes it", () => {
+	it("keeps the frame of a real getter that threw, as the runtime writes it", () => {
 		const holder = {
 			get broken(): never {
 				throw new TypeError("broken");
@@ -105,8 +105,11 @@ describe("errorLogSummary (#1975)", () => {
 			failure = error;
 		}
 
-		// Node writes `at get broken (…)`; once transformed (vitest) it is `at Object.get broken [as broken] (…)`.
-		expect(errorLogSummary(failure).frames?.[0]).toMatch(/^at (?:Object\.)?get broken /);
+		// V8 writes `at get broken (…)`, or `at Object.get broken [as broken] (…)` once
+		// transformed (vitest); JavaScriptCore (Bun) writes `at broken (…)`.
+		expect(errorLogSummary(failure).frames?.[0]).toMatch(
+			/^at (?:Object\.)?(?:get )?broken .*error-log-summary\.test\.ts:\d+:\d+\)$/,
+		);
 	});
 
 	it("keeps a database failure's code, operation and the constraint, table and column it hit", () => {

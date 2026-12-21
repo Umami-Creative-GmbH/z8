@@ -2,7 +2,7 @@
  * #884 runtime evidence: a project's task requirement setting, on projects
  * and project templates. Booking behaviour does not read it yet (#1294).
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The real project settings and template server actions run against
  * PostgreSQL. Only the request/session, SSO proof, billing, notification

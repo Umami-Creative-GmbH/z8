@@ -1,7 +1,7 @@
 /**
  * #319 / T54 runtime evidence: historical work diagnostics with scoped completeness.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real diagnostics route (membership/employee lookups, principal loader, CASL

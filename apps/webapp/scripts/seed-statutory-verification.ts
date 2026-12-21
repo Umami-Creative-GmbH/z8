@@ -25,7 +25,7 @@
  *
  * Run it only against a disposable database. From apps/webapp, with POSTGRES_* pointing at it:
  *
- *   pnpm db:seed:statutory-verification --confirm-database=<POSTGRES_DB>
+ *   bun run db:seed:statutory-verification --confirm-database=<POSTGRES_DB>
  *
  * It refuses a non-local host and a database other than the confirmed one. Because a port-forward
  * or SSH tunnel to production also answers on `localhost`, it also refuses, before writing or

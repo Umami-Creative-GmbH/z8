@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { runtimePackages } from "./verify-standalone.mjs";
 
-// Run in the builder, where pnpm's app-level links and their targets are available.
+// Run in the builder, where Bun's isolated app-level links and their targets are available.
 const app = "apps/webapp";
 const require = createRequire(path.resolve(app, "package.json"));
 const { nodeFileTrace } = require("next/dist/compiled/@vercel/nft");
@@ -15,7 +15,7 @@ const { fileList } = await nodeFileTrace([require.resolve("pino-opentelemetry-tr
 });
 
 // Next traces its own links and Turbopack's hashed externals. Restore the app's
-// pnpm links so Node can also resolve these packages by their original names.
+// Bun links so Node can also resolve these packages by their original names.
 for (const name of runtimePackages) {
 	fileList.add(path.join(app, "node_modules", name));
 }

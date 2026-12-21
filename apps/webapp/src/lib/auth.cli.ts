@@ -1,7 +1,7 @@
 /**
  * Config for the Better Auth CLI only:
  *
- *   pnpm --dir apps/webapp run auth:generate
+ *   bun run --cwd apps/webapp auth:generate
  *
  * regenerates `src/db/auth-schema.ts` (never hand-written, see
  * docs/refs/better-auth.md). The runtime never imports this file. The runtime

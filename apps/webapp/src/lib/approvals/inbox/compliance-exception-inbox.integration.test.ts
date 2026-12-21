@@ -3,7 +3,7 @@
  * opened and decided in the Approval inbox through their own adapter, backed by the
  * `compliance_exception` rows alone.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
@@ -702,6 +702,116 @@ describe("compliance exceptions in the Approval inbox on PostgreSQL", () => {
 			await expect(decision).rejects.toThrow("Request is already expired");
 			expect(await row(exceptionId)).toMatchObject({ status: "pending", approver_id: null });
 			expect(notify.approved).not.toHaveBeenCalled();
+		});
+
+		describe("with a deadline to the microsecond (#2250)", () => {
+			// `valid_until` keeps the microseconds PostgreSQL stores; a `Date` would drop them. The
+			// clock ticks in milliseconds, so 08:00:00.000Z is its last reading inside the window.
+			const VALID_UNTIL = "2026-03-11T08:00:00.000500Z";
+			const LAST_OPEN_TICK = "2026-03-11T08:00:00.000Z";
+			const FIRST_CLOSED_TICK = "2026-03-11T08:00:00.001Z";
+			const at = (instant: string): Clock => ({ nowInstant: () => parseInstant(instant) });
+
+			function approve(exceptionId: string, clock: Clock, notify = notifications()) {
+				return decideComplianceExceptionFromInbox({
+					organizationId,
+					exceptionId,
+					actorEmployeeId: manager.employeeId,
+					scope: { kind: "organization" },
+					action: "approve",
+					clock,
+					notify,
+				});
+			}
+
+			it("approves inside the final millisecond before the deadline", async () => {
+				const exceptionId = await exception({
+					employeeId: employee.employeeId,
+					validUntil: VALID_UNTIL,
+				});
+				const notify = notifications();
+
+				await expect(approve(exceptionId, at(LAST_OPEN_TICK), notify)).resolves.toMatchObject({
+					id: exceptionId,
+					status: "approved",
+				});
+				expect(await row(exceptionId)).toMatchObject({
+					status: "approved",
+					approver_id: manager.employeeId,
+				});
+				expect(notify.approved).toHaveBeenCalledTimes(1);
+			});
+
+			it("refuses as expired at and after the deadline", async () => {
+				const cases = [
+					{ validUntil: VALID_UNTIL, now: FIRST_CLOSED_TICK },
+					{ validUntil: FIRST_CLOSED_TICK, now: FIRST_CLOSED_TICK },
+				];
+				for (const { validUntil, now } of cases) {
+					const exceptionId = await exception({ employeeId: employee.employeeId, validUntil });
+					const notify = notifications();
+
+					const decision = approve(exceptionId, at(now), notify);
+
+					await expect(decision).rejects.toBeInstanceOf(ConflictError);
+					await expect(decision).rejects.toThrow("Request is already expired");
+					expect(await row(exceptionId)).toMatchObject({ status: "pending", approver_id: null });
+					expect(notify.approved).not.toHaveBeenCalled();
+				}
+			});
+
+			it("diagnoses a lost write inside the final millisecond as out of scope, not expired", async () => {
+				const exceptionId = await exception({
+					employeeId: employee.employeeId,
+					validUntil: VALID_UNTIL,
+				});
+				const scope = await resolveComplianceExceptionInboxScope({
+					organizationId,
+					employeeId: manager.employeeId,
+					canManageCompliance: false,
+				});
+				// The manager link goes away after the scope was resolved, so the write matches no row.
+				await fixture.pool.query(
+					"delete from employee_managers where employee_id = $1 and manager_id = $2",
+					[employee.employeeId, manager.employeeId],
+				);
+				const notify = notifications();
+
+				const decision = decideComplianceExceptionFromInbox({
+					organizationId,
+					exceptionId,
+					actorEmployeeId: manager.employeeId,
+					scope: scope ?? { kind: "managed", employeeIds: [] },
+					action: "approve",
+					clock: at(LAST_OPEN_TICK),
+					notify,
+				});
+
+				await expect(decision).rejects.toBeInstanceOf(NotFoundError);
+				await expect(decision).rejects.toThrow("Approval not found");
+				expect(await row(exceptionId)).toMatchObject({ status: "pending", approver_id: null });
+				expect(notify.approved).not.toHaveBeenCalled();
+			});
+
+			it("diagnoses a write that reaches the deadline as expired", async () => {
+				const exceptionId = await exception({
+					employeeId: employee.employeeId,
+					validUntil: VALID_UNTIL,
+				});
+				// Open when read, closed when written.
+				const readings = [LAST_OPEN_TICK, FIRST_CLOSED_TICK];
+				const closingClock: Clock = {
+					nowInstant: () => parseInstant(readings.shift() ?? FIRST_CLOSED_TICK),
+				};
+				const notify = notifications();
+
+				const decision = approve(exceptionId, closingClock, notify);
+
+				await expect(decision).rejects.toBeInstanceOf(ConflictError);
+				await expect(decision).rejects.toThrow("Request is already expired");
+				expect(await row(exceptionId)).toMatchObject({ status: "pending", approver_id: null });
+				expect(notify.approved).not.toHaveBeenCalled();
+			});
 		});
 
 		it("refuses as not found when the manager's scope is revoked before the decision is written", async () => {

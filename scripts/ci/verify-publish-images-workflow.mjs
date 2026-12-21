@@ -203,9 +203,10 @@ expectPushPathFilters([
 	"scripts/build.mjs",
 	"docker/targets/**",
 	"packages/**",
+	"patches/**",
 	"package.json",
-	"pnpm-lock.yaml",
-	"pnpm-workspace.yaml",
+	"bun.lock",
+	"bunfig.toml",
 	"turbo.json",
 ]);
 
@@ -217,7 +218,7 @@ if (publishTargetsJob) {
 			"name: Import webapp build mounts",
 			"name: Export webapp build mounts",
 			"name: Save bounded webapp build mounts",
-			"webapp-mounts-v1-${{ matrix.arch }}-",
+			"webapp-mounts-v2-${{ matrix.arch }}-",
 		],
 		"bounded opt-in build mounts",
 	);
@@ -263,7 +264,7 @@ if (publishTargetsJob) {
 		"build mounts require explicit host cache restoration",
 	);
 	expect(
-		mountRestore?.includes("hashFiles('pnpm-lock.yaml'"),
+		mountRestore?.includes("hashFiles('bun.lock', 'bunfig.toml'"),
 		"build mount cache must distinguish dependency inputs",
 	);
 	expect(

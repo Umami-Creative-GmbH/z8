@@ -1,5 +1,5 @@
 /**
- * #2018: the development seed for live verification (`pnpm db:seed:statutory-verification`)
+ * #2018: the development seed for live verification (`bun run db:seed:statutory-verification`)
  * produces every statutory warning Scheduling and Staffing show, gives the scoped manager the team
  * permissions the shift dialog needs, and creates logins that work. Real PostgreSQL.
  */

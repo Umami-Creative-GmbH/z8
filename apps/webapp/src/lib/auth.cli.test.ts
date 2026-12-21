@@ -13,7 +13,7 @@ function snakeCase(value: string) {
 		.toLowerCase();
 }
 
-/** Table name → sorted column names, as `pnpm auth:generate` would write them. */
+/** Table name → sorted column names, as `bun run auth:generate` would write them. */
 function configuredTables() {
 	return Object.fromEntries(
 		Object.values(getAuthTables(auth.options))
@@ -45,7 +45,7 @@ function generatedTables() {
 }
 
 describe("auth CLI config", () => {
-	it("describes exactly the committed auth schema (run `pnpm auth:generate` after changing it)", () => {
+	it("describes exactly the committed auth schema (run `bun run auth:generate` after changing it)", () => {
 		expect(generatedTables()).toEqual(configuredTables());
 	});
 });

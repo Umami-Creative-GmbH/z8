@@ -10,8 +10,8 @@ export function createBuildInvocation(args, environment) {
 		environment.POSTHOG_API_KEY,
 	);
 	const command = isDirBuild
-		? ["--dir", args[1], "build", ...args.slice(2)]
-		: ["exec", "turbo", "build", ...args, ...(uploadsSourcemaps ? ["--force"] : [])];
+		? ["run", "--cwd", args[1], "build", ...args.slice(2)]
+		: ["x", "turbo", "build", ...args, ...(uploadsSourcemaps ? ["--force"] : [])];
 	return {
 		command,
 		env: { ...environment, CI: environment.CI || "true" },
@@ -20,7 +20,7 @@ export function createBuildInvocation(args, environment) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const { command, env } = createBuildInvocation(process.argv.slice(2), process.env);
-	const result = spawnSync("pnpm", command, { env, stdio: "inherit" });
+	const result = spawnSync(env.Z8_BUN_BIN || "bun", command, { env, stdio: "inherit" });
 	if (result.error) throw result.error;
 	process.exit(result.status ?? 1);
 }

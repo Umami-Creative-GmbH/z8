@@ -112,4 +112,4 @@ console.log('Generating tray-green.png (32x32)...');
 writeFileSync(join(iconsDir, 'tray-green.png'), createPng(32, 32, colors.green));
 
 console.log('\nPlaceholder tray icons generated!');
-console.log('App icons are designed: regenerate them with pnpm tauri icon src-tauri/icons/app-icon.json');
+console.log('App icons are designed: regenerate them with bun run tauri icon src-tauri/icons/app-icon.json');

@@ -16,7 +16,7 @@ const DEFAULT_OLDER_THAN_HOURS = 12;
 
 const HELP = `Close prior open work periods through canonical work-record closure
 
-  pnpm time:close-open-periods [--apply] [--organization-id <org-id>] [--older-than-hours <hours> | --before <iso-timestamp>] [--max-duration-minutes <minutes>] [--json]
+  bun run time:close-open-periods [--apply] [--organization-id <org-id>] [--older-than-hours <hours> | --before <iso-timestamp>] [--max-duration-minutes <minutes>] [--json]
 
 Without --apply this is a dry run: it reports, per organization, every open
 work period matching the cutoff and the timestamp it would be closed at,

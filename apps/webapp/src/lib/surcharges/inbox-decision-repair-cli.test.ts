@@ -66,7 +66,7 @@ describe("repair inbox decision surcharges CLI (#1690)", () => {
 		const { lines, output } = captureOutput();
 		await runRepairInboxSurchargesCli(["--help"], {}, { loadDatabase, output });
 		expect(loadDatabase).not.toHaveBeenCalled();
-		expect(lines.join("\n")).toContain("pnpm surcharges:repair-inbox-decisions");
+		expect(lines.join("\n")).toContain("bun run surcharges:repair-inbox-decisions");
 
 		await expect(runRepairInboxSurchargesCli([], {}, { loadDatabase })).rejects.toThrow(
 			"Missing required environment variable POSTGRES_HOST",

@@ -165,7 +165,7 @@ export type OrganizationWorkRecordAttachment = MissingWorkRecordAttachment & {
 };
 
 /**
- * The deploy backfill of migration 0234 (`pnpm work-records:attach-missing`):
+ * The deploy backfill of migration 0234 (`bun run work-records:attach-missing`):
  * every organization's missing canonical work records, one organization after
  * another, closed months skipped. A system process, so the records are created
  * by each work's original actor.

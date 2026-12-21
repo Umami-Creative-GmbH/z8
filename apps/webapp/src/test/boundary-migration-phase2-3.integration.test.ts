@@ -42,6 +42,7 @@ import {
 	openIntegrationPool,
 	parseIntegrationDatabaseUrl,
 } from "@/test/integration-database";
+import { noEnvFileArgs } from "@/test/installed-cli";
 import { migrationsFolderThrough } from "@/test/migrations-through";
 import { addWorkPolicyWriterColumns } from "@/test/work-policy-writer-columns";
 import {
@@ -150,7 +151,7 @@ async function runCliMigrationRunner(
 	delete env.DRIZZLE_MIGRATE_COMMAND;
 	delete env.POSTGRES_SSL_CA_CERT;
 	delete env.POSTGRES_SSL_ROOT_CERT_PATH;
-	return execute(process.execPath, ["./scripts/migrate-with-lock.js"], {
+	return execute(process.execPath, [...noEnvFileArgs(), "./scripts/migrate-with-lock.js"], {
 		cwd: appDirectory,
 		env,
 		timeout: 60_000,
@@ -535,6 +536,7 @@ describe("Phase 2A/2B constraints, O(1) policy metadata swap, and zero-DDL v1 se
 					});
 					expect(postResult.stoppedAtGate).toBeNull();
 					expect(postResult.appliedStages).toEqual(["post_0327"]);
+					expect(postResult.preCleanStats).toEqual([]);
 					const maxLedgerCreatedAt = Number(
 						(
 							await sibling.pool.query<{ max_created_at: string }>(
@@ -779,6 +781,7 @@ describe("Phase 2A/2B constraints, O(1) policy metadata swap, and zero-DDL v1 se
 							logger: silentLogger,
 						});
 						expect(res0322.appliedStages).toEqual(["phase2_0322"]);
+						expect(res0322.preCleanStats.length).toBeGreaterThan(0);
 						expect(await readMaxAppliedPrefix(sibling.pool)).toBe(322);
 					} finally {
 						clearTimeout(releaseTimer);

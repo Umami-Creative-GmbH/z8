@@ -1,7 +1,7 @@
 /**
  * #874 runtime evidence: the task choices the web booking surfaces offer.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real server reads behind the clock popover and calendar project edit

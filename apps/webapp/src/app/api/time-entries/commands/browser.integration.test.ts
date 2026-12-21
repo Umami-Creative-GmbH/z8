@@ -2,7 +2,7 @@
  * #279 / T15 runtime evidence: the browser adapter end to end.
  *
  * Local contract, with a Chromium executable:
- *   Z8_TEST_CHROME_PATH=... pnpm --filter webapp test:approval-workflow-repository:integration
+ *   Z8_TEST_CHROME_PATH=... bun run --filter webapp test:approval-workflow-repository:integration
  * Without Z8_TEST_CHROME_PATH the suite is skipped (CI has no browser configured).
  *
  * Real Chromium runs the real `public/sw.js`, its IndexedDB store and dispatcher. A

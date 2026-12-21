@@ -1,8 +1,8 @@
 import * as ts from "typescript/unstable/ast";
 import type {
 	Diagnostic,
-	Symbol as TypeScriptSymbol,
-} from "typescript/unstable/sync";
+	NativeSymbol as TypeScriptSymbol,
+} from "@/lib/typescript/native-source-analysis";
 import { withNativeSource } from "@/lib/typescript/native-source-analysis";
 import {
 	ApprovalWorkflowEventAnalysisLimitError,
@@ -227,7 +227,7 @@ function isApprovalWorkflowPortsModule(
 export function analyzeApprovalWorkflowEventMutations(
 	source: string,
 	fileName: string,
-): ApprovalWorkflowEventMutationViolation[] {
+): Promise<ApprovalWorkflowEventMutationViolation[]> {
 	return withNativeSource(
 		source,
 		fileName,

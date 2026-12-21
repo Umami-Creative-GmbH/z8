@@ -5,6 +5,7 @@ import {
 	evaluateAbsenceCoverage,
 	findAffectedShifts,
 } from "./coverage-evidence";
+import { type StoredCoworkerLeave, toCoverageLeave } from "./coworker-leave";
 
 const TZ = "Europe/Berlin";
 const REQUESTER = "emp-requester";
@@ -62,6 +63,7 @@ function evaluate(input: {
 	requesterShifts: CoverageShiftEvidence[];
 	colleagueShifts?: CoverageShiftEvidence[];
 	rules?: CoverageRuleEvidence[];
+	leave?: StoredCoworkerLeave[];
 	timezone?: string;
 }) {
 	return evaluateAbsenceCoverage({
@@ -71,6 +73,7 @@ function evaluate(input: {
 		requesterShifts: input.requesterShifts,
 		publishedShifts: [...input.requesterShifts, ...(input.colleagueShifts ?? [])],
 		rules: input.rules ?? [rule()],
+		leave: toCoverageLeave(input.leave ?? []),
 	});
 }
 
@@ -93,6 +96,7 @@ describe("evaluateAbsenceCoverage", () => {
 					endTime: "17:00",
 					minimumStaffCount: 2,
 					staffCountAfterAbsence: 1,
+					shiftDate: "2026-05-04",
 				},
 			],
 		});
@@ -405,5 +409,291 @@ describe("evaluateAbsenceCoverage at midnight", () => {
 		expect(result.coverage.risks).toEqual([
 			expect.objectContaining({ startTime: "16:00", endTime: "00:00", staffCountAfterAbsence: 0 }),
 		]);
+	});
+});
+
+describe("evaluateAbsenceCoverage with coworkers' leave (#2275)", () => {
+	// 2026-05-08 is a Friday.
+	const FRIDAY = "2026-05-08";
+	const fridayOff = { ...fullDay, startDate: FRIDAY, endDate: FRIDAY };
+	const fridayRule = rule({ dayOfWeek: "friday", minimumStaffCount: 3 });
+	const team = ["emp-a", "emp-b", "emp-c"].map((employeeId) =>
+		shift({ id: `shift-${employeeId}`, employeeId, date: FRIDAY }),
+	);
+	const own = shift({ id: "own", date: FRIDAY });
+
+	/** Explicit hours as stored: a morning marker whose canonical record keeps the hours. */
+	function hours(
+		startDate: string,
+		startTime: string,
+		endTime: string,
+		overrides: Partial<StoredCoworkerLeave> = {},
+	): StoredCoworkerLeave {
+		return {
+			employeeId: "emp-a",
+			status: "approved",
+			startDate,
+			endDate: startDate,
+			startPeriod: "am",
+			endPeriod: "am",
+			requiresWorkTime: false,
+			recorded: {
+				startAt: `${startDate}T${startTime}:00Z`,
+				endAt: `${startDate}T${endTime}:00Z`,
+			},
+			...overrides,
+		};
+	}
+
+	function friday(leave: StoredCoworkerLeave[], rules = [fridayRule]) {
+		return evaluate({
+			request: fridayOff,
+			requesterShifts: [own],
+			colleagueShifts: team,
+			rules,
+			leave,
+		}).coverage;
+	}
+
+	it("finds the shortage the published roster alone misses, only while a coworker is on leave", () => {
+		expect(friday([])).toEqual({ status: "complete", gaps: [], risks: [] });
+		expect(friday([hours(FRIDAY, "14:00", "16:00")])).toEqual({
+			status: "complete",
+			gaps: [],
+			risks: [
+				{
+					date: FRIDAY,
+					subareaId: "front",
+					subareaName: "Front desk",
+					startTime: "14:00",
+					endTime: "16:00",
+					minimumStaffCount: 3,
+					staffCountAfterAbsence: 2,
+					shiftDate: FRIDAY,
+				},
+			],
+		});
+	});
+
+	it("subtracts leave from an overnight shift only during its hours on the following date", () => {
+		const night = { date: FRIDAY, startTime: "22:00", endTime: "06:00" };
+		const rules = [
+			rule({ dayOfWeek: "friday", startTime: "22:00", endTime: "23:59", minimumStaffCount: 1 }),
+			rule({ dayOfWeek: "saturday", startTime: "00:00", endTime: "06:00", minimumStaffCount: 2 }),
+		];
+		const overnight = (
+			leave: StoredCoworkerLeave[],
+			request = { ...fridayOff, endDate: "2026-05-09" },
+		) =>
+			evaluate({
+				request,
+				requesterShifts: [shift({ id: "own", ...night })],
+				colleagueShifts: [
+					shift({ id: "a", employeeId: "emp-a", ...night }),
+					shift({ id: "b", employeeId: "emp-b", ...night }),
+				],
+				rules,
+				leave,
+			}).coverage;
+		const expected = {
+			status: "complete",
+			gaps: [],
+			risks: [
+				expect.objectContaining({
+					date: "2026-05-09",
+					startTime: "01:00",
+					endTime: "03:00",
+					minimumStaffCount: 2,
+					staffCountAfterAbsence: 1,
+					shiftDate: FRIDAY,
+				}),
+			],
+		};
+		expect(overnight([hours("2026-05-09", "01:00", "03:00")])).toEqual(expected);
+		// Only Saturday is requested: the shift planned on Friday is still found.
+		expect(
+			overnight([hours("2026-05-09", "01:00", "03:00")], {
+				...fridayOff,
+				startDate: "2026-05-09",
+				endDate: "2026-05-09",
+			}),
+		).toEqual(expected);
+		// Leave touching the shift's end takes nobody off it.
+		expect(overnight([hours("2026-05-09", "06:00", "08:00")])).toEqual({
+			status: "complete",
+			gaps: [],
+			risks: [],
+		});
+	});
+
+	it("reads leave entered as overnight hours from its record, not from its start day", () => {
+		const result = evaluate({
+			request: { ...fridayOff, startDate: "2026-05-09", endDate: "2026-05-09" },
+			requesterShifts: [
+				shift({ id: "own", date: "2026-05-09", startTime: "00:00", endTime: "04:00" }),
+			],
+			colleagueShifts: [
+				shift({
+					id: "a",
+					employeeId: "emp-a",
+					date: "2026-05-09",
+					startTime: "00:00",
+					endTime: "04:00",
+				}),
+			],
+			rules: [
+				rule({ dayOfWeek: "saturday", startTime: "00:00", endTime: "04:00", minimumStaffCount: 1 }),
+			],
+			leave: [
+				hours(FRIDAY, "22:00", "02:00", {
+					recorded: { startAt: `${FRIDAY}T22:00:00Z`, endAt: "2026-05-09T02:00:00Z" },
+				}),
+			],
+		});
+		expect(result.coverage).toEqual({
+			status: "complete",
+			gaps: [],
+			risks: [expect.objectContaining({ startTime: "00:00", endTime: "02:00" })],
+		});
+	});
+
+	it("subtracts full days and verified half days", () => {
+		const day = { employeeId: "emp-a", status: "approved", startDate: FRIDAY, endDate: FRIDAY };
+		const atWork = { requiresWorkTime: false };
+		expect(
+			friday([{ ...day, ...atWork, startPeriod: "full_day", endPeriod: "full_day" }]).risks,
+		).toEqual([expect.objectContaining({ startTime: "09:00", endTime: "17:00" })]);
+		expect(friday([{ ...day, ...atWork, startPeriod: "pm", endPeriod: "pm" }])).toEqual({
+			status: "complete",
+			gaps: [],
+			risks: [expect.objectContaining({ startTime: "12:00", endTime: "17:00" })],
+		});
+		expect(
+			friday([
+				{
+					...day,
+					...atWork,
+					startPeriod: "am",
+					endPeriod: "am",
+					recorded: { startAt: `${FRIDAY}T00:00:00Z`, endAt: `${FRIDAY}T11:59:59.999Z` },
+				},
+			]),
+		).toEqual({
+			status: "complete",
+			gaps: [],
+			risks: [expect.objectContaining({ startTime: "09:00", endTime: "12:00" })],
+		});
+	});
+
+	it("counts a coworker with overlapping leave and shifts once", () => {
+		const result = evaluate({
+			request: fridayOff,
+			requesterShifts: [own],
+			colleagueShifts: [...team, shift({ id: "again", employeeId: "emp-a", date: FRIDAY })],
+			rules: [fridayRule],
+			leave: [hours(FRIDAY, "13:00", "15:00"), hours(FRIDAY, "14:00", "16:00")],
+		});
+		expect(result.coverage.risks).toEqual([
+			expect.objectContaining({ startTime: "13:00", endTime: "16:00", staffCountAfterAbsence: 2 }),
+		]);
+	});
+
+	it("never subtracts rejected, cancelled or work-time-required absences", () => {
+		expect(
+			friday([
+				hours(FRIDAY, "14:00", "16:00", { status: "rejected" }),
+				hours(FRIDAY, "14:00", "16:00", { status: "cancelled" }),
+				hours(FRIDAY, "14:00", "16:00", { requiresWorkTime: true }),
+			]),
+		).toEqual({ status: "complete", gaps: [], risks: [] });
+	});
+
+	it("keeps pending and unverifiable leave uncertain without subtracting it", () => {
+		const uncertain = { status: "incomplete", gaps: ["leave_unverified"], risks: [] };
+		expect(friday([hours(FRIDAY, "14:00", "16:00", { status: "pending" })])).toEqual(uncertain);
+		expect(friday([hours(FRIDAY, "14:00", "16:00", { recorded: null })])).toEqual(uncertain);
+		// The record disagrees with the stored day, so neither proves the hours.
+		expect(
+			friday([
+				hours(FRIDAY, "14:00", "16:00", {
+					recorded: { startAt: "2026-05-07T14:00:00Z", endAt: "2026-05-07T16:00:00Z" },
+				}),
+			]),
+		).toEqual(uncertain);
+	});
+
+	it("keeps proven shortages next to uncertain leave, which a verified day off settles", () => {
+		const unverified = hours(FRIDAY, "14:00", "16:00", { employeeId: "emp-b", recorded: null });
+		expect(friday([hours(FRIDAY, "10:00", "11:00"), unverified])).toEqual({
+			status: "incomplete",
+			gaps: ["leave_unverified"],
+			risks: [expect.objectContaining({ startTime: "10:00", endTime: "11:00" })],
+		});
+		const dayOff = { ...unverified, startPeriod: "full_day", endPeriod: "full_day" };
+		expect(friday([unverified, dayOff]).gaps).toEqual([]);
+	});
+
+	it("ignores uncertain leave of people who do not staff the affected work", () => {
+		expect(
+			friday([hours(FRIDAY, "14:00", "16:00", { employeeId: "emp-elsewhere", recorded: null })]),
+		).toEqual({ status: "complete", gaps: [], risks: [] });
+	});
+
+	it("does not stretch a shift that a DST gap inverts into the next day", () => {
+		// Berlin skips 02:00-03:00 on Sunday 2026-03-29, so 02:30 falls after 03:15.
+		const sunday = "2026-03-29";
+		const result = evaluate({
+			request: { ...fullDay, startDate: sunday, endDate: sunday },
+			requesterShifts: [shift({ id: "own", date: sunday })],
+			colleagueShifts: [
+				shift({
+					id: "gap",
+					employeeId: "emp-a",
+					date: sunday,
+					startTime: "02:30",
+					endTime: "03:15",
+				}),
+			],
+			rules: [rule({ dayOfWeek: "sunday", minimumStaffCount: 1 })],
+		});
+		expect(result.coverage).toEqual({
+			status: "incomplete",
+			gaps: ["unsupported"],
+			risks: [expect.objectContaining({ startTime: "09:00", endTime: "17:00" })],
+		});
+	});
+
+	it("keeps a night shift whole when a DST gap moves its end past its start", () => {
+		// 02:45 does not exist on that Sunday in Berlin and reads as 03:45, after the 03:15 start.
+		const sunday = "2026-03-29";
+		const result = evaluate({
+			request: { ...fullDay, startDate: sunday, endDate: sunday },
+			requesterShifts: [shift({ id: "own", date: sunday })],
+			colleagueShifts: [
+				shift({
+					id: "night",
+					employeeId: "emp-a",
+					date: sunday,
+					startTime: "03:15",
+					endTime: "02:45",
+				}),
+			],
+			rules: [rule({ dayOfWeek: "sunday", minimumStaffCount: 1 })],
+		});
+		expect(result.coverage).toEqual({ status: "complete", gaps: [], risks: [] });
+	});
+
+	it("exposes nothing about who is on leave", () => {
+		const serialized = JSON.stringify(friday([hours(FRIDAY, "14:00", "15:30")]));
+		expect(serialized).not.toContain("emp-a");
+	});
+
+	it("does not call a rule spilling over midnight from the previous day covered", () => {
+		expect(
+			friday(
+				[],
+				[fridayRule, rule({ dayOfWeek: "thursday", startTime: "22:00", endTime: "10:00" })],
+			).gaps,
+		).toEqual(["unsupported"]);
 	});
 });

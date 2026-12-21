@@ -1,7 +1,7 @@
 /**
  * #900 runtime evidence: billable work across the work writers.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The real web clock-in/out, break, manual entry, split and project-change actions
  * and the real reviewed-import worker run against PostgreSQL in both admissions

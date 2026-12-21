@@ -10,6 +10,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { employee } from "@/db/schema";
 import type { ApprovalPriority, ApprovalStatus } from "@/lib/approvals/domain/types";
+import { withPlannerShiftLinksInList } from "@/lib/approvals/inbox/planner-shift-links";
 import { getApprovalInboxList } from "@/lib/approvals/inbox/read-service";
 import { isSupportedInboxType } from "@/lib/approvals/inbox/source-adapters";
 import { resolveApprovalInboxViewerScope } from "@/lib/approvals/inbox/viewer-scope";
@@ -119,7 +120,7 @@ export async function GET(request: NextRequest) {
 			limit,
 		});
 
-		return NextResponse.json(result);
+		return NextResponse.json(withPlannerShiftLinksInList(result, currentEmployee));
 	} catch (error) {
 		if (error instanceof Error && "digest" in error) {
 			throw error;

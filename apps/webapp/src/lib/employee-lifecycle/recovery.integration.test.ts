@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * Crash matrix: a process dying at each departure boundary leaves committed
  * state that the recovery scan and task delivery complete exactly once.
  *

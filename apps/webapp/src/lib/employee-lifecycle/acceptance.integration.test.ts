@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * PostgreSQL contract: bun run --filter webapp test:approval-workflow-repository:integration
  * Cross-system acceptance for employee offboarding (spec #338): each scenario
  * drives the real lifecycle, clocking, approval, access and billing modules.
  * Only external transports (Stripe, secondary session storage) are stubbed.

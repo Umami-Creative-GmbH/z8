@@ -5,7 +5,7 @@ import type { OrganizationWorkRecordAttachment } from "@/lib/time-record/migrati
 
 const HELP = `Attach missing canonical work records (deploy backfill of migration 0234, spec #1212)
 
-  pnpm work-records:attach-missing [--organization-id <org-id>] [--json]
+  bun run work-records:attach-missing [--organization-id <org-id>] [--json]
 
 Run right after migrate. Every completed work period without a canonical work
 record gets one through work records' attach, one period at a time, for every

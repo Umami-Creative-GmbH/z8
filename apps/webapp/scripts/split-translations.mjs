@@ -247,7 +247,7 @@ async function migrate() {
 	console.log("3. Update src/tolgee/client.tsx for namespace support");
 	console.log("4. Update tolgee-extractor.mjs for namespace inference");
 	console.log("5. Update layouts to load route-specific namespaces");
-	console.log("6. Run: pnpm dlx @tolgee/cli sync");
+	console.log("6. Run: bunx @tolgee/cli sync");
 }
 
 migrate().catch(console.error);

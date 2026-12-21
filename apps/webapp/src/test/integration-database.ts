@@ -7,7 +7,7 @@
  * import what they use directly: the admin pool for raw seeding and
  * assertions, or a dedicated pool when a test needs its own connections.
  *
- * Only the label-owned database that `pnpm --filter webapp test:integration`
+ * Only the label-owned database that `bun run --filter webapp test:integration`
  * (and CI) creates passes the gate.
  */
 import { Pool, type PoolConfig } from "pg";

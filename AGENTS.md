@@ -5,7 +5,7 @@ Employee time tracking and workforce management SaaS.
 ## Essential Agent Rules
 
 - Treat concurrent work as normal. Never revert, overwrite, discard, or clean up changes you did not make unless explicitly asked.
-- Use **pnpm** only.
+- Use **Bun** (`bun@1.5.0`) only. Run `bun install` and `bun add <pkg> --filter <workspace>` from the repository root: Bun reads `bunfig.toml` (the supply-chain policy) only from its working directory.
 - Claim each ticket before investigation or implementation: assign it to the current user (`gh issue edit <number> --add-assignee "@me"`), comment that work has started, and verify the assignment in GitHub so the user can see active work and ownership. Coordinate with any existing assignee before taking over.
 - `dev` is a staging branch. Before implementing a ticket, create and switch to a dedicated feature branch (for example, `feature/241-bot-approval-attempts`) and commit the ticket's work there.
 - After confirming the ticket's PR is merged into `dev`, switch back to `dev` locally and delete the completed feature branch from both `origin` and the local repository.
@@ -22,11 +22,11 @@ Z8 stores canonical instants in UTC and stores the event-local UTC offset on eac
 ## Commands
 
 ```bash
-pnpm dev              # Start dev server
-CI=true pnpm build    # Production build (CI=true is required to pass)
-pnpm test             # Unit tests (vitest `unit` project, no database)
-pnpm test:integration # PostgreSQL suites in a disposable Docker database (run from apps/webapp)
-pnpm drizzle-kit push # Push schema to database
+bun run dev              # Start dev server
+CI=true bun run build    # Production build (CI=true is required to pass)
+bun run test             # Unit tests (vitest `unit` project, no database)
+bun run test:integration # PostgreSQL suites in a disposable Docker database (run from apps/webapp)
+bunx drizzle-kit push    # Push schema to database (run from apps/webapp)
 ```
 
 ## Required References

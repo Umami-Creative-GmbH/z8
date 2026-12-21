@@ -6,7 +6,7 @@
  * kiosk, scanner setting, employment and assignment are checked again at the
  * protected write boundary.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * Real kiosk authentication, badge issuance and verification, coordinated work
  * transactions and Clocking. Only billing provisioning and the Next

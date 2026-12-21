@@ -1,6 +1,10 @@
 # syntax=docker/dockerfile:1.4
 ARG NODE_VERSION=26
-ARG PNPM_VERSION=12.21.0
+ARG BUN_VERSION=1.5.0
+ARG TSX_VERSION=4.23.15
+
+FROM oven/bun:${BUN_VERSION}-alpine AS bun
+
 FROM node:${NODE_VERSION}-alpine AS base
 
 RUN apk add --no-cache \
@@ -10,17 +14,14 @@ RUN apk add --no-cache \
     libstdc++ \
     tini
 
-ARG PNPM_VERSION
-RUN npm install --global pnpm@${PNPM_VERSION}
+# Bun installs packages; Node 26 stays the runtime until Phase 2.
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
 
-ENV PNPM_HOME=/pnpm
-ENV PATH=${PNPM_HOME}/bin:${PNPM_HOME}:${PATH}
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     TZ=UTC \
     PGOPTIONS="-c timezone=UTC"
-
-RUN mkdir -p "${PNPM_HOME}"
 
 WORKDIR /repo
 
@@ -33,18 +34,23 @@ RUN node docker/scripts/prepare-target-runtime.mjs copy worker /runtime
 
 FROM base AS worker
 
-RUN pnpm add -g tsx@4.23.15 && \
+ARG TSX_VERSION
+# Global tools live outside /root so the non-root runtime user can execute them.
+RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
+    BUN_INSTALL_GLOBAL_DIR=/usr/local/lib/bun-global BUN_INSTALL_BIN=/usr/local/bin \
+    bun add --global tsx@${TSX_VERSION} && \
     addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 app
 
 WORKDIR /app
 
 COPY --from=assembler /runtime/package.json ./package.json
-COPY --from=assembler /runtime/pnpm-lock.yaml ./pnpm-lock.yaml
-COPY --from=assembler /runtime/pnpm-workspace.yaml ./pnpm-workspace.yaml
+COPY --from=assembler /runtime/bun.lock ./bun.lock
+COPY --from=assembler /runtime/bunfig.toml ./bunfig.toml
+COPY --from=assembler /runtime/patches ./patches
 
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --prod --frozen-lockfile
+RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
+    bun install --production --frozen-lockfile
 
 COPY --from=assembler --chown=app:nodejs /runtime/ ./
 

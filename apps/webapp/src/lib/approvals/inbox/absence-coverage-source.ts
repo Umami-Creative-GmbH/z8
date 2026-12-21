@@ -177,12 +177,7 @@ export async function readAbsenceCoverageSnapshot(
 		rules: [],
 		absences: [],
 	};
-	if (
-		!snapshot.revision ||
-		!snapshot.timezone ||
-		snapshot.revision.facts.coverage.kind !== "full_day"
-	)
-		return snapshot;
+	if (!snapshot.revision || !snapshot.timezone) return snapshot;
 	const range = snapshot.revision.facts.coverage;
 	Object.assign(
 		snapshot,
@@ -192,6 +187,7 @@ export async function readAbsenceCoverageSnapshot(
 			startDate: range.startDate,
 			endDate: range.endDate,
 			timezone: snapshot.timezone,
+			keepPartialEvidence: true,
 		}),
 	);
 	return snapshot;

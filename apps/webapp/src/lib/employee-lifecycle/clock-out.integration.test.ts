@@ -1,5 +1,5 @@
 /**
- * PostgreSQL contract: pnpm --filter webapp test:integration
+ * PostgreSQL contract: bun run --filter webapp test:integration
  * The departure clock-out closes a real running period at the cutoff through the
  * Clocking module (#485), in both admissions, and stages its durable follow-ups.
  */

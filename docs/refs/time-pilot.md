@@ -20,8 +20,8 @@ Tolgee) is tracked in [#448](https://github.com/Umami-Creative-GmbH/z8/issues/44
 ## Readiness report
 
 ```bash
-pnpm time:pilot-readiness --organization-id <org-id>
-pnpm time:pilot-readiness --organization-id <org-id> --json
+bun run time:pilot-readiness --organization-id <org-id>
+bun run time:pilot-readiness --organization-id <org-id> --json
 ```
 
 The report needs the same database configuration and operator access as
@@ -210,7 +210,7 @@ Record the evidence of steps 1, 2, 7 and 8 separately.
 
 There is no paused state for append admission, and this page adds none. The
 [rollback runbook](rollback.md#append-adoption-has-no-pause) (#331) records this as a
-scoped blocker, and `pnpm rollout:rollback-readiness` reports it.
+scoped blocker, and `bun run rollout:rollback-readiness` reports it.
 
 - **Do not set the append control back to `inactive` as a pause.** Legacy writers
   would resume under legacy head selection, and positions would not advance. When the

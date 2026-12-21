@@ -4,7 +4,7 @@ Deutsch | [English](README.en.md)
 
 # Z8 - Modern Workforce Management
 
-Lokale Entwicklung: `pnpm dev:webapp` startet die Webapp mit Portless unter
+Lokale Entwicklung: `bun run dev:webapp` startet die Webapp mit Portless unter
 **https://z8.localhost**. Voraussetzungen und Details stehen im
 [englischen Entwicklungsabschnitt](README.en.md#local-development).
 

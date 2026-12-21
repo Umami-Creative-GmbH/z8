@@ -4,7 +4,7 @@
 # Full single-host stack for production-like deployments. This file builds and
 # runs the application images, operational jobs, database/cache services, object
 # storage, and Caddy reverse proxy. For local app development, use the root
-# `docker-compose.dev.yml` instead and run Next.js from the host with `pnpm dev`.
+# `docker-compose.dev.yml` instead and run Next.js from the host with `bun run dev`.
 #
 # Usage:
 #   # Build all application images

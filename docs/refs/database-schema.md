@@ -24,9 +24,9 @@
 ## Commands
 
 ```bash
-pnpm --dir apps/webapp run db:push
-pnpm --dir apps/webapp run auth:generate
-pnpm --dir apps/webapp run auth:migrate
+bun run --cwd apps/webapp db:push
+bun run --cwd apps/webapp auth:generate
+bun run --cwd apps/webapp auth:migrate
 ```
 
 `db:push` first installs `z8_on_call_frame_is_valid` (#2132), the SQL function the on-call
@@ -38,7 +38,7 @@ the function's one source of truth. To install it before a direct `drizzle-kit p
 a pushed database:
 
 ```bash
-phase run -- pnpm --dir apps/webapp run db:install-on-call-frame
+phase run -- bun run --cwd apps/webapp db:install-on-call-frame
 ```
 
 `db:push` then runs Drizzle's schema push and installs the employee departure
@@ -50,7 +50,7 @@ setup and settings access queries fail with
 For a database already pushed, run the repair with the same Phase environment:
 
 ```bash
-phase run -- pnpm --dir apps/webapp run db:install-departure-access
+phase run -- bun run --cwd apps/webapp db:install-departure-access
 ```
 
 The repair is transactional and safe to repeat. It installs both access functions
@@ -69,7 +69,7 @@ acknowledgements immutable, `btree_gist`, and the overlap exclusion constraints.
 no baselines. To repair a database already pushed:
 
 ```bash
-phase run -- pnpm --dir apps/webapp run db:install-statutory-foundation
+phase run -- bun run --cwd apps/webapp db:install-statutory-foundation
 ```
 
 `db:push` finally re-applies the guard triggers of the vacation leave records (spec #2057,
@@ -81,5 +81,5 @@ declared in Drizzle under the migrations' names, so push builds them. To repair 
 already pushed:
 
 ```bash
-phase run -- pnpm --dir apps/webapp run db:install-vacation-leave-guards
+phase run -- bun run --cwd apps/webapp db:install-vacation-leave-guards
 ```

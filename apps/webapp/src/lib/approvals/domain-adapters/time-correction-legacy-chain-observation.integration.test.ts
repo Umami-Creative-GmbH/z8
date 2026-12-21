@@ -2,7 +2,7 @@
  * Regression: a legacy time correction that routes to a multi-stage policy
  * chain must be observed in `shadow` and `ready` rollout modes.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * Three defects used to fail every such correction:

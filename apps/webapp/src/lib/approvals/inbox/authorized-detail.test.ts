@@ -74,7 +74,7 @@ function managerAbility() {
 }
 
 const detail = {
-	item: { id: "approval-1", requester: { id: "requester-1" } },
+	item: { id: "approval-1", requester: { id: "requester-1" }, triage: {} },
 	sections: [],
 	actions: {},
 };
@@ -258,6 +258,7 @@ describe("loadAuthorizedApprovalDetail", () => {
 				type: "time_entry",
 				status: "pending",
 				requester: { id: "requester-1" },
+				triage: {},
 				capabilities: { canApprove: true, canReject: true, canBulkApprove: true },
 			},
 			sections: [],
@@ -414,6 +415,54 @@ describe("loadAuthorizedApprovalDetail", () => {
 		).resolves.toEqual({ status: "not_found" });
 	});
 
+	it.each([
+		["manager", "/scheduling?employeeId=requester-1&date=2026-10-23"],
+		["employee", undefined],
+	] as const)(
+		"links an understaffed shift only for a planner: %s (#2275)",
+		async (role, shiftHref) => {
+			state.findEmployee.mockResolvedValue({ ...manager, role });
+			// An approval permission makes an approver of someone who does not plan shifts.
+			state.getAbility.mockResolvedValue(
+				defineAbilityFor({
+					userId: "user-1",
+					isPlatformAdmin: false,
+					activeOrganizationId: "org-1",
+					orgMembership: { organizationId: "org-1", role: "member", status: "active" },
+					employee: { id: "employee-1", organizationId: "org-1", role, teamId: null },
+					permissions: {
+						orgWide: {
+							canCreateTeams: false,
+							canManageTeamMembers: false,
+							canManageTeamSettings: false,
+							canApproveTeamRequests: true,
+						},
+						byTeamId: new Map(),
+					},
+					managedEmployeeIds: [],
+					customRoles: [],
+				}),
+			);
+			state.getApprovalInboxDetail.mockResolvedValue({
+				...detail,
+				item: {
+					...detail.item,
+					triage: {
+						requestKind: "absence",
+						reasons: [{ code: "staffing_shortfall", facts: { shiftDate: "2026-10-23" } }],
+					},
+				},
+			});
+			const result = await loadAuthorizedApprovalDetail({
+				userId: "user-1",
+				organizationId: "org-1",
+				approvalId: "approval-1",
+			});
+			if (result.status !== "found") throw new Error(result.status);
+			expect(result.detail.item.triage.reasons?.[0]?.facts?.shiftHref).toBe(shiftHref);
+		},
+	);
+
 	it("does not let a former assignee read a reassigned request", async () => {
 		state.findApprovalRequest.mockResolvedValue({
 			id: "approval-1",
@@ -452,6 +501,7 @@ describe("loadAuthorizedApprovalDetail", () => {
 				id: "approval-1",
 				status: "pending",
 				requester: { id: "employee-1" },
+				triage: {},
 				capabilities: decisions,
 			},
 			sections: [],

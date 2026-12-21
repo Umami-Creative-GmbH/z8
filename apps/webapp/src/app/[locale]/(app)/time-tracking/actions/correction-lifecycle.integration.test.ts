@@ -3,7 +3,7 @@
  * (including business deletion) and cancellation through the shared work
  * transaction and the completed-work receipts.
  *
- * Local contract: pnpm --filter webapp test:approval-workflow-repository:integration
+ * Local contract: bun run --filter webapp test:approval-workflow-repository:integration
  * The runner creates, migrates, verifies, and removes a label-owned PostgreSQL 16 database.
  *
  * The real server actions run against that database: `clockIn`/`clockOut` (adopted

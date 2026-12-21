@@ -31,19 +31,19 @@ The repository supports these roles with dedicated Dockerfiles: `docker/Dockerfi
 
 ## Workspace Commands
 
-Common build commands from the repo root use `pnpm`:
+Common build commands from the repo root use `bun`:
 
 ```bash
-pnpm --filter webapp build
-pnpm --filter docs build
-pnpm build:docs
+bun run --filter webapp build
+bun run --filter docs build
+bun run build:docs
 ```
 
 Desktop packaging uses the desktop workspace directly:
 
 ```bash
-pnpm --dir apps/desktop run build
-pnpm --dir apps/desktop run tauri build
+bun run --cwd apps/desktop build
+bun run --cwd apps/desktop tauri build
 ```
 
 ## Environment Variables
@@ -71,7 +71,7 @@ docker run -p 3000:3000 z8-webapp:latest
 
 ## Database And Migrations
 
-Z8 uses PostgreSQL with Drizzle ORM. Auth/schema generation and migrations use `pnpm`:
+Z8 uses PostgreSQL with Drizzle ORM. Auth/schema generation and migrations use `bun`:
 
 ```ini
 POSTGRES_HOST=postgres.example.com
@@ -92,13 +92,13 @@ POSTGRES_SSL_ROOT_CERT_PATH=/etc/postgres-certs/provider-ca.pem
 Use `POSTGRES_SSL_CA_CERT` instead of `POSTGRES_SSL_ROOT_CERT_PATH` only when storing the PEM certificate content as an environment variable is preferable to mounting a CA file.
 
 ```bash
-pnpm --dir apps/webapp run auth:migrate
+bun run --cwd apps/webapp auth:migrate
 ```
 
 If you need baseline seed data after migrations:
 
 ```bash
-pnpm --dir apps/webapp run db:seed
+bun run --cwd apps/webapp db:seed
 ```
 
 One-shot operational images are built separately:
@@ -147,7 +147,7 @@ For background job processing, deploy a separate worker process. The worker runs
 Example local command:
 
 ```bash
-pnpm --dir apps/webapp exec tsx src/worker.ts
+cd apps/webapp && bunx tsx --import ./src/worker-preload.mjs src/worker.ts
 ```
 
 Important worker inputs include:

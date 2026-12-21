@@ -5,7 +5,7 @@ import type { JoiningBackfillReport } from "@/lib/employee-lifecycle/joining/bac
 
 const HELP = `Join every approved member who has no employee (one-time backfill, #1671)
 
-  pnpm employees:backfill-joining [--apply] [--organization-id <org-id>] [--json]
+  bun run employees:backfill-joining [--apply] [--organization-id <org-id>] [--json]
 
 Without --apply this is a dry run: it lists, per organization, the members it
 would join and changes nothing. Run it on production first, review the report,

@@ -4,7 +4,7 @@
  * disagree or miss a value, in both admissions through `applyWorkRecordChange`,
  * inside the real work transaction.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * Completed work is recorded through the real web clock-in and clock-out; the
  * period submission through the real submission service. The historical damage

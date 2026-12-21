@@ -4,7 +4,7 @@
  * "who's out" command and the organization data export. Only the session and
  * outside services are replaced.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  */
 
 import { Temporal } from "temporal-polyfill";

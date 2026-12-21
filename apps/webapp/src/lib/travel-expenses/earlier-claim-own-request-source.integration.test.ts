@@ -3,7 +3,7 @@
  * #2233, Approvals ADR 0006): the employee's own legacy travel expense claims,
  * once submitted, as typed facts: claim type, destination, amount and currency.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/travel-expenses/earlier-claim-own-request-source
+ * Local contract: bun run --filter webapp test:integration src/lib/travel-expenses/earlier-claim-own-request-source
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

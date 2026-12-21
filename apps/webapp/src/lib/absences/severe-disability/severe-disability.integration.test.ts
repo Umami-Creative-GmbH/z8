@@ -4,7 +4,7 @@
  * (§ 208 SGB IX) applies. Nobody else learns that the record exists; every write is audited with
  * dates only.
  *
- * Local contract: pnpm --filter webapp test:integration src/lib/absences/severe-disability
+ * Local contract: bun run --filter webapp test:integration src/lib/absences/severe-disability
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

@@ -7,14 +7,14 @@ See the [verification record](desktop-companion-verification.md) for local resul
 
 ## Local verification
 
-From the repository root, use pnpm:
+From the repository root, use Bun:
 
 ~~~powershell
-pnpm --filter desktop test
-pnpm --filter desktop build
-pnpm --filter desktop tauri build --bundles "nsis,msi"
-pnpm --filter webapp typecheck
-pnpm --filter webapp test:integration src/app/api/desktop/open/route.integration.test.ts src/app/api/time-entries/commands/route.integration.test.ts
+bun run --filter desktop test
+bun run --filter desktop build
+bun run --filter desktop tauri build --bundles "nsis,msi"
+bun run --filter webapp typecheck
+bun run --filter webapp test:integration src/app/api/desktop/open/route.integration.test.ts src/app/api/time-entries/commands/route.integration.test.ts
 ~~~
 
 The integration runner creates its own disposable PostgreSQL database and migration fixtures. On Windows, use the installed Git Bash in PATH; the WSL bash shim is not a substitute.
@@ -29,9 +29,9 @@ Never point this fixture at an employee server or the normal application data di
 
 1. Create `.native-qa` inside `apps/desktop` and a Tauri config `.native-qa/tauri.qa.json` overriding `identifier` and `app.appDirectoriesOverride` to that exact absolute directory. Give the main window `additionalBrowserArgs: "--remote-debugging-port=9227"`, width 400, height 540, and `visible: false`. Override `plugins.deep-link.desktop.schemes` to `["z8-native-qa"]`.
 2. Set `Z8_NATIVE_QA_DIRECTORY` to that exact absolute directory. Seed only this isolated vault entry:
-   `pnpm --filter desktop exec -- cargo test --manifest-path src-tauri/tests/clock-core/Cargo.toml prepare_native_qa_session -- --ignored`.
-3. Run `pnpm --filter desktop exec node scripts/native-qa-server.mjs`. The fixture persists its receipts and work in `.native-qa/server-state.json`.
-4. Build `pnpm --filter desktop tauri build --debug --no-bundle --config .native-qa/tauri.qa.json`, launch that debug executable, then run `pnpm --filter desktop exec node scripts/native-qa-driver.mjs`.
+   from `apps/desktop`, `cargo test --manifest-path src-tauri/tests/clock-core/Cargo.toml prepare_native_qa_session -- --ignored`.
+3. From `apps/desktop`, run `node scripts/native-qa-server.mjs`. The fixture persists its receipts and work in `.native-qa/server-state.json`.
+4. Build `bun run --filter desktop tauri build --debug --no-bundle --config .native-qa/tauri.qa.json`, launch that debug executable, then run `node scripts/native-qa-driver.mjs` from `apps/desktop`.
 5. Stop that explicitly owned QA process, wait for exit, and relaunch it while the fixture is disconnected. Run the driver with `restart`, then `lost-reply`.
 6. Stop the owned QA process and server. Remove the fake vault entry with the same command as step 2, substituting `remove_native_qa_session`.
 

@@ -37,8 +37,8 @@ function resolveDrizzleKitCli() {
 	return path.join(directory, bin);
 }
 
-// Runs drizzle-kit through Node rather than `pnpm exec`: as a non-root user,
-// pnpm tries to re-link the root-owned bin shim and fails with ERR_PNPM_CMD_SHIM_CHMOD.
+// Runs drizzle-kit through Node rather than a package manager: the runtime image must
+// never let a package manager repair or re-link root-owned dependencies as a non-root user.
 export function getMigrateCommand(env = process.env) {
 	if (env.DRIZZLE_MIGRATE_COMMAND != null) {
 		return { command: env.DRIZZLE_MIGRATE_COMMAND, args: [], shell: true };

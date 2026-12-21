@@ -5,7 +5,7 @@
  * clock-out keeps, replaces or clears either, and Clocking checks each choice
  * again before anything is written, in both admissions.
  *
- * Local contract: pnpm --filter webapp test:integration
+ * Local contract: bun run --filter webapp test:integration
  *
  * The work transactions are the real coordinated adapter, follow-ups are
  * recorded, and the PIN check is the real one. Only billing provisioning and the

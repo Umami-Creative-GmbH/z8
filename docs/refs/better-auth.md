@@ -39,6 +39,6 @@ Never edit `apps/webapp/src/db/auth-schema.ts` manually. `src/lib/auth.cli.test.
 ## Commands
 
 ```bash
-pnpm --dir apps/webapp run auth:generate
-pnpm --dir apps/webapp run auth:migrate
+bun run --cwd apps/webapp auth:generate
+bun run --cwd apps/webapp auth:migrate
 ```
