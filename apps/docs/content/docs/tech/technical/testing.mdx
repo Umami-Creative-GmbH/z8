@@ -6,9 +6,17 @@ icon: TestPipe
 
 ## Unit Tests
 
-Run unit tests:
+Run the unit tests from the repository root:
 ```bash
-bun test
+bun run test                     # Root checks, then every workspace's tests
+bun run --filter webapp test     # Webapp unit tests only (Vitest)
+```
+
+Use `bun run test`, not `bun test`: `bun test` starts Bun's own test runner and skips Vitest.
+
+The webapp's PostgreSQL suites run in a disposable Docker database:
+```bash
+bun run --cwd apps/webapp test:integration
 ```
 
 Test coverage includes:
@@ -21,9 +29,9 @@ Test coverage includes:
 
 ## E2E Tests
 
-End-to-end tests use Playwright (when configured):
+The Playwright navigation suite runs against a production build you start yourself. Set `Z8_INSTANT_NAV_BASE_URL` and `Z8_INSTANT_NAV_STORAGE_STATE`, then run:
 ```bash
-bun test:e2e
+bun run --filter webapp test:navigation
 ```
 
 ---

@@ -19,9 +19,10 @@ In Phase 1:
 - Typechecks run on `bun check`.
 - Vitest runs as `BUN_JSC_useConcurrentJIT=false bun --bun vitest`.
   `node --test` suites stay on Node.
-- Preload-free TypeScript scripts run on `bun`. The worker and the operational
-  scripts that need `worker-preload.mjs` still run through
-  `tsx --import ./src/worker-preload.mjs`.
+- The package scripts that need no preload run on `bun`. The worker and the
+  operational scripts that need `worker-preload.mjs` still run through
+  `tsx --import ./src/worker-preload.mjs`. The insurer list and wage conversion
+  scripts are still documented as `bunx tsx`.
 - All six images are still built on Node 26 Alpine, with the Bun binary copied
   in to install dependencies. Their commands still start `node` or `tsx`.
 - Production keeps `pg`. Performance evidence tools stay on Node.
