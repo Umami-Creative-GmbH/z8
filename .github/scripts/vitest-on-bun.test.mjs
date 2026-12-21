@@ -44,6 +44,17 @@ test("every Vitest-on-Bun entry point disables JSC's concurrent JIT", () => {
   }
 });
 
+test("the web app declares the root tools its own scripts and tests load, for --filter webapp installs", () => {
+  // Test shards 2-4 run `bun install --filter webapp`, which skips root devDependencies.
+  const root = JSON.parse(read("package.json")).devDependencies;
+  const webappDependencies = JSON.parse(read("apps/webapp/package.json")).devDependencies;
+  // generate-catalog-metadata.ts (i18n:metadata, before every test run) and the *.browser tests.
+  for (const name of ["oxfmt", "puppeteer-core"]) {
+    assert.equal(webappDependencies[name], root[name], name);
+  }
+  assert.match(read("apps/webapp/scripts/generate-catalog-metadata.ts"), /resolve\("oxfmt\/package\.json"\)/);
+});
+
 test("the Temporal timezone smoke runs Vitest on Bun with concurrent JIT off", () => {
   const smoke = read("scripts/test-temporal-timezone-smoke.mjs");
   assert.match(smoke, /\["--bun", "vitest", "run", \.\.\.testFiles\]/);
