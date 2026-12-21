@@ -51,7 +51,7 @@
 		"docker:build:migration": "docker build -f docker/Dockerfile.migration -t z8-migration:latest .",
 		"docker:build:seed": "docker build -f docker/Dockerfile.db-seed -t z8-db-seed:latest .",
 		"docker:build:all": "docker build -f docker/Dockerfile.webapp -t z8-webapp:latest . && docker build -f docker/Dockerfile.worker -t z8-worker:latest . && docker build -f docker/Dockerfile.migration -t z8-migration:latest . && docker build -f docker/Dockerfile.db-seed -t z8-db-seed:latest .",
-		"docker:sync:non-web-targets": "node docker/scripts/prepare-target-runtime.mjs sync worker migration db-seed",
+		"docker:sync:non-web-targets": "bun docker/scripts/prepare-target-runtime.mjs sync worker migration db-seed",
 		"docker:prod:up": "docker compose -f docker-compose.prod.yml up -d",
 		"docker:prod:down": "docker compose -f docker-compose.prod.yml down",
 		"docker:prod:logs": "docker compose -f docker-compose.prod.yml logs -f",

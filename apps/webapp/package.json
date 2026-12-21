@@ -18,7 +18,7 @@
     "test:coverage": "bun run i18n:metadata && BUN_JSC_useConcurrentJIT=false bun --bun vitest run --project unit --coverage",
     "auth:generate": "bunx auth@1.7.27 generate --config ./src/lib/auth.cli.ts --output ./src/db/auth-schema.ts --yes",
     "auth:migrate": "bun run auth:generate && bun run db:push",
-    "typecheck": "next typegen && bun check -p tsconfig.typecheck.json && bun check -p tsconfig.workflow-contracts.json && bun check -p tsconfig.smoke.json",
+    "typecheck": "bun --bun next typegen && bun check -p tsconfig.typecheck.json && bun check -p tsconfig.workflow-contracts.json && bun check -p tsconfig.smoke.json",
     "generate-licenses": "node -e \"require('node:fs').mkdirSync('./src/data', { recursive: true })\" && license-report --only=prod --output=json --config license-report-config.json > ./src/data/licenses.json",
     "db:push": "bun run db:install-on-call-frame && drizzle-kit push && bun run db:install-departure-access && bun run db:install-statutory-foundation && bun run db:install-vacation-leave-guards",
     "db:install-on-call-frame": "bun scripts/install-on-call-frame-function.ts",
