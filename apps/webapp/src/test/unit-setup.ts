@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { afterAll, afterEach, vi } from "vitest";
 import { assertNoUnitProjectDatabaseRefusals } from "@/db/unit-project-guard";
+import { type PreactOptions, trackPreactAfterPaint } from "./preact-after-paint-tracking";
 import { type ReactScheduler, trackReactScheduler } from "./react-scheduler-tracking";
 import { createTestTemporalNow } from "./temporal-test-clock";
 
@@ -58,8 +59,19 @@ const reactSchedulerTracking = trackReactScheduler(
 		"scheduler",
 	) as ReactScheduler,
 );
+// Schedule-X renders with Preact, whose hooks defer effects to after the next frame in the
+// same way; track that Preact too, before any test renders a calendar.
+const appRequire = createRequire(import.meta.url);
+const preactAfterPaintTracking = trackPreactAfterPaint(
+	(
+		createRequire(appRequire.resolve("@schedule-x/calendar/package.json"))("preact") as {
+			options: PreactOptions;
+		}
+	).options,
+);
 afterAll(async () => {
 	if (typeof window === "undefined") return;
+	await preactAfterPaintTracking.drain();
 	await reactSchedulerTracking.drain();
 });
 
