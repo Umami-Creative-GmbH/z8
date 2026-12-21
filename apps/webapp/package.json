@@ -19,7 +19,7 @@
     "auth:generate": "bunx auth@1.7.27 generate --config ./src/lib/auth.cli.ts --output ./src/db/auth-schema.ts --yes",
     "auth:migrate": "bun run auth:generate && bun run db:push",
     "typecheck": "bun --bun next typegen && bun check -p tsconfig.typecheck.json && bun check -p tsconfig.workflow-contracts.json && bun check -p tsconfig.smoke.json",
-    "generate-licenses": "node -e \"require('node:fs').mkdirSync('./src/data', { recursive: true })\" && license-report --only=prod --output=json --config license-report-config.json > ./src/data/licenses.json",
+    "generate-licenses": "bun -e \"require('node:fs').mkdirSync('./src/data', { recursive: true })\" && license-report --only=prod --output=json --config license-report-config.json > ./src/data/licenses.json",
     "db:push": "bun run db:install-on-call-frame && drizzle-kit push && bun run db:install-departure-access && bun run db:install-statutory-foundation && bun run db:install-vacation-leave-guards",
     "db:install-on-call-frame": "bun scripts/install-on-call-frame-function.ts",
     "db:install-departure-access": "bun scripts/install-employee-departure-access.ts",

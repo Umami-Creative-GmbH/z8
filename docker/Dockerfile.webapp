@@ -51,8 +51,8 @@ FROM workspace AS webapp-builder
 # Debian's /bin/sh (dash) has no pipefail.
 SHELL ["/bin/bash", "-c"]
 ENV CI=true
-RUN bun run --filter webapp generate-licenses || echo "{}" > apps/webapp/src/data/licenses.json
-RUN bun run --filter webapp i18n:metadata
+RUN bun --bun run --filter webapp generate-licenses || echo "{}" > apps/webapp/src/data/licenses.json
+RUN bun --bun run --filter webapp i18n:metadata
 ARG NEXT_DEPLOYMENT_ID
 ARG BUILD_HASH
 ARG NEXT_PUBLIC_BUILD_HASH
