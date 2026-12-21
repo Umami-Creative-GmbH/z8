@@ -1,4 +1,4 @@
-/** Run from apps/webapp: phase run -- bunx tsx scripts/apply-employment-wage-conversion.ts */
+/** Run from apps/webapp: phase run -- bun scripts/apply-employment-wage-conversion.ts */
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { getPostgresSslConfig } from "../src/db/postgres-ssl";

@@ -268,7 +268,6 @@
         "postcss": "8.5.33",
         "puppeteer-core": "^25.18.1",
         "shadcn": "^4.23.0",
-        "tsx": "^4.23.15",
         "typescript": "7.0.2",
         "vitest": "^5.1.1",
       },

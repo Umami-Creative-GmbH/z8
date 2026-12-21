@@ -1,23 +1,15 @@
 # syntax=docker/dockerfile:1.4
-ARG NODE_VERSION=26
 ARG BUN_VERSION=1.5.0
 
-FROM oven/bun:${BUN_VERSION}-alpine AS bun
+FROM oven/bun:${BUN_VERSION}-slim AS base
 
-FROM node:${NODE_VERSION}-alpine AS base
+# Debian tini runs as PID 1. The image's node -> bun fallback is removed so nothing starts on "node".
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates tini && \
+    rm -rf /var/lib/apt/lists/* /usr/local/bun-node-fallback-bin
 
-RUN apk add --no-cache \
-    ca-certificates \
-    curl \
-    libc6-compat \
-    libstdc++ \
-    tini
-
-# Bun installs packages; Node 26 stays the runtime until Phase 2.
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
-
-ENV NODE_ENV=production \
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     TZ=UTC \
     PGOPTIONS="-c timezone=UTC"
@@ -29,26 +21,26 @@ FROM base AS assembler
 COPY apps/webapp ./apps/webapp
 COPY docker/scripts ./docker/scripts
 COPY docker/targets ./docker/targets
-RUN node docker/scripts/prepare-target-runtime.mjs copy migration /runtime
+RUN bun docker/scripts/prepare-target-runtime.mjs copy migration /runtime
 
 FROM base AS migration
 
 WORKDIR /app
 
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 app && \
-    chown -R app:nodejs /app
-
-COPY --from=assembler --chown=app:nodejs /runtime/package.json ./package.json
-COPY --from=assembler --chown=app:nodejs /runtime/bun.lock ./bun.lock
-COPY --from=assembler --chown=app:nodejs /runtime/bunfig.toml ./bunfig.toml
-COPY --from=assembler --chown=app:nodejs /runtime/patches ./patches
+COPY --from=assembler /runtime/package.json ./package.json
+COPY --from=assembler /runtime/bun.lock ./bun.lock
+COPY --from=assembler /runtime/bunfig.toml ./bunfig.toml
+COPY --from=assembler /runtime/patches ./patches
 
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
     bun install --production --frozen-lockfile
 
-COPY --from=assembler --chown=app:nodejs /runtime/ ./
+# Application files stay root-owned and world-readable; the runtime writes only to /tmp.
+COPY --from=assembler /runtime/ ./
 
-USER app
+ENV HOME=/tmp \
+    TMPDIR=/tmp
 
-CMD ["node", "./scripts/migrate-with-lock.js"]
+USER 1000:1000
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["bun", "./scripts/migrate-with-lock.js"]
