@@ -50,7 +50,8 @@ export function trackPreactAfterPaint(options: PreactOptions): PreactAfterPaintT
 		pending: () => pending.size,
 		async drain() {
 			for (let round = 0; round < MAX_DRAIN_ROUNDS && pending.size > 0; round++) {
-				for (const entry of [...pending]) {
+				// Snapshot: running a flush can defer the next one.
+				for (const entry of Array.from(pending)) {
 					if (pending.delete(entry)) entry();
 				}
 			}
