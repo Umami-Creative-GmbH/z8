@@ -97,6 +97,20 @@ test("root Bun install policy keeps the supply-chain guards", async () => {
 	]);
 });
 
+test("image builds run package scripts on Bun without relying on a node shim", async () => {
+	const webappDockerfile = await readDockerfile("Dockerfile.webapp");
+	const scripts = [...webappDockerfile.matchAll(/\bbun --bun run --filter webapp ([\w:-]+)/g)].map((match) => match[1]);
+	assert.deepEqual(scripts, ["generate-licenses", "i18n:metadata"]);
+	assert.doesNotMatch(webappDockerfile, /(?:^|\s)bun run --filter/m, "package scripts run with --bun so node shebangs run on Bun");
+
+	const manifests = Object.fromEntries(
+		await Promise.all(["webapp", "marketing"].map(async (app) => [app, JSON.parse(await readRepoFile(`apps/${app}/package.json`))])),
+	);
+	for (const [app, name] of [["webapp", "generate-licenses"], ["webapp", "i18n:metadata"], ["marketing", "build"]]) {
+		assert.doesNotMatch(manifests[app].scripts[name], /(?:^|[\s&;(])node\s/, `${app} ${name} must not call node`);
+	}
+});
+
 test("webapp builds use pinned tools instead of ad hoc downloads", async () => {
 	const webappPackage = JSON.parse(await readRepoFile("apps/webapp/package.json"));
 
@@ -426,6 +440,19 @@ test("the worker installs the Pino OTLP transport that its logger loads by name"
 		workerPackage.dependencies["pino-opentelemetry-transport"],
 		webappPackage.dependencies["pino-opentelemetry-transport"],
 	);
+});
+
+test("package directives are trimmed and must name a package", async (t) => {
+	const target = `.tmp-package-directive-${process.pid}`;
+	const targetUrl = new URL(`../targets/${target}/`, import.meta.url);
+	t.after(() => fs.rm(targetUrl, { recursive: true, force: true }));
+	await fs.mkdir(targetUrl, { recursive: true });
+
+	await fs.writeFile(new URL("include.txt", targetUrl), "package:   pino-opentelemetry-transport  \n");
+	assert.deepEqual((await collectTarget(target)).packages, ["pino-opentelemetry-transport"]);
+
+	await fs.writeFile(new URL("include.txt", targetUrl), "package:   \n");
+	await assert.rejects(collectTarget(target), /include\.txt: "package:" needs a package name/);
 });
 
 test("generated worker manifest includes React for TSX email templates", async () => {
