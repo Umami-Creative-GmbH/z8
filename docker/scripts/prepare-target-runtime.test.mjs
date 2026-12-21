@@ -617,6 +617,24 @@ test("worker image and manifest start through the server-only preload", async ()
 	);
 });
 
+test("worker image checks its liveness with the checked-in Redis healthcheck script", async () => {
+	const [result, dockerfile] = await Promise.all([
+		collectTarget("worker"),
+		fs.readFile(new URL("../Dockerfile.worker", import.meta.url), "utf8"),
+	]);
+
+	const files = result.files.map((file) => file.replaceAll("\\", "/"));
+	assert.ok(files.includes("scripts/worker-healthcheck.ts"));
+	assert.ok(files.includes("src/lib/worker-healthcheck.ts"));
+	assert.ok(files.includes("src/lib/redis-config.ts"));
+	assert.match(
+		dockerfile,
+		/HEALTHCHECK [^\n]*\\\r?\n\s+CMD \["bun", "--no-env-file", "scripts\/worker-healthcheck\.ts"\]/,
+	);
+	assert.doesNotMatch(dockerfile, /VALKEY_/);
+	assert.doesNotMatch(dockerfile, /node -e/);
+});
+
 test("production worker and migration manifests use the trimmed runtime layout", async () => {
   const [workerManifest, migrationManifest] = await Promise.all([
     fs.readFile(new URL("../../deploy/k8s/worker.yaml", import.meta.url), "utf8"),

@@ -5,4 +5,5 @@ scripts/attach-missing-work-records.ts
 scripts/close-open-work-periods.ts
 scripts/repair-work-records-anomalies.ts
 scripts/reconcile-kiosk-seats.ts
+scripts/worker-healthcheck.ts
 tsconfig.json

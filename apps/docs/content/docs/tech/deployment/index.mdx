@@ -133,9 +133,11 @@ Z8 uses Valkey/Redis-compatible infrastructure for:
 - selected realtime coordination paths
 
 ```ini
-VALKEY_HOST=localhost
-VALKEY_PORT=6379
-VALKEY_PASSWORD=<optional-password>
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_USERNAME=<optional-username>
+REDIS_PASSWORD=<optional-password>
+REDIS_TLS=false
 ```
 
 ## Worker Process Deployment
@@ -147,12 +149,12 @@ For background job processing, deploy a separate worker process. The worker runs
 Example local command:
 
 ```bash
-bunx --cwd apps/webapp tsx src/worker.ts
+cd apps/webapp && bun --preload ./src/worker-preload.mjs src/worker.ts
 ```
 
 Important worker inputs include:
 
-- `VALKEY_HOST`, `VALKEY_PORT`, and optional `VALKEY_PASSWORD`
+- `REDIS_HOST`, `REDIS_PORT`, optional `REDIS_USERNAME` and `REDIS_PASSWORD`, and `REDIS_TLS` with `REDIS_CA_CERT` for TLS
 - `WORKER_CONCURRENCY`
 - `ENABLE_CRON_JOBS`
 - the same database and storage configuration used by the web app
