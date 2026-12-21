@@ -57,16 +57,19 @@ The Kubernetes commands below apply to the checked-in `z8` namespace and deploym
    ```
 
    Do not continue unless both pod queries report no resources and no BullMQ workers are running.
-4. From the release environment, run a one-off container from the exact `WORKER_IMAGE` exported in step 2. Use the same production Redis credentials, TLS settings, network access, and other environment injection as the worker deployment. Substitute the real environment and network mechanism in this template:
+4. From the release environment, run a one-off container from the exact `WORKER_IMAGE` exported in step 2. Use the same production Redis credentials, TLS settings, network access, and other environment injection as the worker deployment. Substitute the real environment and network mechanism in this template. The worker image runs Bun under `tini` as UID/GID `1000`; the command replaces only the image `CMD`, and the `server-only` preload lets the script load the queue modules:
 
    ```bash
    docker run --rm \
-     --entrypoint tsx \
+     --read-only --tmpfs /tmp \
+     --user 1000:1000 \
      --env-file "$PRODUCTION_WORKER_ENV_FILE" \
      --network "$PRODUCTION_WORKER_NETWORK" \
      "$WORKER_IMAGE" \
-     scripts/obliterate-job-queue.ts --confirm=z8-jobs
+     bun --preload ./src/worker-preload.mjs scripts/obliterate-job-queue.ts --confirm=z8-jobs
    ```
+
+   Images released before the Bun `1.5.0` runtime (#2326) carry Node.js and `tsx` instead: for those, run `--entrypoint tsx "$WORKER_IMAGE" --import ./src/worker-preload.mjs scripts/obliterate-job-queue.ts --confirm=z8-jobs`.
 
    If the command reports the exact error `Queue "z8-jobs" was obliterated, but closing its connection failed`, deletion completed. Do not rerun it blindly: confirm all producer and consumer processes remain stopped, then continue. For any other error, abort before deployment. Do not substitute another deletion method.
 5. While both deployments remain scaled to zero, set their BullMQ 6 images. This avoids the version overlap that their `maxUnavailable: 0` rolling-update strategy would otherwise allow:

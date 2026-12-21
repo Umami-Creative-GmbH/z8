@@ -101,11 +101,13 @@ this upload-side-effect guard and is not the supported upload command.
 
 ### Runtime Images
 
-- `webapp` runs as user `app`, starts through `tini` using the emitted `apps/webapp/server.js`, exposes port `3000`, and keeps the HTTP `/api/health` probe. Its working directory remains `/app/apps/webapp` so public PDF fonts and relative runtime assets resolve consistently.
-- `worker` runs as user `app`, starts through `tini`, uses `tsx --import ./src/worker-preload.mjs src/worker.ts` (the preload lets modules marked `server-only` load outside Next.js), and keeps the Redis connectivity healthcheck in image metadata.
-- `migration` keeps the shared filesystem and sets the image default command to `node ./scripts/migrate-with-lock.js`.
-- `db-seed` runs `tsx src/db/seed/do-seed.ts` for one-shot bootstrap data when needed.
-- `marketing` uses the supported Node runtime and starts the installed Next CLI directly, without invoking a package resolver on startup.
+All six images build on Debian `oven/bun:1.5.0-slim` and carry no Node.js, `tsx` or `curl`; the base image's `node` -> `bun` fallback is removed. Every image runs Debian `tini` as PID 1 (`ENTRYPOINT ["/usr/bin/tini", "--"]`), runs as UID/GID `1000` with root-owned, world-readable application files, and sets `HOME=/tmp`, `TMPDIR=/tmp`, `TZ=UTC` and `PGOPTIONS="-c timezone=UTC"`. They run on a read-only root filesystem with a writable `/tmp` (`docker run --read-only --tmpfs /tmp --user 1000:1000`, or `readOnlyRootFilesystem: true` with a `/tmp` `emptyDir`). Orchestrators inherit each image's `ENTRYPOINT` and `CMD`; do not override them.
+
+- `webapp` builds Next.js on Bun, starts the emitted `apps/webapp/server.js` with `bun server.js`, exposes port `3000`, and checks `/api/health` with Bun's `fetch`. The build verifies the standalone artifact on Bun with native `sharp`, `pg` and the Pino OTLP transport. Its working directory remains `/app/apps/webapp` so public PDF fonts and relative runtime assets resolve consistently. Next.js logs `EROFS` when it cannot flush its prerender cache to `.next/cache` on a read-only root; requests are unaffected.
+- `worker` stays interpreted: `bun --preload ./src/worker-preload.mjs src/worker.ts` (the preload lets modules marked `server-only` load outside Next.js). Its healthcheck and the Kubernetes liveness probe run the checked-in `bun --no-env-file scripts/worker-healthcheck.ts`, which pings Redis with the `REDIS_*` settings (including optional `REDIS_USERNAME`) within 5 seconds. The image carries no `sharp` or libvips.
+- `migration` runs `bun ./scripts/migrate-with-lock.js`.
+- `db-seed` runs `bun src/db/seed/do-seed.ts` for one-shot bootstrap data when needed.
+- `docs` and `marketing` start the installed Next CLI with `bun --bun node_modules/next/dist/bin/next start`, without invoking a package resolver on startup, and check health with Bun's `fetch`.
 
 ### Triggers
 
@@ -173,8 +175,8 @@ docker compose -f docker-compose.prod.yml up migration
 
 # 5a. Once, right after the migration that adds 0234: attach missing canonical work records
 #     (see "After Migration 0234" below)
-docker compose -f docker-compose.prod.yml run --rm --entrypoint tsx worker \
-  --import ./src/worker-preload.mjs scripts/attach-missing-work-records.ts
+docker compose -f docker-compose.prod.yml run --rm worker \
+  bun --preload ./src/worker-preload.mjs scripts/attach-missing-work-records.ts
 
 # 6. Start webapp and worker
 docker compose -f docker-compose.prod.yml up -d webapp worker
@@ -259,17 +261,17 @@ kubectl wait --for=condition=complete job/z8-migration -n z8 --timeout=300s
 
 Migration 0234 (spec #1212) adds a `NOT VALID` check that every completed work period has a
 canonical work record. Rows written before it may still lack one. **Run right after migrate**,
-once, from the worker image of the same release (it has `tsx` and the `server-only` preload),
+once, from the worker image of the same release (it carries the operational scripts and the `server-only` preload),
 with the worker's environment (database variables plus `BETTER_AUTH_SECRET` and
 `SCIM_CREDENTIAL_HASH_SECRET`):
 
 ```bash
 docker run --rm \
-  --entrypoint tsx \
+  --read-only --tmpfs /tmp --user 1000:1000 \
   --env-file "$PRODUCTION_WORKER_ENV_FILE" \
   --network "$PRODUCTION_WORKER_NETWORK" \
   "$WORKER_IMAGE" \
-  --import ./src/worker-preload.mjs scripts/attach-missing-work-records.ts
+  bun --preload ./src/worker-preload.mjs scripts/attach-missing-work-records.ts
 ```
 
 Locally: `bun run --cwd apps/webapp work-records:attach-missing [--organization-id <org-id>] [--json]`.
@@ -300,14 +302,14 @@ seats on:
 
 ```bash
 docker run --rm \
-  --entrypoint tsx \
+  --read-only --tmpfs /tmp --user 1000:1000 \
   --env-file "$PRODUCTION_WORKER_ENV_FILE" \
   --network "$PRODUCTION_WORKER_NETWORK" \
   "$WORKER_IMAGE" \
-  --import ./src/worker-preload.mjs scripts/reconcile-kiosk-seats.ts
+  bun --preload ./src/worker-preload.mjs scripts/reconcile-kiosk-seats.ts
 ```
 
-With compose: `docker compose -f docker-compose.prod.yml run --rm --entrypoint tsx worker --import ./src/worker-preload.mjs scripts/reconcile-kiosk-seats.ts`.
+With compose: `docker compose -f docker-compose.prod.yml run --rm worker bun --preload ./src/worker-preload.mjs scripts/reconcile-kiosk-seats.ts`.
 Locally: `bun run --cwd apps/webapp billing:reconcile-kiosk-seats [--organization-id <org-id>] [--json]`.
 
 - It runs billing seat sync for every organization with a Stripe subscription that has not
@@ -333,11 +335,11 @@ release, with the worker's environment:
 
 ```bash
 docker run --rm \
-  --entrypoint tsx \
+  --read-only --tmpfs /tmp --user 1000:1000 \
   --env-file "$PRODUCTION_WORKER_ENV_FILE" \
   --network "$PRODUCTION_WORKER_NETWORK" \
   "$WORKER_IMAGE" \
-  --import ./src/worker-preload.mjs scripts/minimise-purged-document-audits.ts
+  bun --preload ./src/worker-preload.mjs scripts/minimise-purged-document-audits.ts
 ```
 
 Locally: `bun run --cwd apps/webapp personnel-files:minimise-purged-audits [--organization-id <org-id>] [--json]`.
@@ -361,19 +363,19 @@ with the worker's environment, in two steps: a dry run first (the default), then
 ```bash
 # 1. Dry run: reports per organization what it would change; changes nothing
 docker run --rm \
-  --entrypoint tsx \
+  --read-only --tmpfs /tmp --user 1000:1000 \
   --env-file "$PRODUCTION_WORKER_ENV_FILE" \
   --network "$PRODUCTION_WORKER_NETWORK" \
   "$WORKER_IMAGE" \
-  --import ./src/worker-preload.mjs scripts/backfill-former-employees.ts --json > backfill-dry-run.json
+  bun --preload ./src/worker-preload.mjs scripts/backfill-former-employees.ts --json > backfill-dry-run.json
 
 # 2. After reviewing the dry run: apply it
 docker run --rm \
-  --entrypoint tsx \
+  --read-only --tmpfs /tmp --user 1000:1000 \
   --env-file "$PRODUCTION_WORKER_ENV_FILE" \
   --network "$PRODUCTION_WORKER_NETWORK" \
   "$WORKER_IMAGE" \
-  --import ./src/worker-preload.mjs scripts/backfill-former-employees.ts --apply --json > backfill-applied.json
+  bun --preload ./src/worker-preload.mjs scripts/backfill-former-employees.ts --apply --json > backfill-applied.json
 ```
 
 Locally: `bun run --cwd apps/webapp employees:backfill-deactivations [--apply] [--organization-id <org-id>] [--json]`.
@@ -408,19 +410,19 @@ first (the default), then the real run.
 ```bash
 # 1. Dry run: lists per organization the members it would join; changes nothing
 docker run --rm \
-  --entrypoint tsx \
+  --read-only --tmpfs /tmp --user 1000:1000 \
   --env-file "$PRODUCTION_WORKER_ENV_FILE" \
   --network "$PRODUCTION_WORKER_NETWORK" \
   "$WORKER_IMAGE" \
-  --import ./src/worker-preload.mjs scripts/backfill-member-employees.ts --json > joining-backfill-dry-run.json
+  bun --preload ./src/worker-preload.mjs scripts/backfill-member-employees.ts --json > joining-backfill-dry-run.json
 
 # 2. After reviewing the dry run: apply it
 docker run --rm \
-  --entrypoint tsx \
+  --read-only --tmpfs /tmp --user 1000:1000 \
   --env-file "$PRODUCTION_WORKER_ENV_FILE" \
   --network "$PRODUCTION_WORKER_NETWORK" \
   "$WORKER_IMAGE" \
-  --import ./src/worker-preload.mjs scripts/backfill-member-employees.ts --apply --json > joining-backfill-applied.json
+  bun --preload ./src/worker-preload.mjs scripts/backfill-member-employees.ts --apply --json > joining-backfill-applied.json
 ```
 
 Locally: `bun run --cwd apps/webapp employees:backfill-joining [--apply] [--organization-id <org-id>] [--json]`.
@@ -449,19 +451,19 @@ periods kept the surcharge calculation they held. **Run once after the release t
 ```bash
 # 1. Dry run: reports per organization what it would change; changes nothing
 docker run --rm \
-  --entrypoint tsx \
+  --read-only --tmpfs /tmp --user 1000:1000 \
   --env-file "$PRODUCTION_WORKER_ENV_FILE" \
   --network "$PRODUCTION_WORKER_NETWORK" \
   "$WORKER_IMAGE" \
-  --import ./src/worker-preload.mjs scripts/repair-inbox-decision-surcharges.ts --json > surcharge-repair-dry-run.json
+  bun --preload ./src/worker-preload.mjs scripts/repair-inbox-decision-surcharges.ts --json > surcharge-repair-dry-run.json
 
 # 2. After reviewing the dry run: apply it
 docker run --rm \
-  --entrypoint tsx \
+  --read-only --tmpfs /tmp --user 1000:1000 \
   --env-file "$PRODUCTION_WORKER_ENV_FILE" \
   --network "$PRODUCTION_WORKER_NETWORK" \
   "$WORKER_IMAGE" \
-  --import ./src/worker-preload.mjs scripts/repair-inbox-decision-surcharges.ts --apply --json > surcharge-repair-applied.json
+  bun --preload ./src/worker-preload.mjs scripts/repair-inbox-decision-surcharges.ts --apply --json > surcharge-repair-applied.json
 ```
 
 Locally: `bun run --cwd apps/webapp surcharges:repair-inbox-decisions [--apply] [--organization-id <org-id>] [--json]`.
@@ -533,8 +535,8 @@ curl http://localhost:3000/api/health
 
 ### Worker
 
-- **Method**: Redis ping test
-- **Checks**: Can connect to job queue backend
+- **Method**: Redis ping test, `bun --no-env-file scripts/worker-healthcheck.ts` (image `HEALTHCHECK` and Kubernetes `livenessProbe`)
+- **Checks**: Can connect to job queue backend with the `REDIS_*` settings, bounded under 5 seconds
 
 ## Environment Variables
 
@@ -555,6 +557,7 @@ See `deploy/.env.template` for the full list. Key variables:
 | `NEXT_PUBLIC_APP_URL` | Yes | Public URL of the application |
 | `REDIS_HOST` | No | Redis-compatible cache host (default: localhost) |
 | `REDIS_PORT` | No | Redis-compatible cache port (default: 6379) |
+| `REDIS_USERNAME` | No | Redis-compatible cache ACL user |
 | `REDIS_PASSWORD` | No | Redis-compatible cache password |
 | `REDIS_TLS` | No | Enable TLS for managed Redis providers (`true` or `false`, default: `false`) |
 | `REDIS_CA_CERT` | No | Inline PEM CA certificate for managed Redis TLS |
@@ -624,8 +627,7 @@ Recommended observability stack:
 
 ## Security
 
-- All containers run as non-root user (UID 1001)
-- Distroless variants available for minimum attack surface
+- All containers run as non-root UID/GID 1000 under `tini`, on a read-only root filesystem with a writable `/tmp`
 - Network policies recommended in production
 - Use Kubernetes Secrets or external secret management
 - Never commit real secrets to version control
@@ -639,7 +641,7 @@ Recommended observability stack:
 docker compose -f docker-compose.prod.yml logs migration
 
 # Run drizzle-kit migrate directly, without the advisory lock (stop other migration runs first)
-docker compose -f docker-compose.prod.yml run --rm migration node ./node_modules/drizzle-kit/bin.cjs migrate --config ./drizzle.config.ts
+docker compose -f docker-compose.prod.yml run --rm migration bun ./node_modules/drizzle-kit/bin.cjs migrate --config ./drizzle.config.ts
 ```
 
 ### Webapp won't start
@@ -649,7 +651,7 @@ docker compose -f docker-compose.prod.yml run --rm migration node ./node_modules
 curl -v http://localhost:3000/api/health
 
 # Check database connectivity
-docker compose -f docker-compose.prod.yml exec webapp node -e "
+docker compose -f docker-compose.prod.yml exec webapp bun -e "
   const { Client } = require('pg');
   const c = new Client({host: 'pgbouncer', database: 'z8', user: 'z8', password: process.env.POSTGRES_PASSWORD});
   c.connect().then(() => console.log('Connected')).catch(e => console.error(e));
@@ -666,9 +668,5 @@ docker compose -f docker-compose.prod.yml logs -f worker
 open http://localhost:3100
 
 # Verify Redis connection
-docker compose -f docker-compose.prod.yml exec worker node -e "
-  const Redis = require('ioredis');
-  const r = new Redis({host: 'valkey'});
-  r.ping().then(console.log);
-"
+docker compose -f docker-compose.prod.yml exec worker bun --no-env-file scripts/worker-healthcheck.ts && echo 'Redis reachable'
 ```
