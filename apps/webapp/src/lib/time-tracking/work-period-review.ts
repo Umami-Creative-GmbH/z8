@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
 import { approvalRequest, approvalWorkflow, type workPeriod } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import { ConflictError } from "@/lib/effect/errors";
 import type { SealedWorkTransactionScope, WorkTransactionClient } from "./work-transaction";
 
@@ -80,8 +81,8 @@ export interface ResolvingWorkPeriodReview {
 }
 
 function rowsOf(result: unknown): Record<string, unknown>[] {
-	const rows = (result as { rows?: unknown } | null)?.rows;
-	if (!Array.isArray(rows)) throw new Error("Work period review guard read failed");
+	const rows = readSqlRows(result);
+	if (!rows) throw new Error("Work period review guard read failed");
 	return rows as Record<string, unknown>[];
 }
 

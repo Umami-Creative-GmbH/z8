@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import type { ApprovalTransactionClient } from "@/lib/approvals/workflow/ports";
 
 const POSTGRES_IDENTIFIER_MAX_BYTES = 63;
@@ -1029,11 +1030,8 @@ export function validateApprovalExpansionCatalog(
 }
 
 function catalogFromResult(result: unknown): ApprovalExpansionCatalog {
-	if (!result || typeof result !== "object" || !("rows" in result)) {
-		throw new Error("Approval workflow catalog query returned no rows");
-	}
-	const rows = result.rows;
-	if (!Array.isArray(rows) || rows.length !== 1) {
+	const rows = readSqlRows(result);
+	if (!rows || rows.length !== 1) {
 		throw new Error("Approval workflow catalog query returned no rows");
 	}
 	const row = rows[0];

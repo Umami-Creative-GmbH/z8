@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { Effect, Exit } from "effect";
 import { approvalRequest, workPeriod } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import {
 	instantFromDate,
 	instantToCanonicalString,
@@ -178,12 +179,7 @@ function canonicalSubmissionId(value: unknown): string {
 }
 
 function rows(result: unknown): unknown[] {
-	return result &&
-		typeof result === "object" &&
-		"rows" in result &&
-		Array.isArray(result.rows)
-		? result.rows
-		: fail();
+	return readSqlRows(result) ?? fail();
 }
 
 function sameDate(left: Date, right: Date): boolean {

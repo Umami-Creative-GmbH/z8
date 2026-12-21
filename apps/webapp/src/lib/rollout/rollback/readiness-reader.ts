@@ -13,6 +13,7 @@ import {
 	type TimeEntryAppendAdmission,
 	timeEntryAppendControl,
 } from "@/db/schema/time-entry-append";
+import { readSqlRows } from "@/db/sql-rows";
 import { parseApprovalLifecycleMode } from "@/lib/approvals/authority";
 import { TIME_APPROVAL_WORKFLOW_TYPES } from "@/lib/approvals/time-approval-kinds";
 import { instantFromDB } from "@/lib/datetime/drizzle-adapter";
@@ -33,8 +34,7 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 const TRANSFER_SENSITIVE_KINDS = [...TIME_APPROVAL_WORKFLOW_TYPES, "travel_expense"];
 
 function rows(result: unknown): Array<Record<string, unknown>> {
-	if (!result || typeof result !== "object" || !("rows" in result)) return [];
-	return Array.isArray(result.rows) ? (result.rows as Array<Record<string, unknown>>) : [];
+	return (readSqlRows(result) ?? []) as Array<Record<string, unknown>>;
 }
 
 async function select(transaction: Transaction, query: ReturnType<typeof sql>) {

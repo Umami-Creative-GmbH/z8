@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import { type Clock, systemClock } from "@/lib/datetime/temporal-core";
 import type { DecisionRight } from "../decision-right";
 import {
@@ -84,12 +85,7 @@ function forbiddenCommandActor(): never {
 }
 
 function rows(result: unknown): unknown[] {
-	return typeof result === "object" &&
-		result !== null &&
-		"rows" in result &&
-		Array.isArray(result.rows)
-		? result.rows
-		: [];
+	return readSqlRows(result) ?? [];
 }
 
 function record(value: unknown): value is Record<string, unknown> {

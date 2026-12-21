@@ -89,7 +89,7 @@ export async function assertHistoricalVacationNotOverlapping(
           ))
         limit 1
     `);
-	const rows = Array.isArray(result) ? result : sqlRows(result);
+	const rows = sqlRows(result);
 	if (rows.length)
 		throw new HistoricalVacationError("overlap", OVERLAP_MESSAGE);
 }

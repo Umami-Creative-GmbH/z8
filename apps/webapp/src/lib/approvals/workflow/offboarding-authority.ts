@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { db } from "@/db";
+import { readSqlRows } from "@/db/sql-rows";
 import {
 	compareInstants,
 	dateFromInstant,
@@ -310,12 +311,7 @@ export class OffboardingReassignmentDeniedError extends Error {
 }
 
 function rows<T>(result: unknown): T[] {
-	return typeof result === "object" &&
-		result !== null &&
-		"rows" in result &&
-		Array.isArray(result.rows)
-		? (result.rows as T[])
-		: [];
+	return (readSqlRows(result) ?? []) as T[];
 }
 
 /**

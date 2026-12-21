@@ -28,6 +28,7 @@ import "server-only";
  * break split finds the coordination it runs under instead of locking late.
  */
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import { routeCompletedWork } from "@/lib/time-tracking/completed-work-transaction";
 import {
 	runWorkTransaction,
@@ -114,7 +115,7 @@ export async function observeWorkPeriodDecision(
 					and workflow.source_id = ${input.workPeriodId}::uuid)
 		)::text as observation
 	`);
-	const rows = (result as { rows?: Array<{ observation?: unknown }> }).rows;
+	const rows = readSqlRows(result) as Array<{ observation?: unknown }> | undefined;
 	const observation = rows?.[0]?.observation;
 	if (rows?.length !== 1 || typeof observation !== "string") {
 		throw new Error("Work period decision observation failed");

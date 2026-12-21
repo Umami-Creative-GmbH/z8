@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import { instantFromDB } from "@/lib/datetime/drizzle-adapter";
 import {
 	compareInstants,
@@ -709,7 +710,7 @@ function decodeCapture(
 	input: CaptureOrdinaryWorkPeriodLegacyStateInput,
 	queryResult: unknown,
 ): VerifiedLegacyApprovalState {
-	const resultRows = array(record(queryResult).rows);
+	const resultRows = array(readSqlRows(queryResult));
 	const envelope = record(exactlyOne(resultRows));
 	const period = decodePeriod(exactlyOne(array(envelope.workPeriods)));
 	const canonical = decodeCanonical(
@@ -1020,7 +1021,7 @@ function decodePreSubmissionCapture(
 	input: CaptureOrdinaryWorkPeriodLegacyPreSubmissionStateInput,
 	queryResult: unknown,
 ): VerifiedLegacyApprovalState {
-	const envelope = record(exactlyOne(array(record(queryResult).rows)));
+	const envelope = record(exactlyOne(array(readSqlRows(queryResult))));
 	const period = decodePeriod(exactlyOne(array(envelope.workPeriods)));
 	const canonical = decodeCanonical(
 		exactlyOne(array(envelope.canonicalRecords)),

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import { decodeApprovalDatabaseTimestampWithoutTimeZone } from "@/lib/approvals/approval-database-row";
 import { instantFromDB } from "@/lib/datetime/drizzle-adapter";
 import {
@@ -760,8 +761,7 @@ function decodeCapture(
 	expectedPayload: TimeCorrectionWorkflowPayload | null,
 	expectedCycle: Readonly<ExpectedTimeCorrectionLegacyCycle> | null,
 ): VerifiedLegacyApprovalState {
-	const result = record(queryResult);
-	const rows = array(result.rows);
+	const rows = array(readSqlRows(queryResult));
 	if (rows.length !== 1) fail();
 	const envelope = record(rows[0]);
 	if (envelope.source === null) fail();

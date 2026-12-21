@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
+import { sqlRows, type SqlRowsResult } from "@/db/sql-rows";
 import { createLogger } from "@/lib/logger";
 
 const CLAIM_LIMIT = 50;
@@ -47,7 +48,7 @@ export interface SCIMSeatSyncOutboxStore {
 interface SCIMSeatSyncDatabase {
 	execute(
 		query: ReturnType<typeof sql>,
-	): Promise<{ rows: Record<string, unknown>[] }>;
+	): Promise<SqlRowsResult<Record<string, unknown>>>;
 }
 
 function assertLeaseUpdated(rows: Array<{ id: string }>): void {
@@ -116,7 +117,7 @@ export function createSCIMSeatSyncOutboxStore(
 				RETURNING outbox.id, outbox.organization_id AS "organizationId",
 					outbox.claim_token AS "claimToken", outbox.attempt_count AS "attemptCount"
 			`);
-			return result.rows.map((row) =>
+			return sqlRows(result).map((row) =>
 				toClaim({
 					id: String(row.id),
 					organizationId: String(row.organizationId),
@@ -138,7 +139,7 @@ export function createSCIMSeatSyncOutboxStore(
 					AND claim_token = ${claim.claimToken}::uuid
 				RETURNING id
 			`);
-			assertLeaseUpdated(result.rows as Array<{ id: string }>);
+			assertLeaseUpdated(sqlRows(result) as Array<{ id: string }>);
 		},
 
 		async defer(claim, now, error) {
@@ -161,7 +162,7 @@ export function createSCIMSeatSyncOutboxStore(
 					AND claim_token = ${claim.claimToken}::uuid
 				RETURNING id
 			`);
-			assertLeaseUpdated(result.rows as Array<{ id: string }>);
+			assertLeaseUpdated(sqlRows(result) as Array<{ id: string }>);
 			return exhausted ? "exhausted" : "deferred";
 		},
 	};

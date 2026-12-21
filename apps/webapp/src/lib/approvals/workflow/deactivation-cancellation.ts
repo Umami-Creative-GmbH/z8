@@ -12,6 +12,7 @@
  * Absences spanning that day, other kinds of workflow and every other command stay out of reach.
  */
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import {
 	type ApprovalDbService,
 	type ApprovalWorkflowAuthorizationGrant,
@@ -56,9 +57,7 @@ export function allowsEmployeeDeactivationCancellation(
 }
 
 function resultRows(value: unknown): unknown[] {
-	return typeof value === "object" && value !== null && "rows" in value && Array.isArray(value.rows)
-		? value.rows
-		: [];
+	return readSqlRows(value) ?? [];
 }
 
 export class EmployeeDeactivationCancellationRefused extends Error {

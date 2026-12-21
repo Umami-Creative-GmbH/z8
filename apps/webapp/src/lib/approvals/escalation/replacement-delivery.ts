@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { ApprovalDeliveryProvider } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import { type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { approvalAuthoritySql } from "../authority";
 import { resolveRecordedLegacyDeliveryCycle } from "../delivery/intents";
@@ -34,9 +35,7 @@ import type { ApprovalWorkflowType } from "../workflow/ports";
 export const DEFAULT_REPLACEMENT_DELIVERY_BATCH_LIMIT = 50;
 
 function rows(result: unknown): Record<string, unknown>[] {
-	if (!result || typeof result !== "object" || !("rows" in result)) return [];
-	const value = (result as { rows?: unknown }).rows;
-	return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+	return (readSqlRows(result) ?? []) as Record<string, unknown>[];
 }
 
 function text(value: unknown, field: string): string {

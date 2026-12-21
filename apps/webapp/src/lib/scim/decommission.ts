@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
+import { sqlRows, type SqlRowsResult } from "@/db/sql-rows";
 import type { SCIMManagedAuthApi } from "./managed-control-plane";
 
 const LEASE_SECONDS = 5 * 60;
@@ -83,7 +84,7 @@ export async function runDueSCIMDecommission(input: {
 export interface SCIMDecommissionDatabase {
 	execute(
 		query: ReturnType<typeof sql>,
-	): Promise<{ rows: Record<string, unknown>[] }>;
+	): Promise<SqlRowsResult<Record<string, unknown>>>;
 }
 
 function assertOne(rows: Record<string, unknown>[]): void {
@@ -111,7 +112,7 @@ export function createSCIMDecommissionStore(
 					AND config.state = 'decommissioning' AND config.decommission_retry_at <= ${now}
 				RETURNING config.organization_id AS "organizationId", config.connection_id AS "connectionId", due.actor_id AS "actorId", config.decommission_retry_at AS "retryAt", config.decommission_attempt_count AS "attemptCount"
 			`);
-			const row = result.rows[0];
+			const row = sqlRows(result)[0];
 			if (!row) return null;
 			return {
 				organizationId: String(row.organizationId),
@@ -132,7 +133,7 @@ export function createSCIMDecommissionStore(
 					AND state = 'decommissioning' AND decommission_retry_at <= ${now}
 				RETURNING organization_id AS "organizationId", connection_id AS "connectionId", COALESCE(updated_by, created_by) AS "actorId", decommission_retry_at AS "retryAt", decommission_attempt_count AS "attemptCount"
 			`);
-			const row = result.rows[0];
+			const row = sqlRows(result)[0];
 			if (!row) return null;
 			return {
 				organizationId: String(row.organizationId),
@@ -152,7 +153,7 @@ export function createSCIMDecommissionStore(
 					AND state = 'decommissioning' AND decommission_retry_at = ${claim.retryAt}
 				RETURNING id
 			`);
-			assertOne(result.rows);
+			assertOne(sqlRows(result));
 		},
 		async defer(claim, retryAt, error) {
 			const result = await database.execute(sql`
@@ -161,7 +162,7 @@ export function createSCIMDecommissionStore(
 					AND state = 'decommissioning' AND decommission_retry_at = ${claim.retryAt}
 				RETURNING id
 			`);
-			assertOne(result.rows);
+			assertOne(sqlRows(result));
 		},
 	};
 }
@@ -179,7 +180,7 @@ async function beginSCIMDecommission(input: {
 		WHERE organization_id = ${input.organizationId} AND connection_id = ${input.connectionId} AND state = 'active'
 		RETURNING id
 	`);
-	return result.rows.length === 1;
+	return sqlRows(result).length === 1;
 }
 
 /** The Task10-facing trusted entrypoint. It durably fences the connection first. */

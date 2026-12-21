@@ -20,6 +20,7 @@ import {
 	approvalWorkflowStage,
 	workPeriod,
 } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import {
 	dateFromInstant,
 	type Instant,
@@ -42,9 +43,7 @@ export type ApprovalDeliveryExecutor = typeof db | DatabaseTransaction;
 export const APPROVAL_DELIVERY_LEASE_MS = 120_000;
 
 function rows(result: unknown): Record<string, unknown>[] {
-	if (!result || typeof result !== "object" || !("rows" in result)) return [];
-	const value = (result as { rows?: unknown }).rows;
-	return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+	return (readSqlRows(result) ?? []) as Record<string, unknown>[];
 }
 
 function text(value: unknown, field: string): string {
