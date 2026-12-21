@@ -12,8 +12,16 @@ const HEALTHCHECK_TIMEOUT_MS = 2_000;
 type HealthcheckClient = Pick<Redis, "ping" | "disconnect" | "on">;
 
 export function workerHealthcheckOptions(env: NodeJS.ProcessEnv): RedisOptions {
+	const { REDIS_HOST, REDIS_PORT, REDIS_USERNAME, REDIS_PASSWORD, REDIS_TLS, REDIS_CA_CERT } = env;
 	return {
-		...createRedisConnectionOptions(env),
+		...createRedisConnectionOptions({
+			REDIS_HOST,
+			REDIS_PORT,
+			REDIS_USERNAME,
+			REDIS_PASSWORD,
+			REDIS_TLS,
+			REDIS_CA_CERT,
+		}),
 		lazyConnect: false,
 		maxRetriesPerRequest: 0,
 		retryStrategy: () => null,
