@@ -11,6 +11,7 @@ on:
       - "bun.lock"
       - "bunfig.toml"
       - "patches/next@*.patch"
+      - "scripts/performance/next-stream-completion-patch.mjs"
       - "scripts/performance/next-stream-completion.test.mjs"
       - "scripts/next-config.test.mjs"
       - "apps/webapp/src/lib/performance-fixture-native-coverage.ts"
