@@ -1,6 +1,6 @@
 import { join, posix, resolve } from "node:path";
 import * as ts from "typescript/unstable/ast";
-import { API, type Checker, type Type } from "typescript/unstable/sync";
+import { API, type Checker, type Type } from "typescript/unstable/async";
 
 /**
  * Finds every place that writes an `audit_log` row (#2208), for the guard tests in
@@ -32,10 +32,10 @@ const HOLE = "\uFFFC";
  * Scans `src` and `scripts` of the webapp at `root`, without tests. `extraFiles` (path below `root`
  * to source) join the program without existing on disk.
  */
-export function scanAuditWrites(
+export async function scanAuditWrites(
 	root: string,
 	extraFiles: Readonly<Record<string, string>> = {},
-): AuditWriteScan {
+): Promise<AuditWriteScan> {
 	const rootPath = resolve(root).replaceAll("\\", "/");
 	const configFile = posix.join(rootPath, "tsconfig.audit-write-scan.json");
 	const virtual = new Map(
@@ -59,33 +59,34 @@ export function scanAuditWrites(
 		},
 	});
 	try {
-		const snapshot = api.updateSnapshot({ openProjects: [configFile] });
+		const snapshot = await api.updateSnapshot({ openProjects: [configFile] });
 		const project = snapshot.getProject(configFile);
 		if (!project) throw new Error("The audit write scan could not open its project");
 		const scan: AuditWriteScan = { inserts: [], actionCasts: [] };
 		const prefix = `${rootPath}/`.toLowerCase();
-		for (const name of project.program.getSourceFileNames()) {
+		for (const name of await project.program.getSourceFileNames()) {
 			if (!name.toLowerCase().startsWith(prefix) || name.includes("/node_modules/")) continue;
-			const sourceFile = project.program.getSourceFile(name);
+			const sourceFile = await project.program.getSourceFile(name);
 			// A re-exported table may have any name, so every insert is looked at.
 			if (!sourceFile || !/audit|\binsert\b/i.test(sourceFile.text)) continue;
-			scanFile(scan, project.checker, sourceFile, name.slice(prefix.length));
+			await scanFile(scan, project.checker, sourceFile, name.slice(prefix.length));
 		}
 		return scan;
 	} finally {
-		api.close();
+		await api.close();
 	}
 }
 
-function scanFile(
+async function scanFile(
 	scan: AuditWriteScan,
 	checker: Checker,
 	sourceFile: ts.SourceFile,
 	file: string,
-): void {
+): Promise<void> {
 	const lineOf = (node: ts.Node) =>
 		sourceFile.text.slice(0, node.getStart(sourceFile)).split("\n").length;
-	const visit = (node: ts.Node): void => {
+	// The checker answers asynchronously, so the tree is walked in order and each node awaited.
+	const visit = async (node: ts.Node): Promise<void> => {
 		if (
 			(ts.isAsExpression(node) || ts.isTypeAssertion(node)) &&
 			/\bAuditAction\b/.test(node.type.getText(sourceFile))
@@ -97,30 +98,38 @@ function scanFile(
 			table &&
 			ts.isCallExpression(node) &&
 			isMemberCall(node, "insert") &&
-			isAuditLogTable(checker, table)
+			(await isAuditLogTable(checker, table))
 		) {
 			const row = insertedRows(node);
 			scan.inserts.push({
 				file,
 				line: lineOf(node),
 				kind: "orm",
-				entityTypes: row ? rowValues(checker, row, "entityType") : null,
-				actions: row ? rowValues(checker, row, "action") : null,
+				entityTypes: row ? await rowValues(checker, row, "entityType") : null,
+				actions: row ? await rowValues(checker, row, "action") : null,
 			});
 		}
-		const statement = sqlText(checker, node);
+		const statement = await sqlText(checker, node);
 		if (statement && SQL_INSERT.test(statement.text)) {
 			scan.inserts.push({
 				file,
 				line: lineOf(node),
 				kind: "sql",
-				entityTypes: sqlValues(checker, statement, "entity_type"),
-				actions: sqlValues(checker, statement, "action"),
+				entityTypes: await sqlValues(checker, statement, "entity_type"),
+				actions: await sqlValues(checker, statement, "action"),
 			});
 		}
-		node.forEachChild(visit);
+		for (const child of children(node)) await visit(child);
 	};
-	sourceFile.forEachChild(visit);
+	for (const child of children(sourceFile)) await visit(child);
+}
+
+function children(node: ts.Node): ts.Node[] {
+	const nodes: ts.Node[] = [];
+	node.forEachChild((child) => {
+		nodes.push(child);
+	});
+	return nodes;
 }
 
 function isMemberCall(node: ts.CallExpression, name: string): boolean {
@@ -128,20 +137,20 @@ function isMemberCall(node: ts.CallExpression, name: string): boolean {
 }
 
 /** By the table's type, so an alias or a namespace import counts too. */
-function isAuditLogTable(checker: Checker, node: ts.Expression): boolean {
-	const type = checker.getTypeAtLocation(node);
-	const config = type && propertyType(checker, type, "_", node);
-	const name = config && propertyType(checker, config, "name", node);
+async function isAuditLogTable(checker: Checker, node: ts.Expression): Promise<boolean> {
+	const type = await checker.getTypeAtLocation(node);
+	const config = type && (await propertyType(checker, type, "_", node));
+	const name = config && (await propertyType(checker, config, "name", node));
 	return name?.isStringLiteralType() === true && name.value === "audit_log";
 }
 
-function propertyType(
+async function propertyType(
 	checker: Checker,
 	type: Type,
 	name: string,
 	location: ts.Node,
-): Type | undefined {
-	const property = checker.getPropertyOfType(type, name);
+): Promise<Type | undefined> {
+	const property = await checker.getPropertyOfType(type, name);
 	return property && checker.getTypeOfSymbolAtLocation(property, location);
 }
 
@@ -155,10 +164,10 @@ function insertedRows(insert: ts.CallExpression): ts.Expression | undefined {
 }
 
 /** Every string a value of this type can be; null when it can be any. */
-function stringsOf(type: Type | undefined): string[] | null {
+async function stringsOf(type: Type | undefined): Promise<string[] | null> {
 	if (type?.isStringLiteralType()) return [type.value];
 	if (!type?.isUnionType()) return null;
-	const members = type.getTypes().map(stringsOf);
+	const members = await Promise.all((await type.getTypes()).map(stringsOf));
 	return members.includes(null) ? null : members.flatMap((member) => member ?? []);
 }
 
@@ -171,7 +180,11 @@ function withoutCasts(node: ts.Expression): ts.Expression {
 }
 
 /** The values of a column in the inserted row, or in each row of an inserted array. */
-function rowValues(checker: Checker, rows: ts.Expression, column: string): string[] | null {
+async function rowValues(
+	checker: Checker,
+	rows: ts.Expression,
+	column: string,
+): Promise<string[] | null> {
 	const node = withoutCasts(rows);
 	if (ts.isObjectLiteralExpression(node)) {
 		// The literal's own type widens strings, so read the property itself; a spread after it wins.
@@ -179,11 +192,11 @@ function rowValues(checker: Checker, rows: ts.Expression, column: string): strin
 			(property) => ts.isSpreadAssignment(property) || propertyName(property) === column,
 		);
 		if (last && ts.isPropertyAssignment(last)) {
-			return stringsOf(checker.getTypeAtLocation(withoutCasts(last.initializer)));
+			return stringsOf(await checker.getTypeAtLocation(withoutCasts(last.initializer)));
 		}
 		if (last && ts.isShorthandPropertyAssignment(last)) {
-			const value = checker.getShorthandAssignmentValueSymbol(last);
-			return value ? stringsOf(checker.getTypeOfSymbolAtLocation(value, last.name)) : null;
+			const value = await checker.getShorthandAssignmentValueSymbol(last);
+			return value ? stringsOf(await checker.getTypeOfSymbolAtLocation(value, last.name)) : null;
 		}
 	}
 	if (ts.isCallExpression(node) && isMemberCall(node, "map")) {
@@ -192,11 +205,11 @@ function rowValues(checker: Checker, rows: ts.Expression, column: string): strin
 			return rowValues(checker, callback.body, column);
 		}
 	}
-	const type = checker.getTypeAtLocation(node);
+	const type = await checker.getTypeAtLocation(node);
 	const [element] =
-		type && checker.isArrayType(type) ? checker.getTypeArguments(type as never) : [];
+		type && (await checker.isArrayType(type)) ? await checker.getTypeArguments(type as never) : [];
 	const row = element ?? type;
-	return row ? stringsOf(propertyType(checker, row, column, node)) : null;
+	return row ? stringsOf(await propertyType(checker, row, column, node)) : null;
 }
 
 function propertyName(property: ts.ObjectLiteralElementLike): string | undefined {
@@ -210,7 +223,7 @@ interface SqlText {
 	values: ts.Expression[];
 }
 
-function sqlText(checker: Checker, node: ts.Node): SqlText | undefined {
+async function sqlText(checker: Checker, node: ts.Node): Promise<SqlText | undefined> {
 	if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
 		return { text: node.text, values: [] };
 	}
@@ -220,14 +233,18 @@ function sqlText(checker: Checker, node: ts.Node): SqlText | undefined {
 	// `insert into ${table}` counts only for this table.
 	const named = /\binsert\s+into\s+$/i.exec(text.split(HOLE, 1)[0] ?? "");
 	const [table] = values;
-	return named && table && !isAuditLogTable(checker, table) ? undefined : { text, values };
+	return named && table && !(await isAuditLogTable(checker, table)) ? undefined : { text, values };
 }
 
 /**
  * The value of a column in `insert into audit_log (columns) values (values)`. Null for a statement with
  * anything more: several rows, a call such as `now()` in the row, a second statement.
  */
-function sqlValues(checker: Checker, { text, values }: SqlText, column: string): string[] | null {
+async function sqlValues(
+	checker: Checker,
+	{ text, values }: SqlText,
+	column: string,
+): Promise<string[] | null> {
 	const insert = SQL_INSERT.exec(text);
 	const start = insert ? insert.index + insert[0].length : 0;
 	const statement = /^\s*\(([^)]*)\)\s*values\s*\(([^)]*)\)\s*;?\s*$/i.exec(text.slice(start));
@@ -241,5 +258,5 @@ function sqlValues(checker: Checker, { text, values }: SqlText, column: string):
 	const before = text.slice(0, start + statement[0].lastIndexOf(row));
 	const position = (part: string) => part.split(HOLE).length - 1;
 	const expression = values[position(before) + position(row.split(",").slice(0, index).join(","))];
-	return expression ? stringsOf(checker.getTypeAtLocation(withoutCasts(expression))) : null;
+	return expression ? stringsOf(await checker.getTypeAtLocation(withoutCasts(expression))) : null;
 }
