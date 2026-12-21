@@ -80,11 +80,26 @@ describe("trackReactScheduler", () => {
 	it("fails loudly, naming what is left, when work never runs dry", async () => {
 		const scheduler = fakeScheduler();
 		const tracking = trackReactScheduler(scheduler, { turns: 20 });
-		const forever: Callback = () => forever;
-		const task = scheduler.unstable_scheduleCallback(3, forever);
+		const keepRendering: Callback = () => keepRendering;
+		const task = scheduler.unstable_scheduleCallback(3, keepRendering);
 		try {
 			await expect(tracking.drain()).rejects.toThrow(
-				/1 React scheduler task\(s\) still queued after 20 turns/,
+				/1 React scheduler task\(s\) still queued after 20 turns[\s\S]*priority 3: keepRendering/,
+			);
+		} finally {
+			scheduler.unstable_cancelCallback(task);
+		}
+	});
+
+	it("names where leftover work was scheduled when asked to capture stacks", async () => {
+		const scheduler = fakeScheduler();
+		const tracking = trackReactScheduler(scheduler, { turns: 5, captureStacks: true });
+		const keepRendering: Callback = () => keepRendering;
+		const scheduleFromTest = () => scheduler.unstable_scheduleCallback(3, keepRendering);
+		const task = scheduleFromTest();
+		try {
+			await expect(tracking.drain()).rejects.toThrow(
+				/scheduled at[\s\S]*react-scheduler-tracking\.test\.ts:\d+/,
 			);
 		} finally {
 			scheduler.unstable_cancelCallback(task);
