@@ -57,6 +57,8 @@ vi.mock("@aws-sdk/client-s3", async (original) => ({
 				Body: { transformToByteArray: async () => new Uint8Array(bytes) },
 			};
 		}
+		// Every per-tenant client is destroyed after its call (withS3Client).
+		destroy() {}
 	},
 }));
 const { GET: getDetail } = await import(

@@ -97,12 +97,38 @@ test("root Bun install policy keeps the supply-chain guards", async () => {
 	]);
 });
 
+test("image builds run package scripts on Bun without relying on a node shim", async () => {
+	const webappDockerfile = await readDockerfile("Dockerfile.webapp");
+	const scripts = [...webappDockerfile.matchAll(/\bbun --bun run --filter webapp ([\w:-]+)/g)].map((match) => match[1]);
+	assert.deepEqual(scripts, ["generate-licenses", "i18n:metadata"]);
+	assert.doesNotMatch(webappDockerfile, /(?:^|\s)bun run --filter/m, "package scripts run with --bun so node shebangs run on Bun");
+
+	const manifests = Object.fromEntries(
+		await Promise.all(["webapp", "marketing"].map(async (app) => [app, JSON.parse(await readRepoFile(`apps/${app}/package.json`))])),
+	);
+	for (const [app, name] of [["webapp", "generate-licenses"], ["webapp", "i18n:metadata"], ["marketing", "build"]]) {
+		assert.doesNotMatch(manifests[app].scripts[name], /(?:^|[\s&;(])node\s/, `${app} ${name} must not call node`);
+	}
+});
+
 test("webapp builds use pinned tools instead of ad hoc downloads", async () => {
 	const webappPackage = JSON.parse(await readRepoFile("apps/webapp/package.json"));
 
 	assert.equal(webappPackage.devDependencies["license-report"], "6.8.6");
 	assert.match(webappPackage.scripts["generate-licenses"], /&& license-report --only=prod /);
 	assert.match(webappPackage.scripts["auth:generate"], /^bunx auth@1\.7\.27 generate /);
+});
+
+test("tsx is retired: TypeScript scripts run on Bun", async () => {
+	for (const manifestPath of ["package.json", "apps/webapp/package.json"]) {
+		const manifest = JSON.parse(await readRepoFile(manifestPath));
+		for (const field of ["dependencies", "devDependencies"]) {
+			assert.equal(manifest[field]?.tsx, undefined, `${manifestPath} ${field} must not list tsx`);
+		}
+		for (const [name, script] of Object.entries(manifest.scripts ?? {})) {
+			assert.doesNotMatch(script, /\btsx\b/, `${manifestPath} script ${name} must not run tsx`);
+		}
+	}
 });
 
 test("SCIM uses the upstream Better Auth release without a local patch", async () => {
@@ -127,20 +153,68 @@ test("SCIM uses the upstream Better Auth release without a local patch", async (
 	}
 });
 
-test("Dockerfiles inject the pinned Bun binary into the Node 26 base", async () => {
+const readDockerfile = async (dockerfile) =>
+	(await fs.readFile(new URL(`../${dockerfile}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+/** The stage that `docker build` without `--target` produces: everything after the last FROM. */
+const finalStage = (contents) => contents.slice(contents.lastIndexOf("\nFROM "));
+const HTTP_HEALTHCHECKS = {
+	"Dockerfile.webapp": "http://127.0.0.1:3000/api/health",
+	"Dockerfile.docs": "http://127.0.0.1:3001",
+	"Dockerfile.marketing": "http://127.0.0.1:3000",
+};
+
+test("Dockerfiles run on the pinned Debian Bun slim image with no Node fallback", async () => {
 	const rootPackage = await readRootPackage();
 	const bunVersion = rootPackage.packageManager.slice("bun@".length);
 
 	for (const dockerfile of DOCKERFILES) {
-		const contents = await fs.readFile(new URL(`../${dockerfile}`, import.meta.url), "utf8");
+		const contents = await readDockerfile(dockerfile);
 
-		assert.match(contents, /^ARG NODE_VERSION=26$/m, `${dockerfile} keeps Node 26 as its runtime`);
-		assert.match(contents, /^FROM node:\$\{NODE_VERSION\}-alpine AS /m, `${dockerfile} keeps the Node 26 Alpine base`);
 		assert.match(contents, new RegExp(`^ARG BUN_VERSION=${bunVersion.replaceAll(".", "\\.")}$`, "m"), `${dockerfile} must pin the workspace Bun version`);
-		assert.match(contents, /^FROM oven\/bun:\$\{BUN_VERSION\}-alpine AS bun$/m, `${dockerfile} must take Bun from the official Alpine image`);
-		assert.match(contents, /^COPY --from=bun \/usr\/local\/bin\/bun \/usr\/local\/bin\/bun$/m, `${dockerfile} must inject bun`);
-		assert.match(contents, /ln -s \/usr\/local\/bin\/bun \/usr\/local\/bin\/bunx/, `${dockerfile} must provide bunx`);
+		const bases = [...contents.matchAll(/^FROM (\S+)/gm)].map((match) => match[1]);
+		assert.equal(bases.filter((image) => image.includes(":")).length, 1, `${dockerfile} must start from exactly one external image`);
+		assert.ok(bases.includes("oven/bun:${BUN_VERSION}-slim"), `${dockerfile} must build on oven/bun slim`);
+		assert.doesNotMatch(contents, /NODE_VERSION|FROM node:|-alpine\b|\bapk\b|libc6-compat/, `${dockerfile} must not keep a Node or Alpine runtime`);
+		assert.match(contents, /apt-get install -y --no-install-recommends ca-certificates tini/, `${dockerfile} must install CA certificates and Debian tini`);
+		assert.match(contents, /rm -rf [^\n]*\/usr\/local\/bun-node-fallback-bin/, `${dockerfile} must remove the node -> bun fallback`);
+		assert.match(contents, /^ENV PATH=\/usr\/local\/sbin:\/usr\/local\/bin:\/usr\/sbin:\/usr\/bin:\/sbin:\/bin /m, `${dockerfile} must drop the fallback directory from PATH`);
+		assert.match(contents, /^\s+TZ=UTC \\$/m, `${dockerfile} must run in UTC`);
+		assert.match(contents, /^\s+PGOPTIONS="-c timezone=UTC"$/m, `${dockerfile} must pin the PostgreSQL session zone`);
+		assert.doesNotMatch(contents, /\bcurl\b|\btsx\b|TSX_VERSION/, `${dockerfile} must not carry curl or tsx`);
+		assert.doesNotMatch(contents, /^(?:RUN|CMD|ENTRYPOINT|HEALTHCHECK)\b[^\n]*(?:\\\n[^\n]*)*["\s]node\b(?![_\-/.])/gm, `${dockerfile} must never run node`);
 		assert.doesNotMatch(contents, /\bpnpm\b|PNPM_|\bcorepack\b|npm install --global/, `${dockerfile} must not install or invoke pnpm`);
+
+		const runtime = finalStage(contents);
+		assert.match(runtime, /^ENTRYPOINT \["\/usr\/bin\/tini", "--"\]$/m, `${dockerfile} must run tini as PID 1`);
+		assert.match(runtime, /^USER 1000:1000$/m, `${dockerfile} must run as UID/GID 1000`);
+		assert.match(runtime, /^\s*(?:ENV )?HOME=\/tmp\b/m, `${dockerfile} must point HOME at /tmp`);
+		assert.match(runtime, /^\s*TMPDIR=\/tmp$/m, `${dockerfile} must point TMPDIR at /tmp`);
+		assert.doesNotMatch(runtime, /--chown|\bchown\b|adduser|addgroup|useradd/, `${dockerfile} must keep application files root-owned and world-readable`);
+		assert.match(runtime, /^CMD \["bun", /m, `${dockerfile} must start on Bun`);
+		// The built image itself is checked: no node/tsx/curl on PATH, no tsx package installed transitively.
+		assert.match(
+			runtime,
+			/^RUN --mount=type=bind,source=docker\/scripts\/verify-runtime-image\.mjs,target=\/tmp\/verify-runtime-image\.mjs \\\n\s+bun \/tmp\/verify-runtime-image\.mjs \/app$/m,
+			`${dockerfile} must verify its built runtime`,
+		);
+		assert.ok(
+			runtime.lastIndexOf("verify-runtime-image.mjs /app") > runtime.lastIndexOf("\nCOPY "),
+			`${dockerfile} must verify after copying its runtime files`,
+		);
+		// As UID 1000, so the check also proves the runtime user can read the application tree.
+		assert.ok(
+			runtime.lastIndexOf("verify-runtime-image.mjs /app") > runtime.indexOf("\nUSER 1000:1000\n"),
+			`${dockerfile} must verify as the runtime user`,
+		);
+		const healthcheck = runtime.match(/^HEALTHCHECK [^\n]*\\\n\s+CMD (\[.*\])$/m)?.[1];
+		if (HTTP_HEALTHCHECKS[dockerfile]) {
+			const command = JSON.parse(healthcheck ?? "null");
+			assert.deepEqual(command?.slice(0, 3), ["bun", "--no-env-file", "-e"], `${dockerfile} must check health with Bun fetch`);
+			assert.match(command[3], new RegExp(`^fetch\\('${HTTP_HEALTHCHECKS[dockerfile].replaceAll(".", "\\.")}', \\{ signal: AbortSignal\\.timeout\\(4000\\) \\}\\)`));
+			assert.match(command[3], /process\.exit\(r\.ok \? 0 : 1\), \(\) => process\.exit\(1\)/);
+		} else if (dockerfile !== "Dockerfile.worker") {
+			assert.equal(healthcheck, undefined, `${dockerfile} is a one-shot job without a healthcheck`);
+		}
 		for (const install of contents.matchAll(/^RUN [^\n]*(?:\\\n[^\n]*)*\bbun install\b[^\n]*/gm)) {
 			assert.match(install[0], /--mount=type=cache,id=bun-cache,target=\/root\/\.bun\/install\/cache/, `${dockerfile} Bun installs must use the bun-cache mount`);
 			assert.match(install[0], /--frozen-lockfile/, `${dockerfile} Bun installs must be frozen`);
@@ -162,26 +236,36 @@ test("web Dockerfiles prune with the pinned Turborepo version", async () => {
 	}
 });
 
-test("non-root runtime Dockerfiles can run without root-owned workspace paths", async () => {
-	const contents = await fs.readFile(new URL("../Dockerfile.docs", import.meta.url), "utf8");
+test("the docs production server never regenerates Fumadocs sources on its read-only root", async () => {
+	const { default: nextConfig } = await import("../../apps/docs/next.config.mjs");
+	delete process.env._FUMADOCS_MDX;
 
-	assert.match(
-		contents,
-		/(?:^|\n)\s*(?:RUN\s+)?chown(?:\s+-\S+)* [^\n]+ \/app$/m,
-		"Dockerfile.docs must make the workspace root writable for its runtime user",
-	);
+	const config = await nextConfig("phase-production-server");
+
+	assert.deepEqual(config, { reactStrictMode: true });
+	assert.equal(process.env._FUMADOCS_MDX, undefined, "next start must not start the .source generator");
+});
+
+test("docs runs from a clean runtime-base stage", async () => {
+	const contents = await readDockerfile("Dockerfile.docs");
+
+	assert.match(contents, /^FROM oven\/bun:\$\{BUN_VERSION\}-slim AS runtime-base$/m);
+	assert.match(contents, /^FROM runtime-base AS docs$/m);
+	assert.doesNotMatch(finalStage(contents), /--from=docs-pruner|out\/full/);
 });
 
 test("standalone webapp image contains only traced server dependencies plus explicit assets", async () => {
-	const contents = await fs.readFile(new URL("../Dockerfile.webapp", import.meta.url), "utf8");
-	const runtime = contents.split(" AS webapp\n")[1] ?? contents.split(" AS webapp\r\n")[1];
+	const contents = await readDockerfile("Dockerfile.webapp");
+	const runtime = contents.split(" AS webapp\n")[1];
 	assert.ok(runtime, "webapp runtime stage exists");
 	assert.match(runtime, /\.next\/standalone \.\//);
 	assert.match(runtime, /\.next\/static \.\/apps\/webapp\/\.next\/static/);
 	assert.match(runtime, /\/public \.\/apps\/webapp\/public/);
-	assert.match(runtime, /chown app:nodejs \/app/);
-	assert.match(runtime, /verify-standalone\.mjs \/app --native/);
-	assert.match(runtime, /CMD \["node", "server.js"\]/);
+	// The standalone verifier resolves sharp, pg, and the Pino OTLP transport under Bun.
+	assert.match(runtime, /^RUN bun \/tmp\/verify-standalone\.mjs \/app --native\b/m);
+	assert.match(runtime, /CMD \["bun", "server.js"\]/);
+	assert.match(contents, /\(cd apps\/webapp && bun --bun next build\)/, "webapp must build Next.js on Bun");
+	assert.match(contents, /^\s+bun \/tmp\/docker-scripts\/standalone-runtime-files\.mjs > /m, "runtime file tracing must run on Bun");
 	assert.doesNotMatch(runtime, /--from=prod-deps|apps\/webapp\/src|apps\/webapp\/drizzle|next\.config\.ts|bunfig\.toml|bun\.lock/);
 	assert.doesNotMatch(contents, /FROM base AS prod-deps/);
 	assert.match(contents, /id=bun-cache,target=\/root\/\.bun\/install\/cache/);
@@ -189,13 +273,15 @@ test("standalone webapp image contains only traced server dependencies plus expl
 	assert.match(contents, /bun run --filter webapp generate-licenses/);
 });
 
-test("marketing uses the supported Node runtime without package resolution at startup", async () => {
-	const contents = await fs.readFile(new URL("../Dockerfile.marketing", import.meta.url), "utf8");
-	assert.match(contents, /FROM node:\$\{NODE_VERSION\}-alpine AS marketing-base/);
-	// Bun only installs and builds; the runtime stages carry neither the binary nor a Bun command.
-	const runtime = contents.replace(/\r\n/g, "\n").split("AS marketing-base\n")[1];
-	assert.doesNotMatch(runtime, /oven\/bun|--from=bun\b|\bbunx?\b|CMD \["bun"/);
-	assert.match(contents, /CMD \["node", "node_modules\/next\/dist\/bin\/next", "start", "-p", "3000"\]/);
+test("marketing and docs start Next.js on Bun without package resolution at startup", async () => {
+	for (const [dockerfile, port] of [["Dockerfile.marketing", "3000"], ["Dockerfile.docs", "3001"]]) {
+		const contents = await readDockerfile(dockerfile);
+		assert.match(contents, /cd apps\/\w+ && bun --bun next build/, `${dockerfile} must build Next.js on Bun`);
+		assert.match(
+			finalStage(contents),
+			new RegExp(`^CMD \\["bun", "--bun", "node_modules/next/dist/bin/next", "start", "-p", "${port}"\\]$`, "m"),
+		);
+	}
 });
 
 test("Next.js runtime Dockerfiles start without package-manager dependency status checks", async () => {
@@ -221,7 +307,7 @@ test("migration image applies migrations without invoking a package manager at r
 		"the migration image must not invoke a package manager at runtime because it may try to repair node_modules without a TTY";
 
 	const cmd = JSON.parse(dockerfile.match(/^CMD (\[.*\])\s*$/m)?.[1] ?? "null");
-	assert.deepEqual(cmd, ["node", "./scripts/migrate-with-lock.js"]);
+	assert.deepEqual(cmd, ["bun", "./scripts/migrate-with-lock.js"]);
 	assert.doesNotMatch(runner, /\b(?:pnpm|bunx?)\b/, runtimeMessage);
 
 	const migrate = getMigrateCommand({});
@@ -259,11 +345,6 @@ test("font size preferences provide a static server snapshot", async () => {
   );
 });
 
-test("docs runtime Dockerfile starts Next.js on the Kubernetes service port", async () => {
-	const contents = await fs.readFile(new URL("../Dockerfile.docs", import.meta.url), "utf8");
-
-	assert.match(contents, /CMD \["node", "node_modules\/next\/dist\/bin\/next", "start", "-p", "3001"\]/);
-});
 
 test("docs uses TypeScript 7 supported by its Next.js build", async () => {
 	const packageJson = JSON.parse(
@@ -333,11 +414,50 @@ test("collectTarget lists traced worker runtime files and packages", async () =>
 			.map((filePath) => filePath.replaceAll("\\", "/"))
 			.includes("src/lib/billing/kiosk-seat-reconcile.ts"),
 	);
+	// Every operational script the deployment runbook runs from the worker image (#2326).
+	for (const script of [
+		"scripts/close-open-work-periods.ts",
+		"scripts/repair-work-records-anomalies.ts",
+		"scripts/minimise-purged-document-audits.ts",
+		"scripts/backfill-former-employees.ts",
+		"scripts/backfill-member-employees.ts",
+		"scripts/repair-inbox-decision-surcharges.ts",
+	]) {
+		assert.ok(result.files.includes(script), `worker image must carry ${script}`);
+	}
 	assert.ok(result.files.includes("tsconfig.json"));
 	assert.ok(result.packages.includes("bullmq"));
 	assert.ok(result.packages.includes("dotenv"));
 	assert.ok(result.files.some((filePath) => filePath.endsWith(".tsx")));
 	assert.ok(result.packages.includes("react"));
+});
+
+test("the worker installs the Pino OTLP transport that its logger loads by name", async () => {
+	const [result, workerPackage, webappPackage] = await Promise.all([
+		collectTarget("worker"),
+		readRepoFile("docker/targets/worker/package.json").then(JSON.parse),
+		readRepoFile("apps/webapp/package.json").then(JSON.parse),
+	]);
+
+	assert.ok(result.packages.includes("pino-opentelemetry-transport"));
+	assert.ok(!result.files.some((file) => file.startsWith("package:")), "package directives are not files");
+	assert.equal(
+		workerPackage.dependencies["pino-opentelemetry-transport"],
+		webappPackage.dependencies["pino-opentelemetry-transport"],
+	);
+});
+
+test("package directives are trimmed and must name a package", async (t) => {
+	const target = `.tmp-package-directive-${process.pid}`;
+	const targetUrl = new URL(`../targets/${target}/`, import.meta.url);
+	t.after(() => fs.rm(targetUrl, { recursive: true, force: true }));
+	await fs.mkdir(targetUrl, { recursive: true });
+
+	await fs.writeFile(new URL("include.txt", targetUrl), "package:   pino-opentelemetry-transport  \n");
+	assert.deepEqual((await collectTarget(target)).packages, ["pino-opentelemetry-transport"]);
+
+	await fs.writeFile(new URL("include.txt", targetUrl), "package:   \n");
+	await assert.rejects(collectTarget(target), /include\.txt: "package:" needs a package name/);
 });
 
 test("generated worker manifest includes React for TSX email templates", async () => {
@@ -422,15 +542,24 @@ test("migration runner uses ESM syntax required by its runtime manifest", async 
 
 test("collectTarget lists traced migration runtime files and packages", async () => {
   const result = await collectTarget("migration");
+  const files = result.files.map((file) => file.replaceAll("\\", "/"));
 
-  assert.ok(Array.isArray(result.files));
-  assert.ok(Array.isArray(result.packages));
-  assert.ok(result.files.includes("scripts/migrate-with-lock.js"));
+  assert.ok(files.includes("scripts/migrate-with-lock.js"));
   // Traced (not listed) files use platform separators.
-  assert.ok(result.files.map((file) => file.replaceAll("\\", "/")).includes("scripts/drizzle-migrate-command.js"));
-  assert.ok(result.files.includes("drizzle.config.ts"));
-  assert.ok(result.packages.includes("drizzle-kit"));
-  assert.ok(result.packages.includes("pg"));
+  assert.ok(files.includes("scripts/drizzle-migrate-command.js"));
+  assert.ok(files.includes("scripts/boundary-migration-engine.js"));
+  assert.ok(files.some((file) => file.startsWith("drizzle/") && file.endsWith(".sql")));
+  // migrate-with-lock applies migrations with its own engine over drizzle-orm's migration
+  // reader; drizzle-kit (which depends on tsx) is only a developer tool (#2326).
+  assert.deepEqual(result.packages, ["drizzle-orm", "pg"]);
+  assert.ok(!files.includes("drizzle.config.ts"));
+});
+
+test("no non-web target installs tsx, directly or transitively", async () => {
+	for (const target of NON_WEB_TARGETS) {
+		const lockfile = await readRepoFile(`docker/targets/${target}/bun.lock`);
+		assert.doesNotMatch(lockfile, /"tsx": \["tsx@/, `docker/targets/${target}/bun.lock must not resolve tsx`);
+	}
 });
 
 test("migration trace reaches no app runtime packages through schema type imports", async () => {
@@ -454,6 +583,19 @@ test("migration trace never loads the validated app env", async () => {
 	assert.ok(!result.packages.includes("@t3-oss/env-nextjs"));
 });
 
+test("db-seed validates only the POSTGRES_* settings it uses, not the whole app env", async () => {
+	const result = await collectTarget("db-seed");
+	const files = result.files.map((file) => file.replaceAll("\\", "/"));
+
+	// The Compose and Kubernetes seed jobs receive only database settings (#2326).
+	assert.ok(!files.includes("src/env.ts"), "db-seed must not load the validated app env");
+	assert.ok(!files.includes("src/db/index.ts"), "db-seed must not open the app's @/db pool");
+	for (const packageName of ["@t3-oss/env-nextjs", "next"]) {
+		assert.ok(!result.packages.includes(packageName), `db-seed must not trace ${packageName}`);
+	}
+	assert.ok(files.includes("src/db/seed/seed-database.ts"));
+});
+
 test("collectTarget lists traced db-seed runtime files and packages", async () => {
   const result = await collectTarget("db-seed");
 
@@ -462,7 +604,8 @@ test("collectTarget lists traced db-seed runtime files and packages", async () =
   assert.ok(result.files.includes("src/db/seed/do-seed.ts"));
   assert.ok(result.files.includes("tsconfig.json"));
   assert.ok(result.packages.includes("dotenv"));
-  assert.ok(result.packages.includes("pino"));
+  assert.ok(result.packages.includes("drizzle-orm"));
+  assert.ok(result.packages.includes("pg"));
 });
 
 test("generated non-web manifests are self-contained Bun projects", async () => {
@@ -507,33 +650,36 @@ test("generated non-web manifests are self-contained Bun projects", async () => 
 });
 
 test("patched runtime dependencies reach the targets that install them", async () => {
-	const [worker, migration] = await Promise.all(
-		["worker", "migration"].map((target) => readRepoFile(`docker/targets/${target}/package.json`).then(JSON.parse)),
+	const [worker, dbSeed, migration] = await Promise.all(
+		["worker", "db-seed", "migration"].map((target) => readRepoFile(`docker/targets/${target}/package.json`).then(JSON.parse)),
 	);
 
 	assert.equal(worker.patchedDependencies["next@16.4.6"], "patches/next@16.4.6.patch");
-	assert.equal(migration.patchedDependencies["drizzle-kit@0.31.11"], "patches/drizzle-kit@0.31.11.patch");
+	// Neither installs a patched package any more: migration dropped drizzle-kit and
+	// db-seed dropped next with the app env (#2326).
+	assert.equal(migration.patchedDependencies, undefined);
+	assert.equal(dbSeed.patchedDependencies, undefined);
 });
 
 for (const [label, relativePath, mutate] of [
 	["dependencies", "package.json", (text) => {
 		const stale = JSON.parse(text);
-		delete stale.dependencies.luxon;
+		delete stale.dependencies[Object.keys(stale.dependencies)[0]];
 		return `${JSON.stringify(stale, null, 2)}\n`;
 	}],
 	["install policy", "bunfig.toml", (text) => text.replace("minimumReleaseAge = 86400", "minimumReleaseAge = 0")],
-	["patches", "patches/drizzle-kit@0.31.11.patch", (text) => `${text}\n# drift\n`],
+	["patches", "patches/next@16.4.6.patch", (text) => `${text}\n# drift\n`],
 ]) {
 	test(`target manifest check fails when generated ${label} drift`, async () => {
-		const fileUrl = new URL(`../targets/migration/${relativePath}`, import.meta.url);
+		const fileUrl = new URL(`../targets/worker/${relativePath}`, import.meta.url);
 		const original = await fs.readFile(fileUrl, "utf8");
 
 		try {
 			await fs.writeFile(fileUrl, mutate(original));
 			await assert.rejects(
-				checkTargetPackage("migration"),
+				checkTargetPackage("worker"),
 				(error) => {
-					assert.match(error.message, new RegExp(`docker[\\\\/]targets[\\\\/]migration[\\\\/]${relativePath.replace(/[./@]/g, "[\\\\/.@]")}`));
+					assert.match(error.message, new RegExp(`docker[\\\\/]targets[\\\\/]worker[\\\\/]${relativePath.replace(/[./@]/g, "[\\\\/.@]")}`));
 					assert.match(error.message, /bun run docker:sync:non-web-targets/);
 					return true;
 				},
@@ -554,23 +700,23 @@ test("target manifest check passes for committed generated manifests", async () 
 	);
 });
 
-test("copied migration runtime carries its Bun lockfile, policy, and patches for frozen installs", async () => {
-	const outputUrl = new URL("../targets/.tmp-migration-runtime/", import.meta.url);
+test("copied worker runtime carries its Bun lockfile, policy, and patches for frozen installs", async () => {
+	const outputUrl = new URL("../targets/.tmp-worker-runtime/", import.meta.url);
 
 	try {
 		await execFileAsync(process.execPath, [
 			"docker/scripts/prepare-target-runtime.mjs",
 			"copy",
-			"migration",
+			"worker",
 			fileURLToPath(outputUrl),
 		], {
 			cwd: new URL("../../", import.meta.url),
 		});
 
-		for (const relativePath of ["package.json", "bun.lock", "bunfig.toml", "patches/drizzle-kit@0.31.11.patch"]) {
+		for (const relativePath of ["package.json", "bun.lock", "bunfig.toml", "patches/next@16.4.6.patch"]) {
 			assert.equal(
 				await fs.readFile(new URL(relativePath, outputUrl), "utf8"),
-				await readRepoFile(`docker/targets/migration/${relativePath}`),
+				await readRepoFile(`docker/targets/worker/${relativePath}`),
 				relativePath,
 			);
 		}
@@ -609,12 +755,46 @@ test("worker image and manifest start through the server-only preload", async ()
 	assert.ok(result.files.includes("src/worker-preload.mjs"));
 	assert.match(
 		dockerfile,
-		/CMD \["tsx", "--import", "\.\/src\/worker-preload\.mjs", "src\/worker\.ts"\]/,
+		/CMD \["bun", "--preload", "\.\/src\/worker-preload\.mjs", "src\/worker\.ts"\]/,
 	);
+	// The reference manifest inherits the image ENTRYPOINT and CMD.
+	assert.doesNotMatch(workerManifest, /^ {10}(?:command|args):/m);
+});
+
+test("worker image checks its liveness with the checked-in Redis healthcheck script", async () => {
+	const [result, dockerfile] = await Promise.all([
+		collectTarget("worker"),
+		fs.readFile(new URL("../Dockerfile.worker", import.meta.url), "utf8"),
+	]);
+
+	const files = result.files.map((file) => file.replaceAll("\\", "/"));
+	assert.ok(files.includes("scripts/worker-healthcheck.ts"));
+	assert.ok(files.includes("src/lib/worker-healthcheck.ts"));
+	assert.ok(files.includes("src/lib/redis-config.ts"));
 	assert.match(
-		workerManifest,
-		/-\s+tsx\s+-\s+--import\s+-\s+\.\/src\/worker-preload\.mjs\s+-\s+src\/worker\.ts/,
+		dockerfile,
+		/HEALTHCHECK [^\n]*\\\r?\n\s+CMD \["bun", "--no-env-file", "scripts\/worker-healthcheck\.ts"\]/,
 	);
+	assert.doesNotMatch(dockerfile, /VALKEY_/);
+	assert.doesNotMatch(dockerfile, /node -e/);
+});
+
+test("worker target and image carry no sharp or libvips", async () => {
+	const [result, workerPackage, dockerfile] = await Promise.all([
+		collectTarget("worker"),
+		fs.readFile(new URL("../targets/worker/package.json", import.meta.url), "utf8").then(JSON.parse),
+		fs.readFile(new URL("../Dockerfile.worker", import.meta.url), "utf8"),
+	]);
+
+	// The receipt cleanup job deletes receipt objects without loading the preview renderer.
+	assert.ok(!result.packages.includes("sharp"), "no worker module imports sharp");
+	assert.ok(
+		!result.files.some((file) => file.replaceAll("\\", "/") === "src/lib/travel-expenses/receipt-preview.ts"),
+		"the worker never loads the receipt preview renderer",
+	);
+	assert.equal(workerPackage.dependencies.sharp, undefined);
+	// next still lists sharp as an optional dependency, so the image installs without optional packages.
+	assert.match(dockerfile, /bun install --production --frozen-lockfile --omit=optional\b/);
 });
 
 test("production worker and migration manifests use the trimmed runtime layout", async () => {
@@ -628,6 +808,76 @@ test("production worker and migration manifests use the trimmed runtime layout",
 
   assert.match(migrationManifest, /workingDir:\s+\/app\b/);
   assert.doesNotMatch(migrationManifest, /workingDir:\s+\/app\/apps\/webapp\b/);
+});
+
+// /tmp holds only Bun and library scratch files; the reference limits bound runaway writes.
+const K8S_WORKLOADS = {
+	webapp: { redis: true, tmpLimit: "256Mi" },
+	worker: { redis: true, tmpLimit: "256Mi" },
+	migration: { redis: false, tmpLimit: "64Mi" },
+	"db-seed": { redis: false, tmpLimit: "64Mi" },
+};
+
+test("reference Kubernetes workloads run the Bun images as UID 1000 on a read-only root", async () => {
+	for (const [workload, { redis, tmpLimit }] of Object.entries(K8S_WORKLOADS)) {
+		const manifest = (await readRepoFile(`deploy/k8s/${workload}.yaml`)).replace(/\r\n/g, "\n");
+		const pod = manifest.split("\n---\n")[0];
+
+		for (const field of ["runAsUser", "runAsGroup", "fsGroup"]) {
+			assert.match(pod, new RegExp(`^\\s+${field}: 1000$`, "m"), `${workload} ${field}`);
+		}
+		assert.match(pod, /^\s+runAsNonRoot: true$/m, workload);
+		assert.doesNotMatch(pod, /^ {10}(?:command|args):/m, `${workload} must inherit the image ENTRYPOINT and CMD`);
+		assert.doesNotMatch(pod, /\b(?:node|tsx|curl)\b/, `${workload} must not run node, tsx, or curl`);
+		assert.match(pod, /^\s+readOnlyRootFilesystem: true$/m, workload);
+		assert.match(pod, /- name: tmp\n\s+mountPath: \/tmp\n/, `${workload} must mount /tmp`);
+		assert.match(pod, new RegExp(`- name: tmp\\n\\s+emptyDir:\\n\\s+sizeLimit: ${tmpLimit}\\n`), `${workload} must back /tmp with a bounded emptyDir`);
+		for (const [name, value] of [["HOME", "/tmp"], ["TMPDIR", "/tmp"]]) {
+			assert.match(pod, new RegExp(`- name: ${name}\\n\\s+value: "${value}"\\n`), `${workload} ${name}`);
+		}
+		assert.equal(
+			/- name: REDIS_USERNAME\n\s+valueFrom:\n\s+secretKeyRef:\n\s+name: z8-secrets\n\s+key: redis-username\n\s+optional: true\n/.test(pod),
+			redis,
+			`${workload} optional REDIS_USERNAME`,
+		);
+	}
+
+	const worker = (await readRepoFile("deploy/k8s/worker.yaml")).replace(/\r\n/g, "\n");
+	assert.match(
+		worker,
+		/livenessProbe:\n\s+exec:\n\s+command:\n\s+- bun\n\s+- --no-env-file\n\s+- scripts\/worker-healthcheck\.ts\n/,
+		"the worker liveness probe runs the checked-in Redis healthcheck",
+	);
+	assert.doesNotMatch(worker, /VALKEY_|require\('ioredis'\)/);
+});
+
+test("the self-hosted Compose stack runs the Bun images as UID 1000 on a read-only root", async () => {
+	const compose = (await readRepoFile("deploy/compose/docker-compose.yml")).replace(/\r\n/g, "\n");
+	const service = (name) => compose.split(`\n  ${name}:\n`)[1]?.split(/\n  [\w-]+:\n/)[0];
+
+	for (const name of ["migration", "db-seed", "webapp", "docs", "worker"]) {
+		const definition = service(name);
+		assert.ok(definition, `${name} service exists`);
+		assert.match(definition, /^ {4}user: "1000:1000"$/m, `${name} user`);
+		assert.match(definition, /^ {4}read_only: true$/m, `${name} read-only root`);
+		assert.match(definition, /^ {4}tmpfs:\n {6}- \/tmp\n/m, `${name} /tmp tmpfs`);
+		assert.match(definition, /^ {6}HOME: \/tmp$/m, `${name} HOME`);
+		assert.match(definition, /^ {6}TMPDIR: \/tmp$/m, `${name} TMPDIR`);
+		assert.doesNotMatch(definition, /^ {4}(?:command|entrypoint):/m, `${name} must inherit the image ENTRYPOINT and CMD`);
+		assert.doesNotMatch(definition, /\bcurl\b|\bnode\b|\btsx\b/, `${name} must not run curl, node, or tsx`);
+	}
+	for (const name of ["webapp", "worker"]) {
+		assert.match(service(name), /^ {6}REDIS_USERNAME: \$\{REDIS_USERNAME:-\}$/m, `${name} optional REDIS_USERNAME`);
+	}
+	for (const [name, url] of [["webapp", "http://127.0.0.1:3000/api/health"], ["docs", "http://127.0.0.1:3001"]]) {
+		const test = JSON.parse(service(name).match(/^ {6}test: (\[.*\])$/m)?.[1] ?? "null");
+		assert.deepEqual(test?.slice(0, 4), ["CMD", "bun", "--no-env-file", "-e"], `${name} healthcheck runs Bun fetch`);
+		assert.ok(test[4].startsWith(`fetch('${url}'`), `${name} healthcheck URL`);
+	}
+	// The seed job reaches the database through PgBouncer, so `up db-seed` must start it.
+	assert.match(service("db-seed"), /^ {4}depends_on:\n(?: {6}.+\n)*? {6}pgbouncer:\n {8}condition: service_started$/m);
+	// The worker inherits the image HEALTHCHECK (the checked-in Redis healthcheck script).
+	assert.doesNotMatch(service("worker"), /^ {4}healthcheck:/m);
 });
 
 test("Kustomize never applies placeholder authentication secrets", async () => {

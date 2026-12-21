@@ -28,7 +28,7 @@ export function cacheTransferInvocation(mode, directory, platform) {
 			mode === "restore" ? "type=cacheonly" : `type=local,dest=${root}`,
 			root,
 		],
-		input: `# syntax=docker/dockerfile:1.4\nFROM node:26-alpine AS transfer\n${transfer}\nFROM scratch\nCOPY --from=transfer ${mode === "restore" ? "/done /done" : "/transfer /"}\n`,
+		input: `# syntax=docker/dockerfile:1.4\nFROM oven/bun:1.5.0-slim AS transfer\n${transfer}\nFROM scratch\nCOPY --from=transfer ${mode === "restore" ? "/done /done" : "/transfer /"}\n`,
 	};
 }
 

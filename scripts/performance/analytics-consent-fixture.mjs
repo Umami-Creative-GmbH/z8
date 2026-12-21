@@ -6,7 +6,7 @@ import { createWriteStream } from "node:fs";
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { bunInvocation } from "./bun-runner.mjs";
+import { bunInvocation, nextStartArgs } from "./bun-runner.mjs";
 
 export const fixtureToken = "phc_z8_disposable_consent_1470_only";
 export function localOrigin(value) {
@@ -192,15 +192,12 @@ async function launch(directory, command) {
 	const args =
 		command === "build"
 			? ["run", "build"]
-			: [
-					"x",
-					"next",
-					"start",
+			: nextStartArgs(join(fixture.artifactApp, "node_modules/next/dist/bin/next"), [
 					"--hostname",
 					"127.0.0.1",
 					"--port",
 					new URL(fixture.origin).port,
-				];
+				]);
 	const invocation = bunInvocation(args);
 	const child = spawn(invocation.file, invocation.args, {
 		cwd: fixture.artifactApp,

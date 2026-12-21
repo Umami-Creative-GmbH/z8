@@ -5,4 +5,11 @@ scripts/attach-missing-work-records.ts
 scripts/close-open-work-periods.ts
 scripts/repair-work-records-anomalies.ts
 scripts/reconcile-kiosk-seats.ts
+scripts/worker-healthcheck.ts
 tsconfig.json
+scripts/minimise-purged-document-audits.ts
+scripts/backfill-former-employees.ts
+scripts/backfill-member-employees.ts
+scripts/repair-inbox-decision-surcharges.ts
+# Pino starts its OTLP transport in a worker thread by package name (src/lib/logger.ts).
+package:pino-opentelemetry-transport

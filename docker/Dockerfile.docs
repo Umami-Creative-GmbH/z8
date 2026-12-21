@@ -1,32 +1,26 @@
 # syntax=docker/dockerfile:1.4
-ARG NODE_VERSION=26
 ARG BUN_VERSION=1.5.0
 ARG TURBO_VERSION=2.11.13
 
-FROM oven/bun:${BUN_VERSION}-alpine AS bun
+FROM oven/bun:${BUN_VERSION}-slim AS runtime-base
 
-FROM node:${NODE_VERSION}-alpine AS base
+# Debian tini runs as PID 1. The image's node -> bun fallback is removed so nothing starts on "node".
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates tini && \
+    rm -rf /var/lib/apt/lists/* /usr/local/bun-node-fallback-bin
 
-RUN apk add --no-cache \
-    ca-certificates \
-    curl \
-    libc6-compat \
-    libstdc++ \
-    tini
-
-# Bun installs packages and runs scripts; Node 26 stays the runtime until Phase 2.
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
-
-ENV NODE_ENV=production \
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     TURBO_TELEMETRY_DISABLED=1 \
-    PORT=3000 \
-    HOSTNAME=0.0.0.0
+    PORT=3001 \
+    HOSTNAME=0.0.0.0 \
+    TZ=UTC \
+    PGOPTIONS="-c timezone=UTC"
 
 WORKDIR /app
 
-FROM base AS turbo-source
+FROM runtime-base AS turbo-source
 
 COPY package.json bun.lock bunfig.toml turbo.json ./
 COPY patches ./patches
@@ -38,7 +32,7 @@ ARG TURBO_VERSION
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
     bunx turbo@${TURBO_VERSION} prune docs --docker
 
-FROM base AS docs-deps
+FROM runtime-base AS docs-deps
 COPY --from=docs-pruner /app/out/json/ ./
 COPY --from=docs-pruner /app/out/bun.lock ./
 # fumadocs-mdx postinstall picks its Next.js generator from next.config.mjs.
@@ -55,9 +49,9 @@ COPY apps/webapp/openapi/public-api-v1.json ./apps/webapp/openapi/
 
 FROM docs-workspace AS docs-builder
 RUN --mount=type=cache,id=next-cache-docs,target=/app/apps/docs/.next/cache \
-    cd apps/docs && bunx --no-install next build
+    cd apps/docs && bun --bun next build
 
-FROM base AS docs-runtime-deps
+FROM runtime-base AS docs-runtime-deps
 COPY --from=docs-pruner /app/out/json/ ./
 COPY --from=docs-pruner /app/out/bun.lock ./
 # fumadocs-mdx postinstall picks its Next.js generator from next.config.mjs.
@@ -66,33 +60,39 @@ COPY --from=docs-pruner /app/out/full/apps/docs/content ./apps/docs/content
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --production
 
-FROM base AS docs
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 docs
-RUN chown -R docs:nodejs /app
+# A clean stage from the runtime base: no pruned sources, build caches, or dev dependencies.
+FROM runtime-base AS docs
 
-COPY --from=docs-runtime-deps --chown=docs:nodejs /app/node_modules ./node_modules
-COPY --from=docs-runtime-deps --chown=docs:nodejs /app/apps/docs/node_modules ./apps/docs/node_modules
+# Application files stay root-owned and world-readable; the runtime writes only to /tmp.
+COPY --from=docs-runtime-deps /app/node_modules ./node_modules
+COPY --from=docs-runtime-deps /app/apps/docs/node_modules ./apps/docs/node_modules
 
-COPY --from=docs-builder --chown=docs:nodejs /app/apps/docs/.next ./apps/docs/.next
-COPY --from=docs-workspace --chown=docs:nodejs /app/apps/docs/public ./apps/docs/public
-COPY --from=docs-workspace --chown=docs:nodejs /app/apps/docs/content ./apps/docs/content
-COPY --from=docs-workspace --chown=docs:nodejs /app/apps/docs/next.config.mjs ./apps/docs/
-COPY --from=docs-workspace --chown=docs:nodejs /app/apps/docs/source.config.ts ./apps/docs/
-COPY --from=docs-workspace --chown=docs:nodejs /app/apps/docs/package.json ./apps/docs/
-COPY --from=docs-workspace --chown=docs:nodejs /app/apps/webapp/openapi/public-api-v1.json ./apps/webapp/openapi/
+COPY --from=docs-builder /app/apps/docs/.next ./apps/docs/.next
+COPY --from=docs-workspace /app/apps/docs/public ./apps/docs/public
+COPY --from=docs-workspace /app/apps/docs/content ./apps/docs/content
+COPY --from=docs-workspace /app/apps/docs/next.config.mjs ./apps/docs/
+COPY --from=docs-workspace /app/apps/docs/source.config.ts ./apps/docs/
+COPY --from=docs-workspace /app/apps/docs/package.json ./apps/docs/
+COPY --from=docs-workspace /app/apps/webapp/openapi/public-api-v1.json ./apps/webapp/openapi/
 
-COPY --from=docs-workspace --chown=docs:nodejs /app/package.json ./
-COPY --from=docs-workspace --chown=docs:nodejs /app/bunfig.toml ./
+COPY --from=docs-workspace /app/package.json ./
+COPY --from=docs-workspace /app/bunfig.toml ./
+
+ENV HOME=/tmp \
+    TMPDIR=/tmp
 
 WORKDIR /app/apps/docs
 
-USER docs
+USER 1000:1000
+# Fail the build unless the runtime meets the Bun image contract, transitive packages included.
+# It runs as the runtime user, so it also proves UID 1000 can read the whole application tree.
+RUN --mount=type=bind,source=docker/scripts/verify-runtime-image.mjs,target=/tmp/verify-runtime-image.mjs \
+    bun /tmp/verify-runtime-image.mjs /app
 
 EXPOSE 3001
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:3001 || exit 1
+    CMD ["bun", "--no-env-file", "-e", "fetch('http://127.0.0.1:3001', { signal: AbortSignal.timeout(4000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 
-ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "node_modules/next/dist/bin/next", "start", "-p", "3001"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["bun", "--bun", "node_modules/next/dist/bin/next", "start", "-p", "3001"]

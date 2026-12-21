@@ -85,11 +85,22 @@ test("CI Vitest transform caches are keyed to Bun 1.5.0 and keep the module cach
   assert.match(tests, /run: bun run --filter webapp test --shard=\$\{\{ matrix\.shard \}\}\/4 --fsModuleCache/);
 });
 
-test("preload-free web-app scripts run on Bun; only worker-preload scripts stay on tsx", () => {
-  const preloaded = Object.entries(webapp).filter(([, command]) => command.includes("--import ./src/worker-preload.mjs"));
-  assert.equal(preloaded.length, 8);
+test("web-app scripts run on Bun; worker-preload scripts use bun --preload, and none use tsx", () => {
+  const preloaded = Object.entries(webapp).filter(([, command]) => command.includes("./src/worker-preload.mjs"));
+  assert.deepEqual(preloaded.map(([name]) => name).sort(), [
+    "billing:reconcile-kiosk-seats",
+    "employees:backfill-deactivations",
+    "employees:backfill-joining",
+    "personnel-files:minimise-purged-audits",
+    "surcharges:repair-inbox-decisions",
+    "time:close-open-periods",
+    "time:repair-work-records-anomalies",
+    "work-records:attach-missing",
+  ]);
+  for (const [name, command] of preloaded) {
+    assert.match(command, /^bun --preload \.\/src\/worker-preload\.mjs scripts\/[\w-]+\.ts$/, name);
+  }
   for (const [name, command] of Object.entries(webapp)) {
-    if (preloaded.some(([preloadedName]) => preloadedName === name)) continue;
     assert.doesNotMatch(command, /\btsx\b/, name);
   }
   for (const name of ["i18n:metadata", "db:install-on-call-frame", "db:install-departure-access", "db:install-statutory-foundation", "db:install-vacation-leave-guards", "db:seed", "db:seed:statutory-verification", "approvals:list", "approvals:delete", "approvals:pilot-readiness", "time:pilot-readiness", "rollout:rollback-readiness", "queue:obliterate"]) {

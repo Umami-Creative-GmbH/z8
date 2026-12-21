@@ -28,3 +28,9 @@ k8s/
 - **valkey** - Redis-compatible cache
 - **vault** - Secrets management (or use cloud-native secrets)
 - **workers** - Background job processors
+
+## Runtime Security Context
+
+The reference workloads run the Bun images as they are built: UID/GID `1000`, the image `ENTRYPOINT` (`tini`) and `CMD`, `readOnlyRootFilesystem: true`, and `HOME=/tmp TMPDIR=/tmp` on a `/tmp` `emptyDir`.
+
+`/tmp` is scratch space for Bun and its libraries; the application keeps no files there. The reference `sizeLimit` bounds a runaway writer: `256Mi` for `webapp` and `worker`, `64Mi` for the one-shot `migration` and `db-seed` jobs. A pod that exceeds its limit is evicted, so raise it if a workload starts writing temporary files. An `emptyDir` counts toward the node's ephemeral storage. Production values, and the `cluster-autoscaler.kubernetes.io/safe-to-evict` annotation that keeps off-hours scale-down working with local volumes, are set in `z8-infra`.

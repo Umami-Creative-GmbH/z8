@@ -12,15 +12,19 @@
  *   bun --bun run src/db/seed/do-seed.ts
  *
  * Environment:
- *   Requires POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
- *   (via .env or environment)
+ *   Requires POSTGRES_HOST, POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD; optional
+ *   POSTGRES_PORT, POSTGRES_SSL_* and PGOPTIONS (via .env or environment). Nothing else:
+ *   the seed never loads the validated application environment.
  */
 
 // Load environment variables first
 import "dotenv/config";
 
-import { env } from "@/env";
 import { seeders } from "./index";
+import { createSeedDatabase, type SeedDatabase } from "./seed-database";
+import { missingSeedEnv, readSeedEnv } from "./seed-env";
+
+const env = readSeedEnv();
 
 const COLORS = {
 	reset: "\x1b[0m",
@@ -65,13 +69,13 @@ function printList() {
 	log("");
 }
 
-async function runSeeder(seeder: (typeof seeders)[number]) {
+async function runSeeder(seeder: (typeof seeders)[number], db: SeedDatabase) {
 	const startTime = Date.now();
 	log(`\n▶ Running: ${seeder.name}`, "cyan");
 	log(`  ${seeder.description}`, "dim");
 
 	try {
-		await seeder.run();
+		await seeder.run(db);
 		const duration = Date.now() - startTime;
 		log(`✓ Completed: ${seeder.name} (${duration}ms)`, "green");
 		return { success: true, name: seeder.name, duration };
@@ -99,8 +103,7 @@ async function main() {
 	}
 
 	// Check for required database environment variables
-	const requiredEnvVars = ["POSTGRES_HOST", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"];
-	const missingVars = requiredEnvVars.filter((v) => !env[v as keyof typeof env]);
+	const missingVars = missingSeedEnv(env);
 
 	if (missingVars.length > 0) {
 		log("\n❌ Error: Missing required environment variables:", "red");
@@ -140,14 +143,19 @@ async function main() {
 	const results: Array<{ success: boolean; name: string; duration: number; error?: unknown }> = [];
 	const totalStartTime = Date.now();
 
-	for (const seeder of seedersToRun) {
-		const result = await runSeeder(seeder);
-		results.push(result);
+	const database = createSeedDatabase(env);
+	try {
+		for (const seeder of seedersToRun) {
+			const result = await runSeeder(seeder, database.db);
+			results.push(result);
 
-		// Stop on first failure
-		if (!result.success) {
-			break;
+			// Stop on first failure
+			if (!result.success) {
+				break;
+			}
 		}
+	} finally {
+		await database.close();
 	}
 
 	const totalDuration = Date.now() - totalStartTime;

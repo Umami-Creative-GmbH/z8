@@ -30,7 +30,7 @@ export function nodeExecutable(environment: NodeJS.ProcessEnv = process.env): st
 }
 
 /** Resolve the installed Node CLI without executing a platform-specific package-manager shim. */
-export function installedCli(name: "vitest" | "tsx"): string {
+export function installedCli(name: "vitest"): string {
 	const manifest = createRequire(import.meta.url).resolve(`${name}/package.json`);
 	const { bin } = JSON.parse(readFileSync(manifest, "utf8")) as {
 		bin: string | Record<string, string>;

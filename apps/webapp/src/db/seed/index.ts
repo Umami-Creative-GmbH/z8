@@ -5,12 +5,13 @@
  * Each seeder should be idempotent (safe to run multiple times).
  */
 
+import type { SeedDatabase } from "./seed-database";
 import { seedWorkPolicyPresets } from "./work-policy-presets";
 
 export interface Seeder {
 	name: string;
 	description: string;
-	run: () => Promise<void>;
+	run: (db: SeedDatabase) => Promise<void>;
 }
 
 /**

@@ -14,6 +14,7 @@ const mockState = vi.hoisted(() => ({
 	getOrgSecret: vi.fn(),
 	getSignedUrl: vi.fn(),
 	send: vi.fn(),
+	destroy: vi.fn(),
 	lastS3Config: undefined as unknown,
 	lastGetObjectCommand: undefined as unknown,
 	lastPutObjectCommand: undefined as unknown,
@@ -51,7 +52,7 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@aws-sdk/client-s3", () => ({
 	S3Client: vi.fn().mockImplementation(function S3Client(config) {
 		mockState.lastS3Config = config;
-		return { send: mockState.send };
+		return { send: mockState.send, destroy: mockState.destroy };
 	}),
 	GetObjectCommand: vi.fn().mockImplementation(function GetObjectCommand(input) {
 		mockState.lastGetObjectCommand = input;
@@ -71,6 +72,13 @@ vi.mock("@aws-sdk/client-s3", () => ({
 		return { kind: "head", input };
 	}),
 	ListBucketsCommand: vi.fn(),
+	CopyObjectCommand: vi.fn().mockImplementation(function CopyObjectCommand(input) {
+		return { kind: "copy", input };
+	}),
+	CreateMultipartUploadCommand: vi.fn(),
+	UploadPartCommand: vi.fn(),
+	CompleteMultipartUploadCommand: vi.fn(),
+	AbortMultipartUploadCommand: vi.fn(),
 }));
 
 vi.mock("@aws-sdk/s3-request-presigner", () => ({
@@ -78,13 +86,23 @@ vi.mock("@aws-sdk/s3-request-presigner", () => ({
 }));
 
 const {
+	copyPrivateObject,
+	deleteExport,
+	deletePrivateObject,
 	deletePrivateObjectVersions,
+	exportExists,
+	getExportSize,
 	getPresignedUrl,
+	getPrivateObjectPresignedUrl,
 	privateObjectExists,
 	getStorageConfig,
 	isExportS3Configured,
 	isExportS3ConfiguredSync,
+	readPrivateObject,
+	testS3Connection,
 	uploadExport,
+	uploadPrivateObject,
+	uploadPrivateObjectStream,
 } = await import("./export-s3-client");
 
 describe("export S3 client", () => {
@@ -232,6 +250,72 @@ describe("export S3 client", () => {
 		// An unreachable store is not mistaken for a deleted object.
 		mockState.send.mockRejectedValueOnce(new Error("connect ETIMEDOUT"));
 		await expect(privateObjectExists(object)).rejects.toThrow("ETIMEDOUT");
+	});
+
+	it("destroys the per-tenant client after every storage call, even a failing one", async () => {
+		const object = { organizationId: "org_1", key: "k", bucket: null, versionId: null };
+		const calls: Array<[string, () => Promise<unknown>]> = [
+			["uploadExport", () => uploadExport("org_1", "k", "data")],
+			["uploadPrivateObject", () => uploadPrivateObject("org_1", "k", "data", "text/plain")],
+			[
+				"uploadPrivateObjectStream",
+				() => uploadPrivateObjectStream("org_1", "k", new Blob(["data"]).stream(), "text/plain"),
+			],
+			[
+				"copyPrivateObject",
+				() =>
+					copyPrivateObject({
+						organizationId: "org_1",
+						sourceKey: "a",
+						sourceBucket: null,
+						sourceVersionId: null,
+						targetKey: "b",
+					}),
+			],
+			["deletePrivateObject", () => deletePrivateObject(object)],
+			["privateObjectExists", () => privateObjectExists(object)],
+			["deletePrivateObjectVersions", () => deletePrivateObjectVersions(object)],
+			["deleteExport", () => deleteExport("org_1", "k")],
+			["exportExists", () => exportExists("org_1", "k")],
+			["getExportSize", () => getExportSize("org_1", "k")],
+			["getPresignedUrl", () => getPresignedUrl("org_1", "k")],
+			[
+				"getPrivateObjectPresignedUrl",
+				() =>
+					getPrivateObjectPresignedUrl({
+						...object,
+						fileName: "receipt.pdf",
+						expiresInSeconds: 60,
+					}),
+			],
+			["readPrivateObject", () => readPrivateObject(object)],
+			[
+				"testS3Connection",
+				() =>
+					testS3Connection({
+						bucket: "b",
+						accessKeyId: "a",
+						secretAccessKey: "s",
+						region: "eu-central-1",
+					}),
+			],
+		];
+		mockState.send.mockImplementation(async (command: { kind?: string }) =>
+			command?.kind === "list"
+				? { IsTruncated: false }
+				: { Body: { transformToByteArray: async () => new Uint8Array([1]) }, VersionId: "v1" },
+		);
+
+		for (const [name, call] of calls) {
+			mockState.destroy.mockClear();
+			await call();
+			expect(mockState.destroy, name).toHaveBeenCalledTimes(1);
+		}
+
+		mockState.send.mockRejectedValue(new Error("AccessDenied"));
+		mockState.destroy.mockClear();
+		await expect(uploadExport("org_1", "k", "data")).rejects.toThrow("AccessDenied");
+		expect(mockState.destroy).toHaveBeenCalledTimes(1);
 	});
 
 	it("refuses to delete versions from a bucket other than the configured one", async () => {

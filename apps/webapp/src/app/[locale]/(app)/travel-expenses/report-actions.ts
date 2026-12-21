@@ -12,7 +12,7 @@ import type { ServerActionResult } from "@/lib/effect/result";
 import { logger } from "@/lib/logger";
 import { getEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 import { currentReportOwner as currentOwner } from "@/lib/travel-expenses/current-owner";
-import { deleteTravelExpenseReceiptObject } from "@/lib/travel-expenses/receipt-preview";
+import { deleteTravelExpenseReceiptObject } from "@/lib/travel-expenses/receipt-object";
 import {
 	parseReceiptItemDraft,
 	type ReceiptItemDraft,

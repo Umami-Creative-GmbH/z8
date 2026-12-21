@@ -190,9 +190,15 @@ services:
     build:
       context: ../..
       dockerfile: docker/Dockerfile.migration
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
     environment:
       TZ: UTC
       PGOPTIONS: "-c timezone=UTC"
+      HOME: /tmp
+      TMPDIR: /tmp
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-z8}
@@ -215,15 +221,23 @@ services:
     build:
       context: ../..
       dockerfile: docker/Dockerfile.db-seed
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
     environment:
       TZ: UTC
       PGOPTIONS: "-c timezone=UTC"
+      HOME: /tmp
+      TMPDIR: /tmp
       POSTGRES_HOST: pgbouncer
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-z8}
       POSTGRES_USER: ${POSTGRES_USER:-z8}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
     depends_on:
+      pgbouncer:
+        condition: service_started
       migration:
         condition: service_completed_successfully
     restart: "no"
@@ -234,10 +248,16 @@ services:
     build:
       context: ../..
       dockerfile: docker/Dockerfile.webapp
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
     environment:
       TZ: UTC
       PGOPTIONS: "-c timezone=UTC"
+      HOME: /tmp
+      TMPDIR: /tmp
       POSTGRES_HOST: pgbouncer
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-z8}
@@ -245,6 +265,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       REDIS_HOST: ${REDIS_HOST:-valkey}
       REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_USERNAME: ${REDIS_USERNAME:-}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_TLS: ${REDIS_TLS:-false}
       REDIS_CA_CERT: ${REDIS_CA_CERT:-}
@@ -298,7 +319,7 @@ services:
       migration:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      test: ["CMD", "bun", "--no-env-file", "-e", "fetch('http://127.0.0.1:3000/api/health', { signal: AbortSignal.timeout(4000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 40s
@@ -317,11 +338,19 @@ services:
     build:
       context: ../..
       dockerfile: docker/Dockerfile.docs
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
+    environment:
+      TZ: UTC
+      HOME: /tmp
+      TMPDIR: /tmp
     expose:
       - "3001"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001"]
+      test: ["CMD", "bun", "--no-env-file", "-e", "fetch('http://127.0.0.1:3001', { signal: AbortSignal.timeout(4000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 40s
@@ -340,10 +369,16 @@ services:
     build:
       context: ../..
       dockerfile: docker/Dockerfile.worker
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
     environment:
       TZ: UTC
       PGOPTIONS: "-c timezone=UTC"
+      HOME: /tmp
+      TMPDIR: /tmp
       POSTGRES_HOST: pgbouncer
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-z8}
@@ -351,6 +386,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       REDIS_HOST: ${REDIS_HOST:-valkey}
       REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_USERNAME: ${REDIS_USERNAME:-}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_TLS: ${REDIS_TLS:-false}
       REDIS_CA_CERT: ${REDIS_CA_CERT:-}

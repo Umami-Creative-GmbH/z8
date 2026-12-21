@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { hashPassword } from "better-auth/crypto";
 import { Temporal } from "temporal-polyfill";
+import { fixtureEmploymentStart } from "@/lib/performance-fixture-employment";
 import { loadEmployeeTrackingContext } from "@/lib/time-tracking/tracking-start";
 import { withCanonicalRecords } from "@/lib/time-tracking/work-records/__tests__/historical-work";
 import {
@@ -11,6 +12,10 @@ import {
 	integrationDbModule,
 	verifySuiteDatabase,
 } from "@/test/integration-database";
+
+// Every synthetic organization runs in Europe/Berlin; every employee starts at this instant.
+const organizationTimeZone = "Europe/Berlin";
+const employmentStartedAt = "2025-01-01T00:00:00Z";
 
 const fixtureLayout = {
 	version: 1,
@@ -132,9 +137,10 @@ export async function seedPerformanceFixture() {
 				`insert into employee_employment_period (id,organization_id,employee_id,status,started_at,start_provenance,created_by) values ($1,$2,$3,'open','2025-01-01T00:00:00Z','recorded',$4)`,
 				[periodId, organizationId, employeeId, userId],
 			);
+			const terms = fixtureEmploymentStart(employmentStartedAt, organizationTimeZone);
 			await pool.query(
-				`insert into employee_employment_history (employee_id,organization_id,employment_period_id,valid_from,weekly_contract_minutes,review_state,created_by,updated_at) values ($1,$2,$3,'2025-01-01T00:00:00Z',2400,'confirmed',$4,now())`,
-				[employeeId, organizationId, periodId, userId],
+				`insert into employee_employment_history (employee_id,organization_id,employment_period_id,valid_from,valid_from_date,weekly_contract_minutes,review_state,created_by,updated_at) values ($1,$2,$3,$4,$5,2400,'confirmed',$6,now())`,
+				[employeeId, organizationId, periodId, terms.validFrom, terms.validFromDate, userId],
 			);
 			if (index < 4) {
 				await pool.query(
@@ -176,9 +182,20 @@ export async function seedPerformanceFixture() {
 			`insert into work_policy (id,organization_id,name,regulation_enabled,is_default,created_by,updated_at) values ($1,$2,'Fixture weekdays',false,true,$3,now())`,
 			[policyId, organizationId, admin.userId],
 		);
+		// Since 0318 every policy setting belongs to an effective-dated version; the fixture
+		// policy has one legacy baseline version that mirrors the policy's switches.
+		const {
+			rows: [policyVersion],
+		} = await pool.query<{ id: string }>(
+			`insert into work_policy_version (policy_id,organization_id,version_number,effective_from_date,schedule_enabled,regulation_enabled,presence_enabled,is_legacy_baseline,created_by)
+			select id,organization_id,1,'1970-01-01',schedule_enabled,regulation_enabled,presence_enabled,true,$3 from work_policy where id=$1 and organization_id=$2
+			returning id`,
+			[policyId, organizationId, admin.userId],
+		);
+		if (!policyVersion) throw new Error("Fixture policy version is missing");
 		await pool.query(
-			`insert into work_policy_schedule (policy_id,hours_per_cycle,updated_at) values ($1,40,now())`,
-			[policyId],
+			`insert into work_policy_schedule (policy_id,policy_version_id,hours_per_cycle,updated_at) values ($1,$2,40,now())`,
+			[policyId, policyVersion.id],
 		);
 		await pool.query(
 			`insert into work_policy_assignment (policy_id,organization_id,assignment_type,created_by,updated_at) values ($1,$2,'organization',$3,now())`,
