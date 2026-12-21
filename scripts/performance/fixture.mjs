@@ -21,6 +21,7 @@ import {
 	preserveProjectionProgress,
 	projectionInitializationArgs,
 } from "./projection-initialization.mjs";
+import { qualifiedNextVersion } from "./qualified-next-version.mjs";
 import { fixtureTraceTransport } from "./trace-transport.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -769,7 +770,7 @@ async function plan(directory) {
 				nativeDrainCapMs: 10000,
 				eventLoopProbeIntervalMs: 10,
 				retainedEventLoopProbes: 30000,
-				cacheHandler: "installed-16.4.3-native-default-in-place",
+				cacheHandler: `installed-${qualifiedNextVersion}-native-default-in-place`,
 				cacheMaxMemoryBytes: 50 * 1024 * 1024,
 				traceQueueLimit: 20000,
 				traceBatchSize: 128,
