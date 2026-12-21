@@ -107,7 +107,14 @@ export function parseDrainGateConfig(env = process.env) {
 
 const SQLSTATE = /^[0-9A-Z]{5}$/;
 const MAX_CAUSE_DEPTH = 16;
-const POSTGRES_ERROR_DETAIL_FIELDS = ["message", "constraint", "detail", "table", "column", "schema"];
+const POSTGRES_ERROR_DETAIL_FIELDS = [
+	"message",
+	"constraint",
+	"detail",
+	"table",
+	"column",
+	"schema",
+];
 
 /**
  * The first error along `error`'s cause chain that carries a SQLSTATE, with its fields; null
@@ -119,7 +126,10 @@ export function extractPostgresErrorDetails(error) {
 	let current = error;
 	for (
 		let depth = 0;
-		depth < MAX_CAUSE_DEPTH && current !== null && typeof current === "object" && !seen.has(current);
+		depth < MAX_CAUSE_DEPTH &&
+		current !== null &&
+		typeof current === "object" &&
+		!seen.has(current);
 		depth += 1
 	) {
 		seen.add(current);

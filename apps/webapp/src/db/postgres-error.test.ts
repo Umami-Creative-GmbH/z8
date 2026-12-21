@@ -75,9 +75,9 @@ describe.each(implementations)("PostgreSQL error extraction ($name)", ({ sqlStat
 	});
 
 	it("ignores a Node system error's numeric errno and non-SQLSTATE codes", () => {
-		expect(sqlState(Object.assign(new Error("connect"), { errno: -4078, code: "ECONNREFUSED" }))).toBe(
-			undefined,
-		);
+		expect(
+			sqlState(Object.assign(new Error("connect"), { errno: -4078, code: "ECONNREFUSED" })),
+		).toBe(undefined);
 		expect(sqlState({ code: "2350" })).toBe(undefined);
 		expect(sqlState({ code: "235055" })).toBe(undefined);
 		expect(sqlState({ code: "23505 " })).toBe(undefined);

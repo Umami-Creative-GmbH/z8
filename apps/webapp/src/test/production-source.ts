@@ -26,7 +26,8 @@ function listFiles(directory: string): string[] {
 	const files: string[] = [];
 	for (const entry of readdirSync(directory, { withFileTypes: true })) {
 		if (entry.isDirectory()) {
-			if (!SKIPPED_DIRECTORIES.has(entry.name)) files.push(...listFiles(path.join(directory, entry.name)));
+			if (!SKIPPED_DIRECTORIES.has(entry.name))
+				files.push(...listFiles(path.join(directory, entry.name)));
 		} else if (entry.isFile() && SOURCE_EXTENSION.test(entry.name)) {
 			files.push(path.join(directory, entry.name));
 		}

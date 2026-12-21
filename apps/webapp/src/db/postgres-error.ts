@@ -40,7 +40,10 @@ export function extractPostgresErrorDetails(error: unknown): PostgresErrorDetail
 	let current = error;
 	for (
 		let depth = 0;
-		depth < MAX_CAUSE_DEPTH && current !== null && typeof current === "object" && !seen.has(current);
+		depth < MAX_CAUSE_DEPTH &&
+		current !== null &&
+		typeof current === "object" &&
+		!seen.has(current);
 		depth += 1
 	) {
 		seen.add(current);
