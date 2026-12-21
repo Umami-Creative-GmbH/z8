@@ -17,7 +17,7 @@
 		"open:ios": "cap open ios",
 		"generate-assets": "bun scripts/generate-assets.ts",
 		"test": "node --test shell-config.test.ts",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "bun check"
 	},
 	"dependencies": {
 		"@capacitor-firebase/messaging": "8.6.0",

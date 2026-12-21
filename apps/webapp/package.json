@@ -18,7 +18,7 @@
     "test:coverage": "bun run i18n:metadata && bun --bun vitest run --project unit --coverage",
     "auth:generate": "bunx auth@1.7.27 generate --config ./src/lib/auth.cli.ts --output ./src/db/auth-schema.ts --yes",
     "auth:migrate": "bun run auth:generate && bun run db:push",
-    "typecheck": "next typegen && tsc --project tsconfig.typecheck.json --noEmit --incremental false && tsc --project tsconfig.workflow-contracts.json --noEmit --incremental false && tsc --project tsconfig.smoke.json --noEmit --incremental false",
+    "typecheck": "next typegen && bun check -p tsconfig.typecheck.json && bun check -p tsconfig.workflow-contracts.json && bun check -p tsconfig.smoke.json",
     "generate-licenses": "node -e \"require('node:fs').mkdirSync('./src/data', { recursive: true })\" && license-report --only=prod --output=json --config license-report-config.json > ./src/data/licenses.json",
     "db:push": "bun run db:install-on-call-frame && drizzle-kit push && bun run db:install-departure-access && bun run db:install-statutory-foundation && bun run db:install-vacation-leave-guards",
     "db:install-on-call-frame": "bun scripts/install-on-call-frame-function.ts",
@@ -48,7 +48,7 @@
     "analyze:bundle": "next analyze --output",
     "analyze:bundle:export": "next analyze export",
     "test:navigation": "playwright test --config playwright.instant.config.ts",
-    "typecheck:navigation": "tsc --project tsconfig.instant-navigation.json --noEmit"
+    "typecheck:navigation": "bun check -p tsconfig.instant-navigation.json"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1173.0",
