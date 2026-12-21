@@ -1,21 +1,29 @@
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { closeNativeSourceAnalysis, withNativeSource } from "./native-source-analysis";
 
 // Vitest's threads pool runs every test file of a run in one process. TypeScript 7's
 // synchronous API names its Windows pipe `tsgo-sync-<pid>-<Date.now()>`, so two test
 // threads opening native source analysis in the same millisecond collided: tsgo logged
 // "failed to create pipe transport: ... access denied" and the other side failed with
-// "SyncRpcChannel: timed out connecting to named pipe". Each thread here opens its own
-// analysis at the same moment, as parallel test files do.
+// "SyncRpcChannel: timed out connecting to named pipe". Frozen fake clocks made every
+// thread pick the same name.
 const analysisModule = fileURLToPath(new URL("./native-source-analysis.ts", import.meta.url));
+const BARRIER_TIMEOUT_MS = 20_000;
 const workerSource = `
 const { parentPort, workerData } = require("node:worker_threads");
 const { pathToFileURL } = require("node:url");
-import(pathToFileURL(workerData.analysisModule).href).then((analysis) => {
-	const barrier = workerData.barrier;
+const { analysisModule, barrier, threads, frozenNow, barrierTimeoutMs } = workerData;
+import(pathToFileURL(analysisModule).href).then((analysis) => {
+	if (frozenNow !== undefined) Date.now = () => frozenNow;
 	Atomics.add(barrier, 0, 1);
-	while (Atomics.load(barrier, 0) < workerData.threads) {}
+	Atomics.notify(barrier, 0);
+	const deadline = performance.now() + barrierTimeoutMs;
+	for (let seen = Atomics.load(barrier, 0); seen < threads; seen = Atomics.load(barrier, 0)) {
+		if (performance.now() > deadline) return parentPort.postMessage("barrier timed out");
+		Atomics.wait(barrier, 0, seen, 50);
+	}
 	try {
 		const statements = analysis.withNativeSource(
 			"export const answer = 42;",
@@ -23,36 +31,66 @@ import(pathToFileURL(workerData.analysisModule).href).then((analysis) => {
 			({ sourceFile }) => sourceFile.statements.length,
 		);
 		analysis.closeNativeSourceAnalysis();
-		parentPort.postMessage(statements);
+		parentPort.postMessage(frozenNow === undefined || Date.now() === frozenNow ? statements : "clock not restored");
 	} catch (error) {
 		parentPort.postMessage(String(error && error.message));
 	}
-});
+}, (error) => parentPort.postMessage("load failed: " + String(error && error.message)));
 `;
 
-describe("native source analysis across threads of one process", () => {
-	it("opens in every thread when parallel test files start it at the same moment", async () => {
-		const threads = 6;
-		const barrier = new Int32Array(new SharedArrayBuffer(4));
-
-		const outcomes = await Promise.all(
+async function openInParallelThreads(threads: number, frozenNow?: number): Promise<unknown[]> {
+	const barrier = new Int32Array(new SharedArrayBuffer(4));
+	const workers: Worker[] = [];
+	try {
+		return await Promise.all(
 			Array.from(
 				{ length: threads },
 				() =>
 					new Promise<unknown>((resolve, reject) => {
 						const worker = new Worker(workerSource, {
 							eval: true,
-							workerData: { analysisModule, barrier, threads },
+							workerData: { analysisModule, barrier, threads, frozenNow, barrierTimeoutMs: BARRIER_TIMEOUT_MS },
 						});
-						worker.once("message", (outcome: unknown) => {
-							resolve(outcome);
-							void worker.terminate();
-						});
+						workers.push(worker);
+						worker.once("message", resolve);
 						worker.once("error", reject);
+						worker.once("exit", (code) => reject(new Error(`worker exited with ${code} before answering`)));
 					}),
 			),
 		);
+	} finally {
+		await Promise.all(workers.map((worker) => worker.terminate()));
+	}
+}
 
-		expect(outcomes).toEqual(Array.from({ length: threads }, () => 1));
+describe("native source analysis across threads of one process", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		closeNativeSourceAnalysis();
+	});
+
+	it("opens in every thread when parallel test files start it at the same moment", async () => {
+		expect(await openInParallelThreads(6)).toEqual([1, 1, 1, 1, 1, 1]);
 	}, 60_000);
+
+	it("opens in every thread even when their clocks are frozen at the same instant", async () => {
+		expect(await openInParallelThreads(4, Date.UTC(2026, 0, 1))).toEqual([1, 1, 1, 1]);
+	}, 60_000);
+
+	it("opens under fake timers and leaves the faked clock as it found it", () => {
+		vi.useFakeTimers({ now: Date.UTC(2026, 0, 1) });
+		closeNativeSourceAnalysis();
+
+		const statements = withNativeSource("export const a = 1;", "/fixture/a.ts", ({ sourceFile }) => sourceFile.statements.length);
+
+		expect(statements).toBe(1);
+		expect(Date.now()).toBe(Date.UTC(2026, 0, 1));
+	}, 30_000);
+
+	it("reopens after closing in the same thread", () => {
+		for (let round = 0; round < 3; round++) {
+			closeNativeSourceAnalysis();
+			expect(withNativeSource("export const b = 2;", "/fixture/b.ts", ({ sourceFile }) => sourceFile.statements.length)).toBe(1);
+		}
+	}, 30_000);
 });

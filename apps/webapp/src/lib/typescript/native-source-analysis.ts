@@ -1,6 +1,4 @@
-import { closeSync, openSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { threadId } from "node:worker_threads";
 import type { Node, SourceFile } from "typescript/unstable/ast";
 import {
 	createVirtualFileSystem,
@@ -66,44 +64,36 @@ export function normalizeNativeSourceFileName(fileName: string): string {
 	return `/${segments.join("/")}`;
 }
 
-const OPEN_LOCK_STALE_MS = 60_000;
-const pauseCell = new Int32Array(new SharedArrayBuffer(4));
+let nativeApiOpenings = 0;
 
 /**
  * On Windows the synchronous API talks to tsgo over a named pipe called
  * `tsgo-sync-<pid>-<Date.now()>`. Threads of one process (Vitest's threads pool) share the
- * pid, so two of them opening the API in the same millisecond pick the same name: one tsgo
- * cannot create its pipe and the other client times out, or, worse, connects to the other
- * thread's tsgo. A per-process lock file serializes opening, and the next opener waits
- * until the clock has moved past the millisecond the previous one used.
+ * pid, so two of them opening the API in the same millisecond, or under fake clocks frozen
+ * at the same instant, picked the same name: one tsgo could not create its pipe and the
+ * other client timed out or connected to the wrong tsgo.
+ *
+ * The name's last part is the only thing that reads the clock while the API opens, so this
+ * thread answers it with an identity no other opening in the process can have: its thread
+ * id (never reused within a process) and how many times this thread has opened the API.
+ * The previous `Date.now` (real or faked) is put back before returning. No lock, no wait,
+ * nothing left behind if a thread dies mid-opening.
  */
 function openNativeApi(fileSystem: FileSystem): API {
 	if (process.platform !== "win32") return new API({ fs: fileSystem });
 
-	const lockPath = join(tmpdir(), `z8-tsgo-api-open-${process.pid}.lock`);
-	let lock: number | undefined;
-	while (lock === undefined) {
-		try {
-			lock = openSync(lockPath, "wx");
-		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-			try {
-				// A lock left by a thread that died while opening (or an earlier process with this pid).
-				if (Date.now() - statSync(lockPath).mtimeMs > OPEN_LOCK_STALE_MS) rmSync(lockPath, { force: true });
-			} catch {
-				// Released between the failed open and the check.
-			}
-			Atomics.wait(pauseCell, 0, 0, 2);
-		}
+	nativeApiOpenings += 1;
+	if (nativeApiOpenings >= 1_000_000) {
+		throw new Error("Native source analysis was opened a million times in one thread");
 	}
+	const channelIdentity = threadId * 1_000_000 + nativeApiOpenings;
+	const clock = Object.getOwnPropertyDescriptor(Date, "now");
+	if (!clock) throw new Error("Date.now is missing");
+	Object.defineProperty(Date, "now", { ...clock, value: () => channelIdentity });
 	try {
-		const api = new API({ fs: fileSystem });
-		const opened = Date.now();
-		while (Date.now() === opened) Atomics.wait(pauseCell, 0, 0, 1);
-		return api;
+		return new API({ fs: fileSystem });
 	} finally {
-		closeSync(lock);
-		rmSync(lockPath, { force: true });
+		Object.defineProperty(Date, "now", clock);
 	}
 }
 
