@@ -389,7 +389,7 @@ type FunctionBody = { name: string; body: string };
 async function collectFunctionBodies(
 	source: string,
 	fileName: string,
-): FunctionBody[] {
+): Promise<FunctionBody[]> {
 	return await withNativeSource(source, fileName, ({ sourceFile }) => {
 		const bodies: FunctionBody[] = [];
 		const record = (name: string, body: ts.Node | undefined) => {
@@ -441,7 +441,7 @@ async function collectFunctionBodies(
 async function functionBodies(
 	source: string,
 	fileName: string,
-): Map<string, string | null> {
+): Promise<Map<string, string | null>> {
 	const bodies = new Map<string, string | null>();
 	for (const { name, body } of await collectFunctionBodies(source, fileName)) {
 		bodies.set(name, bodies.has(name) ? null : body);
@@ -454,7 +454,7 @@ async function unclassifiedEmployeeQueries(
 	source: string,
 	fileName: string,
 	classified: ReadonlySet<string>,
-): string[] {
+): Promise<string[]> {
 	return (await collectFunctionBodies(source, fileName))
 		.filter(
 			({ name, body }) => EMPLOYEE_QUERY.test(body) && !classified.has(name),
@@ -505,7 +505,7 @@ function rosterViolation(body: string): string | null {
 
 const bodiesByFile = new Map<string, Map<string, string | null>>();
 
-async function bodyOf(file: string, fn: string): string | null | undefined {
+async function bodyOf(file: string, fn: string): Promise<string | null | undefined> {
 	let bodies = bodiesByFile.get(file);
 	if (!bodies) {
 		bodies = await functionBodies(readFileSync(join(SRC_ROOT, file), "utf8"), file);

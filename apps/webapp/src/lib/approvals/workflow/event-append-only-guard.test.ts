@@ -19,7 +19,7 @@ import {
 function findApprovalWorkflowEventMutationViolations(
 	source: string,
 	fileName: string,
-): ApprovalWorkflowEventMutationViolation[] {
+): Promise<ApprovalWorkflowEventMutationViolation[]> {
 	return analyzeFixtureViolations(
 		`${source}\nimport { db } from "@/db";`,
 		fileName,
@@ -30,7 +30,7 @@ async function expectSingleViolation(
 	source: string,
 	kind: ApprovalWorkflowEventMutationViolation["kind"],
 	line: number,
-): void {
+): Promise<void> {
 	expect(
 		await findApprovalWorkflowEventMutationViolations(source, "fixture.ts"),
 	).toEqual([

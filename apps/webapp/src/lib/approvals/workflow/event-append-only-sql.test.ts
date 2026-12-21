@@ -23,7 +23,7 @@ interface EvaluatorFixtureOptions {
 async function evaluateFixture(
 	source: string,
 	options: EvaluatorFixtureOptions = {},
-): string | null {
+): Promise<string | null> {
 	const fileName = "/constant-sql-fixture.ts";
 	const sources = new Map<string, string>([
 		[fileName, source],
