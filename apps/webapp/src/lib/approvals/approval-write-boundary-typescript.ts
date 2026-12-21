@@ -1,8 +1,8 @@
 import * as ts from "typescript/unstable/ast";
 import type {
 	Diagnostic,
-	Symbol as TypeScriptSymbol,
-} from "typescript/unstable/sync";
+	NativeSymbol as TypeScriptSymbol,
+} from "@/lib/typescript/native-source-analysis";
 import {
 	type NativeSourceContext,
 	normalizeNativeSourceFileName,
@@ -2801,15 +2801,15 @@ export function analyzeApprovalWriteMutations(
 	source: string,
 	fileName: string,
 	work?: ApprovalWriteAnalysisWork,
-): ApprovalWriteMutationLocation[] {
+): Promise<ApprovalWriteMutationLocation[]> {
 	return withNativeSource(source, fileName, (context) =>
 		analyzeApprovalWriteMutationsInContext(context, fileName, undefined, work),
 	);
 }
 
-export function analyzeApprovalWriteMutationSources(
+export async function analyzeApprovalWriteMutationSources(
 	sources: readonly ApprovalWriteMutationSource[],
-): ApprovalWriteMutationSourceResult[] {
+): Promise<ApprovalWriteMutationSourceResult[]> {
 	const uniqueSourceInputs = new Map<string, ApprovalWriteMutationSource>();
 	for (const source of sources) {
 		if (!uniqueSourceInputs.has(source.fileName)) {
@@ -2826,7 +2826,7 @@ export function analyzeApprovalWriteMutationSources(
 	);
 
 	try {
-		return withNativeProgram(
+		return await withNativeProgram(
 			virtualSources,
 			entryFileName,
 			({ checker, program }) => {
