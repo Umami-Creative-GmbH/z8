@@ -26,7 +26,8 @@ In Phase 2:
 - [worker-preload.mjs](../../apps/webapp/src/worker-preload.mjs) works on both
   runtimes: a `Bun.plugin` under Bun, `registerHooks` under Node. The worker
   and the operational scripts run as `bun --preload ./src/worker-preload.mjs`.
-  `tsx` is no longer a dependency.
+  `tsx` is no longer a direct dependency. It stays in `bun.lock` only through
+  `drizzle-kit`, and no production image contains it.
 - The worker healthcheck is one `ioredis` script that reads the `REDIS_*`
   variables. `sharp` is not in the worker image.
 - Per-tenant S3 clients are released through `withS3Client`. The AWS SDK stays.
