@@ -236,6 +236,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-z8}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
     depends_on:
+      pgbouncer:
+        condition: service_started
       migration:
         condition: service_completed_successfully
     restart: "no"

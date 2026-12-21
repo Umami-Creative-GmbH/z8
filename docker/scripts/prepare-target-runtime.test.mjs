@@ -869,6 +869,8 @@ test("the self-hosted Compose stack runs the Bun images as UID 1000 on a read-on
 		assert.deepEqual(test?.slice(0, 4), ["CMD", "bun", "--no-env-file", "-e"], `${name} healthcheck runs Bun fetch`);
 		assert.ok(test[4].startsWith(`fetch('${url}'`), `${name} healthcheck URL`);
 	}
+	// The seed job reaches the database through PgBouncer, so `up db-seed` must start it.
+	assert.match(service("db-seed"), /^ {4}depends_on:\n(?: {6}.+\n)*? {6}pgbouncer:\n {8}condition: service_started$/m);
 	// The worker inherits the image HEALTHCHECK (the checked-in Redis healthcheck script).
 	assert.doesNotMatch(service("worker"), /^ {4}healthcheck:/m);
 });
