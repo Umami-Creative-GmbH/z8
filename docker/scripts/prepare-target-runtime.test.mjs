@@ -207,6 +207,16 @@ test("web Dockerfiles prune with the pinned Turborepo version", async () => {
 	}
 });
 
+test("the docs production server never regenerates Fumadocs sources on its read-only root", async () => {
+	const { default: nextConfig } = await import("../../apps/docs/next.config.mjs");
+	delete process.env._FUMADOCS_MDX;
+
+	const config = await nextConfig("phase-production-server");
+
+	assert.deepEqual(config, { reactStrictMode: true });
+	assert.equal(process.env._FUMADOCS_MDX, undefined, "next start must not start the .source generator");
+});
+
 test("docs runs from a clean runtime-base stage", async () => {
 	const contents = await readDockerfile("Dockerfile.docs");
 
@@ -391,6 +401,21 @@ test("collectTarget lists traced worker runtime files and packages", async () =>
 	assert.ok(result.packages.includes("dotenv"));
 	assert.ok(result.files.some((filePath) => filePath.endsWith(".tsx")));
 	assert.ok(result.packages.includes("react"));
+});
+
+test("the worker installs the Pino OTLP transport that its logger loads by name", async () => {
+	const [result, workerPackage, webappPackage] = await Promise.all([
+		collectTarget("worker"),
+		readRepoFile("docker/targets/worker/package.json").then(JSON.parse),
+		readRepoFile("apps/webapp/package.json").then(JSON.parse),
+	]);
+
+	assert.ok(result.packages.includes("pino-opentelemetry-transport"));
+	assert.ok(!result.files.some((file) => file.startsWith("package:")), "package directives are not files");
+	assert.equal(
+		workerPackage.dependencies["pino-opentelemetry-transport"],
+		webappPackage.dependencies["pino-opentelemetry-transport"],
+	);
 });
 
 test("generated worker manifest includes React for TSX email templates", async () => {

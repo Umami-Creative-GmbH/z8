@@ -11,3 +11,5 @@ scripts/minimise-purged-document-audits.ts
 scripts/backfill-former-employees.ts
 scripts/backfill-member-employees.ts
 scripts/repair-inbox-decision-surcharges.ts
+# Pino starts its OTLP transport in a worker thread by package name (src/lib/logger.ts).
+package:pino-opentelemetry-transport

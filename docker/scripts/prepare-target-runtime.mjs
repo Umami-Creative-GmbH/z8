@@ -140,6 +140,11 @@ export async function collectTarget(target) {
   }
 
   for (const includeEntry of includeEntries) {
+    // `package:<name>` installs a package the code loads by name only, such as a Pino transport.
+    if (includeEntry.startsWith("package:")) {
+      externalPackages.add(includeEntry.slice("package:".length));
+      continue;
+    }
     const absoluteEntryPath = path.join(WEBAPP_ROOT, includeEntry);
     const stats = await fs.stat(absoluteEntryPath);
 
