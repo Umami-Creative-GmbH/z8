@@ -11,11 +11,11 @@ function readOrganizationComponent(fileName: string) {
 	);
 }
 
-function getOversizedComponents(sources: ReadonlyMap<string, string>) {
+async function getOversizedComponents(sources: ReadonlyMap<string, string>) {
 	const entryFileName = sources.keys().next().value;
 	if (!entryFileName) throw new Error("No organization components to analyze");
 
-	return nativeSourceAnalysis.withNativeProgram(
+	return await nativeSourceAnalysis.withNativeProgram(
 		sources,
 		entryFileName,
 		({ program }) => {
@@ -57,7 +57,7 @@ function getOversizedComponents(sources: ReadonlyMap<string, string>) {
 }
 
 describe("InviteCodeManagement responsive UX", () => {
-	it("keeps organization management components within coherent AST-sized boundaries", () => {
+	it("keeps organization management components within coherent AST-sized boundaries", async () => {
 		const expectedExtractions = {
 			"invite-code-dialog": ["InviteCodeFormFields"],
 			"invite-code-management": [
@@ -91,7 +91,7 @@ describe("InviteCodeManagement responsive UX", () => {
 		let nativeSourceCallCount = 0;
 
 		try {
-			oversizedByFile = getOversizedComponents(sources);
+			oversizedByFile = await getOversizedComponents(sources);
 		} finally {
 			nativeProgramCallCount = withNativeProgram.mock.calls.length;
 			nativeSourceCallCount = withNativeSource.mock.calls.length;

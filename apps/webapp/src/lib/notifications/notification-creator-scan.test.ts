@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { scanNotificationCreators } from "./notification-creator-scan";
 
 describe("notification creator scan", () => {
-	it("finds creators with and without translation keys, by file and function", () => {
-		const sites = scanNotificationCreators(
+	it("finds creators with and without translation keys, by file and function", async () => {
+		const sites = await scanNotificationCreators(
 			new Map([
 				[
 					"lib/example/notify.ts",
@@ -52,8 +52,8 @@ function forward(notification: { title: string }, userId: string) {
 		]);
 	});
 
-	it("does not count params without title or message keys as translation keys (#1152)", () => {
-		const sites = scanNotificationCreators(
+	it("does not count params without title or message keys as translation keys (#1152)", async () => {
+		const sites = await scanNotificationCreators(
 			new Map([
 				[
 					"lib/example/notify.ts",
@@ -76,8 +76,8 @@ export async function onParamsOnly(userId: string) {
 		expect(sites).toEqual([{ id: "lib/example/notify.ts::onParamsOnly", hasKeys: false }]);
 	});
 
-	it("finds direct pushes outside the notification module and direct notification inserts", () => {
-		const sites = scanNotificationCreators(
+	it("finds direct pushes outside the notification module and direct notification inserts", async () => {
+		const sites = await scanNotificationCreators(
 			new Map([
 				[
 					"app/api/remind/route.ts",
@@ -121,8 +121,8 @@ export async function deliver() {
 		]);
 	});
 
-	it("counts a direct insert whose inserted row sets translation keys", () => {
-		const sites = scanNotificationCreators(
+	it("counts a direct insert whose inserted row sets translation keys", async () => {
+		const sites = await scanNotificationCreators(
 			new Map([
 				[
 					"lib/demo/seed.ts",

@@ -136,9 +136,10 @@ function insertedRow(node: ts.CallExpression): ts.ObjectLiteralExpression | unde
 /** Sites per file and function, in source order. Keys are paths below `src/`. */
 export function scanNotificationCreators(
 	sources: ReadonlyMap<string, string>,
-): NotificationCreatorSite[] {
+): Promise<NotificationCreatorSite[]> {
 	const [entry] = sources.keys();
-	if (entry === undefined) return [];
+	if (entry === undefined) return Promise.resolve([]);
+	// Only the AST is read, so the symbols of every production file are not prefetched.
 	return withNativeProgram(sources, entry, ({ program }) => {
 		const sites = new Map<string, boolean>();
 		const record = (id: string, hasKeys: boolean) =>
@@ -176,5 +177,5 @@ export function scanNotificationCreators(
 			sourceFile.forEachChild(visit);
 		}
 		return [...sites].map(([id, hasKeys]) => ({ id, hasKeys }));
-	});
+	}, { checker: false });
 }
