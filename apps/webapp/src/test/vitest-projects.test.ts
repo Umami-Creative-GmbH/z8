@@ -79,7 +79,7 @@ describe("vitest projects", () => {
 		const scripts = await readPackageScripts();
 
 		expect(scripts.test).toBe(
-			"bun run i18n:metadata && bun --bun vitest run --project unit",
+			"bun run i18n:metadata && BUN_JSC_useConcurrentJIT=false bun --bun vitest run --project unit",
 		);
 		expect(scripts["test:integration"]).toBe(
 			"bash ./scripts/run-approval-workflow-repository-integration.sh",

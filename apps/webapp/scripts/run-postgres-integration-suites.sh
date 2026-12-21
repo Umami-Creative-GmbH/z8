@@ -33,4 +33,4 @@ printf 'Verifying approval migration incident recovery, retry, and fresh chain\n
 SKIP_ENV_VALIDATION=1 bun ./scripts/verify-approval-migration-recovery.ts
 
 printf 'Running the PostgreSQL integration project\n'
-bun --bun vitest run --project integration "$@"
+BUN_JSC_useConcurrentJIT=false bun --bun vitest run --project integration "$@"

@@ -71,7 +71,7 @@ describe("approval workflow repository integration runner", () => {
 
 	it("runs the whole integration project after the verifier, with no suite list", async () => {
 		const suites = await readScript(suitesPath);
-		const vitestLine = 'bun --bun vitest run --project integration "$@"';
+		const vitestLine = 'BUN_JSC_useConcurrentJIT=false bun --bun vitest run --project integration "$@"';
 
 		expect(suites).toContain(vitestLine);
 		expect(suites.indexOf(vitestLine)).toBeGreaterThan(

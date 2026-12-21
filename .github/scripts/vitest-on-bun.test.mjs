@@ -18,20 +18,36 @@ test("every Vitest config runs its suites on the threads pool", () => {
 
 test("web-app and desktop Vitest scripts execute Vitest on the Bun runtime", () => {
   for (const name of ["test", "test:watch", "test:coverage", "public-api:openapi"]) {
-    assert.match(webapp[name], /(?:^|&& )bun --bun vitest\b/, name);
+    assert.match(webapp[name], /(?:^|&& )BUN_JSC_useConcurrentJIT=false bun --bun vitest\b/, name);
   }
   assert.match(webapp["test:coverage"], /--coverage/);
-  assert.match(desktop.test, /&& bun --bun vitest run &&/);
+  assert.match(desktop.test, /&& BUN_JSC_useConcurrentJIT=false bun --bun vitest run &&/);
   assert.match(desktop.test, /^bun run test:clock && /, "desktop keeps cargo test");
   for (const [name, command] of Object.entries({ ...webapp, ...desktop })) {
     assert.doesNotMatch(command, /(?:^|&& )vitest\b/, `${name} must not start Vitest on Node`);
   }
 });
 
+// Bun's Worker.terminate() waits on JavaScriptCore's process-wide concurrent JIT
+// worklist; with many busy Vitest threads it takes seconds per file, so every
+// Vitest-on-Bun entry point compiles on each worker's own thread instead.
+const bunVitest = /\bBUN_JSC_useConcurrentJIT=false bun --bun vitest\b/;
+
+test("every Vitest-on-Bun entry point disables JSC's concurrent JIT", () => {
+  for (const name of ["test", "test:watch", "test:coverage", "public-api:openapi"]) {
+    assert.match(webapp[name], bunVitest, name);
+  }
+  assert.match(desktop.test, bunVitest);
+  assert.match(read("apps/webapp/scripts/run-postgres-integration-suites.sh"), new RegExp(`^${bunVitest.source} run --project integration`, "m"));
+  for (const [name, command] of Object.entries({ ...webapp, ...desktop })) {
+    if (/bun --bun vitest/.test(command)) assert.match(command, bunVitest, name);
+  }
+});
+
 test("the PostgreSQL suite runner verifies migrations and runs the integration project on Bun", () => {
   const runner = read("apps/webapp/scripts/run-postgres-integration-suites.sh");
   assert.match(runner, /^SKIP_ENV_VALIDATION=1 bun \.\/scripts\/verify-approval-migration-recovery\.ts$/m);
-  assert.match(runner, /^bun --bun vitest run --project integration "\$@"$/m);
+  assert.match(runner, /^BUN_JSC_useConcurrentJIT=false bun --bun vitest run --project integration "\$@"$/m);
   assert.doesNotMatch(runner, /\btsx\b|bunx vitest/);
 });
 
