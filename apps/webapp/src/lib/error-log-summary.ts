@@ -13,7 +13,7 @@ import { extractPostgresSqlState } from "@/db/postgres-error";
 export interface ErrorLogSummary {
 	name: string;
 	errorTag?: string;
-	/** The first code along the cause chain, such as PostgreSQL's SQLSTATE. */
+	/** PostgreSQL's SQLSTATE when the cause chain carries one, else the first code along it. */
 	code?: string;
 	/** The failed `DatabaseService.query`'s name. */
 	operation?: string;

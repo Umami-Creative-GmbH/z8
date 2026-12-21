@@ -5,6 +5,7 @@
 - You are adding/changing DB tables or relations.
 - You are creating migrations.
 - You are changing Better Auth fields that affect DB schema.
+- You are reading raw SQL results (`db.execute()`) or checking PostgreSQL errors.
 
 ## Read First
 
@@ -20,6 +21,21 @@
 2. Ensure journal `when` ordering always increases.
 3. If prod might skip an older migration, add a new idempotent recovery migration instead of only rewriting old metadata.
 4. Regenerate Better Auth schema before relying on new auth columns in app code.
+
+## Raw SQL Results and Errors
+
+Z8 is moving from `pg` to Bun.SQL (`drizzle-orm/bun-sql`, spec #2320). The two drivers shape results
+and errors differently, so code must not depend on either:
+
+- Read the rows of `db.execute()` / `tx.execute()` with `sqlRows(result)` from `@/db/sql-rows`, never
+  `result.rows`: Bun.SQL returns a native Array. A seam that receives the result as `unknown` uses
+  `readSqlRows(result)`, which returns `undefined` for anything else.
+- Read a PostgreSQL error's SQLSTATE with `isPostgresError(error, "23505", constraint?)`,
+  `extractPostgresSqlState` or `extractPostgresErrorDetails` from `@/db/postgres-error`, never
+  `error.code`: Bun.SQL keeps the SQLSTATE in `.errno` and its own `ERR_POSTGRES_*` name in `.code`.
+  `scripts/boundary-migration-engine.js` mirrors the helper.
+
+`src/test/raw-sql-rows-reads.test.ts` and `src/test/raw-sqlstate-checks.test.ts` fail on new raw reads.
 
 ## Commands
 
