@@ -3,6 +3,7 @@ import * as ts from "typescript/unstable/ast";
 import { API, type Checker, type Type } from "typescript/unstable/async";
 import {
 	assertRealTimers,
+	connectTsgo,
 	endTsgo,
 	NativeSourceAnalysisAbandonedError,
 	registerNativeAbandon,
@@ -101,6 +102,7 @@ async function scanProgram(
 	});
 	running.api = api;
 	try {
+		await connectTsgo(api);
 		const snapshot = await api.updateSnapshot({ openProjects: [configFile] });
 		const project = snapshot.getProject(configFile);
 		if (!project) throw new Error("The audit write scan could not open its project");
