@@ -1,3 +1,6 @@
+import { closeSync, openSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Node, SourceFile } from "typescript/unstable/ast";
 import {
 	createVirtualFileSystem,
@@ -63,6 +66,47 @@ export function normalizeNativeSourceFileName(fileName: string): string {
 	return `/${segments.join("/")}`;
 }
 
+const OPEN_LOCK_STALE_MS = 60_000;
+const pauseCell = new Int32Array(new SharedArrayBuffer(4));
+
+/**
+ * On Windows the synchronous API talks to tsgo over a named pipe called
+ * `tsgo-sync-<pid>-<Date.now()>`. Threads of one process (Vitest's threads pool) share the
+ * pid, so two of them opening the API in the same millisecond pick the same name: one tsgo
+ * cannot create its pipe and the other client times out, or, worse, connects to the other
+ * thread's tsgo. A per-process lock file serializes opening, and the next opener waits
+ * until the clock has moved past the millisecond the previous one used.
+ */
+function openNativeApi(fileSystem: FileSystem): API {
+	if (process.platform !== "win32") return new API({ fs: fileSystem });
+
+	const lockPath = join(tmpdir(), `z8-tsgo-api-open-${process.pid}.lock`);
+	let lock: number | undefined;
+	while (lock === undefined) {
+		try {
+			lock = openSync(lockPath, "wx");
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+			try {
+				// A lock left by a thread that died while opening (or an earlier process with this pid).
+				if (Date.now() - statSync(lockPath).mtimeMs > OPEN_LOCK_STALE_MS) rmSync(lockPath, { force: true });
+			} catch {
+				// Released between the failed open and the check.
+			}
+			Atomics.wait(pauseCell, 0, 0, 2);
+		}
+	}
+	try {
+		const api = new API({ fs: fileSystem });
+		const opened = Date.now();
+		while (Date.now() === opened) Atomics.wait(pauseCell, 0, 0, 1);
+		return api;
+	} finally {
+		closeSync(lock);
+		rmSync(lockPath, { force: true });
+	}
+}
+
 function getRuntime(): NativeRuntime {
 	if (runtime) {
 		return runtime;
@@ -70,7 +114,7 @@ function getRuntime(): NativeRuntime {
 
 	const fileSystem = createVirtualFileSystem({});
 	runtime = {
-		api: new API({ fs: fileSystem }),
+		api: openNativeApi(fileSystem),
 		fileSystem,
 		projectOpen: false,
 		sourceFileNames: new Set(),
