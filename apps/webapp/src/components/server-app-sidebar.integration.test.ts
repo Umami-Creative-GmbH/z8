@@ -1,13 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createRequire, registerHooks } from "node:module";
-import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { createElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createLifecycleDatabaseFixture,
 	type LifecycleDatabaseFixture,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
+import { loadRscServerRenderer } from "@/test/rsc-server-renderer";
 
 vi.mock("react", async () => {
 	const { createRequire } = await import("node:module");
@@ -98,27 +96,9 @@ async function KnownClock() {
 		status.hasEmployee ? (status.isClockedIn ? "Clock Out" : "Clock In") : "Clock unavailable",
 	);
 }
-const require = createRequire(import.meta.url);
-const serverReact = join(
-	dirname(require.resolve("react/package.json")),
-	"cjs/react.react-server.production.js",
-);
-const hook = registerHooks({
-	resolve(specifier, context, nextResolve) {
-		if (specifier === "react" && context.parentURL?.includes("react-server-dom-webpack"))
-			return { url: pathToFileURL(serverReact).href, shortCircuit: true };
-		return nextResolve(specifier, context);
-	},
-});
-const { renderToReadableStream } =
-	require("next/dist/compiled/react-server-dom-webpack/cjs/react-server-dom-webpack-server.node.production.js") as {
-		renderToReadableStream: (
-			children: ReactNode,
-			manifest: object,
-			options?: { onError: (error: unknown) => string },
-		) => ReadableStream;
-	};
-hook.deregister();
+// Next renders RSC under the `react-server` condition; the helper gives the renderer React's
+// server build (the same module `react` is mocked to above) on Node and Bun alike.
+const { renderToReadableStream } = loadRscServerRenderer();
 type Subject = {
 	user: { id: string; role: string };
 	session: { id: string; userId: string; activeOrganizationId: string | null };

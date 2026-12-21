@@ -1,11 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { createRequire, registerHooks } from "node:module";
-import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { createElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { integrationAdminPool } from "@/test/integration-database";
+import { loadRscServerRenderer } from "@/test/rsc-server-renderer";
 
 // Resolve the actual React server build for this test worker and its installed
 // RSC renderer. Neither React.cache nor its dispatcher is replaced.
@@ -54,24 +52,9 @@ import {
 } from "./render-context";
 import { getRenderSession } from "./render-session";
 
-const require = createRequire(import.meta.url);
-const serverReact = join(
-	dirname(require.resolve("react/package.json")),
-	"cjs/react.react-server.production.js",
-);
-const hook = registerHooks({
-	resolve(specifier, context, nextResolve) {
-		if (specifier === "react" && context.parentURL?.includes("react-server-dom-webpack")) {
-			return { url: pathToFileURL(serverReact).href, shortCircuit: true };
-		}
-		return nextResolve(specifier, context);
-	},
-});
-const { renderToReadableStream } =
-	require("next/dist/compiled/react-server-dom-webpack/cjs/react-server-dom-webpack-server.node.production.js") as {
-		renderToReadableStream: (children: ReactNode, manifest: object) => ReadableStream;
-	};
-hook.deregister();
+// Next renders RSC under the `react-server` condition; the helper gives the renderer React's
+// server build (the same module `react` is mocked to above) on Node and Bun alike.
+const { renderToReadableStream } = loadRscServerRenderer();
 
 type Subject = {
 	user: { id: string; name: string; email: string };
