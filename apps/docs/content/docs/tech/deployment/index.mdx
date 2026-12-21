@@ -147,7 +147,7 @@ For background job processing, deploy a separate worker process. The worker runs
 Example local command:
 
 ```bash
-bunx --cwd apps/webapp tsx src/worker.ts
+cd apps/webapp && bunx tsx --import ./src/worker-preload.mjs src/worker.ts
 ```
 
 Important worker inputs include:

@@ -20,8 +20,9 @@ pnpm, or yarn; `bun.lock` is the only lockfile.
   `bun run --filter <workspace> <script>`. `bun test` is Bun's own test runner, not
   the `test` script.
 - Use `bunx <bin>` where pnpm used `exec` or `dlx`. Plain `bun run` and `bunx`
-  honor Node shebangs, so tools still run on Node 26; never add `--bun` until
-  the runtime migration says so.
+  honor Node shebangs, so those tools still run on Node 26. Vitest is the one
+  exception: the `test` scripts run `bun --bun vitest` with
+  `BUN_JSC_useConcurrentJIT=false`. Do not add `--bun` anywhere else.
 - Lifecycle scripts run only for the packages in the root `trustedDependencies`.
   Audit new build scripts with `bun pm untrusted` before trusting them.
 
@@ -49,9 +50,11 @@ checks and CSS linting have no direct replacement in this configuration. Oxfmt
 does not sort imports. Preserve meaningful suppression explanations when a rule
 has no equivalent.
 
-Bun is the package manager. Node 26 remains the container and script runtime
-until the later phases of spec #2320 move it to Bun; the feasibility assessment is
-in [Bun adoption](bun-adoption.md).
+Bun is the package manager, the typechecker (`bun check`) and the Vitest
+runtime. Node 26 remains the container runtime, and the worker and the
+preloaded operational scripts still run through `tsx`, until Phase 2 of spec
+#2320. [Bun adoption](bun-adoption.md) tracks the current state and the phase
+plan.
 
 ## Opening Files and URLs in WSL
 

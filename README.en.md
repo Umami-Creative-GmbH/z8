@@ -6,7 +6,8 @@
 
 ## Local development
 
-Use Node.js 26 or newer and Bun 1.5.0. After `bun install`, run
+Use Bun 1.5.0 and Node.js 26 or newer. Bun installs dependencies, typechecks
+and runs the tests; the dev servers still run on Node. After `bun install`, run
 `bun run dev:webapp` with your usual Phase environment. The webapp uses
 [Portless](https://portless.sh) at **https://z8.localhost** instead of port 3000.
 `bun run dev` and `bun run --filter webapp dev` use the same setup. Portless assigns

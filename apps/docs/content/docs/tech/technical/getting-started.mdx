@@ -10,7 +10,8 @@ import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
 ## Prerequisites
 
-- [Bun](https://bun.sh/) 1.5.0 as the package manager, and Node.js 26 as the runtime.
+- [Bun](https://bun.sh/) 1.5.0 to install dependencies, typecheck and run tests.
+- [Node.js](https://nodejs.org/) 26 or newer for the dev servers and the production containers.
 
 ---
 
@@ -45,7 +46,7 @@ import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
   <Step>
     Generate auth schema:
     ```bash
-    bunx --bun @better-auth/cli generate --output ./src/db/schema.ts
+    bun run --cwd apps/webapp auth:generate
     ```
   </Step>
   <Step>
@@ -88,29 +89,31 @@ import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
 ## Code Quality Standards
 
-This project follows strict quality standards enforced by **Ultracite** (Biome preset).
+[Oxlint](https://oxc.rs/docs/guide/usage/linter) lints and [Oxfmt](https://oxc.rs/docs/guide/usage/formatter) formats the webapp and marketing source, with the root `.oxlintrc.json` and `.oxfmtrc.json`. Run these from the repository root.
 
 <Tabs items={['Format', 'Check', 'Types']}>
   <Tab value="Format">
     ```bash
-    npx ultracite fix
+    bun run format
+    bun run lint:fix
     ```
-    Automatically format code and fix issues.
+    Format the code and fix the lint findings that have a safe fix.
   </Tab>
   <Tab value="Check">
     ```bash
-    npx ultracite check
+    bun run format:check
+    bun run lint
     ```
-    Check for issues without modifying files.
+    Check formatting and lint without changing files.
   </Tab>
   <Tab value="Types">
     ```bash
-    bun x tsc --noEmit
+    bun run --filter webapp typecheck
     ```
-    Type checking (run in respective app folders).
+    Generate route types and typecheck the webapp with `bun check`.
   </Tab>
 </Tabs>
 
 <Callout type="info">
-For more details, see the internal Ultracite Code Standards documentation.
+Existing source still has lint and formatting debt. Report it separately from findings in the code you changed.
 </Callout>
