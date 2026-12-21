@@ -5,24 +5,10 @@ import { getPostgresSslConfig } from "../postgres-ssl";
 import { configurePostgresUtcTypes, withUtcPostgresSession } from "../postgres-utc";
 import * as schema from "../schema";
 import { refuseConnectionsInUnitTestProject } from "../unit-project-guard";
+import type { SeedEnv } from "./seed-env";
 
-/**
- * The seed connects with the POSTGRES_* settings alone. It reads process.env rather than
- * "@/env": the seed jobs receive only database settings, while "@/env" validates the whole
- * application environment (auth secrets, storage) that seeding never uses.
- */
-export const SEED_REQUIRED_ENV = [
-	"POSTGRES_HOST",
-	"POSTGRES_DB",
-	"POSTGRES_USER",
-	"POSTGRES_PASSWORD",
-] as const;
-
-export function missingSeedEnv(env: NodeJS.ProcessEnv = process.env): string[] {
-	return SEED_REQUIRED_ENV.filter((name) => !env[name]);
-}
-
-export function createSeedDatabase(env: NodeJS.ProcessEnv = process.env) {
+/** A single-connection pool from the seed's database settings (see seed-env.ts). */
+export function createSeedDatabase(env: SeedEnv) {
 	configurePostgresUtcTypes();
 	const pool = new Pool(
 		refuseConnectionsInUnitTestProject(
@@ -32,7 +18,11 @@ export function createSeedDatabase(env: NodeJS.ProcessEnv = process.env) {
 				database: env.POSTGRES_DB,
 				user: env.POSTGRES_USER,
 				password: env.POSTGRES_PASSWORD,
-				ssl: getPostgresSslConfig(),
+				ssl: getPostgresSslConfig({
+					POSTGRES_SSL_MODE: env.POSTGRES_SSL_MODE,
+					POSTGRES_SSL_CA_CERT: env.POSTGRES_SSL_CA_CERT,
+					POSTGRES_SSL_ROOT_CERT_PATH: env.POSTGRES_SSL_ROOT_CERT_PATH,
+				}),
 				options: env.PGOPTIONS,
 				max: 1,
 				connectionTimeoutMillis: getPostgresPoolAcquisitionTimeout({

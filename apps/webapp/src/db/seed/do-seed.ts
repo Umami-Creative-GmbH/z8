@@ -21,9 +21,10 @@
 import "dotenv/config";
 
 import { seeders } from "./index";
-import { createSeedDatabase, missingSeedEnv, type SeedDatabase } from "./seed-database";
+import { createSeedDatabase, type SeedDatabase } from "./seed-database";
+import { missingSeedEnv, readSeedEnv } from "./seed-env";
 
-const env = process.env;
+const env = readSeedEnv();
 
 const COLORS = {
 	reset: "\x1b[0m",
