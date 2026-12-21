@@ -28,7 +28,7 @@ function containsSetupData(value: unknown): boolean {
 }
 
 // HTTP spans include URLs. Drop these spans before either the console exporter or remote
-// telemetry receives them. Redis spans carry only command names (see instrumentation.node.ts),
+// telemetry receives them. Redis statements record only command names (see instrumentation.node.ts),
 // so the setup key check is a second barrier.
 export class SetupPrivacySpanProcessor implements SpanProcessor {
 	constructor(private readonly delegate: SpanProcessor) {}

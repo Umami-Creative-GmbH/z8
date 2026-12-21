@@ -70,7 +70,7 @@ function startRedisWithoutCachedScripts(): Promise<number> {
 
 /** Receives spans, and the application log that the pino transport posts below the same URL. */
 async function startCollector() {
-	const received: { path?: string; body: string }[] = [];
+	const received: { url?: string; body: string }[] = [];
 	const port = await listen(
 		createHttpServer((request, response) => {
 			let body = "";
@@ -79,7 +79,7 @@ async function startCollector() {
 				body += chunk;
 			});
 			request.on("end", () => {
-				received.push({ path: request.url, body });
+				received.push({ url: request.url, body });
 				response.setHeader("content-type", "application/json").end("{}");
 			});
 		}),
@@ -87,7 +87,10 @@ async function startCollector() {
 	return { url: `http://127.0.0.1:${port}/v1/traces`, received };
 }
 
-/** Run one rate-limit check and one SET in the instrumented server runtime. */
+/**
+ * Run one rate-limit check and one SET in the instrumented server runtime and return its output.
+ * Without a collector URL, the server prints failed spans to the console instead of exporting.
+ */
 async function runInstrumentedRequest(collectorUrl = ""): Promise<string> {
 	const redisPort = await startRedisWithoutCachedScripts();
 	const child = spawn(
@@ -163,7 +166,7 @@ describe("Redis span privacy (#2347)", () => {
 		await runInstrumentedRequest(collector.url);
 
 		const redisSpans = collector.received
-			.filter(({ path }) => path === "/v1/traces")
+			.filter(({ url }) => url === "/v1/traces")
 			.flatMap(({ body }) => (JSON.parse(body) as OtlpBody).resourceSpans)
 			.flatMap((resource) => resource.scopeSpans)
 			.filter(({ scope }) => scope.name === "@opentelemetry/instrumentation-ioredis")
