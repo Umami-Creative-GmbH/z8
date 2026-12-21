@@ -333,7 +333,8 @@ async function prefetchContext(
 		if (symbol) remoteSymbols.add(symbol);
 	}
 	const aliasedById = new Map<number, RemoteSymbol>();
-	for (const symbol of [...remoteSymbols]) {
+	// A snapshot: aliased symbols join the set while it is walked.
+	for (const symbol of Array.from(remoteSymbols)) {
 		if ((symbol.flags & SymbolFlags.Alias) === 0) continue;
 		const aliased = await remoteChecker.getAliasedSymbol(symbol);
 		aliasedById.set(symbol.id, aliased);
