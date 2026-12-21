@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -49,12 +52,20 @@ async function openInParallelThreads(threads: number, frozenNow?: number): Promi
 					new Promise<unknown>((resolve, reject) => {
 						const worker = new Worker(workerSource, {
 							eval: true,
-							workerData: { analysisModule, barrier, threads, frozenNow, barrierTimeoutMs: BARRIER_TIMEOUT_MS },
+							workerData: {
+								analysisModule,
+								barrier,
+								threads,
+								frozenNow,
+								barrierTimeoutMs: BARRIER_TIMEOUT_MS,
+							},
 						});
 						workers.push(worker);
 						worker.once("message", resolve);
 						worker.once("error", reject);
-						worker.once("exit", (code) => reject(new Error(`worker exited with ${code} before answering`)));
+						worker.once("exit", (code) =>
+							reject(new Error(`worker exited with ${code} before answering`)),
+						);
 					}),
 			),
 		);
@@ -81,16 +92,46 @@ describe("native source analysis across threads of one process", () => {
 		vi.useFakeTimers({ now: Date.UTC(2026, 0, 1) });
 		closeNativeSourceAnalysis();
 
-		const statements = withNativeSource("export const a = 1;", "/fixture/a.ts", ({ sourceFile }) => sourceFile.statements.length);
+		const statements = withNativeSource(
+			"export const a = 1;",
+			"/fixture/a.ts",
+			({ sourceFile }) => sourceFile.statements.length,
+		);
 
 		expect(statements).toBe(1);
 		expect(Date.now()).toBe(Date.UTC(2026, 0, 1));
 	}, 30_000);
 
+	it("relies on TypeScript reading the clock only to name the pipe while the API opens", () => {
+		// openNativeApi answers Date.now() during `new API()` with a fixed identity. That is
+		// safe only while the pipe name is the sole clock read on that path; a TypeScript
+		// upgrade that used Date.now() for, say, a connect deadline would spin forever.
+		const api = join(
+			dirname(createRequire(import.meta.url).resolve("typescript/package.json")),
+			"dist/api",
+		);
+		const clockReads = (file: string) =>
+			readFileSync(join(api, file), "utf8").match(/Date\.now\(\)/g)?.length ?? 0;
+
+		const channel = readFileSync(join(api, "syncChannel.js"), "utf8");
+		expect(clockReads("syncChannel.js")).toBe(1);
+		expect(channel).toMatch(
+			/const pipePath = `[^`]*tsgo-sync-\$\{process\.pid\}-\$\{Date\.now\(\)\}`;/,
+		);
+		expect(clockReads("sync/api.js")).toBe(0);
+		expect(clockReads("sync/client.js")).toBe(0);
+	});
+
 	it("reopens after closing in the same thread", () => {
 		for (let round = 0; round < 3; round++) {
 			closeNativeSourceAnalysis();
-			expect(withNativeSource("export const b = 2;", "/fixture/b.ts", ({ sourceFile }) => sourceFile.statements.length)).toBe(1);
+			expect(
+				withNativeSource(
+					"export const b = 2;",
+					"/fixture/b.ts",
+					({ sourceFile }) => sourceFile.statements.length,
+				),
+			).toBe(1);
 		}
 	}, 30_000);
 });
