@@ -3,6 +3,20 @@ import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type PreactOptions, trackPreactAfterPaint } from "./preact-after-paint-tracking";
 
+function scheduleXPreact() {
+	const calendar = createRequire(import.meta.url).resolve("@schedule-x/calendar/package.json");
+	const preact = createRequire(calendar)("preact") as {
+		options: PreactOptions;
+		h(type: unknown): unknown;
+		render(vnode: unknown, parent: Element): void;
+	};
+	const hooks = createRequire(calendar)("preact/hooks") as {
+		useEffect(effect: () => void, dependencies: unknown[]): void;
+		useState<T>(initial: T): [T, (next: T) => void];
+	};
+	return { h: preact.h, hooks, preact };
+}
+
 describe("trackPreactAfterPaint", () => {
 	afterEach(() => {
 		vi.useRealTimers();
@@ -44,6 +58,42 @@ describe("trackPreactAfterPaint", () => {
 		await tracking.drain();
 
 		expect(flushed).toBe(true);
+	});
+
+	it("also runs the effects of renders that earlier effects' state updates caused", async () => {
+		const { h, hooks, preact } = scheduleXPreact();
+		const tracking = trackPreactAfterPaint(preact.options);
+		const seen: number[] = [];
+		function Counter() {
+			const [count, setCount] = hooks.useState(0);
+			hooks.useEffect(() => {
+				seen.push(count);
+				if (count < 3) setCount(count + 1);
+			}, [count]);
+			return null;
+		}
+		preact.render(h(Counter), document.createElement("div"));
+
+		await tracking.drain();
+
+		expect(seen).toEqual([0, 1, 2, 3]);
+		expect(tracking.pending()).toBe(0);
+	});
+
+	it("gives up on effects that never stop updating, without leaving their flushes queued", async () => {
+		const { h, hooks, preact } = scheduleXPreact();
+		const tracking = trackPreactAfterPaint(preact.options);
+		const container = document.createElement("div");
+		function Forever() {
+			const [count, setCount] = hooks.useState(0);
+			hooks.useEffect(() => setCount(count + 1), [count]);
+			return null;
+		}
+		preact.render(h(Forever), container);
+
+		await expect(tracking.drain()).rejects.toThrow(/still queued after 100 rounds/);
+		expect(tracking.pending()).toBe(0);
+		preact.render(null, container);
 	});
 
 	it("tracks the Preact that Schedule-X renders with", async () => {

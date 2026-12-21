@@ -6,8 +6,16 @@ export interface PreactOptions {
 export interface PreactAfterPaintTracking {
 	/** Deferred effect flushes that have not run yet. */
 	pending(): number;
-	/** Runs every deferred flush now (as Preact's own `act` does); rejects if they never stop. */
+	/**
+	 * Runs every deferred flush now (as Preact's own `act` does), including those of renders
+	 * the flushed effects' state updates cause; rejects, cancelling what is left, if they never stop.
+	 */
 	drain(): Promise<void>;
+}
+
+interface DeferredFlush {
+	flush(): void;
+	cancel(): void;
 }
 
 const TRACKING = Symbol.for("z8.preactAfterPaintTracking");
@@ -23,44 +31,70 @@ const MAX_DRAIN_ROUNDS = 100;
  * once per Preact instance; later calls return the same tracking.
  */
 export function trackPreactAfterPaint(options: PreactOptions): PreactAfterPaintTracking {
-	const installed = (options as PreactOptions & { [TRACKING]?: PreactAfterPaintTracking })[TRACKING];
+	const installed = (options as PreactOptions & { [TRACKING]?: PreactAfterPaintTracking })[
+		TRACKING
+	];
 	if (installed) return installed;
 
-	const pending = new Set<() => void>();
-	options.requestAnimationFrame = (flush) => {
-		const entry = () => flush();
-		pending.add(entry);
-		const run = () => {
-			if (pending.delete(entry)) entry();
+	// Captured now, while timers are real: a file may end with fake timers still on.
+	const realSetTimeout = globalThis.setTimeout;
+	const pending = new Set<DeferredFlush>();
+	// Each install is a new function: Preact asks for a frame again when it sees a new one.
+	const install = () => {
+		options.requestAnimationFrame = (flush) => {
+			const requestFrame = globalThis.requestAnimationFrame;
+			const cancelFrame = globalThis.cancelAnimationFrame;
+			let frame: number | undefined;
+			let settle: ReturnType<typeof setTimeout> | undefined;
+			const stopWaiting = () => {
+				clearTimeout(timeout);
+				if (settle !== undefined) clearTimeout(settle);
+				if (frame !== undefined) cancelFrame?.(frame);
+			};
+			const deferred: DeferredFlush = {
+				flush: () => {
+					if (!pending.delete(deferred)) return;
+					stopWaiting();
+					flush();
+				},
+				cancel: () => {
+					pending.delete(deferred);
+					stopWaiting();
+				},
+			};
+			pending.add(deferred);
+			const done = () => {
+				if (!pending.has(deferred)) return;
+				clearTimeout(timeout);
+				if (frame !== undefined) cancelFrame?.(frame);
+				settle = setTimeout(deferred.flush);
+			};
+			const timeout = setTimeout(done, RAF_TIMEOUT_MS);
+			if (typeof requestFrame === "function") frame = requestFrame(done);
 		};
-		const requestFrame = globalThis.requestAnimationFrame;
-		const cancelFrame = globalThis.cancelAnimationFrame;
-		let frame: number | undefined;
-		const done = () => {
-			if (!pending.has(entry)) return;
-			clearTimeout(timeout);
-			if (frame !== undefined) cancelFrame?.(frame);
-			setTimeout(run);
-		};
-		const timeout = setTimeout(done, RAF_TIMEOUT_MS);
-		if (typeof requestFrame === "function") frame = requestFrame(done);
 	};
+	install();
 
 	const tracking: PreactAfterPaintTracking = {
 		pending: () => pending.size,
 		async drain() {
-			for (let round = 0; round < MAX_DRAIN_ROUNDS && pending.size > 0; round++) {
+			// Flushed effects can set state; Preact renders that in a microtask and only then
+			// defers the new effects, so yield a real macrotask before looking again.
+			for (let round = 0; round < MAX_DRAIN_ROUNDS; round++) {
 				// Snapshot: running a flush can defer the next one.
-				for (const entry of Array.from(pending)) {
-					if (pending.delete(entry)) entry();
-				}
+				for (const deferred of Array.from(pending)) deferred.flush();
+				await new Promise((resolve) => realSetTimeout(resolve, 0));
+				if (pending.size === 0) return;
 			}
-			if (pending.size > 0) {
-				throw new Error(
-					`${pending.size} Preact after-paint flush(es) still queued after ${MAX_DRAIN_ROUNDS} rounds: ` +
-						"an effect keeps scheduling another render. Stop it before the file ends.",
-				);
-			}
+			const left = pending.size;
+			for (const deferred of Array.from(pending)) deferred.cancel();
+			// Preact still holds the cancelled effects and only asks for another frame when its
+			// queue was empty or the frame function changed; a new one keeps it scheduling.
+			install();
+			throw new Error(
+				`${left} Preact after-paint flush(es) still queued after ${MAX_DRAIN_ROUNDS} rounds: ` +
+					"an effect keeps scheduling another render. Stop it before the file ends.",
+			);
 		},
 	};
 	Object.defineProperty(options, TRACKING, { value: tracking });
