@@ -29,10 +29,16 @@ Test coverage includes:
 
 ## E2E Tests
 
-The Playwright navigation suite runs against a production build you start yourself. Set `Z8_INSTANT_NAV_BASE_URL` and `Z8_INSTANT_NAV_STORAGE_STATE`, then run:
+The Playwright navigation suite runs against a production build of the webapp that you build and start yourself:
+
+1. Build and start the webapp with `CI=true` and `Z8_INSTANT_NAV_TEST=1` on an unused loopback port. Without the flag, Next.js leaves out the testing API the suite needs.
+2. Set `Z8_INSTANT_NAV_BASE_URL` to that loopback origin, `Z8_INSTANT_NAV_STORAGE_STATE` to the absolute path of a private storage-state file for an approved org-admin test account, and `Z8_INSTANT_NAV_BUILD_HASH` to the build hash the suite should find at `/api/app-version`.
+3. Run the suite:
 ```bash
 bun run --filter webapp test:navigation
 ```
+
+`apps/webapp/e2e/instant-navigation/instant-nav.rig.md` describes the full setup, the test account and a worked example.
 
 ---
 
