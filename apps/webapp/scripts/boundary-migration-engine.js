@@ -2105,6 +2105,8 @@ export async function runBoundaryAwareMigrations(options) {
 		};
 		const indexActions = [];
 		let backfillStats = null;
+		// The pre-0322/0323/0324 passes, kept apart from `backfillStats` (Phase 1 only).
+		const preCleanStats = [];
 		let stoppedAtGate = null;
 
 		const hasAppliedMigration = async (prefix) => {
@@ -2206,6 +2208,7 @@ export async function runBoundaryAwareMigrations(options) {
 				appliedMigrations,
 				indexActions,
 				backfillStats,
+				preCleanStats,
 				stoppedAtGate,
 			};
 		}
@@ -2222,32 +2225,39 @@ export async function runBoundaryAwareMigrations(options) {
 					appliedMigrations,
 					indexActions,
 					backfillStats,
+					preCleanStats,
 					stoppedAtGate,
 				};
 			}
 
 			if (stage.id === "phase2_0322") {
-				await runPre0322AssignmentPreClean(client, {
-					chunkSize: backfillChunkSize,
-					retryOptions,
-					onBackfillChunkCommitted,
-				});
+				preCleanStats.push(
+					...(await runPre0322AssignmentPreClean(client, {
+						chunkSize: backfillChunkSize,
+						retryOptions,
+						onBackfillChunkCommitted,
+					})),
+				);
 			}
 
 			if (stage.id === "phase2_0323") {
-				await runPre0323TermsPreClean(client, {
-					chunkSize: backfillChunkSize,
-					retryOptions,
-					onBackfillChunkCommitted,
-				});
+				preCleanStats.push(
+					...(await runPre0323TermsPreClean(client, {
+						chunkSize: backfillChunkSize,
+						retryOptions,
+						onBackfillChunkCommitted,
+					})),
+				);
 			}
 
 			if (stage.id === "phase2_0324") {
-				await runPre0324PolicyDeltaReconciliation(client, {
-					chunkSize: backfillChunkSize,
-					retryOptions,
-					onBackfillChunkCommitted,
-				});
+				preCleanStats.push(
+					...(await runPre0324PolicyDeltaReconciliation(client, {
+						chunkSize: backfillChunkSize,
+						retryOptions,
+						onBackfillChunkCommitted,
+					})),
+				);
 				for (const indexSpec of pre0324Indexes) {
 					const action = await ensureAttachableUniqueIndex(client, indexSpec, retryOptions);
 					indexActions.push(action);
@@ -2268,6 +2278,7 @@ export async function runBoundaryAwareMigrations(options) {
 			appliedMigrations,
 			indexActions,
 			backfillStats,
+			preCleanStats,
 			stoppedAtGate,
 		};
 	} finally {
