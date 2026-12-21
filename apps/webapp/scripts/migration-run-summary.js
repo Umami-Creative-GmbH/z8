@@ -24,6 +24,7 @@ function formatIndexActions(indexActions) {
 	return [...counts].map(([action, count]) => `${count} ${action}`).join(", ");
 }
 
+// Sums the Phase 1 backfill steps or the pre-clean passes; both are `BackfillStepStats[]`.
 function backfillTotals(backfillStats) {
 	let rows = 0;
 	let chunks = 0;
@@ -64,13 +65,21 @@ export function formatCustomMigrateCommandSummary() {
  * One line describing a boundary engine run, from its `BoundaryMigrationRunResult`.
  */
 export function formatMigrationRunSummary(result) {
-	const { appliedStages, appliedMigrations, indexActions, backfillStats, stoppedAtGate } = result;
+	const {
+		appliedStages,
+		appliedMigrations,
+		indexActions,
+		backfillStats,
+		preCleanStats,
+		stoppedAtGate,
+	} = result;
 
 	if (
 		appliedMigrations.length === 0 &&
 		indexActions.length === 0 &&
 		!stoppedAtGate &&
-		backfillTotals(backfillStats).rows === 0
+		backfillTotals(backfillStats).rows === 0 &&
+		backfillTotals(preCleanStats).rows === 0
 	) {
 		return "[migration] boundary engine: up to date, 0 migrations applied";
 	}
@@ -80,5 +89,5 @@ export function formatMigrationRunSummary(result) {
 			? "applied 0 migrations"
 			: `applied ${plural(appliedMigrations.length, "migration")} (${formatMigrationList(appliedMigrations)}) in ${plural(appliedStages.length, "stage")} (${appliedStages.join(", ")})`;
 
-	return `[migration] boundary engine: ${applied}; indexes: ${formatIndexActions(indexActions)}; backfill: ${formatBackfill(backfillStats)}; stopped at gate: ${formatGate(stoppedAtGate)}`;
+	return `[migration] boundary engine: ${applied}; indexes: ${formatIndexActions(indexActions)}; backfill: ${formatBackfill(backfillStats)}; pre-clean: ${formatBackfill(preCleanStats)}; stopped at gate: ${formatGate(stoppedAtGate)}`;
 }

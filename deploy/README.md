@@ -256,12 +256,14 @@ kubectl wait --for=condition=complete job/z8-migration -n z8 --timeout=300s
 ```
 
 Every successful run ends with one summary line on stdout. Failures still print the error to
-stderr and exit 1.
+stderr and exit 1. `backfill:` counts the Phase 1 backfill after 0321. `pre-clean:` counts the
+passes that rewrite rows before 0322, 0323 and 0324.
 
 ```text
 [migration] boundary engine: up to date, 0 migrations applied
-[migration] boundary engine: applied 2 migrations (0331_x, 0332_y) in 1 stage (post_0327); indexes: none; backfill: none; stopped at gate: none
-[migration] boundary engine: applied 0 migrations; indexes: none; backfill: 0 rows in 0 chunks; stopped at gate: drain_gate_1 (DB_ALLOW_CONTRACT_CONSTRAINTS is not 'true')
+[migration] boundary engine: applied 2 migrations (0331_x, 0332_y) in 1 stage (post_0327); indexes: none; backfill: none; pre-clean: none; stopped at gate: none
+[migration] boundary engine: applied 1 migration (0322_x) in 1 stage (phase2_0322); indexes: none; backfill: none; pre-clean: 42 rows in 2 chunks; stopped at gate: none
+[migration] boundary engine: applied 0 migrations; indexes: none; backfill: 0 rows in 0 chunks; pre-clean: none; stopped at gate: drain_gate_1 (DB_ALLOW_CONTRACT_CONSTRAINTS is not 'true')
 [migration] custom command (DRIZZLE_MIGRATE_COMMAND) completed; boundary engine skipped
 ```
 
