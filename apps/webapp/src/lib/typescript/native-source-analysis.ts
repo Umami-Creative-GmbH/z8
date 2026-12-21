@@ -10,6 +10,7 @@ import {
 	SymbolFlags,
 } from "typescript/unstable/async";
 import { createVirtualFileSystem, type FileSystem } from "typescript/unstable/fs";
+import { assertRealTimers, withRealDeadline } from "./real-timers";
 
 /*
  * TypeScript 7's native API, driven through its asynchronous client. The synchronous client
@@ -74,7 +75,12 @@ export interface NativeProgramOptions {
 	 * reads the AST passes false and skips that work; its checker then throws.
 	 */
 	checker?: boolean;
+	/** How long one call may take before it is abandoned with an error (default two minutes). */
+	timeoutMs?: number;
 }
+
+const DEFAULT_TIMEOUT_MS = 120_000;
+const CLOSE_TIMEOUT_MS = 30_000;
 
 type DisallowedResult =
 	| PromiseLike<unknown>
@@ -98,10 +104,6 @@ interface NativeRuntime {
 	sourceFileNames: Set<string>;
 	sources: Map<string, string>;
 }
-
-// The asynchronous client schedules its message handling on timers; with fake timers on it
-// would wait forever. These are the real ones, as this module loaded.
-const realTimers = { setTimeout: globalThis.setTimeout, setImmediate: globalThis.setImmediate };
 
 let runtime: NativeRuntime | undefined;
 /** Calls share one runtime and its virtual file system, so they run one after another. */
@@ -420,14 +422,7 @@ async function runNativeProgram<T>(
 	if (isAsyncFunction(callback)) {
 		throw new Error("Native source analysis callbacks must be synchronous");
 	}
-	if (
-		globalThis.setTimeout !== realTimers.setTimeout ||
-		globalThis.setImmediate !== realTimers.setImmediate
-	) {
-		throw new Error(
-			"Native source analysis needs real timers: its TypeScript client would wait on fake ones forever",
-		);
-	}
+	assertRealTimers("Native source analysis");
 	if (isGeneratorFunction(callback)) {
 		throw new Error(CALLBACK_SCOPE_ERROR);
 	}
@@ -579,7 +574,21 @@ export function withNativeProgram<T>(
 	callback: SynchronousCallback<T>,
 	options: NativeProgramOptions = {},
 ): Promise<T> {
-	const run = queue.then(() => runNativeProgram(sources, entryFileName, callback, options));
+	const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+	// A call that cannot finish must not hold the queue: after the deadline it rejects, and its
+	// runtime is abandoned so the next call opens a fresh one.
+	const run = queue.then(() =>
+		withRealDeadline(
+			runNativeProgram(sources, entryFileName, callback, options),
+			timeoutMs,
+			`Native source analysis did not finish within ${timeoutMs} ms`,
+		).catch((error: unknown) => {
+			if (error instanceof Error && error.message.startsWith("Native source analysis did not finish")) {
+				abandonRuntime();
+			}
+			throw error;
+		}),
+	);
 	queue = run.then(
 		() => undefined,
 		() => undefined,
@@ -596,6 +605,13 @@ export function withNativeSource<T>(
 	return withNativeProgram(new Map([[fileName, source]]), fileName, callback, options);
 }
 
+/** Drops the current runtime without waiting for it; its client is closed in the background. */
+function abandonRuntime(): void {
+	const currentRuntime = runtime;
+	runtime = undefined;
+	currentRuntime?.api.close().catch(() => undefined);
+}
+
 export function closeNativeSourceAnalysis(): Promise<void> {
 	const close = queue.then(async () => {
 		const currentRuntime = runtime;
@@ -604,7 +620,11 @@ export function closeNativeSourceAnalysis(): Promise<void> {
 			return;
 		}
 
-		await currentRuntime.api.close();
+		await withRealDeadline(
+			currentRuntime.api.close(),
+			CLOSE_TIMEOUT_MS,
+			`Native source analysis did not close within ${CLOSE_TIMEOUT_MS} ms`,
+		);
 	});
 	queue = close.then(
 		() => undefined,

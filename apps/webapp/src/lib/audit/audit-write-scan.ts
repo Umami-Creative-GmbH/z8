@@ -1,6 +1,7 @@
 import { join, posix, resolve } from "node:path";
 import * as ts from "typescript/unstable/ast";
 import { API, type Checker, type Type } from "typescript/unstable/async";
+import { assertRealTimers, withRealDeadline } from "@/lib/typescript/real-timers";
 
 /**
  * Finds every place that writes an `audit_log` row (#2208), for the guard tests in
@@ -32,9 +33,24 @@ const HOLE = "\uFFFC";
  * Scans `src` and `scripts` of the webapp at `root`, without tests. `extraFiles` (path below `root`
  * to source) join the program without existing on disk.
  */
+const SCAN_TIMEOUT_MS = 300_000;
+
 export async function scanAuditWrites(
 	root: string,
 	extraFiles: Readonly<Record<string, string>> = {},
+): Promise<AuditWriteScan> {
+	// The TypeScript client waits on the global timers; refuse fakes, and bound the whole scan.
+	assertRealTimers("The audit write scan");
+	return withRealDeadline(
+		scanProgram(root, extraFiles),
+		SCAN_TIMEOUT_MS,
+		`The audit write scan did not finish within ${SCAN_TIMEOUT_MS} ms`,
+	);
+}
+
+async function scanProgram(
+	root: string,
+	extraFiles: Readonly<Record<string, string>>,
 ): Promise<AuditWriteScan> {
 	const rootPath = resolve(root).replaceAll("\\", "/");
 	const configFile = posix.join(rootPath, "tsconfig.audit-write-scan.json");

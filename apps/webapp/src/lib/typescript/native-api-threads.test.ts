@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { API } from "typescript/unstable/async";
 import { closeNativeSourceAnalysis, withNativeSource } from "./native-source-analysis";
 
 // Vitest's threads pool runs every test file of a run in one process, so several threads open
@@ -107,6 +108,50 @@ describe("native source analysis across threads of one process", () => {
 		).toBe(1);
 	}, 30_000);
 
+	it("refuses fake timers that were on before the module was first imported", async () => {
+		vi.useFakeTimers({ now: Date.UTC(2026, 0, 1) });
+		vi.resetModules();
+		const fresh = await import("./native-source-analysis");
+
+		await expect(
+			fresh.withNativeSource("export const c = 3;", "/fixture/c.ts", ({ sourceFile }) => sourceFile.statements.length),
+		).rejects.toThrowError("Native source analysis needs real timers");
+		vi.useRealTimers();
+		await fresh.closeNativeSourceAnalysis();
+	}, 30_000);
+
+	it("refuses timers replaced by hand, which carry no fake-timer marker", async () => {
+		const { setImmediate: realSetImmediate } = globalThis;
+		globalThis.setImmediate = (() => 0) as unknown as typeof setImmediate;
+		try {
+			await expect(
+				withNativeSource("export const d = 4;", "/fixture/d.ts", ({ sourceFile }) => sourceFile.statements.length),
+			).rejects.toThrowError("Native source analysis needs real timers");
+		} finally {
+			globalThis.setImmediate = realSetImmediate;
+		}
+	}, 30_000);
+
+	it("bounds a call that cannot finish and keeps later calls working", async () => {
+		await closeNativeSourceAnalysis();
+		const updateSnapshot = vi
+			.spyOn(API.prototype, "updateSnapshot")
+			.mockReturnValueOnce(new Promise(() => undefined));
+		try {
+			const stuck = withNativeSource(
+				"export const e = 5;",
+				"/fixture/e.ts",
+				({ sourceFile }) => sourceFile.statements.length,
+				{ timeoutMs: 1_000 },
+			);
+			const queued = withNativeSource("export const f = 6;", "/fixture/f.ts", ({ sourceFile }) => sourceFile.statements.length);
+
+			await expect(stuck).rejects.toThrowError("Native source analysis did not finish within 1000 ms");
+			expect(await queued).toBe(1);
+		} finally {
+			updateSnapshot.mockRestore();
+		}
+	}, 30_000);
 	it("reopens after closing in the same thread", async () => {
 		for (let round = 0; round < 3; round++) {
 			await closeNativeSourceAnalysis();
