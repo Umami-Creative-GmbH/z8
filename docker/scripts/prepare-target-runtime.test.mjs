@@ -201,6 +201,11 @@ test("Dockerfiles run on the pinned Debian Bun slim image with no Node fallback"
 			runtime.lastIndexOf("verify-runtime-image.mjs /app") > runtime.lastIndexOf("\nCOPY "),
 			`${dockerfile} must verify after copying its runtime files`,
 		);
+		// As UID 1000, so the check also proves the runtime user can read the application tree.
+		assert.ok(
+			runtime.lastIndexOf("verify-runtime-image.mjs /app") > runtime.indexOf("\nUSER 1000:1000\n"),
+			`${dockerfile} must verify as the runtime user`,
+		);
 		const healthcheck = runtime.match(/^HEALTHCHECK [^\n]*\\\n\s+CMD (\[.*\])$/m)?.[1];
 		if (HTTP_HEALTHCHECKS[dockerfile]) {
 			const command = JSON.parse(healthcheck ?? "null");

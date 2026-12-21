@@ -101,11 +101,11 @@ RUN bun /tmp/verify-standalone.mjs /app --native && rm /tmp/verify-standalone.mj
 
 WORKDIR /app/apps/webapp
 
+USER 1000:1000
 # Fail the build unless the runtime meets the Bun image contract, transitive packages included.
+# It runs as the runtime user, so it also proves UID 1000 can read the whole application tree.
 RUN --mount=type=bind,source=docker/scripts/verify-runtime-image.mjs,target=/tmp/verify-runtime-image.mjs \
     bun /tmp/verify-runtime-image.mjs /app
-
-USER 1000:1000
 EXPOSE 3000
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["bun", "server.js"]
