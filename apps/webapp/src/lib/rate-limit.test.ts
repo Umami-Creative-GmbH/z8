@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { ReplyError } from "ioredis";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { serializedLog } from "@/test/log-redaction";
 
 const fixture = vi.hoisted(() => ({
 	scripts: new Map<string, string>(),
 	counts: new Map<string, number>(),
+	ready: true,
 	error: vi.fn(),
+	warn: vi.fn(),
+	info: vi.fn(),
 	eval: vi.fn(),
 	evalsha: vi.fn(),
 }));
@@ -16,10 +21,10 @@ vi.mock("@/env", () => ({
 	},
 }));
 vi.mock("@/lib/logger", () => ({
-	createLogger: () => ({ error: fixture.error, warn: vi.fn(), info: vi.fn() }),
+	createLogger: () => ({ error: fixture.error, warn: fixture.warn, info: fixture.info }),
 }));
 vi.mock("@/lib/redis", () => ({
-	ensureRedisReady: async () => true,
+	ensureRedisReady: async () => fixture.ready,
 	redis: {
 		on: vi.fn(),
 		script: async (_operation: string, script: string) => {
@@ -118,5 +123,64 @@ describe("rate-limit compatibility with Redis/Valkey", () => {
 			allowed: true,
 			remaining: 59,
 		});
+	});
+});
+
+describe("rate-limit log privacy (#2349)", () => {
+	const CLIENT_IP = "203.0.113.42";
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		fixture.ready = true;
+	});
+
+	it("logs an unavailable Redis without the identifier", async () => {
+		fixture.ready = false;
+		const { checkRateLimit } = await import("./rate-limit");
+
+		expect(await checkRateLimit(CLIENT_IP, "auth")).toMatchObject({ allowed: true });
+
+		expect(fixture.warn).toHaveBeenCalledExactlyOnceWith(
+			{ endpoint: "auth" },
+			"Rate limiting unavailable - Redis not connected",
+		);
+	});
+
+	it("logs an exceeded limit without the identifier", async () => {
+		fixture.evalsha.mockResolvedValue([-1, 2]);
+		// Not CLIENT_IP: the limiter remembers a blocked identifier in memory.
+		const { checkRateLimit } = await import("./rate-limit");
+
+		expect(await checkRateLimit("198.51.100.7", "auth")).toMatchObject({ allowed: false });
+
+		expect(fixture.info).toHaveBeenCalledExactlyOnceWith(
+			{ endpoint: "auth", retryAfter: expect.any(Number) },
+			"Rate limit exceeded",
+		);
+	});
+
+	it("logs a failed Redis script without the client IP in its arguments", async () => {
+		// As ioredis rejects: the error carries the command and all of its arguments.
+		fixture.evalsha.mockImplementation(async (...args: unknown[]) => {
+			throw Object.assign(new ReplyError("ERR script failed"), {
+				command: { name: "evalsha", args: args.map(String) },
+			});
+		});
+		const { checkRateLimit } = await import("./rate-limit");
+
+		expect(await checkRateLimit(CLIENT_IP, "auth")).toMatchObject({ allowed: true });
+
+		expect(fixture.error).toHaveBeenCalledExactlyOnceWith(
+			expect.anything(),
+			"Rate limit check failed",
+		);
+		const [logged] = fixture.error.mock.calls[0];
+		// The IP is in the error itself, so its absence below is the serializer's doing.
+		expect(JSON.stringify(logged.error.command.args)).toContain(CLIENT_IP);
+		const line = await serializedLog(logged);
+		expect(line).toContain("ERR script failed");
+		expect(line).toContain('"command":{"name":"evalsha"}');
+		expect(line).toContain('"endpoint":"auth"');
+		expect(line).not.toContain(CLIENT_IP);
 	});
 });
