@@ -27,10 +27,11 @@ describe("failed query privacy (#2355)", () => {
 		const output = await runFailedQueries();
 
 		for (const name of ["rejected", "violation", "query", "status-only"]) {
-			expect(output).toContain(`name: '${name}'`);
+			// Bun and Node quote strings differently.
+			expect(output).toMatch(new RegExp(`name: ["']${name}["']`));
 		}
 		expect(output).toContain(QUERY);
-		expect(output).toContain("'exception.type': '22P02'");
+		expect(output).toMatch(/["']exception\.type["']: ["']22P02["']/);
 		expect(output).toContain("invalid input syntax for type inet");
 		expectNoBoundValues(output);
 	}, 60_000);
