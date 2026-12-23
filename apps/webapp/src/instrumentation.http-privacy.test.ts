@@ -26,17 +26,20 @@ const REQUESTS: { path: string; headers: Record<string, string>; addresses: stri
 	},
 ];
 
+/** A setup link, whose code is a credential: its span is dropped, not cleaned. */
+const SETUP_PATH = "/en/setup?code=setup-code-canary";
+
 /** Send each request to an instrumented server that fails it, and return the server's output. */
 async function runFailingRequests(collectorUrl?: string): Promise<string> {
 	let responses: Promise<number[]> | undefined;
 	const { exitCode, output } = await runInstrumentedChild("http-span-privacy-child.ts", {
 		collectorUrl,
-		env: { TEST_REQUESTS: String(REQUESTS.length) },
+		env: { TEST_REQUESTS: String(REQUESTS.length + 1) },
 		onOutput(printed) {
 			const port = /LISTENING=(\d+);/.exec(printed)?.[1];
 			if (!port || responses) return;
 			responses = Promise.all(
-				REQUESTS.map(async ({ path, headers }) => {
+				[...REQUESTS, { path: SETUP_PATH, headers: {} }].map(async ({ path, headers }) => {
 					const response = await fetch(`http://127.0.0.1:${port}${path}`, {
 						headers: { ...headers, "user-agent": USER_AGENT },
 					});
@@ -47,7 +50,7 @@ async function runFailingRequests(collectorUrl?: string): Promise<string> {
 		},
 	});
 	expect(exitCode, output).toBe(0);
-	expect(await responses).toEqual(REQUESTS.map(() => 500));
+	expect(await responses).toEqual([...REQUESTS.map(() => 500), 500]);
 	return output;
 }
 
@@ -55,6 +58,8 @@ function expectNoClientData(received: string) {
 	for (const data of [
 		...REQUESTS.flatMap(({ addresses }) => addresses),
 		USER_AGENT,
+		"/en/setup",
+		"setup-code-canary",
 		"client.address",
 		"network.peer.",
 		"user_agent.",

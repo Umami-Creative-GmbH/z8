@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { serializedLog } from "@/test/log-redaction";
 
 const mocks = vi.hoisted(() => {
 	const rows = vi.fn();
@@ -76,7 +77,7 @@ describe("auth request diagnostics in the log (#2353)", () => {
 				expect.objectContaining({ host: "app.example.com" }),
 				message,
 			);
-			const logged = JSON.stringify(mocks.log.mock.calls);
+			const logged = await serializedLog(mocks.log.mock.calls[0][0]);
 			for (const address of addresses) expect(logged).not.toContain(address);
 		});
 	});

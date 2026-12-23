@@ -9,9 +9,8 @@ import type { AddressInfo, Server as TcpServer } from "node:net";
 import path from "node:path";
 import { installedCli, nodeExecutable } from "@/test/installed-cli";
 
-export type OtlpSpan = {
+type OtlpSpan = {
 	name: string;
-	kind: number;
 	attributes: { key: string; value: { stringValue?: string; intValue?: number | string } }[];
 	events?: unknown[];
 };

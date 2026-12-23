@@ -2,14 +2,31 @@ import { type Context, SpanKind } from "@opentelemetry/api";
 import type { ReadableSpan, SpanProcessor } from "@opentelemetry/sdk-trace";
 import { withSpanAttributes } from "./span-attributes";
 
-/**
- * Attributes that describe the client of a request, by their old and their stable HTTP semantic
- * convention names: its address, its user agent and the headers that hold either. Older
- * instrumentations write `_` for `-` in header names.
- */
-const CLIENT_ATTRIBUTE =
-	/^(?:client\.(?:address|port)|http\.client_ip|user_agent\..+|http\.user_agent|http\.request\.header\.(?:forwarded|x[-_]forwarded[-_]for|x[-_]real[-_]ip|x[-_]client[-_]ip|cf[-_]connecting[-_]ip|user[-_]agent))$/;
+/** The client's address by its old and its stable HTTP semantic convention names. */
+const CLIENT_ADDRESS_ATTRIBUTES = new Set(["client.address", "client.port", "http.client_ip"]);
 
+/** Request headers that name the client, including those `audit-context.ts` reads its address from. */
+const CLIENT_HEADERS = new Set([
+	"forwarded",
+	"x-forwarded-for",
+	"x-real-ip",
+	"x-client-ip",
+	"cf-connecting-ip",
+	"user-agent",
+]);
+const HEADER_PREFIX = "http.request.header.";
+
+function describesClient(name: string): boolean {
+	if (name.startsWith(HEADER_PREFIX)) {
+		// Older instrumentations write `_` for `-` in header names.
+		return CLIENT_HEADERS.has(name.slice(HEADER_PREFIX.length).replaceAll("_", "-"));
+	}
+	return (
+		CLIENT_ADDRESS_ATTRIBUTES.has(name) ||
+		name === "http.user_agent" ||
+		name.startsWith("user_agent.")
+	);
+}
 /** The other end of the connection: our client or proxy on a server span, else our own target. */
 const PEER_ATTRIBUTE = /^(?:network\.peer|net\.peer|net\.sock\.peer)\..+$/;
 
@@ -25,8 +42,7 @@ export class ClientPrivacySpanProcessor implements SpanProcessor {
 		const attributes = Object.entries(span.attributes);
 		const kept = attributes.filter(
 			([name]) =>
-				!CLIENT_ATTRIBUTE.test(name) &&
-				!(span.kind === SpanKind.SERVER && PEER_ATTRIBUTE.test(name)),
+				!describesClient(name) && !(span.kind === SpanKind.SERVER && PEER_ATTRIBUTE.test(name)),
 		);
 		this.delegate.onEnd(
 			kept.length === attributes.length ? span : withSpanAttributes(span, Object.fromEntries(kept)),
