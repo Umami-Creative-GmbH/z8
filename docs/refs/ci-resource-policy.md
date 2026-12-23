@@ -30,7 +30,7 @@ The first sweep must address old entries, not just future closure events. Verify
 
 ## 2. Cancel superseded PR validation
 
-Start selected unit shards as soon as scope selection finishes. Eligible Desktop Windows builds can start immediately. Keep independent cancellation groups so a newer PR update cancels its superseded Tests and Desktop Windows runs.
+Start selected unit shards as soon as scope selection finishes. Eligible Desktop Windows builds can start immediately. They run only when a push to `main` changes `apps/desktop`, so once per release that touches the desktop app. Pull requests do not build the installer: path filters see the whole diff of a release PR and would match on every push. Run the workflow manually on a branch to check a desktop change on Windows before it is released. Keep independent cancellation groups so a newer PR update cancels its superseded Tests runs and a newer desktop push to `main` cancels the superseded Desktop Windows run.
 
 Scope detection inspects the full PR diff, including old names for renames, and falls back to full coverage on incomplete metadata or API failures. Measure cancelled runner time and passing-run wall time over a comparable set of pushes.
 
