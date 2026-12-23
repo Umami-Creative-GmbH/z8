@@ -19,6 +19,7 @@ import {
 	notificationParam,
 } from "./notification-params";
 import { createNotification } from "./notification-service";
+import { loggableParams } from "./recipient-only-metadata";
 import type { CreateNotificationParams } from "./types";
 
 const logger = createLogger("NotificationTriggers");
@@ -1362,7 +1363,7 @@ export async function onPasswordChanged(params: SecurityParams): Promise<void> {
 		});
 	} catch (error) {
 		logger.error(
-			{ error, params },
+			{ error, params: loggableParams(params) },
 			"Failed to trigger password changed notification",
 		);
 	}
@@ -1404,7 +1405,7 @@ export async function onTwoFactorEnabled(
 		});
 	} catch (error) {
 		logger.error(
-			{ error, params },
+			{ error, params: loggableParams(params) },
 			"Failed to trigger 2FA enabled notification",
 		);
 	}
@@ -1430,7 +1431,7 @@ export async function onTwoFactorDisabled(
 		});
 	} catch (error) {
 		logger.error(
-			{ error, params },
+			{ error, params: loggableParams(params) },
 			"Failed to trigger 2FA disabled notification",
 		);
 	}

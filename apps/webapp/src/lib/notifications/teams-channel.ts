@@ -22,6 +22,7 @@ import {
 } from "@/lib/chat-installations/runtime-target";
 import { createLogger } from "@/lib/logger";
 import { localizeOutboundNotification } from "./outbound-localization";
+import { loggableParams } from "./recipient-only-metadata";
 import type { NotificationType } from "./types";
 
 const logger = createLogger("TeamsChannel");
@@ -229,7 +230,7 @@ export async function sendTeamsNotification(
 				{ classification: "provider_error", causeError: error },
 			);
 		}
-		logger.error({ error, params }, "Failed to send Teams notification");
+		logger.error({ error, params: loggableParams(params) }, "Failed to send Teams notification");
 		throw error;
 	}
 }
