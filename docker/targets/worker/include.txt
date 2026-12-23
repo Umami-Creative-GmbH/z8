@@ -13,3 +13,5 @@ scripts/backfill-member-employees.ts
 scripts/repair-inbox-decision-surcharges.ts
 # Pino starts its OTLP transport in a worker thread by package name (src/lib/logger.ts).
 package:pino-opentelemetry-transport
+# react-email loads it by name to render emails, and React requires both in the same version.
+package:react-dom

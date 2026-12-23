@@ -43,6 +43,7 @@
 		"pino": "^10.4.0",
 		"pino-opentelemetry-transport": "^5.0.0",
 		"react": "19.3.1",
+		"react-dom": "19.3.1",
 		"react-email": "^6.11.16",
 		"resend": "^6.39.0",
 		"sanitize-html": "^2.18.2",
