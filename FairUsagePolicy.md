@@ -110,7 +110,7 @@ The daily telemetry payload includes **only** the following aggregated, anonymiz
 
 ### Transmission & Security
 
-- Telemetry is sent via a **signed HTTPS POST** to `https://telemetry.z8-time.app/api/telemetry`
+- Telemetry is sent via a **signed HTTPS POST** to `https://insights.time.offdot.eu/api/telemetry`
 - Each payload is **encrypted in transit** using TLS 1.3+
 - Each request uses a fresh nonce and is signed with the deployment's Ed25519 signing key
 - On first use, the deployment generates an Ed25519 keypair. The private signing key remains on the deployment and is never transmitted

@@ -408,7 +408,7 @@ describe("signed telemetry v2 sender", () => {
 		expect(harness.requests).toHaveLength(2);
 
 		const [first, second] = harness.requests;
-		expect(first?.url).toBe("https://telemetry.z8-time.app/api/telemetry");
+		expect(first?.url).toBe("https://insights.time.offdot.eu/api/telemetry");
 		expect(first?.init.method).toBe("POST");
 		expect(first?.init.body).toBeInstanceOf(Buffer);
 		expect(second?.init.body).toBe(first?.init.body);
