@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { verifyStandalone } from "./verify-standalone.mjs";
+import { missingBunExports, verifyStandalone } from "./verify-standalone.mjs";
 
 async function artifact(t) {
 	const root = await mkdtemp(path.join(tmpdir(), "z8-standalone-test-"));
@@ -55,4 +55,32 @@ test("a dependency available only beside the artifact cannot qualify it", async 
 		verifyStandalone(root, { packages: ["fixture"] }),
 		/dependency escapes artifact/,
 	);
+});
+
+test("an artifact without the file that Bun loads fails qualification (#2366)", async (t) => {
+	const root = await artifact(t);
+	const directory = path.join(root, "node_modules/.bun/@scope+dual@1.0.0/node_modules/@scope/dual");
+	const write = (filename, contents) => writeFile(path.join(directory, filename), contents);
+	await mkdir(directory, { recursive: true });
+	await write(
+		"package.json",
+		JSON.stringify({
+			exports: {
+				".": "./index.js",
+				"./server": { bun: "./server.bun.js", node: "./server.node.js", default: "./server.js" },
+				// Not traced for Node either, so the app does not use it.
+				"./unused": { bun: "./unused.bun.js", default: "./unused.js" },
+			},
+		}),
+	);
+	await write("index.js", "");
+	await write("server.node.js", "");
+
+	const missing = path.relative(root, path.join(directory, "server.bun.js"));
+	assert.deepEqual(await missingBunExports(root), [missing]);
+	await assert.rejects(verifyStandalone(root, { packages: [] }), /misses files that Bun loads/);
+
+	await write("server.bun.js", "");
+	assert.deepEqual(await missingBunExports(root), []);
+	await verifyStandalone(root, { packages: [] });
 });

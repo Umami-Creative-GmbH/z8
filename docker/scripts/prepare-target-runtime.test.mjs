@@ -891,3 +891,25 @@ test("Kustomize never applies placeholder authentication secrets", async () => {
 	assert.match(secretTemplate, /^\s+auth-secret:/m);
 	assert.match(secretTemplate, /^\s+scim-credential-hash-secret:/m);
 });
+
+test("every target installs react and react-dom in the same version (#2366)", async () => {
+	for (const target of ["worker", "migration", "db-seed"]) {
+		const lock = await fs.readFile(new URL(`../targets/${target}/bun.lock`, import.meta.url), "utf8");
+		const versions = (name) =>
+			[...lock.matchAll(new RegExp(`\\["${name}@([^"]+)"`, "g"))].map((match) => match[1]);
+		const reactDom = versions("react-dom");
+		if (target === "worker") assert.equal(reactDom.length, 1);
+		for (const version of reactDom) assert.deepEqual(versions("react"), [version], target);
+	}
+});
+
+test("the images that send emails render one while they are built (#2366)", async () => {
+	for (const [name, root] of [
+		["webapp", "/app/apps/webapp"],
+		["worker", "/app"],
+	]) {
+		const dockerfile = await fs.readFile(new URL(`../Dockerfile.${name}`, import.meta.url), "utf8");
+		const runtime = dockerfile.slice(dockerfile.lastIndexOf("USER 1000:1000"));
+		assert.match(runtime, new RegExp(`bun /tmp/verify-email-rendering\\.mjs ${root}\\r?\\n`));
+	}
+});

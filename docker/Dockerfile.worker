@@ -48,6 +48,8 @@ USER 1000:1000
 # It runs as the runtime user, so it also proves UID 1000 can read the whole application tree.
 RUN --mount=type=bind,source=docker/scripts/verify-runtime-image.mjs,target=/tmp/verify-runtime-image.mjs \
     bun /tmp/verify-runtime-image.mjs /app
+RUN --mount=type=bind,source=docker/scripts/verify-email-rendering.mjs,target=/tmp/verify-email-rendering.mjs \
+    bun /tmp/verify-email-rendering.mjs /app
 ENTRYPOINT ["/usr/bin/tini", "--"]
 # The worker stays interpreted: the preload lets modules marked server-only load outside Next.js.
 CMD ["bun", "--preload", "./src/worker-preload.mjs", "src/worker.ts"]
