@@ -59,6 +59,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 			siteName: "offdot.time",
 			type: "website",
 			locale: locale === "de" ? "de_DE" : "en_US",
+			images: [
+				{
+					url: `${siteUrl}/og-image.png`,
+					width: 1200,
+					height: 630,
+					alt: "offdot.time",
+				},
+			],
+		},
+		twitter: {
+			card: "summary_large_image",
+			title: `${copy.hero.title.join(" ")} | ${copy.header.brand}`,
+			description: copy.hero.description,
+			images: [`${siteUrl}/og-image.png`],
 		},
 	};
 }

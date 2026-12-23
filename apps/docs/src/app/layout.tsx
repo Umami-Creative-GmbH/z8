@@ -28,6 +28,19 @@ export const metadata: Metadata = {
     ],
     apple: '/apple-touch-icon.png',
   },
+  openGraph: {
+    title: 'offdot.time Documentation',
+    description: 'Documentation for offdot.time — employee time tracking and workforce management',
+    siteName: 'offdot.time Docs',
+    type: 'website',
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'offdot.time Documentation' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'offdot.time Documentation',
+    description: 'Documentation for offdot.time — employee time tracking and workforce management',
+    images: ['/og-image.png'],
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
