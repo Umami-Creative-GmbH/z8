@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
 	takenSlugs: new Set<string>(),
 	askedSlug: "",
-	session: { user: { id: "user-1" } } as { user: { id: string } } | null,
 }));
 
 vi.mock("drizzle-orm", async (importOriginal) => ({
@@ -23,14 +22,13 @@ vi.mock("@/db", () => ({
 	},
 }));
 vi.mock("@/lib/auth/request-session", () => ({
-	getRequestSession: async () => mocks.session,
+	getRequestSession: async () => ({ user: { id: "user-1" } }),
 }));
 
 const { checkSlugAvailability, generateUniqueSlug } = await import("./organization-actions");
 
 beforeEach(() => {
 	mocks.takenSlugs = new Set(["acme", "docs-2"]);
-	mocks.session = { user: { id: "user-1" } };
 });
 
 describe("checkSlugAvailability", () => {

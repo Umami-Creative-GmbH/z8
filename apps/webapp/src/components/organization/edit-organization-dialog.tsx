@@ -27,6 +27,7 @@ import {
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { Textarea } from "@/components/ui/textarea";
 import type * as authSchema from "@/db/auth-schema";
+import { isReservedOrganizationSlug } from "@/lib/organization/reserved-slugs";
 import { useRouter } from "@/navigation";
 
 type Organization = typeof authSchema.organization.$inferSelect;
@@ -214,6 +215,12 @@ export function EditOrganizationDialog({
 														return t(
 															"organization.edit.validation.slugMax",
 															"Slug cannot exceed 50 characters",
+														);
+													}
+													if (isReservedOrganizationSlug(value)) {
+														return t(
+															"organization.edit.validation.slugReserved",
+															"This slug is reserved. Please choose a different one.",
 														);
 													}
 													return undefined;
