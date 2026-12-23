@@ -1,14 +1,14 @@
 {
 	"openapi": "3.1.0",
 	"info": {
-		"title": "Z8 Public API",
+		"title": "offdot.time Public API",
 		"version": "1.0.0",
-		"description": "Read your organization's data from your own systems with an organization API key.\nUse the base URL of your own Z8 installation. Download /api/v1/openapi.json from that installation to retain its API target when importing this document into a client.\n\nSend the key as `Authorization: Bearer <key>`. A key acts as its organization, limited to its key scopes.\nErrors are `application/problem+json` (RFC 9457). Within `/api/v1`, changes only add fields or endpoints."
+		"description": "Read your organization's data from your own systems with an organization API key.\nUse the base URL of your own offdot.time installation. Download /api/v1/openapi.json from that installation to retain its API target when importing this document into a client.\n\nSend the key as `Authorization: Bearer <key>`. A key acts as its organization, limited to its key scopes.\nErrors are `application/problem+json` (RFC 9457). Within `/api/v1`, changes only add fields or endpoints."
 	},
 	"servers": [
 		{
 			"url": "https://time.offdot.eu",
-			"description": "Z8"
+			"description": "offdot.time"
 		}
 	],
 	"security": [
@@ -2744,7 +2744,7 @@
 															"active",
 															"inactive"
 														],
-														"description": "`inactive` once the customer was removed in Z8; its projects and work keep it."
+														"description": "`inactive` once the customer was removed in offdot.time; its projects and work keep it."
 													},
 													"customFields": {
 														"type": "object",
