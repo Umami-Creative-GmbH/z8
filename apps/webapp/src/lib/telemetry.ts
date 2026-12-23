@@ -288,7 +288,7 @@ export function telemetryCutoffDate(now: Instant): Date {
 	return dateFromInstant(now.subtract({ hours: 24 }));
 }
 
-const TELEMETRY_ENDPOINT = "https://telemetry.z8-time.app/api/telemetry";
+const TELEMETRY_ENDPOINT = "https://insights.time.offdot.eu/api/telemetry";
 const MAX_ATTEMPTS = 3;
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 const RFC3339_EXPLICIT_OFFSET =
