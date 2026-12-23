@@ -1,24 +1,15 @@
 # syntax=docker/dockerfile:1.4
-ARG NODE_VERSION=26
 ARG BUN_VERSION=1.5.0
-ARG TSX_VERSION=4.23.15
 
-FROM oven/bun:${BUN_VERSION}-alpine AS bun
+FROM oven/bun:${BUN_VERSION}-slim AS base
 
-FROM node:${NODE_VERSION}-alpine AS base
+# Debian tini runs as PID 1. The image's node -> bun fallback is removed so nothing starts on "node".
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates tini && \
+    rm -rf /var/lib/apt/lists/* /usr/local/bun-node-fallback-bin
 
-RUN apk add --no-cache \
-    ca-certificates \
-    curl \
-    libc6-compat \
-    libstdc++ \
-    tini
-
-# Bun installs packages; Node 26 stays the runtime until Phase 2.
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
-
-ENV NODE_ENV=production \
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     TZ=UTC \
     PGOPTIONS="-c timezone=UTC"
@@ -30,17 +21,9 @@ FROM base AS assembler
 COPY apps/webapp ./apps/webapp
 COPY docker/scripts ./docker/scripts
 COPY docker/targets ./docker/targets
-RUN node docker/scripts/prepare-target-runtime.mjs copy worker /runtime
+RUN bun docker/scripts/prepare-target-runtime.mjs copy worker /runtime
 
 FROM base AS worker
-
-ARG TSX_VERSION
-# Global tools live outside /root so the non-root runtime user can execute them.
-RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
-    BUN_INSTALL_GLOBAL_DIR=/usr/local/lib/bun-global BUN_INSTALL_BIN=/usr/local/bin \
-    bun add --global tsx@${TSX_VERSION} && \
-    addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 app
 
 WORKDIR /app
 
@@ -49,14 +32,25 @@ COPY --from=assembler /runtime/bun.lock ./bun.lock
 COPY --from=assembler /runtime/bunfig.toml ./bunfig.toml
 COPY --from=assembler /runtime/patches ./patches
 
+# next lists sharp as an optional dependency; the worker never renders images, so its
+# image installs no optional packages (sharp, @img/sharp-libvips-*, native build helpers).
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
-    bun install --production --frozen-lockfile
+    bun install --production --frozen-lockfile --omit=optional
 
-COPY --from=assembler --chown=app:nodejs /runtime/ ./
+# Application files stay root-owned and world-readable; the runtime writes only to /tmp.
+COPY --from=assembler /runtime/ ./
 
-USER app
-ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["tsx", "--import", "./src/worker-preload.mjs", "src/worker.ts"]
+ENV HOME=/tmp \
+    TMPDIR=/tmp
+
+USER 1000:1000
+# Fail the build unless the runtime meets the Bun image contract, transitive packages included.
+# It runs as the runtime user, so it also proves UID 1000 can read the whole application tree.
+RUN --mount=type=bind,source=docker/scripts/verify-runtime-image.mjs,target=/tmp/verify-runtime-image.mjs \
+    bun /tmp/verify-runtime-image.mjs /app
+ENTRYPOINT ["/usr/bin/tini", "--"]
+# The worker stays interpreted: the preload lets modules marked server-only load outside Next.js.
+CMD ["bun", "--preload", "./src/worker-preload.mjs", "src/worker.ts"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD node -e "const Redis=require('ioredis');const r=new Redis({host:process.env.VALKEY_HOST||'localhost',port:process.env.VALKEY_PORT||6379,password:process.env.VALKEY_PASSWORD,lazyConnect:false});r.ping().then(()=>process.exit(0)).catch(()=>process.exit(1))"
+    CMD ["bun", "--no-env-file", "scripts/worker-healthcheck.ts"]

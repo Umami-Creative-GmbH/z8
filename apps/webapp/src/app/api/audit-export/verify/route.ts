@@ -4,6 +4,9 @@ import { verificationService } from "@/lib/audit-export";
 import { auth } from "@/lib/auth";
 import { getAbility } from "@/lib/auth-helpers";
 import { ForbiddenError, toHttpError } from "@/lib/authorization";
+import { createLogger } from "@/lib/logger";
+
+const logger = createLogger("AuditExportVerifyRoute");
 
 /**
  * POST /api/audit-export/verify
@@ -65,7 +68,7 @@ export async function POST(request: NextRequest) {
 			verification: result,
 		});
 	} catch (error) {
-		console.error("Error verifying audit package:", error);
+		logger.error({ error }, "Error verifying audit package");
 		return NextResponse.json({ error: "Internal server error" }, { status: 500 });
 	}
 }

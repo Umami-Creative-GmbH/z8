@@ -10,6 +10,7 @@
  * it.
  */
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import type { ApprovalWriteGateResult } from "../authority/resolution";
 import type { ApprovalCompatibilityWriter } from "../workflow/compatibility-writer";
 import { pinApprovalWriteGate } from "../workflow/pinned-write-gate";
@@ -199,9 +200,7 @@ export function lateMirrorIdempotencyKey(
 }
 
 function resultRows(result: unknown): Record<string, unknown>[] {
-	if (!result || typeof result !== "object" || !("rows" in result)) return [];
-	const rows = (result as { rows: unknown }).rows;
-	return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
+	return (readSqlRows(result) ?? []) as Record<string, unknown>[];
 }
 
 /** The observed-workflow read on the caller's transaction and workflow repository. */

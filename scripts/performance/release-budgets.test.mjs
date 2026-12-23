@@ -357,7 +357,7 @@ test("common Next stream patch is mandatory and matched for derivation and head 
     },
     (_p, a) => delete a.runtime.nextStreamCompletionPatch,
     (p, a) => {
-      p.runtime.nextStreamCompletionPatch.lockSha256 = "0".repeat(64);
+      p.runtime.nextStreamCompletionPatch.patchSha256 = "0".repeat(64);
       a.runtime.nextStreamCompletionPatch = structuredClone(
         p.runtime.nextStreamCompletionPatch,
       );

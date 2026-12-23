@@ -97,6 +97,7 @@ import {
 	sendPasswordResetEmail,
 	sendVerificationEmail,
 } from "./email/auth-emails";
+import { betterAuthLogger } from "./better-auth-logger";
 import { createLogger } from "./logger";
 import { secondaryStorage } from "./redis";
 
@@ -255,6 +256,7 @@ export function makeEmailLookupCaseInsensitiveAdapter(
 }
 
 export const auth = betterAuth({
+	logger: betterAuthLogger,
 	secrets: getAuthSecrets(),
 	baseURL: {
 		allowedHosts: getAuthAllowedHosts(),

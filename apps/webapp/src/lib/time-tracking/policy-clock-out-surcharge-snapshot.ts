@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import { decodeApprovalDatabaseTimestampWithoutTimeZone } from "@/lib/approvals/approval-database-row";
 import {
 	compareInstants,
@@ -355,15 +356,7 @@ interface AssignmentCandidate {
 }
 
 function rows(value: unknown): unknown[] {
-	if (
-		typeof value !== "object" ||
-		value === null ||
-		!("rows" in value) ||
-		!Array.isArray(value.rows)
-	) {
-		return fail();
-	}
-	return value.rows;
+	return readSqlRows(value) ?? fail();
 }
 
 function selectAssignment(

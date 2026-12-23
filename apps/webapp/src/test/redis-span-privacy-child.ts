@@ -2,13 +2,16 @@
  * Child process of `instrumentation.redis-privacy.test.ts`: the real server instrumentation,
  * Redis client and rate limiter.
  */
+import { createRequire } from "node:module";
 import { trace } from "@opentelemetry/api";
 import { registerTelemetry } from "./register-telemetry";
 
 async function run() {
 	await registerTelemetry();
 
-	// Imported after registration so that the instrumentation can patch ioredis.
+	// Required after registration so that the instrumentation can patch ioredis: on Bun its hook
+	// sees require, not import.
+	createRequire(import.meta.url)("ioredis");
 	const { checkRateLimit } = await import("@/lib/rate-limit");
 	const { redis } = await import("@/lib/redis");
 	// Not process arguments: OpenTelemetry records those as resource attributes.

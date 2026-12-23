@@ -18,25 +18,21 @@ vi.mock("@/env", () => {
 });
 
 describe("InfoFooter", () => {
-	test("renders external legal links and local licenses without importing server env", async () => {
+	test("links the legal pages and licenses of this installation without importing server env", async () => {
 		const { InfoFooter } = await import("./info-footer");
 
 		render(<InfoFooter />);
 
-		expect(screen.getByText("Terms of Service").getAttribute("href")).toBe(
-			"https://www.z8-time.app/terms-app",
-		);
-		expect(screen.getByText("Privacy Policy").getAttribute("href")).toBe(
-			"https://www.z8-time.app/privacy-app",
-		);
-		expect(screen.getByText("Imprint").getAttribute("href")).toBe(
-			"https://www.z8-time.app/imprint",
-		);
-		expect(screen.getByText("AGB").getAttribute("href")).toBe("https://www.z8-time.app/agb");
-		expect(screen.getByText("Trust Center").getAttribute("href")).toBe(
-			"https://www.z8-time.app/trustcenter",
-		);
-		expect(screen.getByText("Open Source Licenses").getAttribute("href")).toBe("/licenses");
-		expect(screen.queryByText(/Version/)).toBeNull();
+		const links = screen
+			.getAllByRole("link")
+			.map((link) => [link.textContent, link.getAttribute("href")]);
+		expect(links).toEqual([
+			["Terms of Service", "/legal/terms"],
+			["Privacy Policy", "/legal/privacy"],
+			["Imprint", "/legal/imprint"],
+			["AGB", "/legal/agb"],
+			["Trust Center", "/legal/trust-center"],
+			["Open Source Licenses", "/licenses"],
+		]);
 	});
 });

@@ -1,6 +1,7 @@
 import { trace } from "@opentelemetry/api";
 import pino from "pino";
 import { env } from "@/env";
+import { isSqlState, withoutBoundValues } from "./query-error-privacy";
 
 const isDev = env.NODE_ENV === "development";
 const hasRemoteOtel = Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT);
@@ -39,17 +40,20 @@ function redisCommandOf(error: unknown): RedisCommand | undefined {
 		: undefined;
 }
 
-/** Pino appends the message and stack of each cause but not its fields, so find the command here. */
-function redisCommandOfCause(error: unknown): RedisCommand | undefined {
+/**
+ * An error, then its causes. Pino appends the message and stack of each cause but not its fields,
+ * so what a log line should name of a cause is looked up here.
+ */
+function* withCauses(error: unknown): Generator<Record<string, unknown>> {
 	const seen = new Set<unknown>();
-	let cause = (error as Error).cause;
-	while (cause && !seen.has(cause)) {
-		const command = redisCommandOf(cause);
-		if (command) return command;
-		seen.add(cause);
-		cause = (cause as Error).cause;
+	for (
+		let current = error as Record<string, unknown> | null | undefined;
+		current && !seen.has(current);
+		current = current.cause as typeof current
+	) {
+		seen.add(current);
+		yield current;
 	}
-	return undefined;
 }
 
 /** Changes only pino's copies of the errors, never the errors themselves. */
@@ -67,14 +71,28 @@ function withoutRedisArguments(value: unknown): unknown {
 	}
 	if (command) value.command = command;
 	else if (value.command === undefined) {
-		const causeCommand = redisCommandOfCause(value.raw);
+		const causeCommand = [...withCauses(value.raw)].map(redisCommandOf).find(Boolean);
 		if (causeCommand) value.command = causeCommand;
 	}
 	return value;
 }
 
+/** What PostgreSQL names of a failure. */
+const POSTGRES_IDENTIFIERS = ["code", "constraint", "schema", "table", "column"] as const;
+
+/** Add what PostgreSQL names when its error is a cause. */
+function withPostgresIdentifiers(value: unknown): unknown {
+	if (!isSerializedError(value)) return value;
+	const postgresError = [...withCauses(value.raw)].find(({ code }) => isSqlState(code));
+	if (postgresError) {
+		for (const key of POSTGRES_IDENTIFIERS) value[key] ??= postgresError[key];
+	}
+	return value;
+}
+
 function serializeError(error: Error): unknown {
-	return withoutRedisArguments(pino.stdSerializers.err(error));
+	const serialized = pino.stdSerializers.err(withoutBoundValues(error));
+	return withPostgresIdentifiers(withoutRedisArguments(serialized));
 }
 
 export const logger = pino({
@@ -82,8 +100,14 @@ export const logger = pino({
 	transport,
 	// Pino serializes errors only under `err`; this codebase logs them as `{ error }`,
 	// whose Error properties are not enumerable and would otherwise log as `{}`.
-	// `err` is replaced too, so that neither key logs the arguments of a failed Redis command.
+	// `err` is replaced too, so that neither key logs the arguments of a failed Redis command or query.
 	serializers: { err: serializeError, error: serializeError },
+	hooks: {
+		// Pino takes a missing message from the raw error, and other keys pass no serializer.
+		logMethod(args, method) {
+			method.apply(this, args.map(withoutBoundValues) as typeof args);
+		},
+	},
 	mixin() {
 		const span = trace.getActiveSpan();
 		if (!span) return {};

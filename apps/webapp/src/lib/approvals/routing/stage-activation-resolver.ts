@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import type { Instant } from "@/lib/datetime/temporal-core";
 import { rosterCheckInstant } from "@/lib/employee-lifecycle/current-roster";
 import {
@@ -135,27 +136,25 @@ function decodeDirectoryEnvelope(value: unknown): {
 	teams: unknown[];
 	departureReplacements: unknown[];
 } {
+	const rows = readSqlRows(value);
+	const row = rows?.length === 1 ? rows[0] : undefined;
 	if (
-		!isRecord(value) ||
-		!Array.isArray(value.rows) ||
-		value.rows.length !== 1 ||
-		!isRecord(value.rows[0]) ||
-		!Array.isArray(value.rows[0].employees) ||
-		!Array.isArray(value.rows[0].managerLinks) ||
-		!Array.isArray(value.rows[0].teamMemberships) ||
-		!Array.isArray(value.rows[0].teams) ||
-		(value.rows[0].departureReplacements !== undefined &&
-			!Array.isArray(value.rows[0].departureReplacements))
+		!isRecord(row) ||
+		!Array.isArray(row.employees) ||
+		!Array.isArray(row.managerLinks) ||
+		!Array.isArray(row.teamMemberships) ||
+		!Array.isArray(row.teams) ||
+		(row.departureReplacements !== undefined &&
+			!Array.isArray(row.departureReplacements))
 	) {
 		return invalid("Malformed approval directory query result.");
 	}
 	return {
-		employees: value.rows[0].employees,
-		managerLinks: value.rows[0].managerLinks,
-		teamMemberships: value.rows[0].teamMemberships,
-		teams: value.rows[0].teams,
-		departureReplacements: (value.rows[0].departureReplacements ??
-			[]) as unknown[],
+		employees: row.employees,
+		managerLinks: row.managerLinks,
+		teamMemberships: row.teamMemberships,
+		teams: row.teams,
+		departureReplacements: (row.departureReplacements ?? []) as unknown[],
 	};
 }
 

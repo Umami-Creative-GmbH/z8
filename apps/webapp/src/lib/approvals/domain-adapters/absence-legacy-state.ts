@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import { decodeApprovalDatabaseTimestampWithoutTimeZone } from "@/lib/approvals/approval-database-row";
 import { instantFromDB } from "@/lib/datetime/drizzle-adapter";
 import {
@@ -90,7 +91,7 @@ function array(value: unknown): unknown[] {
 }
 
 function resultRows(value: unknown): unknown[] {
-	return array(record(value).rows);
+	return array(readSqlRows(value));
 }
 
 function integer(value: unknown): number {

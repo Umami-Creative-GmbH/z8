@@ -55,6 +55,7 @@ import {
 	storedBalanceMode,
 	type WorkModel,
 } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 export interface CommitContractChangeInput {
 	readonly organizationId: string;
@@ -147,7 +148,7 @@ async function lockEmployeeInTx(
 			AND organization_id = ${organizationId}
 		FOR UPDATE
 	`);
-	const row = locked.rows[0];
+	const row = sqlRows(locked)[0];
 	if (!row) {
 		throw new NotFoundError({
 			message: "Employee not found",
@@ -328,7 +329,7 @@ export async function commitContractChangeInTx(
 			LIMIT 1
 			FOR SHARE
 		`);
-		const policyRow = policyRes.rows[0];
+		const policyRow = sqlRows(policyRes)[0];
 		if (!policyRow) {
 			throw new NotFoundError({
 				message: "Work policy not found",

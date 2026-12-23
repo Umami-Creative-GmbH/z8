@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { db as database } from "@/db";
+import { isPostgresError } from "@/db/postgres-error";
 import { auditLog } from "@/db/schema";
 import { equipmentCommand, equipmentItem, equipmentType } from "@/db/schema/equipment";
 import { AuditAction } from "@/lib/audit-logger";
@@ -203,13 +204,5 @@ async function changeableTo(tx: EquipmentTransaction, organizationId: string, ty
 }
 
 function identifierTaken(error: unknown) {
-	const cause = error && typeof error === "object" && "cause" in error ? error.cause : error;
-	return (
-		!!cause &&
-		typeof cause === "object" &&
-		"code" in cause &&
-		cause.code === "23505" &&
-		"constraint" in cause &&
-		cause.constraint === "equipment_item_identifier_org_unique"
-	);
+	return isPostgresError(error, "23505", "equipment_item_identifier_org_unique");
 }

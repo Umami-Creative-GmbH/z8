@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import type { db as applicationDatabase } from "@/db";
+import { extractPostgresSqlState } from "@/db/postgres-error";
 import { type AuditTrail, unforwardedAuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { type PersonalDetailsRequestPart, PersonalDetailsRefusal } from "./types";
 
@@ -24,21 +25,6 @@ export class PersonalDetailsWriteFailure extends Error {
 
 type Database = typeof applicationDatabase;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-
-const SQLSTATE = /^[0-9A-Z]{5}$/;
-
-/** The PostgreSQL error code along `error`'s cause chain, and nothing else of it. */
-function sqlStateOf(error: unknown): string | undefined {
-	const seen = new Set<unknown>();
-	let current = error;
-	while (current !== null && typeof current === "object" && !seen.has(current)) {
-		seen.add(current);
-		const code = (current as { code?: unknown }).code;
-		if (typeof code === "string" && SQLSTATE.test(code)) return code;
-		current = (current as { cause?: unknown }).cause;
-	}
-	return undefined;
-}
 
 /**
  * The one part of one employee's personal details a write changes. Every write
@@ -133,7 +119,7 @@ async function lockedWrite<T>(
 function valueFree(error: unknown): Error {
 	return error instanceof PersonalDetailsRefusal
 		? error
-		: new PersonalDetailsWriteFailure(sqlStateOf(error));
+		: new PersonalDetailsWriteFailure(extractPostgresSqlState(error));
 }
 
 /**

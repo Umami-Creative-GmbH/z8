@@ -20,9 +20,21 @@ pnpm, or yarn; `bun.lock` is the only lockfile.
   `bun run --filter <workspace> <script>`. `bun test` is Bun's own test runner, not
   the `test` script.
 - Use `bunx <bin>` where pnpm used `exec` or `dlx`. Plain `bun run` and `bunx`
-  honor Node shebangs, so those tools still run on Node 26. Vitest is the one
-  exception: the `test` scripts run `bun --bun vitest` with
-  `BUN_JSC_useConcurrentJIT=false`. Do not add `--bun` anywhere else.
+  honor Node shebangs, so those tools still run on Node 26. `--bun` runs a tool
+  on Bun despite its shebang. Keep it where the repo already uses it:
+  - everything inside the Dockerfiles (`next build`, `next start` and package
+    scripts such as `generate-licenses` and `i18n:metadata`), because the images
+    have no Node. `docker/scripts/prepare-target-runtime.test.mjs` enforces it;
+  - Vitest (`BUN_JSC_useConcurrentJIT=false bun --bun vitest`);
+  - `next typegen` in the webapp `typecheck` script;
+  - the Bun-only CI lint job;
+  - the performance System Under Test.
+
+  Add it elsewhere only after testing that tool on Bun.
+- These scripts call `node` directly and still need Node 26 locally: the root
+  `build` and `build:webapp` (`scripts/build.mjs`), `test:temporal-timezone-smoke`
+  and the `node --test` suites, the docs `generate:api-reference`, and the
+  webapp `dev:direct` and `dev:webpack` dev servers.
 - Lifecycle scripts run only for the packages in the root `trustedDependencies`.
   Audit new build scripts with `bun pm untrusted` before trusting them.
 
@@ -50,11 +62,15 @@ checks and CSS linting have no direct replacement in this configuration. Oxfmt
 does not sort imports. Preserve meaningful suppression explanations when a rule
 has no equivalent.
 
-Bun is the package manager, the typechecker (`bun check`) and the Vitest
-runtime. Node 26 remains the container runtime, and the worker and the
-preloaded operational scripts still run through `tsx`, until Phase 2 of spec
-#2320. [Bun adoption](bun-adoption.md) tracks the current state and the phase
-plan.
+Bun is the package manager, the typechecker (`bun check`), the Vitest runtime
+and, since Phase 2 of spec #2320, the container runtime. All six images run on
+`oven/bun:1.5.0-slim` with no Node.js, `tsx` or `curl`. The worker and the
+operational scripts that need the `server-only` preload run as
+`bun --preload ./src/worker-preload.mjs <script>`. `tsx` is no longer a direct
+dependency; it is in `bun.lock` only through `drizzle-kit`, and no production
+image contains it. The scripts above, the CI and desktop release `.mjs` scripts
+and the performance observation tools stay on Node 26. [Bun adoption](bun-adoption.md)
+tracks the current state and the phase plan.
 
 ## Opening Files and URLs in WSL
 

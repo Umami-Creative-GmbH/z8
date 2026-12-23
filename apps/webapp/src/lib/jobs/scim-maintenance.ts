@@ -15,6 +15,7 @@ import {
 	runSCIMSeatSyncOutbox,
 	type SCIMSeatSyncOutboxResult,
 } from "@/lib/scim/seat-sync-outbox";
+import { sqlRows } from "@/db/sql-rows";
 
 const RECOVERY_LIMIT = 50;
 const DECOMMISSION_LIMIT = 50;
@@ -66,7 +67,7 @@ async function listDueRecoveryOrganizations(): Promise<string[]> {
 		ORDER BY "organizationId"
 		LIMIT ${RECOVERY_LIMIT}
 	`);
-	return result.rows.map((row) => row.organizationId);
+	return sqlRows(result).map((row) => row.organizationId);
 }
 
 function getDefaultDependencies(): SCIMMaintenanceDependencies {

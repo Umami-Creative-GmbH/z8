@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type SQL, sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import {
 	initialApprovalLifecycleMode,
 	initialApprovalSideEffectMode,
@@ -77,8 +78,7 @@ export function parseApprovalWorkflowRolloutCommand(
 }
 
 function rowsFrom(result: unknown): unknown[] {
-	if (!result || typeof result !== "object" || !("rows" in result)) return [];
-	return Array.isArray(result.rows) ? result.rows : [];
+	return readSqlRows(result) ?? [];
 }
 
 /** Each kind starts in its initial modes; a canonical-only kind in `complete` (#1058). */

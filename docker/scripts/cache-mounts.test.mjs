@@ -11,7 +11,9 @@ test("cache transfer uses matching mount IDs and always executes a fresh transfe
 		assert.ok(invocation.args.includes("--no-cache"));
 		assert.ok(invocation.args.includes("linux/arm64"));
 		assert.match(invocation.input, /id=bun-cache,target=\/cache\/bun/);
-		assert.doesNotMatch(invocation.input, /pnpm/);
+		assert.doesNotMatch(invocation.input, /pnpm|node:/);
+		// The transfer image matches the Bun image the webapp build mounts these caches in.
+		assert.match(invocation.input, /^FROM oven\/bun:1\.5\.0-slim AS transfer$/m);
 		assert.match(invocation.input, /id=next-cache,target=\/cache\/next/);
 		assert.doesNotMatch(invocation.input, /secret|encryption|COPY \. \/app/);
 	}

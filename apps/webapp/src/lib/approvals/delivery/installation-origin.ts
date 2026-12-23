@@ -16,6 +16,7 @@ import {
 	chatInstallationCredentialRevision,
 	chatProviderSettings,
 } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import { type Instant, instantFromDate, systemClock } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import { getOrgSecret } from "@/lib/vault";
@@ -149,9 +150,7 @@ export interface UncertainApprovalDeliveryOperationItem {
 }
 
 function rows(result: unknown): Record<string, unknown>[] {
-	if (!result || typeof result !== "object" || !("rows" in result)) return [];
-	const value = (result as { rows?: unknown }).rows;
-	return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+	return (readSqlRows(result) ?? []) as Record<string, unknown>[];
 }
 
 function toOriginRecord(row: typeof chatInstallation.$inferSelect): ChatInstallationOriginRecord {

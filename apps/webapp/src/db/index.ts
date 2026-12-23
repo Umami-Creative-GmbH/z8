@@ -2,6 +2,7 @@ import { trace } from "@opentelemetry/api";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { io } from "next/cache";
 import { Pool } from "pg";
+import { extractPostgresSqlState } from "./postgres-error";
 import { env } from "@/env";
 import { createLogger } from "@/lib/logger";
 import * as authSchema from "./auth-schema";
@@ -80,14 +81,12 @@ function createInstrumentedPool(basePool: Pool): Pool {
 								span.end();
 								return result;
 							} catch (error) {
-								// Note: Drizzle wraps pg errors, so code may be at error.code or error.cause.code
-								const pgError = error as { code?: string; cause?: { code?: string } };
-								const errorCode = pgError.code || pgError.cause?.code;
+								const errorCode = extractPostgresSqlState(error);
 								span.recordException(error as Error);
 								span.setStatus({ code: 2, message: String(error) }); // ERROR
 								span.end();
 								// Only log unexpected errors - expected errors during setup are handled upstream
-								if (!EXPECTED_ERROR_CODES.has(errorCode || "")) {
+								if (!EXPECTED_ERROR_CODES.has(errorCode ?? "")) {
 									logger.error({ error, operation: "query" }, "Database query failed");
 								}
 								throw error;

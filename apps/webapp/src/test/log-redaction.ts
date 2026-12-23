@@ -41,3 +41,17 @@ export async function serializedLog(logged: unknown): Promise<string> {
 	]);
 	return JSON.stringify(Object.fromEntries(entries));
 }
+
+/** Collect the lines the app logger writes, until `restore`. */
+export function captureLogLines(logger: object): { lines: string[]; restore: () => void } {
+	const internals = logger as Record<symbol, unknown>;
+	const stream = internals[pino.symbols.streamSym];
+	const lines: string[] = [];
+	internals[pino.symbols.streamSym] = { write: (line: string) => lines.push(line) };
+	return {
+		lines,
+		restore: () => {
+			internals[pino.symbols.streamSym] = stream;
+		},
+	};
+}

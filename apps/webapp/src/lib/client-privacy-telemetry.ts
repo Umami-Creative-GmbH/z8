@@ -1,6 +1,6 @@
 import { type Context, SpanKind } from "@opentelemetry/api";
 import type { ReadableSpan, SpanProcessor } from "@opentelemetry/sdk-trace";
-import { withSpanAttributes } from "./span-attributes";
+import { withSpanFields } from "./span-fields";
 
 /** The client's address by its old and its stable HTTP semantic convention names. */
 const CLIENT_ADDRESS_ATTRIBUTES = new Set(["client.address", "client.port", "http.client_ip"]);
@@ -45,7 +45,9 @@ export class ClientPrivacySpanProcessor implements SpanProcessor {
 				!describesClient(name) && !(span.kind === SpanKind.SERVER && PEER_ATTRIBUTE.test(name)),
 		);
 		this.delegate.onEnd(
-			kept.length === attributes.length ? span : withSpanAttributes(span, Object.fromEntries(kept)),
+			kept.length === attributes.length
+				? span
+				: withSpanFields(span, { attributes: Object.fromEntries(kept) }),
 		);
 	}
 

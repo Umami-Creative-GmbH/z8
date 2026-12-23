@@ -3,6 +3,7 @@ import { rename, writeFile } from "node:fs/promises";
 /** Loopback OTLP/JSON observation. Raw span payloads are discarded; only allowlisted numerical evidence persists. */
 import { createServer } from "node:http";
 import { gunzipSync } from "node:zlib";
+import { qualifiedNextVersion } from "./qualified-next-version.mjs";
 
 const args = process.argv.slice(2);
 const option = (name) => args[args.indexOf(name) + 1];
@@ -220,7 +221,7 @@ function snapshot() {
 			cacheHits: cacheKnown ? metric.hits : null,
 			cacheMisses: cacheKnown ? metric.misses : null,
 			cacheDefinition:
-				"existing Next 16.4.3 native default use-cache handler get outcomes; excludes private/fetch/React/Redis caches",
+				`existing Next ${qualifiedNextVersion} native default use-cache handler get outcomes; excludes private/fetch/React/Redis caches`,
 			eventLoopDelayMs:
 				complete && !metric.loopIncomplete ? metric.loopDelay : null,
 			observedQueryErrors: metric.queryErrors,

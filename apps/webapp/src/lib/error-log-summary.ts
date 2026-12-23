@@ -1,17 +1,18 @@
+import { extractPostgresSqlState } from "@/db/postgres-error";
+
 /**
  * An error as a log may name it when the failure may carry user-written text: its name, tag,
  * code, operation, the database identifiers it hit and its stack frames, never a message,
  * cause or bound params.
  *
- * Log this instead of the raw error wherever a failed query bound free text (a reason, a note):
- * drizzle-orm's `DrizzleQueryError` writes every param into its message and an enumerable
- * `params` field, `DatabaseError` keeps it as `cause`, and pino's error serializer adds every
- * cause's message and stack to the logged line.
+ * Log this instead of the raw error wherever a message itself may hold user-written text. The
+ * values a failed query bound need no summary: the logger removes them from every error
+ * (`query-error-privacy.ts`).
  */
 export interface ErrorLogSummary {
 	name: string;
 	errorTag?: string;
-	/** The first code along the cause chain, such as PostgreSQL's SQLSTATE. */
+	/** PostgreSQL's SQLSTATE when the cause chain carries one, else the first code along it. */
 	code?: string;
 	/** The failed `DatabaseService.query`'s name. */
 	operation?: string;
@@ -46,6 +47,11 @@ const V8_FRAME = new RegExp(
 	String.raw`^at (?:${CALLEE} \((?:${CALL_SITE})\)|(?:async )?${LOCATION})$`,
 );
 
+/** Whether a trimmed line of a stack is shaped like a V8 frame. */
+export function isStackFrame(line: string): boolean {
+	return V8_FRAME.test(line);
+}
+
 /**
  * The stack's real frames only. A frame-shaped line is kept only if it is shaped like a V8
  * frame and is not part of the current message, so neither a message changed after the stack
@@ -58,7 +64,7 @@ function stackFrames(error: Error): string[] | undefined {
 	const frames = stack
 		.split("\n")
 		.map((line) => line.trim())
-		.filter((line) => V8_FRAME.test(line) && !message.includes(line))
+		.filter((line) => isStackFrame(line) && !message.includes(line))
 		.slice(0, MAX_FRAMES);
 	return frames.length > 0 ? frames : undefined;
 }
@@ -87,6 +93,10 @@ export function errorLogSummary(error: unknown): ErrorLogSummary {
 		name: error instanceof Error ? errorName(error) : typeof error,
 		...(error instanceof Error ? { frames: stackFrames(error) } : {}),
 	};
+	// A PostgreSQL error's SQLSTATE wins over the codes around it: Bun.SQL keeps its own
+	// `ERR_POSTGRES_*` in `.code` and the SQLSTATE in `.errno`.
+	const sqlState = extractPostgresSqlState(error);
+	if (sqlState) summary.code = sqlState;
 	const seen = new Set<unknown>();
 	let current: unknown = error;
 	for (let depth = 0; depth < MAX_CAUSE_DEPTH && current && !seen.has(current); depth++) {

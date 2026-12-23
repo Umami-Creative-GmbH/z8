@@ -8,7 +8,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { bunInvocation } from "./bun-runner.mjs";
+import { bunBin, bunInvocation, bunScriptArgs, nextStartArgs } from "./bun-runner.mjs";
 import { authenticateFixture } from "./fixture-auth.mjs";
 import { fixtureBrowserPolicy } from "./fixture-browser.mjs";
 import { cleanObservationPolicy } from "./clean-evidence.mjs";
@@ -21,6 +21,7 @@ import {
 	preserveProjectionProgress,
 	projectionInitializationArgs,
 } from "./projection-initialization.mjs";
+import { qualifiedNextVersion } from "./qualified-next-version.mjs";
 import { fixtureTraceTransport } from "./trace-transport.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -296,18 +297,15 @@ async function prepare(directory) {
 		await once(log, "open");
 		try {
 			await run(
-				["x", "tsx", "scripts/verify-approval-migration-recovery.ts"],
+				bunScriptArgs("scripts/verify-approval-migration-recovery.ts"),
 				env,
 				log,
 			);
 			await run(
-				[
-					"x",
-					"tsx",
-					"scripts/performance-fixture.ts",
+				bunScriptArgs("scripts/performance-fixture.ts", [
 					"--write-private-manifest",
 					join(directory, "fixture-private.json"),
-				],
+				]),
 				env,
 				log,
 			);
@@ -360,7 +358,7 @@ async function checkRuntime(directory) {
 		await readFile(join(directory, "runtime-private.json"), "utf8"),
 	);
 	await run(
-		["x", "tsx", "scripts/check-performance-runtime.ts"],
+		bunScriptArgs("scripts/check-performance-runtime.ts"),
 		{ ...runtime.env, CI: "false" },
 		"inherit",
 	);
@@ -423,7 +421,7 @@ async function checkObserver(directory) {
 		await save(join(directory, "runtime-private.json"), runtime);
 	}
 	await run(
-		["x", "tsx", "scripts/check-performance-observer.ts"],
+		bunScriptArgs("scripts/check-performance-observer.ts"),
 		{ ...runtime.env, CI: "false" },
 		"inherit",
 	);
@@ -453,13 +451,10 @@ async function upgrade(directory) {
 		});
 	await save(join(directory, "runtime-private.json"), runtime);
 	await run(
-		[
-			"x",
-			"tsx",
-			"scripts/performance-fixture.ts",
+		bunScriptArgs("scripts/performance-fixture.ts", [
 			"--upgrade-private-fixture",
 			join(directory, "fixture-private.json"),
-		],
+		]),
 		runtime.env,
 		"inherit",
 	);
@@ -554,15 +549,13 @@ async function start(directory) {
 	}
 	if (!customApp) await readFile(join(startApp, ".next/BUILD_ID")); // no dev server or implicit fallback
 	const child = spawn(
-		process.execPath,
-		[
-			join(startApp, "node_modules/next/dist/bin/next"),
-			"start",
+		bunBin(),
+		nextStartArgs(join(startApp, "node_modules/next/dist/bin/next"), [
 			"--hostname",
 			"127.0.0.1",
 			"--port",
 			String(runtime.port),
-		],
+		]),
 		{
 			cwd: startApp,
 			env: isolatedEnv({ ...runtime.env, CI: "false" }),
@@ -777,7 +770,7 @@ async function plan(directory) {
 				nativeDrainCapMs: 10000,
 				eventLoopProbeIntervalMs: 10,
 				retainedEventLoopProbes: 30000,
-				cacheHandler: "installed-16.4.3-native-default-in-place",
+				cacheHandler: `installed-${qualifiedNextVersion}-native-default-in-place`,
 				cacheMaxMemoryBytes: 50 * 1024 * 1024,
 				traceQueueLimit: 20000,
 				traceBatchSize: 128,

@@ -6,7 +6,7 @@ import { travelExpenseClaim } from "@/db/schema";
 import { env } from "@/env";
 import { getAuthContext } from "@/lib/auth-helpers";
 import { uploadPrivateObject } from "@/lib/storage/export-s3-client";
-import { deleteTravelExpenseReceiptObject } from "@/lib/travel-expenses/receipt-preview";
+import { deleteTravelExpenseReceiptObject } from "@/lib/travel-expenses/receipt-object";
 import {
 	deleteTusUpload,
 	readUploadedReceipt,

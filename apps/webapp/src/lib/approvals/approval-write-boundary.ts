@@ -1354,12 +1354,27 @@ const COMPOSED_APPROVAL_TABLE_PREFILTER =
 const SOURCE_TABLE_PREFILTER = /time_entry|work_period|time_record/i;
 const SOURCE_TABLE_SYMBOL_PREFILTER = /timeEntry|workPeriod|timeRecord/;
 const RAW_SQL_SURFACE_PREFILTER =
-	/\.(?:execute|query)\s*\(|\[\s*["'`](?:execute|query|raw)["'`]\s*\]|\.raw\b|\b(?:execute|query|raw)\s*\(/i;
+	/\.(?:execute|query|unsafe)\s*\(|\[\s*["'`](?:execute|query|raw|unsafe)["'`]\s*\]|\.raw\b|\b(?:execute|query|raw|unsafe)\s*\(/i;
 const TAGGED_TEMPLATE_SURFACE_PREFILTER = /(?:\b[A-Za-z_$][\w$]*|\]|\))\s*`/;
 const DRIZZLE_WRITE_PREFILTER =
 	/\.(?:delete|insert|update)\b|\[\s*["'`](?:delete|insert|update)["'`]\s*\]/i;
 const TRUSTED_MUTATION_VOCABULARY_PREFILTER =
-	/\b(?:delete|execute|insert|query|raw|sql|update)\b/i;
+	/\b(?:delete|execute|insert|query|raw|sql|unsafe|update)\b/i;
+/** Bun's global `Bun.SQL` / `Bun.sql`: a trusted SQL client that no import names. */
+const GLOBAL_BUN_SQL_PREFILTER = /\bBun\s*(?:\?\.|\.|\[\s*["'`])\s*(?:SQL|sql)\b/;
+
+function hasTrustedProvenanceModule(
+	source: string,
+	fileName: string,
+	extraction: ReturnType<typeof extractLiteralFragments>,
+): boolean {
+	return (
+		GLOBAL_BUN_SQL_PREFILTER.test(source) ||
+		extraction.fragments.some((moduleName) =>
+			isApprovalWriteTrustedProvenanceModuleSpecifier(moduleName, fileName),
+		)
+	);
+}
 const IDENTIFIER_UNICODE_ESCAPE = /\\u(?:[0-9A-Fa-f]{4}|\{[0-9A-Fa-f]{1,6}\})/;
 const INCOMPLETE_SOURCE_PREFILTER = /(?:[([{=,:?+*/-]|=>)\s*$/;
 const RAW_SQL_OPERATIONS = ["insert", "update", "delete"] as const;
@@ -1591,9 +1606,7 @@ function hasComposableProtectedSql(
 
 function hasAnalysisCandidate(source: string, fileName: string): boolean {
 	const extraction = extractLiteralFragments(source);
-	const hasTrustedModule = extraction.fragments.some((moduleName) =>
-		isApprovalWriteTrustedProvenanceModuleSpecifier(moduleName, fileName),
-	);
+	const hasTrustedModule = hasTrustedProvenanceModule(source, fileName, extraction);
 	const hasSchemaModule = extraction.fragments.some((moduleName) =>
 		isApprovalWriteSchemaModuleSpecifier(moduleName, fileName),
 	);
@@ -1627,9 +1640,7 @@ function hasAnalysisCandidate(source: string, fileName: string): boolean {
 
 function hasMutationCandidate(source: string, fileName: string): boolean {
 	const extraction = extractLiteralFragments(source);
-	const hasTrustedModule = extraction.fragments.some((moduleName) =>
-		isApprovalWriteTrustedProvenanceModuleSpecifier(moduleName, fileName),
-	);
+	const hasTrustedModule = hasTrustedProvenanceModule(source, fileName, extraction);
 	const hasSchemaModule = extraction.fragments.some((moduleName) =>
 		isApprovalWriteSchemaModuleSpecifier(moduleName, fileName),
 	);

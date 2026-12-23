@@ -9,6 +9,7 @@ import { readOwedAccessories } from "./accessory-handovers";
 import { readReaderDisplayPhotos } from "./photo-reads";
 import { outstandingSql, owesReturnSql } from "./settlement";
 import { lockEquipmentOrganization } from "./setup";
+import { sqlRows } from "@/db/sql-rows";
 
 type Client = Pick<LifecycleClient, "execute">;
 type Subject = {
@@ -54,18 +55,18 @@ export async function readEquipmentDepartureReturns(
 	const accessories = await readOwedAccessories(
 		tx,
 		subject.organizationId,
-		result.rows.map((row) => ({ id: row.id, returnRequired: true })),
+		sqlRows(result).map((row) => ({ id: row.id, returnRequired: true })),
 	);
 	const photos =
-		reader && result.rows.length
+		reader && sqlRows(result).length
 			? await readReaderDisplayPhotos(
 					tx,
 					{ organizationId: subject.organizationId, userId: reader.userId },
-					result.rows.map((row) => row.item_id),
-					result.rows.map((row) => row.type_id),
+					sqlRows(result).map((row) => row.item_id),
+					sqlRows(result).map((row) => row.type_id),
 				)
 			: null;
-	return result.rows.map((row) => ({
+	return sqlRows(result).map((row) => ({
 		...(photos ? { photo: photos.item(row.item_id, row.type_id) } : {}),
 		assignmentId: row.id,
 		identifier: row.identifier,
@@ -93,7 +94,7 @@ export async function countOutstandingEquipmentReturns(
   WHERE a.organization_id=${organizationId}
    AND ${owesReturnSql("a")}
  `);
-	return result.rows[0]?.count ?? 0;
+	return sqlRows(result)[0]?.count ?? 0;
 }
 
 /**
@@ -121,7 +122,7 @@ export async function endEquipmentEmployment(
   AND NOT EXISTS (SELECT 1 FROM employee_employment_period p WHERE p.organization_id=e.organization_id AND p.employee_id=e.id AND p.status='open' AND p.id IS DISTINCT FROM ${input.employmentPeriodId}::uuid)
   AND (${input.employmentPeriodId}::uuid IS NULL OR EXISTS (SELECT 1 FROM employee_employment_period p WHERE p.organization_id=e.organization_id AND p.employee_id=e.id AND p.id=${input.employmentPeriodId}::uuid AND p.status='open'))
   AND (${input.deactivationId ?? null}::uuid IS NULL OR EXISTS (SELECT 1 FROM employee_deactivation d WHERE d.id=${input.deactivationId ?? null}::uuid AND d.organization_id=e.organization_id AND d.employee_id=e.id AND d.employment_period_id IS NOT DISTINCT FROM ${input.employmentPeriodId}::uuid AND d.reactivated_at IS NULL))`);
-	if (!current.rows.length) return { revokedOfficerGrantIds: [] as string[] };
+	if (!sqlRows(current).length) return { revokedOfficerGrantIds: [] as string[] };
 	const at = dateFromInstant(input.cutoff);
 	// Team memberships alone say which teams the employee was in (Organization ADR 0010).
 	await tx.execute(sql`INSERT INTO equipment_former_team_scope (organization_id, employee_id, ending_id, team_ids, captured_at)
@@ -146,7 +147,7 @@ export async function endEquipmentEmployment(
 		input.departureId ?? null,
 		equipmentDepartureDeadline(input.cutoff, input.timezone, input.mode),
 	);
-	return { revokedOfficerGrantIds: revoked.rows.map((row) => row.id) };
+	return { revokedOfficerGrantIds: sqlRows(revoked).map((row) => row.id) };
 }
 
 /** Recompute after an accepted schedule/edit/cancel under lifecycle locks, never from a preview. */
@@ -164,7 +165,7 @@ export async function synchronizeEquipmentDeparture(
   SELECT cutoff_at, timezone, mode, status FROM employee_departure
   WHERE organization_id=${subject.organizationId} AND employee_id=${subject.employeeId}::uuid
    AND employment_period_id=${subject.employmentPeriodId}::uuid AND id=${subject.departureId}::uuid`);
-	const departure = result.rows[0];
+	const departure = sqlRows(result)[0];
 	if (!departure || !["pending", "canceled"].includes(departure.status)) return;
 	if (departure.status === "canceled") {
 		await tx.execute(sql`UPDATE equipment_assignment SET departure_deadline=NULL, departure_id=NULL, revision=revision+1, last_activity_at=${dateFromInstant(systemClock.nowInstant())}

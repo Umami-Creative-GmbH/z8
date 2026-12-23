@@ -24,21 +24,25 @@ spec:
       restartPolicy: OnFailure
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1001
-        fsGroup: 1001
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
       containers:
         - name: migration
           image: z8-migration:latest
           imagePullPolicy: Always
           workingDir: /app
-          command:
-            - node
-            - ./scripts/migrate-with-lock.js
+          # The image runs `bun ./scripts/migrate-with-lock.js` under tini.
           env:
             - name: TZ
               value: "UTC"
             - name: PGOPTIONS
               value: "-c timezone=UTC"
+            # Bun and libraries write only to /tmp on the read-only root filesystem.
+            - name: HOME
+              value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
             - name: POSTGRES_HOST
               valueFrom:
                 configMapKeyRef:
@@ -88,6 +92,15 @@ spec:
               memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # Bun and library scratch space only; production sizing belongs to z8-infra.
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

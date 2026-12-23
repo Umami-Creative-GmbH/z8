@@ -1,4 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import type { ApprovalTransactionClient } from "@/lib/approvals/workflow/ports";
 
 export interface ApprovalMaintenanceDatabase extends ApprovalTransactionClient {
@@ -18,16 +19,11 @@ export class ApprovalMaintenanceError extends Error {
 }
 
 function rows(result: unknown): Record<string, unknown>[] {
-	if (
-		!result ||
-		typeof result !== "object" ||
-		!("rows" in result) ||
-		!Array.isArray(result.rows) ||
-		!result.rows.every((row) => row !== null && typeof row === "object")
-	) {
+	const resultRows = readSqlRows(result);
+	if (!resultRows || !resultRows.every((row) => row !== null && typeof row === "object")) {
 		throw new Error("Unexpected approval maintenance database result");
 	}
-	return result.rows;
+	return resultRows as Record<string, unknown>[];
 }
 
 function rowId(row: Record<string, unknown>): string {

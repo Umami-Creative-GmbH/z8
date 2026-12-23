@@ -5,6 +5,7 @@ import { employee } from "@/db/schema";
 import { createLogger } from "@/lib/logger";
 import { consumeInvitationDrafts, type JoiningDatabase } from "./invitation-draft";
 import { acquireJoiningLocks, joinOrganization, type MembershipRole } from "./joining";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * The one-time backfill of #1671 (spec #1664 decision 9). Before every path
@@ -77,7 +78,7 @@ async function findCandidates(
 		WHERE m.organization_id = ${organizationId} AND ${withoutEmployee}
 		ORDER BY m.created_at, m.id
 	`);
-	return result.rows.map((row) => ({
+	return sqlRows(result).map((row) => ({
 		memberId: row.member_id,
 		userId: row.user_id,
 		name: row.name ?? "",
@@ -91,7 +92,7 @@ async function organizationsWithCandidates(database: JoiningDatabase): Promise<s
 		WHERE ${withoutEmployee}
 		ORDER BY m.organization_id
 	`);
-	return result.rows.map((row) => row.organization_id);
+	return sqlRows(result).map((row) => row.organization_id);
 }
 
 type Employee = typeof employee.$inferSelect;

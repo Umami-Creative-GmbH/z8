@@ -9,7 +9,9 @@ import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { bunBin, bunScriptArgs, nextStartArgs } from "./bun-runner.mjs";
 import { authenticateFixture } from "./fixture-auth.mjs";
+import { qualifiedNextVersion } from "./qualified-next-version.mjs";
 
 async function readOwnedManifest(directory) {
 	const value = JSON.parse(
@@ -166,7 +168,7 @@ async function prepare(
 	);
 	const required = JSON.parse(requiredText);
 	if (
-		packageInfo.version !== "16.4.3" ||
+		packageInfo.version !== qualifiedNextVersion ||
 		required.config.cacheHandler ||
 		Object.keys(required.config.cacheHandlers ?? {}).length ||
 		required.config.cacheMaxMemorySize !== 50 * 1024 * 1024
@@ -403,8 +405,8 @@ async function migrateOwnedClone(directory, fixture) {
 				}).filter(([, value]) => value !== undefined),
 			);
 			const child = spawn(
-				process.execPath,
-				[join(fixture.artifactApp, "scripts/migrate-with-lock.js")],
+				bunBin(),
+				bunScriptArgs(join(fixture.artifactApp, "scripts/migrate-with-lock.js")),
 				{
 					cwd: fixture.artifactApp,
 					env,
@@ -568,7 +570,6 @@ async function startReplica(directory, fixture, replica) {
 			OTEL_EXPORTER_OTLP_ENDPOINT: endpoint.href,
 			Z8_MULTI_FIXTURE_DIRECTORY: resolve(directory),
 			Z8_MULTI_FIXTURE_REPLICA: replica,
-			NODE_OPTIONS: `--require="${fileURLToPath(new URL("./multi-instance-preload.cjs", import.meta.url)).replaceAll("\\", "/")}"`,
 			S3_PRIVATE_BUCKET: fixture.env.S3_PUBLIC_BUCKET,
 			S3_PRIVATE_ENDPOINT: fixture.env.S3_PUBLIC_ENDPOINT,
 			S3_PRIVATE_ACCESS_KEY_ID: fixture.env.S3_PUBLIC_ACCESS_KEY_ID,
@@ -585,16 +586,14 @@ async function startReplica(directory, fixture, replica) {
 		{ flags: "wx", mode: 0o600 },
 	);
 	await once(log, "open");
+	// bun --bun --preload replaces NODE_OPTIONS=--require for the fixture-only probe.
 	const child = spawn(
-		process.execPath,
-		[
+		bunBin(),
+		nextStartArgs(
 			join(fixture.artifactApp, "node_modules/next/dist/bin/next"),
-			"start",
-			"--hostname",
-			"127.0.0.1",
-			"--port",
-			String(fixture.replicas[replica].port),
-		],
+			["--hostname", "127.0.0.1", "--port", String(fixture.replicas[replica].port)],
+			{ preload: fileURLToPath(new URL("./multi-instance-preload.cjs", import.meta.url)) },
+		),
 		{
 			cwd: fixture.artifactApp,
 			env,

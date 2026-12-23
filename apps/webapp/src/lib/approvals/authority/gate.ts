@@ -1,5 +1,6 @@
 import { and, eq, inArray, type SQL, type SQLWrapper, sql } from "drizzle-orm";
 import { approvalWorkflowRollout } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import { currentTimestamp } from "@/lib/datetime/drizzle-schema";
 import {
 	approvalWriteGateGuard,
@@ -59,11 +60,11 @@ async function readGatedLifecycleMode(dbService: ApprovalDbService, input: Appro
 		where organization_id = ${input.organizationId}
 			and workflow_type = ${input.workflowType}
 	`);
-	if (!result || typeof result !== "object" || !("rows" in result)) {
+	const rows = readSqlRows(result);
+	if (!rows) {
 		throw new Error(LIFECYCLE_MODE_UNAVAILABLE);
 	}
-	const rows = result.rows;
-	const row = Array.isArray(rows) ? rows[0] : null;
+	const row = rows[0];
 	if (!row || typeof row !== "object" || !("lifecycle_mode" in row)) {
 		throw new Error(LIFECYCLE_MODE_UNAVAILABLE);
 	}

@@ -79,7 +79,7 @@ vi.mock("@/lib/storage/export-s3-client", () => ({
 	uploadPrivateObject: mockState.uploadPrivateObject,
 }));
 
-vi.mock("@/lib/travel-expenses/receipt-preview", () => ({
+vi.mock("@/lib/travel-expenses/receipt-object", () => ({
 	deleteTravelExpenseReceiptObject: mockState.deleteReceiptObject,
 }));
 

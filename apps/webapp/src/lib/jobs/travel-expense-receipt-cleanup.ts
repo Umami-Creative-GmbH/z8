@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { deleteTravelExpenseReceiptObject } from "@/lib/travel-expenses/receipt-preview";
+import { deleteTravelExpenseReceiptObject } from "@/lib/travel-expenses/receipt-object";
 import {
 	countOutstandingTravelExpenseReceiptCleanup,
 	type ReceiptCleanupResult,

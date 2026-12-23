@@ -7,6 +7,7 @@ import {
 	userConfigurationAccessGuard,
 } from "@/lib/time-tracking/work-transaction/ranks";
 import type { LifecycleClient } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * Lifecycle transitions take their guards in the acquisition protocol's rank
@@ -71,7 +72,7 @@ export async function tryLockLifecycleOrganization(
 	const result = await tx.execute(sql`
 		SELECT id FROM organization WHERE id = ${organizationId} FOR UPDATE
 	`);
-	return result.rows.length === 1;
+	return sqlRows(result).length === 1;
 }
 
 /**
@@ -112,7 +113,7 @@ export async function assertReadCommitted(tx: Pick<LifecycleClient, "execute">):
 	const result = await tx.execute<{ level: string }>(
 		sql`SELECT current_setting('transaction_isolation') AS level`,
 	);
-	if (result.rows[0]?.level !== "read committed") {
+	if (sqlRows(result)[0]?.level !== "read committed") {
 		throw new Error("lifecycle_transition_requires_read_committed");
 	}
 }

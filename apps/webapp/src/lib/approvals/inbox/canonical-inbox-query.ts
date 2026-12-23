@@ -1,4 +1,5 @@
 import { type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import type { ApprovalInboxPriority, ApprovalInboxRiskLevel } from "./types";
 
@@ -50,12 +51,7 @@ const RISK_RANK: Record<ApprovalInboxRiskLevel, number> = {
 
 /** The rows of a raw `execute` result. */
 export function resultRows(result: unknown): Record<string, unknown>[] {
-	return typeof result === "object" &&
-		result !== null &&
-		"rows" in result &&
-		Array.isArray(result.rows)
-		? (result.rows as Record<string, unknown>[])
-		: [];
+	return (readSqlRows(result) ?? []) as Record<string, unknown>[];
 }
 
 /**

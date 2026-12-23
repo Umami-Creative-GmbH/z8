@@ -17,6 +17,7 @@ import { DateTime } from "luxon";
 import { db } from "@/db";
 import { organization, session, user } from "@/db/auth-schema";
 import { billingSeatAudit, subscription, timeRecord } from "@/db/schema";
+import { sqlRows } from "@/db/sql-rows";
 import { env } from "@/env";
 import { monthlyRevenueCentsSql } from "./billing-sql";
 import { buildPlatformAnalyticsSeries, getLatestPointKpis } from "./normalize";
@@ -250,7 +251,7 @@ async function getEstimatedBillingRows(params: ParsedPlatformAnalyticsParams) {
 		order by buckets.bucket
 	`);
 
-	return getRows(rows).map((row) => ({
+	return sqlRows(rows).map((row) => ({
 		bucket: row.bucket,
 		seats: Number(row.seats ?? 0),
 		mrr: Number(row.mrr ?? 0),
@@ -279,10 +280,6 @@ function euros(revenueCents: SQL): SQL<number> {
 
 function getIntervalSql(bucket: PlatformAnalyticsBucket): SQL {
 	return sql`${INTERVAL_BY_BUCKET[bucket]}::interval`;
-}
-
-function getRows<T>(rows: T[] | { rows: T[] }) {
-	return Array.isArray(rows) ? rows : rows.rows;
 }
 
 function toDate(value: string) {

@@ -8,6 +8,7 @@ import { isCanonicalUuid } from "@/lib/validations/canonical-uuid";
 import { memberIsAccessibleOwnerOrAdmin } from "./authority-sql";
 import { formatDepartureCutoff } from "./cutoff-display";
 import { type DepartureTaskHandler, DepartureTaskNeedsResolutionError } from "./delivery";
+import { sqlRows } from "@/db/sql-rows";
 
 export const OFFBOARDING_REVIEW_NOTIFICATION_TYPE = "employee_offboarding_review" as const;
 export const OFFBOARDING_REVIEW_TITLE = "Employee offboarding needs review";
@@ -87,7 +88,7 @@ export async function resolveReviewRecipients(
 		)
 		ORDER BY candidate.user_id, candidate.priority
 	`);
-	return result.rows.map((row) => ({ userId: row.user_id, reason: row.reason }));
+	return sqlRows(result).map((row) => ({ userId: row.user_id, reason: row.reason }));
 }
 
 export type ReviewNotificationPlan = {
@@ -276,7 +277,7 @@ async function loadReview(
 		WHERE r.organization_id = ${organizationId} AND r.id = ${reviewId}::uuid
 			AND (d.id IS NOT NULL OR x.id IS NOT NULL)
 	`);
-	const row = result.rows[0];
+	const row = sqlRows(result)[0];
 	if (!row) return null;
 	return {
 		...row,

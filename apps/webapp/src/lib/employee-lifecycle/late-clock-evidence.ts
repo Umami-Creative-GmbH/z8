@@ -3,6 +3,7 @@ import type { db as rootDatabase } from "@/db";
 import { employeeDepartureReview } from "@/db/schema/employee-lifecycle";
 import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import { enqueueReviewNotifications } from "./notifications";
+import { sqlRows } from "@/db/sql-rows";
 
 export const LATE_CLOCK_EVIDENCE_PROVENANCE = "late_clock_evidence";
 
@@ -68,7 +69,7 @@ export async function preserveLateClockEvidence(
 			ORDER BY d.cutoff_at DESC
 			LIMIT 1
 		`);
-		const departure = candidates.rows[0];
+		const departure = sqlRows(candidates)[0];
 		if (!departure || departure.recorded) return { kind: "not_applicable" };
 
 		const scope = {
@@ -108,7 +109,7 @@ export async function preserveLateClockEvidence(
 			WHERE organization_id = ${scope.organizationId} AND departure_id = ${scope.departureId}
 				AND kind = 'clock_repair' AND subject_id = ${scope.subjectId}::uuid
 		`);
-		const reviewId = existing.rows[0]?.id;
+		const reviewId = sqlRows(existing)[0]?.id;
 		return reviewId ? { kind: "preserved", reviewId } : { kind: "not_applicable" };
 	});
 }

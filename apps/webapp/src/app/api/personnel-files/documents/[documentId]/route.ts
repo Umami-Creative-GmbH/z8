@@ -16,7 +16,7 @@ import {
 import {
 	loadPersonnelDocumentPreview,
 	PERSONNEL_DOCUMENT_PREVIEW_MIME_TYPE,
-} from "@/lib/personnel-file/storage";
+} from "@/lib/personnel-file/document-preview";
 
 const logger = createLogger("PersonnelFileDocument");
 const privateHeaders = {

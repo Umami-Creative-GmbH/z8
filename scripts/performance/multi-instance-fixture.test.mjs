@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { qualifiedNextVersion } from "./qualified-next-version.mjs";
 
 const cli = fileURLToPath(
 	new URL("./multi-instance-fixture.mjs", import.meta.url),
@@ -75,7 +76,7 @@ test("operator plan records two private host replicas and the actual local proxy
 				version: 1,
 				origin: "http://localhost:50754",
 				sourceBuild: "897b4077b",
-				nextVersion: "16.4.3",
+				nextVersion: qualifiedNextVersion,
 				artifactCopies: "per-replica",
 				replicas: { a: { port: 50755 }, b: { port: 50756 } },
 				env: {
@@ -120,7 +121,7 @@ test("operator plan refuses a production origin before starting or querying serv
 				version: 1,
 				origin: "https://ui.z8-time.app",
 				sourceBuild: "897b4077b",
-				nextVersion: "16.4.3",
+				nextVersion: qualifiedNextVersion,
 				replicas: { a: { port: 50755 }, b: { port: 50756 } },
 				env: {
 					POSTGRES_HOST: "127.0.0.1",

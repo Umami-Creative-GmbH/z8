@@ -4,6 +4,8 @@
  * carries the kind in force today; every employment period carries the kind of
  * that stint, which never changes once written.
  */
+import { isPostgresError } from "@/db/postgres-error";
+
 export const engagementKinds = ["employee", "contractor"] as const;
 export type EngagementKind = (typeof engagementKinds)[number];
 
@@ -20,16 +22,5 @@ export const ENGAGEMENT_KIND_IMMUTABLE_CONSTRAINT = "employee_engagement_kind_im
  * has another kind. Follows Drizzle's `cause` chain to the driver error.
  */
 export function isEngagementKindChangeRefusal(error: unknown): boolean {
-	let current: unknown = error;
-	for (let depth = 0; depth < 5 && typeof current === "object" && current !== null; depth++) {
-		const candidate = current as { code?: unknown; constraint?: unknown; cause?: unknown };
-		if (
-			candidate.code === "23514" &&
-			candidate.constraint === ENGAGEMENT_KIND_IMMUTABLE_CONSTRAINT
-		) {
-			return true;
-		}
-		current = candidate.cause;
-	}
-	return false;
+	return isPostgresError(error, "23514", ENGAGEMENT_KIND_IMMUTABLE_CONSTRAINT);
 }

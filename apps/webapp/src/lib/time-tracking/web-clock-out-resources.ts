@@ -6,6 +6,7 @@ import type {
 	WebClockOutTransactionInput,
 	WorkTransactionClient,
 } from "./web-clock-out-transaction";
+import { sqlRows } from "@/db/sql-rows";
 
 type Resource = Readonly<{
 	table: string;
@@ -176,10 +177,10 @@ export async function routeWebClockOutResources(
 			sql` union all `,
 		)}`,
 	);
-	if (!result || !Array.isArray(result.rows))
+	if (!result || !Array.isArray(sqlRows(result)))
 		throw new Error("Work resource routing is unavailable");
 	const tableRank = new Map(definitions.map(({ table }, index) => [table, index]));
-	const resources = result.rows
+	const resources = sqlRows(result)
 		.map((value): Resource => {
 			const row = value as Record<string, unknown>;
 			if (

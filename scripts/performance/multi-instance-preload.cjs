@@ -1,6 +1,6 @@
 /** Fixture-only native-get fault and numeric process resource probe; never stores cache keys. */
 const { isMainThread, threadId } = require("node:worker_threads");
-// NODE_OPTIONS is inherited by workers, which share a PID but have different globals/heaps.
+// A --preload or --require module also runs in worker threads, which share a PID but have different globals/heaps.
 // Only the HTTP server's main thread owns this replica's hook and resource snapshot.
 if (isMainThread) {
 	const fs = require("node:fs");

@@ -32,6 +32,7 @@ import type {
 	DeactivationReason,
 	NamedEmployee,
 } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * The non-interactive deactivation (#1627, spec #1590, Organization ADR 0011):
@@ -101,7 +102,7 @@ async function readFormerEmployee(
 		WHERE ${formerEmployeeWithoutDeactivation(input.organizationId)}
 			AND e.id = ${input.employeeId}::uuid
 	`);
-	const [row] = result.rows;
+	const [row] = sqlRows(result);
 	return row ? { userId: row.user_id } : null;
 }
 

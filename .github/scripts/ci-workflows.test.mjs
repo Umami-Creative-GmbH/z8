@@ -87,12 +87,22 @@ test("successful core publishes and desktop completions select apply; only a man
     assert.equal(Boolean(dryRun(github, { apply: input })), !expectedApply);
   }
 });
+test("Windows installers build only when desktop changes reach main, or manually", () => {
+  const triggers = desktop.split("\non:\n")[1].split("\npermissions:\n")[0].replace(/^\s*#.*\n/gm, "");
+  assert.equal(triggers, `  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/**'
+  workflow_dispatch:`);
+});
 test("installer uploads carry identity and 14-day expiry; signed release remains separate", () => {
   assert.match(desktop, /name: desktop-windows-unsigned-review-only\s+retention-days: 14/);
   assert.match(desktop, /review-build.json/);
-  assert.match(desktop, /REVIEW_HEAD_SHA: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/);
+  assert.match(desktop, /\$buildCommit = git rev-parse HEAD/);
   assert.doesNotMatch(workflow("desktop-release"), /desktop-windows-unsigned-review-only|ci-maintenance/);
 });
+// Phase 2 (#2326): these run only Bun, so they no longer install Node.
+const BUN_ONLY_WORKFLOWS = ["check-package-lock-sync", "ci-cache-warm", "code-quality", "typecheck"];
 test("base dependency warming cannot execute arbitrary PR refs or repeat an exact-hit install", () => {
   assert.match(warm, /branches: \[dev\]/);
   assert.match(warm, /if: github.ref == 'refs\/heads\/dev'/);
@@ -100,12 +110,13 @@ test("base dependency warming cannot execute arbitrary PR refs or repeat an exac
   assert.match(warm, /bun install --filter desktop --frozen-lockfile/);
   assert.doesNotMatch(warm, /schedule:|tauri build|cargo build|actions: write/);
 });
-test("Bun workflows pin Bun 1.5.0 beside Node 26 and cache the Bun install cache by lockfile", () => {
+test("Bun workflows pin Bun 1.5.0, keep Node 26 only where Node runs, and cache the Bun install cache by lockfile", () => {
   const release = workflow("desktop-release");
-  for (const [name, source] of Object.entries({ tests, desktop, warm, release, typecheck: workflow("typecheck"), "next-runtime": workflow("next-runtime"), "code-quality": workflow("code-quality"), "work-records-integration": workflow("work-records-integration"), "check-package-lock-sync": workflow("check-package-lock-sync") })) {
+  for (const [name, source] of Object.entries({ tests, desktop, "ci-cache-warm": warm, release, typecheck: workflow("typecheck"), "next-runtime": workflow("next-runtime"), "code-quality": workflow("code-quality"), "work-records-integration": workflow("work-records-integration"), "check-package-lock-sync": workflow("check-package-lock-sync") })) {
     assert.doesNotMatch(source, /\bpnpm\b|cache: pnpm/, name);
     assert.match(source, /uses: oven-sh\/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2\.2\.0\n\s+with:\n\s+bun-version: 1\.5\.0\n/, name);
-    assert.match(source, /setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e(?: # v6\.4\.0)?\n\s+with:\n\s+node-version: 26\n/, name);
+    if (BUN_ONLY_WORKFLOWS.includes(name)) assert.doesNotMatch(source, /setup-node|node-version/, `${name} runs on Bun alone`);
+    else assert.match(source, /setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e(?: # v6\.4\.0)?\n\s+with:\n\s+node-version: 26\n/, name);
     // The signing runner keeps an explicit per-run install cache and never restores shared caches.
     if (source === release) {
       // The runner context is unavailable in job-level env, so the path is set from a step.
@@ -127,7 +138,7 @@ test("Bun workflows pin Bun 1.5.0 beside Node 26 and cache the Bun install cache
   assert.match(tests, /- "apps\/mobile\/\*\*"/);
 });
 test("draft PRs skip every validation job, including setup and summary", () => {
-  const guardJobs = ["ci-workflow-contracts", "tests", "desktop-windows", "check-package-lock-sync", "react-doctor", "work-records-integration", "next-runtime", "typecheck"];
+  const guardJobs = ["ci-workflow-contracts", "tests", "check-package-lock-sync", "react-doctor", "work-records-integration", "next-runtime", "typecheck"];
   for (const name of guardJobs) {
     const source = workflow(name);
     assert.match(source, /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/);
@@ -164,7 +175,7 @@ test("CLI and CI typechecks run on bun check while typescript stays installed fo
   const desktop = manifest("apps/desktop/package.json");
   const mobile = manifest("apps/mobile/package.json");
   // next typegen must still produce the route types before the checker reads .next/types.
-  assert.equal(webapp.scripts.typecheck, "next typegen && bun check -p tsconfig.typecheck.json && bun check -p tsconfig.workflow-contracts.json && bun check -p tsconfig.smoke.json");
+  assert.equal(webapp.scripts.typecheck, "bun --bun next typegen && bun check -p tsconfig.typecheck.json && bun check -p tsconfig.workflow-contracts.json && bun check -p tsconfig.smoke.json");
   assert.equal(webapp.scripts["typecheck:navigation"], "bun check -p tsconfig.instant-navigation.json");
   assert.equal(desktop.scripts.build, "bun check && vite build");
   assert.equal(mobile.scripts.typecheck, "bun check");
@@ -175,8 +186,8 @@ test("CLI and CI typechecks run on bun check while typescript stays installed fo
     // VS Code's typescript.tsdk and @capacitor/cli's TS config loading still need it.
     assert.ok(pkg.devDependencies.typescript, `${name} keeps typescript in devDependencies`);
   }
-  // Node 26 stays in the typecheck job for next typegen until Phase 2.
-  assert.match(workflow("typecheck"), /uses: actions\/setup-node@[0-9a-f]{40} # v[\d.]+\s+with:\s+node-version: 26\n/);
+  // next typegen runs on Bun, so the typecheck job installs no Node.
+  assert.doesNotMatch(workflow("typecheck"), /setup-node/);
   const turbo = manifest("turbo.json");
   assert.deepEqual(turbo.tasks.typecheck, { dependsOn: ["^typecheck"] });
   assert.equal(turbo.tasks["check-types"], undefined);

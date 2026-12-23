@@ -5,6 +5,7 @@ import { employeeDepartureEvent, employeeDepartureReview } from "@/db/schema/emp
 import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import { memberIsAccessibleOwnerOrAdmin } from "./authority-sql";
 import { LATE_CLOCK_EVIDENCE_PROVENANCE } from "./late-clock-evidence";
+import { sqlRows } from "@/db/sql-rows";
 
 export type OpenDepartureClockRepair = {
 	reviewId: string;
@@ -79,7 +80,7 @@ export async function actorMayResolveDepartureWork(
 				AND ${memberIsAccessibleOwnerOrAdmin(sql`${dateFromInstant(now)}::timestamptz`)}
 		) AS allowed
 	`);
-	return authority.rows[0]?.allowed === true;
+	return sqlRows(authority)[0]?.allowed === true;
 }
 
 export type ResolveDepartureReviewErrorCode =
@@ -144,7 +145,8 @@ export async function resolveDepartureReview(
 					AND (${review.subjectId}::uuid IS NULL OR id = ${review.subjectId}::uuid)
 				LIMIT 1
 			`);
-			if (incomplete.rows.length > 0) throw new ResolveDepartureReviewError("repair_incomplete");
+			if (sqlRows(incomplete).length > 0)
+				throw new ResolveDepartureReviewError("repair_incomplete");
 		}
 
 		await tx
@@ -209,6 +211,6 @@ export async function retryDepartureTask(
 				AND status = 'failed'
 			RETURNING id
 		`);
-		if (retried.rows.length !== 1) throw new RetryDepartureTaskError("task_not_retryable");
+		if (sqlRows(retried).length !== 1) throw new RetryDepartureTaskError("task_not_retryable");
 	});
 }

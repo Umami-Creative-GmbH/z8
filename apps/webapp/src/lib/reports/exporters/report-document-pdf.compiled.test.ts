@@ -18,7 +18,8 @@ it("renders report facts, table rows, unknown values and notes after React Compi
 	const require = createRequire(import.meta.url);
 	const babel = require("next/dist/compiled/babel/core");
 	const compiler = require("babel-plugin-react-compiler");
-	const esbuild = createRequire(require.resolve("tsx/package.json"))("esbuild");
+	// drizzle-kit, a webapp devDependency, brings the workspace-pinned esbuild.
+	const esbuild = createRequire(require.resolve("drizzle-kit/package.json"))("esbuild");
 	const filename = fileURLToPath(new URL("./report-document-pdf.tsx", import.meta.url));
 	const compiled = babel.transformSync(readFileSync(filename, "utf8"), {
 		filename,

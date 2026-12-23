@@ -1,11 +1,7 @@
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	deleteTravelExpenseReceiptObject,
-	loadReceiptPreview,
-	RECEIPT_PREVIEW_SIZE,
-	renderReceiptPreview,
-} from "../receipt-preview";
+import { deleteTravelExpenseReceiptObject, RECEIPT_PREVIEW_SIZE } from "../receipt-object";
+import { loadReceiptPreview, renderReceiptPreview } from "../receipt-preview";
 
 const storage = vi.hoisted(() => ({
 	objects: new Map<string, Uint8Array>(),
