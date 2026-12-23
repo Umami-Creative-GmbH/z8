@@ -539,18 +539,18 @@
             "skip": "Passa a {step}"
           },
           "activeNotice": "L'accesso enterprise è attivo per {domain}. Puoi verificare ciascun passaggio qui sotto.",
-          "description": "Consenti ai dipendenti di accedere a Z8 con il proprio account di lavoro tramite l'identity provider aziendale. I progressi vengono salvati dopo ogni passaggio, quindi puoi interrompere e riprendere in qualsiasi momento.",
+          "description": "Consenti ai dipendenti di accedere a offdot.time con il proprio account di lavoro tramite l'identity provider aziendale. I progressi vengono salvati dopo ogni passaggio, quindi puoi interrompere e riprendere in qualsiasi momento.",
           "domain": {
             "continue": "Continua per verificare l'accesso",
             "copyName": "Copia nome",
             "copyValue": "Copia valore",
             "create": "Crea record DNS",
-            "createHelp": "Z8 genera un valore univoco da pubblicare. Se ne hai già creato uno in Provider SSO, puoi passare all'ultimo passaggio.",
+            "createHelp": "offdot.time genera un valore univoco da pubblicare. Se ne hai già creato uno in Provider SSO, puoi passare all'ultimo passaggio.",
             "description": "Aggiungi un record DNS per dimostrare che la tua azienda controlla questo dominio. Solo i domini verificati possono utilizzare l'accesso enterprise.",
             "fallbackName": "il tuo dominio",
             "fullNameHint": "Se il tuo provider DNS richiede il nome completo, usa {fullName}.",
             "nav": "Verifica dominio",
-            "needsConnection": "Collega prima il tuo identity provider. Z8 creerà il record DNS per tale connessione.",
+            "needsConnection": "Collega prima il tuo identity provider. offdot.time creerà il record DNS per tale connessione.",
             "notVerified": "Non ancora verificato",
             "publishHelp": "Accedi al tuo provider DNS, come Cloudflare, GoDaddy o IONOS, e aggiungi un nuovo record TXT esattamente come mostrato. Se qualcun altro gestisce il tuo dominio, inviagli questi valori.",
             "recordName": "Nome (detto anche host)",
@@ -558,13 +558,13 @@
             "recordValue": "Valore (detto anche contenuto)",
             "stepCreate": "Crea il record DNS",
             "stepPublish": "Aggiungilo dove viene gestito il tuo dominio",
-            "stepVerify": "Consenti a Z8 di verificare il record",
+            "stepVerify": "Consenti a offdot.time di verificare il record",
             "title": "Verifica di possedere {domain}",
             "toast": {
-              "notFound": "Z8 non ha ancora trovato il record DNS. Controlla il nome e il valore, quindi riprova tra qualche minuto.",
+              "notFound": "offdot.time non ha ancora trovato il record DNS. Controlla il nome e il valore, quindi riprova tra qualche minuto.",
               "verified": "Dominio verificato"
             },
-            "verifiedHelp": "Z8 ha trovato il tuo record DNS. Puoi lasciarlo al suo posto.",
+            "verifiedHelp": "offdot.time ha trovato il tuo record DNS. Puoi lasciarlo al suo posto.",
             "verify": "Verifica dominio",
             "verifyHelp": "I nuovi record di solito compaiono entro pochi minuti, ma possono richiedere fino a 48 ore. Puoi uscire da questa pagina e ricontrollare più tardi."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Avanzamento della configurazione",
           "provider": {
             "changeWarning": "Questo provider è già collegato. Se modifichi l'ID del provider o il dominio email, dovrai effettuare nuovamente la connessione e la verifica.",
-            "description": "Indica a Z8 quale servizio usa la tua azienda per gli account di lavoro e qual è il dominio email dei tuoi dipendenti.",
+            "description": "Indica a offdot.time quale servizio usa la tua azienda per gli account di lavoro e qual è il dominio email dei tuoi dipendenti.",
             "domainHelp": "I dipendenti il cui indirizzo email termina con questo dominio accederanno tramite il tuo provider.",
             "domainInvalid": "Inserisci solo la parte successiva alla @, ad esempio example.com.",
             "domainLabel": "Dominio email aziendale",
@@ -593,7 +593,7 @@
             "prepTester": "L'account aziendale di un collega o un account di prova per testare l'accesso",
             "prepTitle": "Prima di iniziare",
             "presetLegend": "Quale provider di identità utilizza la tua azienda?",
-            "protocolLegend": "In che modo deve connettersi Z8?",
+            "protocolLegend": "In che modo deve connettersi offdot.time?",
             "providerIdHelp": "Un nome breve per questa connessione, utilizzato nei link di accesso. Lettere minuscole, numeri e trattini, ad esempio acme-okta.",
             "providerIdInvalid": "Usa solo lettere minuscole, numeri e trattini, senza inserire un trattino all'inizio o alla fine.",
             "saml": "SAML 2.0",
@@ -622,7 +622,7 @@
             "title": "Rivedi e attiva"
           },
           "scim": {
-            "description": "Consenti a {provider} di creare, aggiornare e disattivare gli account Z8 al posto tuo tramite SCIM. Puoi saltare questo passaggio e configurarlo in seguito.",
+            "description": "Consenti a {provider} di creare, aggiornare e disattivare gli account offdot.time al posto tuo tramite SCIM. Puoi saltare questo passaggio e configurarlo in seguito.",
             "nav": "Sincronizza utenti",
             "roleHelp": "Scegli un modello di ruolo prima di creare la connessione. I nuovi account inizieranno con questo ruolo.",
             "roleLabel": "Ruolo per gli utenti creati dal tuo provider",
@@ -639,18 +639,18 @@
             "connectedHelp": "Per modificare i dettagli della connessione, rimuovi questo provider da Provider SSO e riconnettilo qui.",
             "continue": "Continua con la verifica del dominio",
             "copyAcs": "Copia URL ACS",
-            "description": "Crea un'app per Z8 in {provider}, quindi incolla qui i dettagli forniti.",
+            "description": "Crea un'app per offdot.time in {provider}, quindi incolla qui i dettagli forniti.",
             "issuerHelp": "L'indirizzo web che identifica il tuo provider. È indicato nelle impostazioni dell'app e inizia con https://.",
             "issuerRequired": "Inserisci l'URL dell'emittente (issuer) fornito dal tuo provider.",
             "manageLink": "Apri provider SSO",
             "metadataRequired": "Incolla l'XML dei metadati del tuo provider.",
             "nav": "Connetti",
-            "needsProvider": "Scegli prima il tuo identity provider e il dominio email, così Z8 può preparare i dettagli della connessione.",
-            "partOne": "Crea un'app per Z8 in {provider}",
+            "needsProvider": "Scegli prima il tuo identity provider e il dominio email, così offdot.time può preparare i dettagli della connessione.",
+            "partOne": "Crea un'app per offdot.time in {provider}",
             "partTwo": "Incolla i dettagli forniti da {provider}",
             "samlIntro": "Crea un'app SAML in {provider} e inserisci questo indirizzo come assertion consumer service (ACS) o URL di risposta. Quindi scarica l'XML dei metadati dell'app.",
             "save": "Connetti provider",
-            "title": "Connetti {provider} a Z8"
+            "title": "Connetti {provider} a offdot.time"
           },
           "ssoTest": {
             "description": "Prima di attivare qualsiasi cosa, verifica che un dipendente riesca effettivamente ad accedere tramite {provider}.",
@@ -662,7 +662,7 @@
             "goToDomain": "Verifica dominio",
             "howPrivate": "Apri una finestra del browser privata o in incognito. Mantieni aperta questa finestra per restare connesso come amministratore in caso di problemi.",
             "howRecord": "Torna qui e registra l'esito dell'operazione.",
-            "howSignIn": "Vai alla pagina di accesso di Z8 e accedi con un indirizzo email aziendale che termina con @{domain}.",
+            "howSignIn": "Vai alla pagina di accesso di offdot.time e accedi con un indirizzo email aziendale che termina con @{domain}.",
             "howTitle": "Come eseguire il test",
             "nav": "Testa accesso",
             "needsConnection": "Connetti il tuo identity provider prima di testare l'accesso.",
@@ -672,7 +672,7 @@
             "recordFail": "Accesso non riuscito",
             "recordPass": "Accesso riuscito",
             "recordTitle": "Registra il risultato",
-            "selfReported": "Z8 non può monitorare questo test, pertanto il risultato viene salvato in base a quanto dichiarato. Il salvataggio del provider e la verifica del DNS non garantiscono che l'accesso funzioni.",
+            "selfReported": "offdot.time non può monitorare questo test, pertanto il risultato viene salvato in base a quanto dichiarato. Il salvataggio del provider e la verifica del DNS non garantiscono che l'accesso funzioni.",
             "title": "Testa l'accesso con un account reale"
           },
           "status": {
@@ -766,7 +766,7 @@
           "addDescription": "Segui le istruzioni di configurazione del tuo provider, quindi collegalo alla tua organizzazione.",
           "afterSave": "Dopo il salvataggio, verifica il tuo dominio email con il record TXT del DNS in Z8. Esegui un accesso di prova con un utente previsto mantenendo aperta la sessione di amministratore corrente. Nella configurazione guidata, salva lo stesso ID provider e dominio email mostrati nell'elenco dei provider, quindi registra manualmente l'esito dell'accesso rilevato prima di valutare l'opzione Richiedi SSO. Il salvataggio e la verifica del DNS non garantiscono un accesso riuscito.",
           "afterSaveTitle": "Dopo aver salvato il provider",
-          "callback": "URL di callback di Z8",
+          "callback": "URL di callback di offdot.time",
           "connectionHelp": "Copia questi valori dalle impostazioni dell'applicazione del tuo provider.",
           "connectionSettings": "Impostazioni di connessione",
           "copied": "Copiato negli appunti",
@@ -782,30 +782,30 @@
             "description": "Connetti la directory Microsoft della tua organizzazione con un'applicazione OpenID Connect a tenant singolo.",
             "generatedIssuer": "URL dell'emittente · generato dal tuo ID tenant",
             "ids": {
-              "body": "In Panoramica dell'app, copia l'ID directory (tenant) e l'ID applicazione (client) in Z8. L'ID oggetto è un valore diverso. Z8 genera automaticamente l'URL dell'emittente specifico per il tuo tenant.",
+              "body": "In Panoramica dell'app, copia l'ID directory (tenant) e l'ID applicazione (client) in Z8. L'ID oggetto è un valore diverso. offdot.time genera automaticamente l'URL dell'emittente specifico per il tuo tenant.",
               "link": "Istruzioni per la registrazione dell'app",
               "title": "Copia gli ID tenant e applicazione"
             },
-            "introduction": "Crea una registrazione per app Web, copia gli ID tenant e applicazione e aggiungi un segreto client. Z8 genera l'URL dell'emittente e ti guida attraverso ogni passaggio.",
-            "permissions": "Z8 utilizza openid, email e profile per l'accesso. Alcune connessioni richiedono anche offline_access per i token di aggiornamento. Non sono necessarie autorizzazioni di Microsoft Graph a livello di directory. I criteri di consenso del tenant potrebbero comunque richiedere l'approvazione dell'amministratore.",
+            "introduction": "Crea una registrazione per app Web, copia gli ID tenant e applicazione e aggiungi un segreto client. offdot.time genera l'URL dell'emittente e ti guida attraverso ogni passaggio.",
+            "permissions": "offdot.time utilizza openid, email e profile per l'accesso. Alcune connessioni richiedono anche offline_access per i token di aggiornamento. Non sono necessarie autorizzazioni di Microsoft Graph a livello di directory. I criteri di consenso del tenant potrebbero comunque richiedere l'approvazione dell'amministratore.",
             "portal": "Apri l'interfaccia di amministrazione di Entra",
             "redirect": {
-              "body": "In Autenticazione, aggiungi un URI di reindirizzamento per la piattaforma Web. Incolla esattamente l'URL di callback di Z8 mostrato qui. Usa Web, non Applicazione a pagina singola. Non è necessario abilitare la concessione implicita.",
+              "body": "In Autenticazione, aggiungi un URI di reindirizzamento per la piattaforma Web. Incolla esattamente l'URL di callback di offdot.time mostrato qui. Usa Web, non Applicazione a pagina singola. Non è necessario abilitare la concessione implicita.",
               "link": "Istruzioni per l'URI di reindirizzamento",
               "title": "Aggiungi l'URI di reindirizzamento Web"
             },
-            "redirectError": "AADSTS50011: verifica che l'URI di reindirizzamento Web corrisponda esattamente al callback mostrato da Z8, inclusi nome host e percorso.",
+            "redirectError": "AADSTS50011: verifica che l'URI di reindirizzamento Web corrisponda esattamente al callback mostrato da offdot.time, inclusi nome host e percorso.",
             "register": {
-              "body": "Apri Entra ID → Registrazioni app → Nuova registrazione. Assegna all'app il nome Z8 e scegli Solo account in questa directory organizzativa. Seleziona prima la directory della tua organizzazione. Se non puoi registrare app, chiedi all'amministratore di Entra di crearne una per te.",
+              "body": "Apri Entra ID → Registrazioni app → Nuova registrazione. Assegna all'app il nome offdot.time e scegli Solo account in questa directory organizzativa. Seleziona prima la directory della tua organizzazione. Se non puoi registrare app, chiedi all'amministratore di Entra di crearne una per te.",
               "title": "Registra un'applicazione"
             },
             "secret": {
-              "body": "Vai su Certificati e segreti → Segreti client → Nuovo segreto client. Incolla il relativo Valore in Z8, non il relativo ID segreto. Il Valore viene mostrato una sola volta. Annota la scadenza e sostituisci le credenziali prima che scadano. Condividi il Valore solo tramite il canale sicuro della tua organizzazione.",
+              "body": "Vai su Certificati e segreti → Segreti client → Nuovo segreto client. Incolla il relativo Valore in offdot.time, non il relativo ID segreto. Il Valore viene mostrato una sola volta. Annota la scadenza e sostituisci le credenziali prima che scadano. Condividi il Valore solo tramite il canale sicuro della tua organizzazione.",
               "link": "Istruzioni per il segreto client",
               "title": "Crea un segreto client"
             },
             "secretError": "Segreto client non valido: usa il Valore del segreto, non il suo ID. Verifica che appartenga a questa applicazione e che non sia scaduto. Crea un nuovo segreto se non hai più a disposizione il Valore.",
-            "secretHelp": "Certificati e segreti → Segreti client. Incolla il Valore, non l'ID segreto. Z8 non lo mostrerà di nuovo.",
+            "secretHelp": "Certificati e segreti → Segreti client. Incolla il Valore, non l'ID segreto. offdot.time non lo mostrerà di nuovo.",
             "secretValue": "Valore del segreto client",
             "start": "Configura Microsoft Entra ID",
             "tenantError": "Tenant errato: copia l'ID directory (tenant) dalla stessa registrazione dell'app dell'ID client. Questa configurazione guidata utilizza un tenant specifico, non common o organizations.",
@@ -823,7 +823,7 @@
             },
             "description": "Usa la documentazione del tuo provider per creare un'applicazione Web riservata con il flusso del codice di autorizzazione.",
             "redirect": {
-              "body": "Aggiungi il callback Z8 mostrato qui agli URI di reindirizzamento consentiti dell'applicazione. Copialo esattamente, inclusi l'hostname dell'organizzazione e il percorso.",
+              "body": "Aggiungi il callback offdot.time mostrato qui agli URI di reindirizzamento consentiti dell'applicazione. Copialo esattamente, inclusi l'hostname dell'organizzazione e il percorso.",
               "title": "Registra l'URL di callback"
             },
             "register": {

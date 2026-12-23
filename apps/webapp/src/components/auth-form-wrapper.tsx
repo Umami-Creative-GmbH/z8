@@ -3,6 +3,7 @@
 import { IconArrowLeft } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import Image from "next/image";
+import { OffdotTimeLogo } from "@/components/brand/offdot-time-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { OrganizationBranding } from "@/lib/domain";
@@ -29,7 +30,7 @@ export function AuthFormWrapper({
 	...props
 }: AuthFormWrapperProps) {
 	const { t } = useTranslate();
-	const appName = branding?.appName || "z8";
+	const appName = branding?.appName || "offdot.time";
 	// Read the inlined value directly: importing `@/env` would ship every env schema to the auth pages.
 	const visibleBuildHash = buildHash ?? process.env.NEXT_PUBLIC_BUILD_HASH;
 
@@ -79,10 +80,15 @@ export function AuthFormWrapper({
 												src={branding.logoUrl}
 											/>
 										</div>
-									) : (
+									) : branding?.appName ? (
 										<p className="font-semibold text-sm text-muted-foreground">
 											{appName}
 										</p>
+									) : (
+										<OffdotTimeLogo
+											className="mb-1 h-6 w-auto text-foreground"
+											variant="full"
+										/>
 									)}
 									<h1 className="text-balance text-2xl font-semibold tracking-tight">
 										{title}

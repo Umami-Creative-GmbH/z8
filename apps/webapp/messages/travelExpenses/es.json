@@ -128,7 +128,7 @@
       "back": "Volver a finanzas de gastos",
       "bulk": {
         "action": "Marcar como reembolsado",
-        "description": "Cada gasto seleccionado se reembolsa en su totalidad, en su propia moneda, con esta fecha de pago y referencia. Z8 no transfiere dinero.",
+        "description": "Cada gasto seleccionado se reembolsa en su totalidad, en su propia moneda, con esta fecha de pago y referencia. offdot.time no transfiere dinero.",
         "failed": "No se han podido marcar los gastos como reembolsados. Inténtelo de nuevo.",
         "nothing": "No hay nada aquí pendiente de reembolso íntegro. No se registra ningún pago.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Mostrar todos los gastos aprobados",
         "title": "{count, plural, one {# gasto aprobado pendiente de reembolso que ningún responsable de gastos cubre} other {# gastos aprobados pendientes de reembolso que ningún responsable de gastos cubre}}"
       },
-      "description": "Gastos aprobados y saldo pendiente con los empleados. Registrar un reembolso documenta un pago realizado fuera de Z8; no se transfiere dinero.",
+      "description": "Gastos aprobados y saldo pendiente con los empleados. Registrar un reembolso documenta un pago realizado fuera de offdot.time; no se transfiere dinero.",
       "earlierClaim": "Reclamación anterior de {type}",
       "employeePaid": "Pagado por el empleado {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Historial de exportaciones",
         "loading": "Cargando exportaciones…",
         "markReimbursed": "Marcar como reembolsado",
-        "markReimbursedDescription": "Cada informe de gastos de esta exportación se reembolsa en su totalidad, en su propia moneda, con esta fecha de pago y referencia. Los ajustes se aplican al informe que corrigen. Z8 no transfiere dinero.",
+        "markReimbursedDescription": "Cada informe de gastos de esta exportación se reembolsa en su totalidad, en su propia moneda, con esta fecha de pago y referencia. Los ajustes se aplican al informe que corrigen. offdot.time no transfiere dinero.",
         "notPayment": "No es un pago: exportar no marca nada como reembolsado.",
         "requested": "Solicitado el {date} por {name}",
         "retry": "Reintentar",
@@ -1133,7 +1133,7 @@
         "date": "Fecha de pago",
         "label": "Registrar un reembolso",
         "note": "Nota (opcional)",
-        "notice": "Registra el dinero ya pagado al empleado. Z8 no transfiere dinero.",
+        "notice": "Registra el dinero ya pagado al empleado. offdot.time no transfiere dinero.",
         "reference": "Referencia del pago",
         "referenceHint": "Por ejemplo, la referencia de la transferencia bancaria o de la liquidación de nómina.",
         "submit": "Registrar reembolso"
@@ -1141,14 +1141,14 @@
       "history": "Pagos registrados",
       "loading": "Cargando el saldo de reembolso…",
       "ownerAwaitingReimbursement": "Finanzas registra cada pago aquí. Una vez que se le haya pagado todo lo que se le adeuda, este gasto aparecerá como Reembolsado.",
-      "ownerOverpaid": "Se pagó más de lo que está aprobado actualmente. Finanzas registra aquí cuándo se ha devuelto la diferencia; Z8 no transfiere dinero.",
+      "ownerOverpaid": "Se pagó más de lo que está aprobado actualmente. Finanzas registra aquí cuándo se ha devuelto la diferencia; offdot.time no transfiere dinero.",
       "recorded": "Reembolso registrado.",
       "recordedAlready": "Este pago ya se ha registrado.",
       "recovered": "Recuperado",
       "recoveryForm": {
         "amount": "Importe recuperado ({currency})",
         "date": "Fecha de recuperación",
-        "explanation": "Se pagó al empleado más de lo que está aprobado actualmente. Registre el dinero que ya devolvió para cubrir el pago en exceso; el reembolso original permanece tal como se registró y nada se compensa con otros informes. Z8 no transfiere dinero.",
+        "explanation": "Se pagó al empleado más de lo que está aprobado actualmente. Registre el dinero que ya devolvió para cubrir el pago en exceso; el reembolso original permanece tal como se registró y nada se compensa con otros informes. offdot.time no transfiere dinero.",
         "label": "Registrar una recuperación",
         "submit": "Registrar recuperación"
       },

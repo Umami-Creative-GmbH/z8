@@ -114,7 +114,7 @@
       "genderDesc": "Dies hilft, Ihre Erfahrung zu personalisieren.",
       "genderOptional": "Geschlecht (Optional)",
       "helpImproveProduct": "Helfen Sie uns, diese App zu verbessern",
-      "helpImproveProductDesc": "Teilen Sie Nutzungsdaten, damit wir Z8 zuverlässiger und nützlicher machen können. Sie können dies später in Ihren Profileinstellungen ändern.",
+      "helpImproveProductDesc": "Teilen Sie Nutzungsdaten, damit wir offdot.time zuverlässiger und nützlicher machen können. Sie können dies später in Ihren Profileinstellungen ändern.",
       "lastName": "Nachname",
       "lastNamePlaceholder": "Mustermann",
       "personalInfo": "Persönliche Informationen",
@@ -125,8 +125,8 @@
       "saveContinue": "Speichern und fortfahren",
       "skip": "Vorerst überspringen",
       "skipError": "Überspringen der Profileinrichtung fehlgeschlagen",
-      "stepDescription": "Fügen Sie Ihre persönlichen Daten hinzu und wählen Sie, wie Z8 Zeiten anzeigt. Sie können dies später in Ihren Profileinstellungen ändern.",
-      "stepLabel": "Ihr Z8-Profil",
+      "stepDescription": "Fügen Sie Ihre persönlichen Daten hinzu und wählen Sie, wie offdot.time Zeiten anzeigt. Sie können dies später in Ihren Profileinstellungen ändern.",
+      "stepLabel": "Ihr offdot.time-Profil",
       "success": "Profil erfolgreich aktualisiert!",
       "timeFormat": "Zeitformat",
       "timeFormat12h": "12-Stunden (08:00 AM)",
@@ -214,7 +214,7 @@
       "sessionPending": "Warten auf Ihre Sitzung…",
       "sessionUnavailable": "Ihre Sitzung ist nicht verfügbar. Bitte melden Sie sich erneut an oder versuchen Sie es noch einmal.",
       "subtitle": "Lassen Sie uns mit einer schnellen Einrichtung beginnen. Das dauert nur wenige Minuten.",
-      "title": "Willkommen bei Z8!"
+      "title": "Willkommen bei offdot.time!"
     },
     "wellness": {
       "cadence": "Eine Erinnerung alle {minutes} Minuten, während Sie eingestempelt sind.",

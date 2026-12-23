@@ -248,7 +248,7 @@
         "regenerating": "Wird neu generiert…",
         "registration": "Regischtrierig",
         "registrationHelp": "Erlaub neue Lüt, da es Konto z erstelle. Wänn deaktiviert, chönd sich nur Lüt mit ere Iilaadig aamälde.",
-        "routingInstruction": "Für e Subdomain füeg en CNAME-Iitrag hii, wo {domain} uf {target} verwiist. Für e Apex-Domain füeg en A-Iitrag hii, wo uf d Z8 Load-Balancer-IP verwiist. Schalt CDN-Proxying für de Iitrag uus.",
+        "routingInstruction": "Für e Subdomain füeg en CNAME-Iitrag hii, wo {domain} uf {target} verwiist. Für e Apex-Domain füeg en A-Iitrag hii, wo uf d offdot.time Load-Balancer-IP verwiist. Schalt CDN-Proxying für de Iitrag uus.",
         "saveConfiguration": "Konfiguration speichern",
         "secretKey": "Geheimer Schlüssel",
         "secretKeyPlaceholder": "Geheimen Schlüssel eingeben",
@@ -539,18 +539,18 @@
             "skip": "Zu {step} überspringe"
           },
           "activeNotice": "Enterprise-Aamäldig isch aktiv für {domain}. Du chasch jede Schritt une überprüefe.",
-          "description": "Laa Mitarbeitendi sich mit ihrem Gschäfts-Account vom Identitäts-Aabieter vo dinere Firma bi Z8 aamälde. Din Fortschritt wird nach jedem Schritt gspeicheret, sodass jedereziit unterbreche und spöter wiitermache chasch.",
+          "description": "Laa Mitarbeitendi sich mit ihrem Gschäfts-Account vom Identitäts-Aabieter vo dinere Firma bi offdot.time aamälde. Din Fortschritt wird nach jedem Schritt gspeicheret, sodass jedereziit unterbreche und spöter wiitermache chasch.",
           "domain": {
             "continue": "Wiiter zum Test-Aamälde",
             "copyName": "Name kopiere",
             "copyValue": "Wert kopiere",
             "create": "DNS-Iitrag erstelle",
-            "createHelp": "Z8 generiert en eimoolige Wert für dich zum Veröffentliche. Wenn du scho eine unter SSO-Aabieter erstellt häsch, chasch zum letschte Schritt überspringe.",
+            "createHelp": "offdot.time generiert en eimoolige Wert für dich zum Veröffentliche. Wenn du scho eine unter SSO-Aabieter erstellt häsch, chasch zum letschte Schritt überspringe.",
             "description": "Füeg en DNS-Iitrag hinzue, zum bewiise, dass dini Firma die Domain kontrolliert. Nur verifizierte Domains chönd Enterprise-Aamäldig nutze.",
             "fallbackName": "dini Domain",
             "fullNameHint": "Wenn din DNS-Aabieter nach em volle Name fröögt, bruuch {fullName}.",
             "nav": "Domain verifiziere",
-            "needsConnection": "Verbind zerscht din Identitäts-Aabieter. Z8 erstellt de DNS-Iitrag für die Verbindig.",
+            "needsConnection": "Verbind zerscht din Identitäts-Aabieter. offdot.time erstellt de DNS-Iitrag für die Verbindig.",
             "notVerified": "No nöd verifiziert",
             "publishHelp": "Mäld dich bi dim DNS-Aabieter aa, wie z. B. Cloudflare, GoDaddy oder IONOS, und füeg en neue TXT-Iitrag genau so ii, wie's aazeigt wird. Wenn öpper anders dini Domain verwaltet, schick dere Person die Wert.",
             "recordName": "Name (au Host gnännt)",
@@ -558,13 +558,13 @@
             "recordValue": "Wert (au Inhalt gnännt)",
             "stepCreate": "Erstell de DNS-Iitrag",
             "stepPublish": "Füeg en det ii, wo dini Domain verwaltet wird",
-            "stepVerify": "Laa Z8 de Iitrag überprüefe",
+            "stepVerify": "Laa offdot.time de Iitrag überprüefe",
             "title": "Bestätig, dass dir {domain} ghört",
             "toast": {
-              "notFound": "Z8 hät de DNS-Iitrag no nöd gfunde. Überprüef de Name und de Wert und probier's dänn in es paar Minute namal.",
+              "notFound": "offdot.time hät de DNS-Iitrag no nöd gfunde. Überprüef de Name und de Wert und probier's dänn in es paar Minute namal.",
               "verified": "Domain verifiziert"
             },
-            "verifiedHelp": "Z8 hät din DNS-Iitrag gfunde. Du chasch en eifach laa sii.",
+            "verifiedHelp": "offdot.time hät din DNS-Iitrag gfunde. Du chasch en eifach laa sii.",
             "verify": "Domain verifiziere",
             "verifyHelp": "Neui Iiträg erschined meistens innert es paar Minute, es chan aber bis zu 48 Stunde duure. Du chasch die Siite verlaa und spöter namal luege."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Iirichtigs-Fortschritt",
           "provider": {
             "changeWarning": "Dä Aabieter isch scho verbunde. Wenn d Aabieter-ID oder d E-Mail-Domain änderisch, muesch dich namal neu verbinde und verifiziere.",
-            "description": "Sei Z8, wele Dienscht dini Firma für Gschäfts-Accounts nutzt und weli E-Mail-Domain dini Mitarbeitende händ.",
+            "description": "Sei offdot.time, wele Dienscht dini Firma für Gschäfts-Accounts nutzt und weli E-Mail-Domain dini Mitarbeitende händ.",
             "domainHelp": "Mitarbeitendi, wo d E-Mail-Adrässe uf die Domain endet, mälded sich über din Aabieter aa.",
             "domainInvalid": "Gib nume de Teil nach em @ ii, zum Bieschpiil example.com.",
             "domainLabel": "Gschäfts-E-Mail-Domain",
@@ -593,7 +593,7 @@
             "prepTester": "S Gschäftskonto vonere Kollegin oder emene Kolleg, oder es Testkonto, zum s Aamälde uszprobiere",
             "prepTitle": "Bevor du aafangsch",
             "presetLegend": "Wele Identity Provider bruucht diis Undernähme?",
-            "protocolLegend": "Wie söll Z8 verbunde wärde?",
+            "protocolLegend": "Wie söll offdot.time verbunde wärde?",
             "providerIdHelp": "En Churzname für die Verbindig, wo i de Aamäldelinks bruucht wird. Chliibuechstabe, Zahle und Bindestrich, zum Bieschpiil acme-okta.",
             "providerIdInvalid": "Bruuch nume Chliibuechstabe, Zahle und Bindestrich, ohni Bindestrich am Aafang oder Ändi.",
             "saml": "SAML 2.0",
@@ -622,11 +622,11 @@
             "title": "Überprüefe und aktiviere"
           },
           "scim": {
-            "description": "Laa {provider} über SCIM Z8-Kontene für diich erstelle, aktualisiere und deaktiviere. Du chasch das überspringe und spöter iirichte.",
+            "description": "Laa {provider} über SCIM offdot.time-Kontene für diich erstelle, aktualisiere und deaktiviere. Du chasch das überspringe und spöter iirichte.",
             "nav": "Benutzer synchronisiere",
             "roleHelp": "Wähl e Rollevorlag uus, bevor d Verbindig erstellsch. Neui Kontene started mit dere Rolle.",
             "roleLabel": "Rolle für Persone, wo dur diin Provider erstellt wärded",
-            "skipHelp": "Überspring dä Schritt, wänn diin Provider SCIM nöd unterstützt oder du d Lüt lieber sälber zu Z8 hinzuefüegsch. Mitarbeitendi chönd sich trotzdem per Enterprise-Aamäldig aamälde.",
+            "skipHelp": "Überspring dä Schritt, wänn diin Provider SCIM nöd unterstützt oder du d Lüt lieber sälber zu offdot.time hinzuefüegsch. Mitarbeitendi chönd sich trotzdem per Enterprise-Aamäldig aamälde.",
             "title": "Benutzer automatisch synchronisiere"
           },
           "sso": {
@@ -639,18 +639,18 @@
             "connectedHelp": "Zum d Verbindigsdetail ändere, entfern dä Provider under SSO-Provider und verbind en da wider neu.",
             "continue": "Witer zur Domain-Verifizierig",
             "copyAcs": "ACS-URL kopiere",
-            "description": "Erstell en App für Z8 in {provider} und füeg d Details, wo du überchunsch, da ii.",
+            "description": "Erstell en App für offdot.time in {provider} und füeg d Details, wo du überchunsch, da ii.",
             "issuerHelp": "D Webadrässe, wo din Provider identifiziert. Si isch i de Iistellige vo de App ufgfüehrt und fangt mit https:// aa.",
             "issuerRequired": "Gib d Issuer-URL vo dim Provider ii.",
             "manageLink": "SSO-Provider öffne",
             "metadataRequired": "Füeg s Metadate-XML vo dim Provider ii.",
             "nav": "Verbinde",
-            "needsProvider": "Wähl zerst din Identity Provider und dini E-Mail-Domain uus, damit Z8 d Verbindigsdetails cha vorbereite.",
-            "partOne": "Erstell en App für Z8 in {provider}",
+            "needsProvider": "Wähl zerst din Identity Provider und dini E-Mail-Domain uus, damit offdot.time d Verbindigsdetails cha vorbereite.",
+            "partOne": "Erstell en App für offdot.time in {provider}",
             "partTwo": "Füeg d Details vo {provider} ii",
             "samlIntro": "Erstell e SAML-App in {provider} und trag die Adrässe als Assertion Consumer Service (ACS) oder Reply-URL ii. Lad danach s Metadate-XML vo de App abe.",
             "save": "Provider verbinde",
-            "title": "{provider} mit Z8 verbinde"
+            "title": "{provider} mit offdot.time verbinde"
           },
           "ssoTest": {
             "description": "Bevor du öppis aktiviersch, überprüef, ob sich en Mitarbeiter würkli über {provider} cha aamälde.",
@@ -662,7 +662,7 @@
             "goToDomain": "Domain verifiziere",
             "howPrivate": "Öffne es privats oder Incognito-Browserfänschter. Lah das Fänschter offe, damit du als Administrator aagmäldet bliibsch, falls öppis schiefgaht.",
             "howRecord": "Chumm da ane zrugg und trag ii, ob s klappt hät.",
-            "howSignIn": "Gang uf d Z8-Aamäldesite und mäld di mit ere Gschäfts-E-Mail-Adrässe aa, wo uf @{domain} ändet.",
+            "howSignIn": "Gang uf d offdot.time-Aamäldesite und mäld di mit ere Gschäfts-E-Mail-Adrässe aa, wo uf @{domain} ändet.",
             "howTitle": "So testisch es",
             "nav": "Aamäldig teste",
             "needsConnection": "Verbind din Identity Provider, bevor du d Aamäldig testisch.",
@@ -672,7 +672,7 @@
             "recordFail": "Aamäldig fählgschlage",
             "recordPass": "Aamäldig hät funktioniert",
             "recordTitle": "Ergebnis ufzeichne",
-            "selfReported": "Z8 cha dä Test nöd überprüefe, drum wird s Ergebnis so gspycheret, wie du s mäldisch. S Spychere vom Provider und s Verifiziere vo DNS bewiset nöd, dass d Aamäldig funktioniert.",
+            "selfReported": "offdot.time cha dä Test nöd überprüefe, drum wird s Ergebnis so gspycheret, wie du s mäldisch. S Spychere vom Provider und s Verifiziere vo DNS bewiset nöd, dass d Aamäldig funktioniert.",
             "title": "Aamäldig mit emene echte Konto teste"
           },
           "status": {
@@ -766,7 +766,7 @@
           "addDescription": "Befolg d Iirichtigaawiisige vo dim Provider und verbind en dänn mit dinere Organisation.",
           "afterSave": "Nach em Speichere verifiziersch dini E-Mail-Domain mit em DNS-TXT-Iitrag in Z8. Mach e Test-Aameldig mit eme vorgsehne Benutzer und laa debii dini aktuelli Administrator-Sitzig offe. Im gführte Setup speicherisch die gliich Provider-ID und E-Mail-Domain wie i de Provider-Liste aazeigt, und hebsch s beobachtete Aamäldergebnis manuell fest, bevor du «SSO vorschriibe» aktiviersch. S Speichere und d DNS-Verifizierig bewiised no kei erfolgriichi Aameldig.",
           "afterSaveTitle": "Nach em Speichere vo dim Provider",
-          "callback": "Z8-Callback-URL",
+          "callback": "offdot.time-Callback-URL",
           "connectionHelp": "Kopier die Wert us de Aawendigs-Istellige vo dim Provider.",
           "connectionSettings": "Verbindigs-Istellige",
           "copied": "I d Zwüscheablag kopiert",
@@ -782,30 +782,30 @@
             "description": "Verbind s Microsoft-Verzeichnis vo dinere Organisation mit ere Single-Tenant-OpenID-Connect-Aawendig.",
             "generatedIssuer": "Issuer-URL · generiert us dinere Tenant-ID",
             "ids": {
-              "body": "Kopier uf de Übersicht vo de App d Verzeichnis-(Tenant-)ID und d Aawendigs-(Client-)ID nach Z8. D Objekt-ID isch en andere Wert. Z8 baut di tenant-spezifischi Issuer-URL für dich zämme.",
+              "body": "Kopier uf de Übersicht vo de App d Verzeichnis-(Tenant-)ID und d Aawendigs-(Client-)ID nach Z8. D Objekt-ID isch en andere Wert. offdot.time baut di tenant-spezifischi Issuer-URL für dich zämme.",
               "link": "Aaleitig zur App-Registrierig",
               "title": "Tenant- und Aawendigs-IDs kopiere"
             },
-            "introduction": "Erstell e Web-App-Registrierig, kopier dini Tenant- und Aawendigs-IDs und füeg es Client-Secret dezue. Z8 generiert d Issuer-URL und führt dich dur jede Schritt.",
-            "permissions": "Z8 bruucht openid, email und profile für d Aameldig. Einigi Verbindige verlanget au offline_access für Refresh-Tokens. Du bruuchsch kei verzeichniswiiti Microsoft-Graph-Berechtigunge. D Zuestimmigsrichtlinie vo dim Tenant chan aber trotzdem e Administrator-Gnämigung erfordere.",
+            "introduction": "Erstell e Web-App-Registrierig, kopier dini Tenant- und Aawendigs-IDs und füeg es Client-Secret dezue. offdot.time generiert d Issuer-URL und führt dich dur jede Schritt.",
+            "permissions": "offdot.time bruucht openid, email und profile für d Aameldig. Einigi Verbindige verlanget au offline_access für Refresh-Tokens. Du bruuchsch kei verzeichniswiiti Microsoft-Graph-Berechtigunge. D Zuestimmigsrichtlinie vo dim Tenant chan aber trotzdem e Administrator-Gnämigung erfordere.",
             "portal": "Entra Admin Center öffne",
             "redirect": {
-              "body": "Füeg under Authentifizierig e Redirect-URI für d Web-Plattform dezue. Füeg de Z8-Callback, wo da aazeigt wird, exakt ii. Bruuch Web, nöd Single-Page-Application. Du muesch de impliziti Grant nöd aktiviere.",
+              "body": "Füeg under Authentifizierig e Redirect-URI für d Web-Plattform dezue. Füeg de offdot.time-Callback, wo da aazeigt wird, exakt ii. Bruuch Web, nöd Single-Page-Application. Du muesch de impliziti Grant nöd aktiviere.",
               "link": "Aawiisige zur Redirect-URI",
               "title": "Web-Redirect-URI hinzufüege"
             },
-            "redirectError": "AADSTS50011: Überprüef, dass d Web-Redirect-URI exakt mit em Callback vo Z8 überiistimmt, inklusive Hostname und Pfad.",
+            "redirectError": "AADSTS50011: Überprüef, dass d Web-Redirect-URI exakt mit em Callback vo offdot.time überiistimmt, inklusive Hostname und Pfad.",
             "register": {
-              "body": "Öffne Entra ID → App-Registrierige → Nöii Registrierig. Nänn d App Z8 und wähl «Nur Konten in diesem Organisationsverzeichnis». Wähl zersch s Verzeichnis vo dinere Organisation us. Wenn du kei Apps chasch registriere, frag din Entra-Administrator, öb er eini für dich chan erstelle.",
+              "body": "Öffne Entra ID → App-Registrierige → Nöii Registrierig. Nänn d App offdot.time und wähl «Nur Konten in diesem Organisationsverzeichnis». Wähl zersch s Verzeichnis vo dinere Organisation us. Wenn du kei Apps chasch registriere, frag din Entra-Administrator, öb er eini für dich chan erstelle.",
               "title": "E Aawendig registriere"
             },
             "secret": {
-              "body": "Gang zu Zertifikate & Secrets → Client-Secrets → Neus Client-Secret. Füeg de Wert (Value) i Z8 ii, nöd d Secret-ID. De Wert wird nume eimol aazeigt. Notier s Ablaufdatum und ersetz d Aameldedate, bevor si ablaufe. Teil de Wert nume über en sichere Kanal vo dinere Organisation.",
+              "body": "Gang zu Zertifikate & Secrets → Client-Secrets → Neus Client-Secret. Füeg de Wert (Value) i offdot.time ii, nöd d Secret-ID. De Wert wird nume eimol aazeigt. Notier s Ablaufdatum und ersetz d Aameldedate, bevor si ablaufe. Teil de Wert nume über en sichere Kanal vo dinere Organisation.",
               "link": "Aawiisige zum Client-Secret",
               "title": "Es Client-Secret erstelle"
             },
             "secretError": "Ungültigs Client-Secret: Bruuch de Wert (Value) vom Secret, nöd d ID. Überprüef, ob s zu dere Aawendig ghört und nonig abgloufe isch. Erstell es neus Secret, wänn du de Wert nüme hesch.",
-            "secretHelp": "Zertifikate & Secrets → Client-Secrets. Füeg de Wert ii, nöd d Secret-ID. Z8 wird en nüme aazeige.",
+            "secretHelp": "Zertifikate & Secrets → Client-Secrets. Füeg de Wert ii, nöd d Secret-ID. offdot.time wird en nüme aazeige.",
             "secretValue": "Wert (Value) vom Client-Secret",
             "start": "Microsoft Entra ID iirichte",
             "tenantError": "Falsche Tenant: Kopier d Directory-(Tenant-)ID vo de gliche App-Registrierig wie d Client-ID. Die gfüehrti Iirichtig bruucht en spezifische Tenant, nöd common oder organizations.",
@@ -823,7 +823,7 @@
             },
             "description": "Nutz d Dokumentation vo dim Provider, zum e vertraulichi Web-Aawendig mit em Authorization-Code-Flow z erstelle.",
             "redirect": {
-              "body": "Füeg de do aazeigti Z8-Callback zu de erlaubte Redirect-URIs vo de Aawendig hinzue. Kopier en exakt, inklusive Hostname und Pfad vo de Organisation.",
+              "body": "Füeg de do aazeigti offdot.time-Callback zu de erlaubte Redirect-URIs vo de Aawendig hinzue. Kopier en exakt, inklusive Hostname und Pfad vo de Organisation.",
               "title": "Callback-URL registriere"
             },
             "register": {
@@ -837,7 +837,7 @@
           "handoff": {
             "copy": "IT-Checkliste kopiere",
             "description": "Kopier d Iirichtigs-Aawiisige und d Callback-URL vo dinere Organisation. D Checkliste enthaltet nie Zuegangsdate.",
-            "return": "Gib d Tenant-ID (für Entra) und d Client-ID vo de Aawendig am Z8-Administrator zrugg. Übermittle de Wert (Value) vom Client-Secret separat über en sichere Kanal; füeg en nöd i die Checkliste ii.",
+            "return": "Gib d Tenant-ID (für Entra) und d Client-ID vo de Aawendig am offdot.time-Administrator zrugg. Übermittle de Wert (Value) vom Client-Secret separat über en sichere Kanal; füeg en nöd i die Checkliste ii.",
             "title": "Bruuchsch Hilf vo dim IT-Administrator?"
           },
           "manual": "Andere Provider / manuells OIDC",

@@ -161,7 +161,7 @@
   "billing": {
     "suspended": {
       "accessConsequence": "Der Zugriff auf diese Organisation ist pausiert, bis die Abrechnung aktualisiert wird.",
-      "adminDescription": "Ihre Testversion ist abgelaufen oder Ihr Abonnement ist nicht mehr gültig. Aktualisieren Sie Ihre Zahlungsdaten, um Z8 weiterhin zu nutzen.",
+      "adminDescription": "Ihre Testversion ist abgelaufen oder Ihr Abonnement ist nicht mehr gültig. Aktualisieren Sie Ihre Zahlungsdaten, um offdot.time weiterhin zu nutzen.",
       "goToBilling": "Zur Abrechnung",
       "memberDescription": "Diese Organisation wurde deaktiviert. Wenden Sie sich an einen Organisationsadmin, um die Abrechnung zu aktualisieren.",
       "title": "Organisation deaktiviert"
@@ -207,7 +207,7 @@
     "add": "Hinzufügen",
     "adding": "Hinzufügen...",
     "all": "Alle",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Zuweisen",
     "back": "Zurück",
     "backToDashboard": "Zurück zum Dashboard",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Laden Sie die Seite neu, um fortzufahren. Ihre letzte Aktion wurde nicht gespeichert.",
-        "title": "Z8 wurde aktualisiert"
+        "title": "offdot.time wurde aktualisiert"
       }
     },
     "description": "Beschreibung",
@@ -376,7 +376,7 @@
       "agreementStale": "Schicht seit der Vereinbarung geändert",
       "agreementStaleFrame": "Schicht oder Zeitrahmen hat sich seit der Vereinbarung geändert",
       "finding": {
-        "frameUnrecorded": "In Z8 ist für diese Abrufarbeitsbedingungen kein Zeitrahmen (Referenztage und -stunden) hinterlegt, sodass Abrufe nicht abgeglichen werden können. Erfassen Sie den vom Arbeitgeber festgelegten Zeitrahmen.",
+        "frameUnrecorded": "In offdot.time ist für diese Abrufarbeitsbedingungen kein Zeitrahmen (Referenztage und -stunden) hinterlegt, sodass Abrufe nicht abgeglichen werden können. Erfassen Sie den vom Arbeitgeber festgelegten Zeitrahmen.",
         "nearBand": "Woche mit {used} abgerufen, nähert sich der Grenze des Abrufrahmens von {limit}",
         "other": "Regel zur Arbeit auf Abruf gefährdet",
         "outsideFrame": "{duration} dieses Abrufs liegt außerhalb des Zeitrahmens für Abrufarbeit. Der Mitarbeiter kann ihn ablehnen; ein Einsatz erfordert seine freiwillige Zustimmung.",
@@ -388,9 +388,9 @@
         "underBand": "Woche mit {used} abgerufen, unter dem Abrufrahmen von {limit}"
       },
       "findingsTitle": "Prüfungen der letzten und nächsten vier Wochen",
-      "frameNotChecked": "In Z8 ist für diesen Zeitraum ganz oder teilweise kein Zeitrahmen (Referenztage und -stunden) erfasst, sodass Z8 Abrufe dort nicht abgleichen kann.",
+      "frameNotChecked": "In offdot.time ist für diesen Zeitraum ganz oder teilweise kein Zeitrahmen (Referenztage und -stunden) erfasst, sodass offdot.time Abrufe dort nicht abgleichen kann.",
       "frame": {
-        "notRecorded": "Nicht in Z8 erfasst",
+        "notRecorded": "Nicht in offdot.time erfasst",
         "timezone": "Zeiten in {timezone}",
         "title": "Zeitrahmen für Abrufe (Referenztage und -stunden)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "Die Schicht ist noch nicht veröffentlicht. Veröffentlichen Sie sie, bevor Sie das Einverständnis des Mitarbeiters dokumentieren.",
         "reason": "Freiwilliges Einverständnis des Mitarbeiters (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beschreiben Sie, wie der Mitarbeiter der kurzfristigen Ankündigung zugestimmt hat.",
-        "scope": "Kurzfristige Abrufe, Abrufe außerhalb des Zeitrahmens für Abrufarbeit, Abrufe unterhalb des Minimums, Wochen außerhalb der Abrufbandbreite und Abrufarbeitsbedingungen ohne in Z8 erfassten Zeitrahmen in den vergangenen vier und den nächsten acht Wochen. Zeiterfassung wird niemals blockiert.",
+        "scope": "Kurzfristige Abrufe, Abrufe außerhalb des Zeitrahmens für Abrufarbeit, Abrufe unterhalb des Minimums, Wochen außerhalb der Abrufbandbreite und Abrufarbeitsbedingungen ohne in offdot.time erfassten Zeitrahmen in den vergangenen vier und den nächsten acht Wochen. Zeiterfassung wird niemals blockiert.",
         "stale": "Die Schicht wurde nach der Dokumentation der Vereinbarung geändert. Dokumentieren Sie sie erneut, falls sie weiterhin gilt.",
         "termsFrom": "Bedingungen ab {from}",
         "termsPeriod": "Bedingungen {period}",
@@ -522,7 +522,7 @@
       "version": "Standorthinweis, Version {version}",
       "viewers": "Sie können Ihre eigenen Standorte sehen. Organisationsinhaber und -admins sowie Personen mit ausdrücklicher Berechtigung können sie für einen einzelnen Arbeitszeitraum sehen, und jede solche Ansicht wird protokolliert, damit Sie sie einsehen können. Die Rolle als Ihre Führungskraft gewährt keinen Zugriff. Der Betriebsrat sieht niemals einzelne Standorte.",
       "viewersTitle": "Wer Standorte sehen kann",
-      "what": "Wenn Sie sich in der Z8-Web-App auf Ihrem Gerät ein- oder ausstempeln, eine Pause beginnen oder beenden, wird der Standort Ihres Geräts mit diesem Stempelvorgang erfasst: Breitengrad, Längengrad, die Genauigkeit der Position und der Zeitpunkt der Ermittlung durch das Gerät. Es werden keine Adresse, Höhe oder Geschwindigkeit erfasst, und zwischen Stempelvorgängen wird nichts erfasst.",
+      "what": "Wenn Sie sich in der offdot.time-Web-App auf Ihrem Gerät ein- oder ausstempeln, eine Pause beginnen oder beenden, wird der Standort Ihres Geräts mit diesem Stempelvorgang erfasst: Breitengrad, Längengrad, die Genauigkeit der Position und der Zeitpunkt der Ermittlung durch das Gerät. Es werden keine Adresse, Höhe oder Geschwindigkeit erfasst, und zwischen Stempelvorgängen wird nichts erfasst.",
       "whatTitle": "Was erfasst wird",
       "withdraw": "Standorte werden nur erfasst, solange Sie zustimmen. Sie können Ihre Zustimmung jederzeit unter Einstellungen, Standortstempel widerrufen. Ein Widerruf stoppt die Erfassung und löscht unverzüglich alle Ihre erfassten Standorte. Ob Sie zustimmen, hat keine Auswirkungen auf Ihre Stempelvorgänge.",
       "withdrawTitle": "Ihre Entscheidung"
@@ -802,7 +802,7 @@
     "generated": "Erstellt (UTC)",
     "noProject": "Kein Projekt",
     "noRate": "Es gilt kein Satz",
-    "notice": "Nur Prüfnachweis. Keine Rechnung oder Gutschrift im Gutschriftsverfahren: Z8 stellt niemals Rechnungen aus. Er führt die in Z8 erfasste Arbeit und deren Bewertung anhand der vereinbarten Sätze des Auftragnehmers auf, damit Rechnungen damit abgeglichen werden können.",
+    "notice": "Nur Prüfnachweis. Keine Rechnung oder Gutschrift im Gutschriftsverfahren: offdot.time stellt niemals Rechnungen aus. Er führt die in offdot.time erfasste Arbeit und deren Bewertung anhand der vereinbarten Sätze des Auftragnehmers auf, damit Rechnungen damit abgeglichen werden können.",
     "organization": "Organisation",
     "page": "Seite",
     "period": "Zeitraum",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Die Meldung konnte nicht gespeichert werden. Versuchen Sie es erneut oder wenden Sie sich umgehend an Ihren zuständigen Prüfer.",
       "reportHelp": "Melden Sie eine aktuelle Fahruntauglichkeit. Alle Klassenberechtigungen werden sofort ausgesetzt. Sie müssen keine persönlichen Gründe angeben.",
       "reporting": "Meldung wird gespeichert…",
-      "resolutionConfirmation": "Ich habe festgestellt, dass alle personenbezogenen, dokumentenweiten und gemeldeten Hindernisse behoben sind, erforderliche Nachweise außerhalb von Z8 geprüft und erteile die Berechtigung für die ausgewählten Klassen hiermit ausdrücklich erneut.",
+      "resolutionConfirmation": "Ich habe festgestellt, dass alle personenbezogenen, dokumentenweiten und gemeldeten Hindernisse behoben sind, erforderliche Nachweise außerhalb von offdot.time geprüft und erteile die Berechtigung für die ausgewählten Klassen hiermit ausdrücklich erneut.",
       "selectClasses": "Aus der letzten Originalprüfung wiederzuerteilende Klassen",
       "title": "Fahruntauglich?",
       "unresolvedReport": "Ein von einem Mitarbeiter gemeldetes personenbezogenes Hindernis muss noch behoben werden."
@@ -1495,7 +1495,7 @@
       "savedOff": "Lokale MFA-Anforderung deaktiviert",
       "savedOn": "Lokale MFA-Anforderung gespeichert",
       "saving": "Wird gespeichert…",
-      "sso": "Die verifizierte Anmeldung über den aktuellen SSO-Anbieter dieser Organisation liegt außerhalb der lokalen MFA-Baseline. Die Organisation erzwingt MFA bei ihrem Identitätsanbieter; Z8 überprüft die IdP-MFA-Garantie nicht. „SSO voraussetzen“ bleibt separat und bietet keinen lokalen Fallback.",
+      "sso": "Die verifizierte Anmeldung über den aktuellen SSO-Anbieter dieser Organisation liegt außerhalb der lokalen MFA-Baseline. Die Organisation erzwingt MFA bei ihrem Identitätsanbieter; offdot.time überprüft die IdP-MFA-Garantie nicht. „SSO voraussetzen“ bleibt separat und bietet keinen lokalen Fallback.",
       "ssoLink": "SSO-Anbieter verwalten",
       "ssoTitle": "Mitglieder, die sich über SSO anmelden",
       "stateOff": "Nicht erforderlich",
@@ -1619,7 +1619,7 @@
       "viewAll": "Alle Benachrichtigungen anzeigen"
     },
     "channels": {
-      "viewInZ8": "In Z8 anzeigen"
+      "viewInZ8": "In offdot.time anzeigen"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "Der Satz eines externen Auftragnehmers muss überprüft werden"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "{action, select, clock_in {Ein Einstempeln} clock_out {Ein Ausstempeln} start_break {Ein Pausenbeginn} resume_break {Ein Pausenende} other {Eine Buchung}} von {employeeName} um {time} am Kiosk {kioskName} wurde nicht erfasst: {reason, select, wrong_pin {die PIN war falsch} pin_locked {die Kiosk-PIN wurde nach zu vielen Fehlversuchen gesperrt} no_pin {es gab keine Kiosk-PIN zum Abgleich} pin_unchecked {die PIN konnte nicht überprüft werden} kiosk_retired {der Kiosk wurde widerrufen oder erneut gekoppelt, bevor er sich wieder verbunden hat} contact_unverifiable {Z8 konnte die letzte Verbindung des Kiosks nicht bestätigen} outside_window {die Zeit lag außerhalb des von Z8 akzeptierten Zeitfensters} clock_untrusted {der Kioskuhr konnte nicht vertraut werden} not_assigned {der Mitarbeiter ist dem Standort des Kiosks nicht zugewiesen} not_adopted {die Organisation akzeptiert keine Offline-Buchungen am Kiosk} month_closed {der Monat ist abgeschlossen} holiday {der Tag ist ein Feiertag ohne Zeiterfassung} conflict {sie steht im Konflikt mit einer anderen erfassten Zeit} other {Z8 konnte sie nicht annehmen}}. Erfassen Sie die Zeit für die Person oder stimmen Sie sie mit ihr ab.",
-        "message": "{action, select, clock_in {Ihr Einstempeln} clock_out {Ihr Ausstempeln} start_break {Ihr Pausenbeginn} resume_break {Ihr Pausenende} other {Ihre Buchung}} um {time} am Kiosk {kioskName} wurde nicht erfasst: {reason, select, wrong_pin {die PIN war falsch} pin_locked {die Kiosk-PIN wurde nach zu vielen Fehlversuchen gesperrt} no_pin {es gab keine Kiosk-PIN zum Abgleich} pin_unchecked {die PIN konnte nicht überprüft werden} kiosk_retired {der Kiosk wurde widerrufen oder erneut gekoppelt, bevor er sich wieder verbunden hat} contact_unverifiable {Z8 konnte die letzte Verbindung des Kiosks nicht bestätigen} outside_window {die Zeit lag außerhalb des von Z8 akzeptierten Zeitfensters} clock_untrusted {der Kioskuhr konnte nicht vertraut werden} not_assigned {der Mitarbeiter ist dem Standort des Kiosks nicht zugewiesen} not_adopted {die Organisation akzeptiert keine Offline-Buchungen am Kiosk} month_closed {der Monat ist abgeschlossen} holiday {der Tag ist ein Feiertag ohne Zeiterfassung} conflict {sie steht im Konflikt mit einer anderen erfassten Zeit} other {Z8 konnte sie nicht annehmen}}. Erfassen Sie Ihre Zeit erneut oder bitten Sie Ihre Führungskraft, sie zu korrigieren.",
+        "forwardedMessage": "{action, select, clock_in {Ein Einstempeln} clock_out {Ein Ausstempeln} start_break {Ein Pausenbeginn} resume_break {Ein Pausenende} other {Eine Buchung}} von {employeeName} um {time} am Kiosk {kioskName} wurde nicht erfasst: {reason, select, wrong_pin {die PIN war falsch} pin_locked {die Kiosk-PIN wurde nach zu vielen Fehlversuchen gesperrt} no_pin {es gab keine Kiosk-PIN zum Abgleich} pin_unchecked {die PIN konnte nicht überprüft werden} kiosk_retired {der Kiosk wurde widerrufen oder erneut gekoppelt, bevor er sich wieder verbunden hat} contact_unverifiable {offdot.time konnte die letzte Verbindung des Kiosks nicht bestätigen} outside_window {die Zeit lag außerhalb des von offdot.time akzeptierten Zeitfensters} clock_untrusted {der Kioskuhr konnte nicht vertraut werden} not_assigned {der Mitarbeiter ist dem Standort des Kiosks nicht zugewiesen} not_adopted {die Organisation akzeptiert keine Offline-Buchungen am Kiosk} month_closed {der Monat ist abgeschlossen} holiday {der Tag ist ein Feiertag ohne Zeiterfassung} conflict {sie steht im Konflikt mit einer anderen erfassten Zeit} other {offdot.time konnte sie nicht annehmen}}. Erfassen Sie die Zeit für die Person oder stimmen Sie sie mit ihr ab.",
+        "message": "{action, select, clock_in {Ihr Einstempeln} clock_out {Ihr Ausstempeln} start_break {Ihr Pausenbeginn} resume_break {Ihr Pausenende} other {Ihre Buchung}} um {time} am Kiosk {kioskName} wurde nicht erfasst: {reason, select, wrong_pin {die PIN war falsch} pin_locked {die Kiosk-PIN wurde nach zu vielen Fehlversuchen gesperrt} no_pin {es gab keine Kiosk-PIN zum Abgleich} pin_unchecked {die PIN konnte nicht überprüft werden} kiosk_retired {der Kiosk wurde widerrufen oder erneut gekoppelt, bevor er sich wieder verbunden hat} contact_unverifiable {offdot.time konnte die letzte Verbindung des Kiosks nicht bestätigen} outside_window {die Zeit lag außerhalb des von offdot.time akzeptierten Zeitfensters} clock_untrusted {der Kioskuhr konnte nicht vertraut werden} not_assigned {der Mitarbeiter ist dem Standort des Kiosks nicht zugewiesen} not_adopted {die Organisation akzeptiert keine Offline-Buchungen am Kiosk} month_closed {der Monat ist abgeschlossen} holiday {der Tag ist ein Feiertag ohne Zeiterfassung} conflict {sie steht im Konflikt mit einer anderen erfassten Zeit} other {offdot.time konnte sie nicht annehmen}}. Erfassen Sie Ihre Zeit erneut oder bitten Sie Ihre Führungskraft, sie zu korrigieren.",
         "title": "Kiosk-Buchung nicht erfasst"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "Etwas erfordert Ihre Aufmerksamkeit"
       },
-      "body": "Öffnen Sie Z8, um die Details anzuzeigen.",
+      "body": "Öffnen Sie offdot.time, um die Details anzuzeigen.",
       "document": {
         "title": "Neuigkeiten zu Ihren Dokumenten"
       },
@@ -2335,7 +2335,7 @@
         "title": "Neuigkeiten zu einem Projekt"
       },
       "reminder": {
-        "title": "Erinnerung von Z8"
+        "title": "Erinnerung von offdot.time"
       },
       "requestUpdate": {
         "title": "Ihre Anfrage wurde aktualisiert"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Spesenbeauftragte (Ihre genehmigten Reisekostenabrechnungen und deren Belege):",
       "accessExpenseRead": "genehmigte Abrechnungen einsehen",
       "accessExpenseReimburse": "Rückerstattungen erfassen",
-      "accessIntro": "Außer Ihnen können zum Zeitpunkt der Erstellung dieses Exports folgende Personen bei {organization} auf Ihre Daten in Z8 zugreifen:",
+      "accessIntro": "Außer Ihnen können zum Zeitpunkt der Erstellung dieses Exports folgende Personen bei {organization} auf Ihre Daten in offdot.time zugreifen:",
       "accessManagerDirect": "{name} (Ihre Führungskraft)",
       "accessManagers": "Führungskräfte (Ihre Arbeitszeiten, Abwesenheiten, Dienstpläne und Anträge, soweit es ihre Rolle erlaubt):",
       "accessManagerTeam": "{name} (Teamberechtigungen für Ihr Team)",
@@ -2581,7 +2581,7 @@
         "payslip": "Gehaltsabrechnungen",
         "sickNote": "Krankmeldungen"
       },
-      "drivingLicenceRetention": "Führerscheinnachweise unterliegen der berechtigten Prüfungsaufbewahrungsfrist der Organisation, sobald sie keine aktive Berechtigung mehr unterstützen. Eine dokumentierte Aufbewahrungspflicht für einen konkreten Rechtsfall schiebt die Löschung auf. Den jeweiligen Kontext entnehmen Sie bitte der driving_licence-Richtlinie sowie den Aufbewahrungs- und Sperrdatensätzen; das Erstellen eines Exports verlängert die Nachweisaufbewahrung in Z8 nicht.",
+      "drivingLicenceRetention": "Führerscheinnachweise unterliegen der berechtigten Prüfungsaufbewahrungsfrist der Organisation, sobald sie keine aktive Berechtigung mehr unterstützen. Eine dokumentierte Aufbewahrungspflicht für einen konkreten Rechtsfall schiebt die Löschung auf. Den jeweiligen Kontext entnehmen Sie bitte der driving_licence-Richtlinie sowie den Aufbewahrungs- und Sperrdatensätzen; das Erstellen eines Exports verlängert die Nachweisaufbewahrung in offdot.time nicht.",
       "emptyFilesOmitted": "Dateien ohne exportierbare Daten werden ausgelassen. Leere Tabellen und fehlende optionale Datensätze verbleiben in JSON-Dateien, die andere Daten enthalten. Optionale Einstellungen, die nie konfiguriert wurden, gelten nicht als Daten.",
       "fields": {
         "absences": {
@@ -2615,7 +2615,7 @@
             "derivedDays": "Die Zusatzurlaubstage, die sich aus dem erfassten Status für dieses Jahr ergeben.",
             "differenceDays": "Die Tage, über die die Personalabteilung entschieden hat.",
             "earningYear": "Das abgeschlossene Urlaubsjahr, zu dem der Zusatzurlaub gehört.",
-            "reasonCode": "Warum keine Tage wiederhergestellt wurden: granted_outside_z8 (bereits außerhalb von Z8 gewährt oder abgegolten), status_not_confirmed (Status für diesen Zeitraum nicht bestätigt) oder earlier_entry_corrected (Korrektur eines früheren Eintrags); leer bei einer Wiederherstellung.",
+            "reasonCode": "Warum keine Tage wiederhergestellt wurden: granted_outside_z8 (bereits außerhalb von offdot.time gewährt oder abgegolten), status_not_confirmed (Status für diesen Zeitraum nicht bestätigt) oder earlier_entry_corrected (Korrektur eines früheren Eintrags); leer bei einer Wiederherstellung.",
             "restoredDays": "Die wiederhergestellten Tage; 0, wenn keine wiederhergestellt wurden.",
             "restoredIntoYear": "Das Urlaubsjahr, in dem die wiederhergestellten Tage genommen werden können; leer, wenn keine wiederhergestellt wurden.",
             "summary": "Entscheidungen der Personalabteilung zum Zusatzurlaub (§ 208 SGB IX) eines Urlaubsjahres, das bereits abgeschlossen war, als Ihr Status dafür erfasst wurde: ob die zusätzlichen Tage für dieses Urlaubsjahr wiederhergestellt wurden."
@@ -3389,7 +3389,7 @@
             "endedAt": "Wann es endete, weil Sie die Organisation verlassen haben; leer, falls nicht.",
             "liftedAt": "Wann ein Administrator Sie wieder in die Prüfungen aufgenommen hat; leer, falls nicht.",
             "reason": "Der von einem Administrator angegebene Grund für Ihren Ausschluss.",
-            "summary": "Zeitpunkte, an denen die Organisation Sie bei der Einrichtung von Z8 von den Go-Live-Prüfungen ausgenommen hat, und der Grund dafür. Sie haben keine weiteren Auswirkungen."
+            "summary": "Zeitpunkte, an denen die Organisation Sie bei der Einrichtung von offdot.time von den Go-Live-Prüfungen ausgenommen hat, und der Grund dafür. Sie haben keine weiteren Auswirkungen."
           },
           "groups": {
             "addedAt": "Wann Sie der Gruppe hinzugefügt wurden.",
@@ -3497,7 +3497,7 @@
             "eventKind": "declaration oder revocation.",
             "periodEndsOn": "Der letzte Tag des Zeitraums, für den es gilt.",
             "periodStartsOn": "Der erste Tag des Zeitraums, für den es gilt.",
-            "provenance": "employee_declaration: Sie haben es in Z8 eingetragen. org_admin_attestation: Ein Organisationsadministrator hat es bestätigt.",
+            "provenance": "employee_declaration: Sie haben es in offdot.time eingetragen. org_admin_attestation: Ein Organisationsadministrator hat es bestätigt.",
             "recordedAt": "Wann es erfasst wurde.",
             "recordedBy": "Wer es erfasst hat.",
             "summary": "Ihre Erklärungen zur Bereitschaft, während eines verzichtbaren Beschäftigungsverbots zu arbeiten, sowie Ihre Widerrufe."
@@ -4280,7 +4280,7 @@
     "description": "Erhalten Sie Erinnerungen und Genehmigungsbenachrichtigungen in der App.",
     "dismiss": "App-Vorschlag verwerfen",
     "getApp": "App herunterladen",
-    "title": "Z8 für Ihr Smartphone"
+    "title": "offdot.time für Ihr Smartphone"
   },
   "table": {
     "clearFilters": "Filter löschen",

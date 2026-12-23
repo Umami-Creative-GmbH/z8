@@ -199,7 +199,7 @@
         "revoke": "Revogar crachá",
         "revoked": "Crachá do quiosque revogado",
         "revokedOn": "Nenhum crachá de quiosque ativo. O último foi revogado em {date}.",
-        "saveNow": "Salve o PDF agora: o Z8 não poderá mostrar este crachá novamente. Você pode reimprimir uma cópia salva. Se o arquivo ou o crachá for perdido, substitua o crachá."
+        "saveNow": "Salve o PDF agora: o offdot.time não poderá mostrar este crachá novamente. Você pode reimprimir uma cópia salva. Se o arquivo ou o crachá for perdido, substitua o crachá."
       },
       "kioskFob": {
         "confirmRemoveText": "O chaveiro deixa de funcionar nos quiosques imediatamente e pode ser registrado novamente. O PIN do quiosque e o crachá do quiosque do funcionário continuam funcionando.",

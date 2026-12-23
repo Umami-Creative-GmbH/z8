@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Personalizează modul în care evenimentele de absență apar în calendarele externe.",
-        "descriptionPlaceholder": "Absență înregistrată în Z8",
+        "descriptionPlaceholder": "Absență înregistrată în offdot.time",
         "descriptionTemplate": "Descrierea evenimentului (opțional)",
         "title": "Personalizarea evenimentului",
         "titleHelp": "Variabile disponibile: {categoryName}, {employeeName}, {status}",
@@ -59,7 +59,7 @@
         "token": "Token Bearer"
       },
       "mapping": {
-        "description": "Potriviți angajații Clockin cu angajații Z8 existenți. Potrivirile automate pe baza adresei de e-mail sunt preselectate.",
+        "description": "Potriviți angajații Clockin cu angajații offdot.time existenți. Potrivirile automate pe baza adresei de e-mail sunt preselectate.",
         "mapEmployee": "Asociază",
         "noEmail": "Niciun e-mail în Clockin",
         "skipEmployee": "Omite acest angajat",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Tip de date",
-        "description": "Iată un rezumat al datelor găsite în contul dvs. Clockodo. Datele Z8 existente sunt afișate pentru comparație.",
+        "description": "Iată un rezumat al datelor găsite în contul dvs. Clockodo. Datele offdot.time existente sunt afișate pentru comparație.",
         "inClockodo": "În Clockodo",
-        "inZ8": "Deja în Z8",
+        "inZ8": "Deja în offdot.time",
         "next": "Asociere utilizatori",
         "title": "Previzualizare date"
       },
@@ -154,14 +154,14 @@
         "clockodoCustomer": "Client Clockodo",
         "clockodoProject": "Proiect Clockodo",
         "continue": "Continuă",
-        "description": "Asociați proiectele Clockodo cu proiectele Z8 existente. Înregistrările de timp importate își păstrează proiectul și valoarea facturabilă din Clockodo. Înregistrările pentru proiectele neasociate sau pentru proiectele fără client sunt importate ca nefacturabile. Nu se creează proiecte noi.",
+        "description": "Asociați proiectele Clockodo cu proiectele offdot.time existente. Înregistrările de timp importate își păstrează proiectul și valoarea facturabilă din Clockodo. Înregistrările pentru proiectele neasociate sau pentru proiectele fără client sunt importate ca nefacturabile. Nu se creează proiecte noi.",
         "mappedCount": "{mapped} din {total} proiecte asociate",
         "noCustomer": "Acest proiect nu are niciun client, prin urmare timpul importat este nefacturabil.",
         "noZ8Projects": "Această organizație nu are încă proiecte. Creați mai întâi proiecte pentru a importa timpul din Clockodo cu proiectul și valoarea sa facturabilă.",
         "title": "Asociați proiectele",
         "unmapped": "Neasociat (fără proiect)",
-        "z8Project": "Proiect Z8",
-        "z8ProjectFor": "Proiect Z8 pentru {project}"
+        "z8Project": "Proiect offdot.time",
+        "z8ProjectFor": "Proiect offdot.time pentru {project}"
       },
       "review": {
         "startedToast": "Scanarea pentru revizuirea importului a început. Revizuirea este necesară înainte ca înregistrările să fie aplicate."
@@ -193,7 +193,7 @@
         "autoMatched": "{count} asociate automat",
         "clockodoUser": "Utilizator Clockodo",
         "continue": "Continuă",
-        "description": "Asociați utilizatorii Clockodo cu angajații Z8 existenți sau alegeți să creați conturi noi. Utilizatorii potriviți după e-mail sunt asociați automat.",
+        "description": "Asociați utilizatorii Clockodo cu angajații offdot.time existenți sau alegeți să creați conturi noi. Utilizatorii potriviți după e-mail sunt asociați automat.",
         "email": "E-mail",
         "mappedTo": "Asociat cu",
         "newEmployees": "{count} noi",

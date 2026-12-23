@@ -650,7 +650,7 @@
           "afterEnd": "Après la fin de la mission le {date}, la personne reste sur le planning en tant que prestataire externe. Ses quarts et son travail après ce jour ne sont pas non plus soumis aux règles de protection des mineurs.",
           "beforeStart": "Avant le début de la mission le {date}, la personne figure sur le planning en tant que prestataire externe. Ses quarts et son travail avant ce jour ne sont pas non plus soumis aux règles de protection des mineurs.",
           "confirm": "Enregistrer l'évaluation",
-          "description": "Z8 n'applique pas les limites de protection des mineurs aux prestataires externes. La JArbSchG s'applique toutefois aux mineurs dont les prestations s'apparentent au travail d'un salarié (§ 1, al. 1, n° 3 de la JArbSchG). Vérifiez chaque mission et enregistrez votre évaluation. Elle sera rouverte si les missions ou la date d'anniversaire de la personne changent, ou si la personne figure sur le planning en tant que prestataire après la fin de la mission.",
+          "description": "offdot.time n'applique pas les limites de protection des mineurs aux prestataires externes. La JArbSchG s'applique toutefois aux mineurs dont les prestations s'apparentent au travail d'un salarié (§ 1, al. 1, n° 3 de la JArbSchG). Vérifiez chaque mission et enregistrez votre évaluation. Elle sera rouverte si les missions ou la date d'anniversaire de la personne changent, ou si la personne figure sur le planning en tant que prestataire après la fin de la mission.",
           "documented": "Évaluation enregistrée",
           "empty": "Aucun prestataire de moins de 18 ans ne nécessite de vérification.",
           "hint": "Si le travail s'apparente à celui d'un salarié (soumis à des directives, intégré à votre organisation, sans clientèle propre ni risque entrepreneurial), la protection des mineurs s'applique : activez « Appliquer la protection des mineurs (JArbSchG) aux prestataires mineurs » dans les limites légales, ou embauchez plutôt le mineur.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Limite de jours ouvrables ({limit} jours) : moins de 5 jours ouvrables par semaine en moyenne, rythme irrégulier, ou un tel travail cumulé à des semaines de 5 jours ou à des jours ouvrables antérieurs. Chaque mission compte avec ses jours ouvrables ; les employeurs précédents sont inclus.",
-        "breakdown": "Heures travaillées Z8 et créneaux planifiés : {own} ; employeurs précédents : {prior}.",
+        "breakdown": "Heures travaillées offdot.time et créneaux planifiés : {own} ; employeurs précédents : {prior}.",
         "calendarDays": "{count, plural, one {# jour calendaire} other {# jours calendaires}}",
         "declaration": {
           "edit": "Modifier la déclaration du {date} · {number} · Emploi à partir du {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Valeur par défaut de l'équipe principale"
       },
       "statutory": {
-        "baselinesDescription": "Z8 maintient ces plafonds et leurs dates d'effet. Chaque jour est évalué par rapport aux valeurs en vigueur ce jour-là ; les organisations ne peuvent pas les modifier.",
+        "baselinesDescription": "offdot.time maintient ces plafonds et leurs dates d'effet. Chaque jour est évalué par rapport aux valeurs en vigueur ce jour-là ; les organisations ne peuvent pas les modifier.",
         "baselinesTitle": "Bases légales allemandes",
         "column": {
           "area": "Domaine",

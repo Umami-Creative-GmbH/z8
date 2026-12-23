@@ -539,18 +539,18 @@
             "skip": "Sari la {step}"
           },
           "activeNotice": "Conectarea enterprise este activă pentru {domain}. Puteți examina fiecare pas mai jos.",
-          "description": "Permiteți angajaților să se conecteze la Z8 cu contul lor de serviciu de la furnizorul de identitate al companiei dvs. Progresul este salvat după fiecare pas, așa că vă puteți opri și reveni oricând.",
+          "description": "Permiteți angajaților să se conecteze la offdot.time cu contul lor de serviciu de la furnizorul de identitate al companiei dvs. Progresul este salvat după fiecare pas, așa că vă puteți opri și reveni oricând.",
           "domain": {
             "continue": "Continuați pentru a testa conectarea",
             "copyName": "Copiază numele",
             "copyValue": "Copiază valoarea",
             "create": "Creează înregistrarea DNS",
-            "createHelp": "Z8 generează o valoare unică pe care să o publicați. Dacă ați creat deja una la Furnizori SSO, puteți trece direct la ultimul pas.",
+            "createHelp": "offdot.time generează o valoare unică pe care să o publicați. Dacă ați creat deja una la Furnizori SSO, puteți trece direct la ultimul pas.",
             "description": "Adăugați o înregistrare DNS pentru a dovedi că această companie controlează acest domeniu. Doar domeniile verificate pot folosi conectarea enterprise.",
             "fallbackName": "domeniul dvs.",
             "fullNameHint": "Dacă furnizorul dvs. DNS solicită numele complet, utilizați {fullName}.",
             "nav": "Verifică domeniul",
-            "needsConnection": "Conectați mai întâi furnizorul de identitate. Z8 creează înregistrarea DNS pentru acea conexiune.",
+            "needsConnection": "Conectați mai întâi furnizorul de identitate. offdot.time creează înregistrarea DNS pentru acea conexiune.",
             "notVerified": "Neverificat încă",
             "publishHelp": "Conectați-vă la furnizorul dvs. DNS, cum ar fi Cloudflare, GoDaddy sau IONOS, și adăugați o nouă înregistrare TXT exact așa cum este afișată. Dacă altcineva vă gestionează domeniul, trimiteți-i aceste valori.",
             "recordName": "Nume (numit și gazdă)",
@@ -558,13 +558,13 @@
             "recordValue": "Valoare (numită și conținut)",
             "stepCreate": "Creați înregistrarea DNS",
             "stepPublish": "Adăugați-o acolo unde este gestionat domeniul dvs.",
-            "stepVerify": "Lăsați Z8 să verifice înregistrarea",
+            "stepVerify": "Lăsați offdot.time să verifice înregistrarea",
             "title": "Verificați că dețineți {domain}",
             "toast": {
-              "notFound": "Z8 nu a putut găsi încă înregistrarea DNS. Verificați numele și valoarea, apoi încercați din nou peste câteva minute.",
+              "notFound": "offdot.time nu a putut găsi încă înregistrarea DNS. Verificați numele și valoarea, apoi încercați din nou peste câteva minute.",
               "verified": "Domeniu verificat"
             },
-            "verifiedHelp": "Z8 a găsit înregistrarea DNS. O puteți lăsa la locul ei.",
+            "verifiedHelp": "offdot.time a găsit înregistrarea DNS. O puteți lăsa la locul ei.",
             "verify": "Verifică domeniul",
             "verifyHelp": "Înregistrările noi apar de obicei în câteva minute, dar poate dura până la 48 de ore. Puteți părăsi această pagină și verifica din nou mai târziu."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Progresul configurării",
           "provider": {
             "changeWarning": "Acest furnizor este deja conectat. Modificarea ID-ului furnizorului sau a domeniului de e-mail înseamnă că va trebui să vă conectați și să verificați din nou.",
-            "description": "Indicați pentru Z8 ce serviciu folosește compania dvs. pentru conturile de serviciu și ce domeniu de e-mail au angajații dvs.",
+            "description": "Indicați pentru offdot.time ce serviciu folosește compania dvs. pentru conturile de serviciu și ce domeniu de e-mail au angajații dvs.",
             "domainHelp": "Angajații a căror adresă de e-mail se termină cu acest domeniu se vor conecta prin intermediul furnizorului dvs.",
             "domainInvalid": "Introduceți doar partea de după @, de exemplu example.com.",
             "domainLabel": "Domeniul de e-mail de serviciu",
@@ -593,7 +593,7 @@
             "prepTester": "Contul de serviciu al unui coleg sau un cont de testare, pentru a încerca conectarea",
             "prepTitle": "Înainte de a începe",
             "presetLegend": "Ce furnizor de identitate folosește compania dvs.?",
-            "protocolLegend": "Cum ar trebui să se conecteze Z8?",
+            "protocolLegend": "Cum ar trebui să se conecteze offdot.time?",
             "providerIdHelp": "Un nume scurt pentru această conexiune, folosit în linkurile de conectare. Litere mici, cifre și cratime, de exemplu acme-okta.",
             "providerIdInvalid": "Utilizați doar litere mici, cifre și cratime, fără cratimă la început sau la sfârșit.",
             "saml": "SAML 2.0",
@@ -622,7 +622,7 @@
             "title": "Revizuiți și activați"
           },
           "scim": {
-            "description": "Permiteți ca {provider} să creeze, să actualizeze și să dezactiveze conturi Z8 pentru dvs. utilizând SCIM. Puteți omite acest pas și îl puteți configura mai târziu.",
+            "description": "Permiteți ca {provider} să creeze, să actualizeze și să dezactiveze conturi offdot.time pentru dvs. utilizând SCIM. Puteți omite acest pas și îl puteți configura mai târziu.",
             "nav": "Sincronizați utilizatorii",
             "roleHelp": "Alegeți un șablon de rol înainte de a crea conexiunea. Conturile noi vor începe cu acest rol.",
             "roleLabel": "Rolul pentru persoanele create de furnizorul dvs.",
@@ -639,18 +639,18 @@
             "connectedHelp": "Pentru a modifica detaliile conexiunii, eliminați acest furnizor din secțiunea Furnizori SSO și conectați-l din nou aici.",
             "continue": "Continuați cu verificarea domeniului",
             "copyAcs": "Copiază adresa URL ACS",
-            "description": "Creați o aplicație pentru Z8 în {provider}, apoi inserați aici detaliile primite.",
+            "description": "Creați o aplicație pentru offdot.time în {provider}, apoi inserați aici detaliile primite.",
             "issuerHelp": "Adresa web care vă identifică furnizorul. Este afișată în setările aplicației și începe cu https://.",
             "issuerRequired": "Introduceți adresa URL a emitentului de la furnizorul dvs.",
             "manageLink": "Deschideți furnizorii SSO",
             "metadataRequired": "Inserați fișierul XML cu metadate de la furnizorul dvs.",
             "nav": "Conectare",
-            "needsProvider": "Alegeți mai întâi furnizorul de identitate și domeniul de e-mail, pentru ca Z8 să poată pregăti detaliile de conectare.",
-            "partOne": "Creați o aplicație pentru Z8 în {provider}",
+            "needsProvider": "Alegeți mai întâi furnizorul de identitate și domeniul de e-mail, pentru ca offdot.time să poată pregăti detaliile de conectare.",
+            "partOne": "Creați o aplicație pentru offdot.time în {provider}",
             "partTwo": "Inserați detaliile din {provider}",
             "samlIntro": "Creați o aplicație SAML în {provider} și introduceți această adresă drept assertion consumer service (ACS) sau URL de răspuns. Apoi descărcați fișierul XML cu metadatele aplicației.",
             "save": "Conectare furnizor",
-            "title": "Conectați {provider} la Z8"
+            "title": "Conectați {provider} la offdot.time"
           },
           "ssoTest": {
             "description": "Înainte de a activa ceva, confirmați că un angajat se poate conecta efectiv prin {provider}.",
@@ -662,7 +662,7 @@
             "goToDomain": "Verificați domeniul",
             "howPrivate": "Deschideți o fereastră privată sau incognito în browser. Păstrați această fereastră deschisă pentru a rămâne conectat ca administrator dacă ceva nu merge bine.",
             "howRecord": "Reveniți aici și înregistrați dacă a funcționat.",
-            "howSignIn": "Accesați pagina de conectare Z8 și conectați-vă cu o adresă de e-mail de serviciu care se termină în @{domain}.",
+            "howSignIn": "Accesați pagina de conectare offdot.time și conectați-vă cu o adresă de e-mail de serviciu care se termină în @{domain}.",
             "howTitle": "Cum se testează",
             "nav": "Testați conectarea",
             "needsConnection": "Conectați furnizorul de identitate înainte de a testa conectarea.",
@@ -672,7 +672,7 @@
             "recordFail": "Conectarea a eșuat",
             "recordPass": "Conectarea a funcționat",
             "recordTitle": "Înregistrați rezultatul",
-            "selfReported": "Z8 nu poate monitoriza acest test, astfel că rezultatul este salvat exact cum îl raportați. Salvarea furnizorului și verificarea DNS nu dovedesc faptul că această conectare funcționează.",
+            "selfReported": "offdot.time nu poate monitoriza acest test, astfel că rezultatul este salvat exact cum îl raportați. Salvarea furnizorului și verificarea DNS nu dovedesc faptul că această conectare funcționează.",
             "title": "Testați conectarea cu un cont real"
           },
           "status": {
@@ -766,7 +766,7 @@
           "addDescription": "Urmați instrucțiunile de configurare ale furnizorului dvs., apoi conectați-l la organizația dvs.",
           "afterSave": "După salvare, verificați domeniul de e-mail folosind înregistrarea DNS TXT din Z8. Efectuați o conectare de test (pilot) cu un utilizator vizat, menținând deschisă sesiunea curentă de administrator. În configurarea asistată, salvați aceleași ID de furnizor și domeniu de e-mail afișate în lista furnizorilor, apoi înregistrați manual rezultatul conectării observate înainte de a lua în considerare opțiunea Solicitare SSO. Salvarea și verificarea DNS nu garantează o conectare reușită.",
           "afterSaveTitle": "După salvarea furnizorului dvs.",
-          "callback": "URL de callback Z8",
+          "callback": "URL de callback offdot.time",
           "connectionHelp": "Copiați aceste valori din setările aplicației furnizorului dvs.",
           "connectionSettings": "Setări de conexiune",
           "copied": "Copiat în clipboard",
@@ -782,30 +782,30 @@
             "description": "Conectați directorul Microsoft al organizației dvs. cu o aplicație OpenID Connect single-tenant.",
             "generatedIssuer": "URL emitent · generat din ID-ul de entitate găzduită",
             "ids": {
-              "body": "În secțiunea Prezentare generală a aplicației, copiați ID-ul de director (entitate găzduită) și ID-ul aplicației (client) în Z8. ID-ul de obiect este o valoare diferită. Z8 generează URL-ul emitentului specific entității găzduite pentru dvs.",
+              "body": "În secțiunea Prezentare generală a aplicației, copiați ID-ul de director (entitate găzduită) și ID-ul aplicației (client) în Z8. ID-ul de obiect este o valoare diferită. offdot.time generează URL-ul emitentului specific entității găzduite pentru dvs.",
               "link": "Instrucțiuni de înregistrare a aplicației",
               "title": "Copiați ID-ul entității găzduite și ID-ul aplicației"
             },
-            "introduction": "Creați o înregistrare de aplicație Web, copiați ID-ul entității găzduite și ID-ul aplicației și adăugați un secret de client. Z8 generează URL-ul emitentului și vă ghidează prin fiecare pas.",
-            "permissions": "Z8 utilizează openid, email și profile pentru conectare. Unele conexiuni solicită, de asemenea, offline_access pentru tokenuri de reîmprospătare. Nu aveți nevoie de permisiuni Microsoft Graph la nivelul întregului director. Este posibil ca politica de consimțământ a entității dvs. găzduite să necesite totuși aprobarea administratorului.",
+            "introduction": "Creați o înregistrare de aplicație Web, copiați ID-ul entității găzduite și ID-ul aplicației și adăugați un secret de client. offdot.time generează URL-ul emitentului și vă ghidează prin fiecare pas.",
+            "permissions": "offdot.time utilizează openid, email și profile pentru conectare. Unele conexiuni solicită, de asemenea, offline_access pentru tokenuri de reîmprospătare. Nu aveți nevoie de permisiuni Microsoft Graph la nivelul întregului director. Este posibil ca politica de consimțământ a entității dvs. găzduite să necesite totuși aprobarea administratorului.",
             "portal": "Deschideți centrul de administrare Entra",
             "redirect": {
-              "body": "În Autentificare, adăugați un URI de redirecționare pentru platforma Web. Inserați exact adresa de callback Z8 afișată aici. Utilizați Web, nu Aplicație cu o singură pagină. Nu este necesar să activați acordarea implicită.",
+              "body": "În Autentificare, adăugați un URI de redirecționare pentru platforma Web. Inserați exact adresa de callback offdot.time afișată aici. Utilizați Web, nu Aplicație cu o singură pagină. Nu este necesar să activați acordarea implicită.",
               "link": "Instrucțiuni pentru URI-ul de redirecționare",
               "title": "Adăugați URI-ul de redirecționare Web"
             },
-            "redirectError": "AADSTS50011: Verificați dacă URI-ul de redirecționare Web se potrivește exact cu adresa de callback afișată de Z8, inclusiv numele de gazdă și calea.",
+            "redirectError": "AADSTS50011: Verificați dacă URI-ul de redirecționare Web se potrivește exact cu adresa de callback afișată de offdot.time, inclusiv numele de gazdă și calea.",
             "register": {
-              "body": "Deschideți Entra ID → Înregistrări aplicații → Înregistrare nouă. Denumiți aplicația Z8 și alegeți Doar conturi din acest director organizațional. Selectați mai întâi directorul organizației dvs. Dacă nu puteți înregistra aplicații, solicitați administratorului Entra să creeze una pentru dvs.",
+              "body": "Deschideți Entra ID → Înregistrări aplicații → Înregistrare nouă. Denumiți aplicația offdot.time și alegeți Doar conturi din acest director organizațional. Selectați mai întâi directorul organizației dvs. Dacă nu puteți înregistra aplicații, solicitați administratorului Entra să creeze una pentru dvs.",
               "title": "Înregistrați o aplicație"
             },
             "secret": {
-              "body": "Accesați Certificates & secrets → Client secrets → New client secret. Inserați valoarea acestuia în Z8, nu Secret ID-ul. Valoarea este afișată o singură dată. Notați data expirării și înlocuiți credențialul înainte de expirare. Distribuiți valoarea doar printr-un canal securizat al organizației dvs.",
+              "body": "Accesați Certificates & secrets → Client secrets → New client secret. Inserați valoarea acestuia în offdot.time, nu Secret ID-ul. Valoarea este afișată o singură dată. Notați data expirării și înlocuiți credențialul înainte de expirare. Distribuiți valoarea doar printr-un canal securizat al organizației dvs.",
               "link": "Instrucțiuni pentru secretul de client",
               "title": "Creați un secret de client"
             },
             "secretError": "Secret de client nevalid: Utilizați valoarea (Value) secretului, nu ID-ul acestuia. Asigurați-vă că aparține acestei aplicații și că nu a expirat. Creați un secret nou dacă nu mai aveți valoarea.",
-            "secretHelp": "Certificates & secrets → Client secrets. Inserați valoarea (Value), nu ID-ul secretului (Secret ID). Z8 nu o va mai afișa din nou.",
+            "secretHelp": "Certificates & secrets → Client secrets. Inserați valoarea (Value), nu ID-ul secretului (Secret ID). offdot.time nu o va mai afișa din nou.",
             "secretValue": "Valoarea secretului de client",
             "start": "Configurați Microsoft Entra ID",
             "tenantError": "Tenant incorect: Copiați Directory (tenant) ID din aceeași înregistrare de aplicație ca și client ID-ul. Această configurare ghidată utilizează un tenant specific, nu „common” sau „organizations”.",
@@ -823,7 +823,7 @@
             },
             "description": "Utilizați documentația furnizorului dvs. pentru a crea o aplicație web confidențială cu fluxul de cod de autorizare (authorization code flow).",
             "redirect": {
-              "body": "Adăugați adresa URL de callback Z8 afișată aici la URI-urile de redirecționare permise ale aplicației. Copiați-o exact, inclusiv numele de gazdă al organizației și calea.",
+              "body": "Adăugați adresa URL de callback offdot.time afișată aici la URI-urile de redirecționare permise ale aplicației. Copiați-o exact, inclusiv numele de gazdă al organizației și calea.",
               "title": "Înregistrați adresa URL de callback"
             },
             "register": {
@@ -837,7 +837,7 @@
           "handoff": {
             "copy": "Copiați lista de verificare IT",
             "description": "Copiați instrucțiunile de configurare și adresa URL de callback a organizației dvs. Lista de verificare nu conține niciodată date de conectare.",
-            "return": "Trimiteți administratorului Z8 ID-ul de tenant (pentru Entra) și ID-ul de client al aplicației. Transmiteți separat valoarea secretului de client printr-un canal securizat; nu o introduceți în această listă de verificare.",
+            "return": "Trimiteți administratorului offdot.time ID-ul de tenant (pentru Entra) și ID-ul de client al aplicației. Transmiteți separat valoarea secretului de client printr-un canal securizat; nu o introduceți în această listă de verificare.",
             "title": "Aveți nevoie de ajutor din partea administratorului dvs. IT?"
           },
           "manual": "Alt furnizor / OIDC manual",

@@ -21,7 +21,7 @@ export function ServerSetupNotice({
 						online
 							? "Online mode"
 							: journal.serverUpdateRequired
-								? "Z8 update required"
+								? "offdot.time update required"
 								: "Connection required",
 					)}
 				</strong>
@@ -30,8 +30,8 @@ export function ServerSetupNotice({
 						online
 							? "Internet required. Offline recording and automatic idle breaks are not available yet."
 							: journal.serverUpdateRequired
-								? "The Z8 webapp needs an update for online desktop clocking. Use the dashboard icon above until it is deployed; no setup is needed on your computer."
-								: "Connect to Z8 and refresh status to use the clock. You can also open your dashboard using the icon above.",
+								? "The offdot.time webapp needs an update for online desktop clocking. Use the dashboard icon above until it is deployed; no setup is needed on your computer."
+								: "Connect to offdot.time and refresh status to use the clock. You can also open your dashboard using the icon above.",
 					)}
 				</p>
 			</div>

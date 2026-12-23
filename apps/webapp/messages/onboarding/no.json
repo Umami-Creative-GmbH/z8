@@ -114,7 +114,7 @@
       "genderDesc": "Dette bidrar til å tilpasse opplevelsen din.",
       "genderOptional": "Kjønn (valgfritt)",
       "helpImproveProduct": "Hjelp oss med å forbedre denne appen",
-      "helpImproveProductDesc": "Del bruksinnsikt slik at vi kan gjøre Z8 mer pålitelig og nyttig. Du kan endre dette senere i profilinnstillingene dine.",
+      "helpImproveProductDesc": "Del bruksinnsikt slik at vi kan gjøre offdot.time mer pålitelig og nyttig. Du kan endre dette senere i profilinnstillingene dine.",
       "lastName": "Etternavn",
       "lastNamePlaceholder": "Doe",
       "personalInfo": "Personlig informasjon",
@@ -125,8 +125,8 @@
       "saveContinue": "Lagre og fortsett",
       "skip": "Hopp over så lenge",
       "skipError": "Kunne ikke hoppe over profiloppsett",
-      "stepDescription": "Legg til dine personlige opplysninger og velg hvordan Z8 viser tid. Du kan endre dette senere i profilinnstillingene dine.",
-      "stepLabel": "Din Z8-profil",
+      "stepDescription": "Legg til dine personlige opplysninger og velg hvordan offdot.time viser tid. Du kan endre dette senere i profilinnstillingene dine.",
+      "stepLabel": "Din offdot.time-profil",
       "success": "Profilen ble oppdatert!",
       "timeFormat": "Tidsformat",
       "timeFormat12h": "12-timers (8:00 AM)",
@@ -214,7 +214,7 @@
       "sessionPending": "Venter på økten din…",
       "sessionUnavailable": "Økten din er utilgjengelig. Logg inn på nytt eller prøv igjen.",
       "subtitle": "La oss komme i gang med et raskt oppsett. Dette tar bare et par minutter.",
-      "title": "Velkommen til Z8!"
+      "title": "Velkommen til offdot.time!"
     },
     "wellness": {
       "cadence": "En påminnelse hvert {minutes}. minutt mens du er stemplet inn.",

@@ -207,7 +207,7 @@
     "add": "Adaugă",
     "adding": "Se adaugă...",
     "all": "Toate",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Atribuie",
     "back": "Înapoi",
     "backToDashboard": "Înapoi la tabloul de bord",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Reîncărcați pagina pentru a continua. Ultima acțiune nu a fost salvată.",
-        "title": "Z8 a fost actualizat"
+        "title": "offdot.time a fost actualizat"
       }
     },
     "description": "Descriere",
@@ -376,7 +376,7 @@
       "agreementStale": "Tura s-a modificat de la încheierea acordului",
       "agreementStaleFrame": "Tura sau intervalul orar s-au modificat de la exprimarea acordului",
       "finding": {
-        "frameUnrecorded": "Z8 nu are înregistrat niciun interval orar (zile și ore de referință) pentru aceste condiții de disponibilitate, așa că nu poate verifica solicitările în raport cu acesta. Înregistrați intervalul stabilit de angajator.",
+        "frameUnrecorded": "offdot.time nu are înregistrat niciun interval orar (zile și ore de referință) pentru aceste condiții de disponibilitate, așa că nu poate verifica solicitările în raport cu acesta. Înregistrați intervalul stabilit de angajator.",
         "nearBand": "Săptămâna a solicitat {used}, apropiindu-se de limita intervalului de solicitare de {limit}",
         "other": "Regulă privind munca la cerere în pericol",
         "outsideFrame": "{duration} din această solicitare este în afara intervalului orar de disponibilitate. Angajatul o poate refuza; efectuarea acesteia necesită acordul său voluntar.",
@@ -388,9 +388,9 @@
         "underBand": "Săptămâna a solicitat {used}, sub intervalul de solicitare de {limit}"
       },
       "findingsTitle": "Verificări ale ultimelor și următoarelor patru săptămâni",
-      "frameNotChecked": "Nu este înregistrat niciun interval orar (zile și ore de referință) în Z8 pentru întreaga perioadă sau o parte din aceasta, așa că Z8 nu poate verifica solicitările în raport cu acesta.",
+      "frameNotChecked": "Nu este înregistrat niciun interval orar (zile și ore de referință) în offdot.time pentru întreaga perioadă sau o parte din aceasta, așa că offdot.time nu poate verifica solicitările în raport cu acesta.",
       "frame": {
-        "notRecorded": "Neînregistrat în Z8",
+        "notRecorded": "Neînregistrat în offdot.time",
         "timezone": "Orele în {timezone}",
         "title": "Interval orar pentru solicitări (zile și ore de referință)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "Tura nu este încă publicată. Publicați-o înainte de a documenta acordul angajatului.",
         "reason": "Acordul voluntar al angajatului (§ 12 alin. 3 TzBfG)",
         "reasonRequired": "Descrieți modul în care angajatul a fost de acord cu preavizul scurt.",
-        "scope": "Chemări din scurt, solicitări în afara intervalului de disponibilitate, solicitări sub pragul minim, săptămâni în afara benzii de alocare și condiții de disponibilitate fără interval orar înregistrat în Z8, în ultimele patru și următoarele opt săptămâni. Pontarea nu este blocată niciodată.",
+        "scope": "Chemări din scurt, solicitări în afara intervalului de disponibilitate, solicitări sub pragul minim, săptămâni în afara benzii de alocare și condiții de disponibilitate fără interval orar înregistrat în offdot.time, în ultimele patru și următoarele opt săptămâni. Pontarea nu este blocată niciodată.",
         "stale": "Tura s-a modificat după ce acordul a fost documentat. Documentați-l din nou dacă este încă valabil.",
         "termsFrom": "Condiții de la {from}",
         "termsPeriod": "Condiții {period}",
@@ -522,7 +522,7 @@
       "version": "Notificare privind poziția, versiunea {version}",
       "viewers": "Puteți vedea propriile poziții. Proprietarii și administratorii organizației, precum și persoanele cărora li s-a acordat permisiunea în mod explicit, le pot vedea pentru o singură perioadă de lucru, iar fiecare astfel de vizualizare este înregistrată în jurnal pentru a o putea vedea. Rolul de manager nu acordă acces. Comitetul de întreprindere nu vede niciodată poziții individuale.",
       "viewersTitle": "Cine poate vedea pozițiile",
-      "what": "Când pontați la intrare, la ieșire, începeți sau încheiați o pauză în aplicația web Z8 de pe dispozitivul dvs., poziția dispozitivului este înregistrată odată cu acel eveniment de pontaj: latitudine, longitudine, cât de precisă este poziția și când a determinat-o dispozitivul. Nu se înregistrează adresa, altitudinea sau viteza și nu se înregistrează nimic între evenimentele de pontaj.",
+      "what": "Când pontați la intrare, la ieșire, începeți sau încheiați o pauză în aplicația web offdot.time de pe dispozitivul dvs., poziția dispozitivului este înregistrată odată cu acel eveniment de pontaj: latitudine, longitudine, cât de precisă este poziția și când a determinat-o dispozitivul. Nu se înregistrează adresa, altitudinea sau viteza și nu se înregistrează nimic între evenimentele de pontaj.",
       "whatTitle": "Ce se înregistrează",
       "withdraw": "Pozițiile sunt înregistrate doar atât timp cât sunteți de acord. Vă puteți retrage consimțământul în orice moment din Setări, Ștampile de poziție. Retragerea oprește înregistrarea și șterge imediat toate pozițiile înregistrate. Faptul că sunteți sau nu de acord nu are niciun efect asupra evenimentelor de pontaj.",
       "withdrawTitle": "Alegerea dvs."
@@ -802,7 +802,7 @@
     "generated": "Generat (UTC)",
     "noProject": "Niciun proiect",
     "noRate": "Nu se aplică niciun tarif",
-    "notice": "Doar extras de verificare. Nu este o factură sau o notă de credit de autofacturare (Gutschrift): Z8 nu emite niciodată facturi. Acesta listează activitatea înregistrată în Z8 și prețul acesteia conform tarifelor convenite cu contractorul, astfel încât o factură să poată fi verificată pe baza acestuia.",
+    "notice": "Doar extras de verificare. Nu este o factură sau o notă de credit de autofacturare (Gutschrift): offdot.time nu emite niciodată facturi. Acesta listează activitatea înregistrată în offdot.time și prețul acesteia conform tarifelor convenite cu contractorul, astfel încât o factură să poată fi verificată pe baza acestuia.",
     "organization": "Organizație",
     "page": "Pagină",
     "period": "Perioadă",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Raportul nu a putut fi salvat. Reîncercați sau contactați imediat verificatorul responsabil.",
       "reportHelp": "Raportați o incapacitate curentă de a conduce. Toate autorizările pentru categorii vor fi suspendate imediat. Nu este necesar să furnizați motive personale.",
       "reporting": "Se salvează raportul…",
-      "resolutionConfirmation": "Am stabilit că toate impedimentele la nivel de persoană, la nivel de document și cele raportate sunt soluționate, am examinat dovezile justificative necesare în afara Z8 și autorizez din nou explicit categoriile selectate.",
+      "resolutionConfirmation": "Am stabilit că toate impedimentele la nivel de persoană, la nivel de document și cele raportate sunt soluționate, am examinat dovezile justificative necesare în afara offdot.time și autorizez din nou explicit categoriile selectate.",
       "selectClasses": "Categorii de restabilit din ultima verificare a originalului",
       "title": "Nu puteți conduce?",
       "unresolvedReport": "Un impediment la nivel de persoană raportat de un angajat necesită încă soluționare."
@@ -1495,7 +1495,7 @@
       "savedOff": "Cerința MFA locală a fost dezactivată",
       "savedOn": "Cerința MFA locală a fost salvată",
       "saving": "Se salvează…",
-      "sso": "Conectarea verificată prin furnizorul SSO actual al acestei organizații este în afara nivelului de referință MFA local. Organizația impune MFA la furnizorul său de identitate; Z8 nu verifică nivelul de asigurare MFA al IdP. Cerința SSO rămâne separată și nu are o soluție de rezervă locală.",
+      "sso": "Conectarea verificată prin furnizorul SSO actual al acestei organizații este în afara nivelului de referință MFA local. Organizația impune MFA la furnizorul său de identitate; offdot.time nu verifică nivelul de asigurare MFA al IdP. Cerința SSO rămâne separată și nu are o soluție de rezervă locală.",
       "ssoLink": "Gestionare furnizori SSO",
       "ssoTitle": "Membri care se conectează prin SSO",
       "stateOff": "Nu este obligatoriu",
@@ -1619,7 +1619,7 @@
       "viewAll": "Afișează toate notificările"
     },
     "channels": {
-      "viewInZ8": "Vizualizați în Z8"
+      "viewInZ8": "Vizualizați în offdot.time"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "Tariful unui Contractant extern necesită revizuire"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "{action, select, clock_in {O pontare la intrare} clock_out {O pontare la ieșire} start_break {Un început de pauză} resume_break {O revenire din pauză} other {O pontare}} efectuată de {employeeName} la {time} la chioșcul {kioskName} nu a fost înregistrată: {reason, select, wrong_pin {PIN-ul a fost incorect} pin_locked {PIN-ul chioșcului a fost blocat după prea multe încercări incorecte} no_pin {nu a existat niciun PIN de chioșc pentru verificare} pin_unchecked {PIN-ul nu a putut fi verificat} kiosk_retired {chioșcul a fost revocat sau asociat din nou înainte de a se reconecta} contact_unverifiable {Z8 nu a putut confirma ultima conexiune a chioșcului} outside_window {ora a fost în afara intervalului acceptat de Z8} clock_untrusted {ceasul chioșcului nu a putut fi considerat de încredere} not_assigned {angajatul nu este alocat la locația chioșcului} not_adopted {organizația nu acceptă pontări offline la chioșc} month_closed {luna este închisă} holiday {ziua este o sărbătoare fără pontare} conflict {se află în conflict cu o altă oră înregistrată} other {Z8 nu a putut să o accepte}}. Înregistrați timpul în locul său sau verificați-l împreună cu acesta.",
-        "message": "{action, select, clock_in {Pontarea dvs. la intrare} clock_out {Pontarea dvs. la ieșire} start_break {Începutul dvs. de pauză} resume_break {Revenirea dvs. din pauză} other {Pontarea dvs.}} de la {time} la chioșcul {kioskName} nu a fost înregistrată: {reason, select, wrong_pin {PIN-ul a fost incorect} pin_locked {PIN-ul chioșcului a fost blocat după prea multe încercări incorecte} no_pin {nu a existat niciun PIN de chioșc pentru verificare} pin_unchecked {PIN-ul nu a putut fi verificat} kiosk_retired {chioșcul a fost revocat sau asociat din nou înainte de a se reconecta} contact_unverifiable {Z8 nu a putut confirma ultima conexiune a chioșcului} outside_window {ora a fost în afara intervalului acceptat de Z8} clock_untrusted {ceasul chioșcului nu a putut fi considerat de încredere} not_assigned {angajatul nu este alocat la locația chioșcului} not_adopted {organizația nu acceptă pontări offline la chioșc} month_closed {luna este închisă} holiday {ziua este o sărbătoare fără pontare} conflict {se află în conflict cu o altă oră înregistrată} other {Z8 nu a putut să o accepte}}. Înregistrați-vă din nou timpul sau solicitați managerului dvs. să îl corecteze.",
+        "forwardedMessage": "{action, select, clock_in {O pontare la intrare} clock_out {O pontare la ieșire} start_break {Un început de pauză} resume_break {O revenire din pauză} other {O pontare}} efectuată de {employeeName} la {time} la chioșcul {kioskName} nu a fost înregistrată: {reason, select, wrong_pin {PIN-ul a fost incorect} pin_locked {PIN-ul chioșcului a fost blocat după prea multe încercări incorecte} no_pin {nu a existat niciun PIN de chioșc pentru verificare} pin_unchecked {PIN-ul nu a putut fi verificat} kiosk_retired {chioșcul a fost revocat sau asociat din nou înainte de a se reconecta} contact_unverifiable {offdot.time nu a putut confirma ultima conexiune a chioșcului} outside_window {ora a fost în afara intervalului acceptat de offdot.time} clock_untrusted {ceasul chioșcului nu a putut fi considerat de încredere} not_assigned {angajatul nu este alocat la locația chioșcului} not_adopted {organizația nu acceptă pontări offline la chioșc} month_closed {luna este închisă} holiday {ziua este o sărbătoare fără pontare} conflict {se află în conflict cu o altă oră înregistrată} other {offdot.time nu a putut să o accepte}}. Înregistrați timpul în locul său sau verificați-l împreună cu acesta.",
+        "message": "{action, select, clock_in {Pontarea dvs. la intrare} clock_out {Pontarea dvs. la ieșire} start_break {Începutul dvs. de pauză} resume_break {Revenirea dvs. din pauză} other {Pontarea dvs.}} de la {time} la chioșcul {kioskName} nu a fost înregistrată: {reason, select, wrong_pin {PIN-ul a fost incorect} pin_locked {PIN-ul chioșcului a fost blocat după prea multe încercări incorecte} no_pin {nu a existat niciun PIN de chioșc pentru verificare} pin_unchecked {PIN-ul nu a putut fi verificat} kiosk_retired {chioșcul a fost revocat sau asociat din nou înainte de a se reconecta} contact_unverifiable {offdot.time nu a putut confirma ultima conexiune a chioșcului} outside_window {ora a fost în afara intervalului acceptat de offdot.time} clock_untrusted {ceasul chioșcului nu a putut fi considerat de încredere} not_assigned {angajatul nu este alocat la locația chioșcului} not_adopted {organizația nu acceptă pontări offline la chioșc} month_closed {luna este închisă} holiday {ziua este o sărbătoare fără pontare} conflict {se află în conflict cu o altă oră înregistrată} other {offdot.time nu a putut să o accepte}}. Înregistrați-vă din nou timpul sau solicitați managerului dvs. să îl corecteze.",
         "title": "Pontare la chioșc neînregistrată"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "Ceva necesită atenția ta"
       },
-      "body": "Deschide Z8 pentru a vedea detaliile.",
+      "body": "Deschide offdot.time pentru a vedea detaliile.",
       "document": {
         "title": "Noutăți despre documentele tale"
       },
@@ -2335,7 +2335,7 @@
         "title": "Noutăți despre un proiect"
       },
       "reminder": {
-        "title": "Memento de la Z8"
+        "title": "Memento de la offdot.time"
       },
       "requestUpdate": {
         "title": "Cererea ta a fost actualizată"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Responsabili cu deconturile (rapoartele dumneavoastră aprobate de cheltuieli de deplasare și chitanțele acestora):",
       "accessExpenseRead": "citirea rapoartelor aprobate",
       "accessExpenseReimburse": "înregistrarea rambursărilor",
-      "accessIntro": "Pe lângă dumneavoastră, aceste persoane din {organization} vă pot accesa datele în Z8, la momentul creării acestui export:",
+      "accessIntro": "Pe lângă dumneavoastră, aceste persoane din {organization} vă pot accesa datele în offdot.time, la momentul creării acestui export:",
       "accessManagerDirect": "{name} (managerul dumneavoastră)",
       "accessManagers": "Manageri (orele, absențele, programele și cererile dumneavoastră, în măsura permisă de rolul lor):",
       "accessManagerTeam": "{name} (permisiuni de echipă pentru echipa dumneavoastră)",
@@ -2615,7 +2615,7 @@
             "derivedDays": "Zilele de concediu suplimentar pe care statutul înregistrat le oferă pentru acel an.",
             "differenceDays": "Zilele asupra cărora a decis departamentul de resurse umane.",
             "earningYear": "Anul de concediu încheiat căruia îi aparține concediul suplimentar.",
-            "reasonCode": "De ce nu au fost restabilite zile: granted_outside_z8 (deja acordate sau compensate în afara Z8), status_not_confirmed (statutul nu a fost confirmat pentru această perioadă) sau earlier_entry_corrected (corectarea unei înregistrări anterioare); necompletat în caz de restabilire.",
+            "reasonCode": "De ce nu au fost restabilite zile: granted_outside_z8 (deja acordate sau compensate în afara offdot.time), status_not_confirmed (statutul nu a fost confirmat pentru această perioadă) sau earlier_entry_corrected (corectarea unei înregistrări anterioare); necompletat în caz de restabilire.",
             "restoredDays": "Zilele restabilite; 0 când nu a fost restabilită niciuna.",
             "restoredIntoYear": "Anul de concediu în care pot fi efectuate zilele restabilite; necompletat când nu a fost restabilită niciuna.",
             "summary": "Deciziile departamentului de resurse umane privind concediul suplimentar (§ 208 SGB IX) pentru un an de concediu deja încheiat la momentul înregistrării statutului dvs.: dacă zilele suplimentare au fost restabilite pentru acel an de concediu."
@@ -3389,7 +3389,7 @@
             "endedAt": "Când s-a încheiat deoarece ați părăsit organizația; gol dacă nu a fost cazul.",
             "liftedAt": "Când un administrator v-a inclus din nou în verificări; gol dacă nu a fost cazul.",
             "reason": "Motivul furnizat de un administrator pentru excluderea dvs.",
-            "summary": "Momentele în care organizația v-a exclus din verificările de punere în funcțiune în timpul configurării Z8 și motivele. Acestea nu afectează nimic altceva."
+            "summary": "Momentele în care organizația v-a exclus din verificările de punere în funcțiune în timpul configurării offdot.time și motivele. Acestea nu afectează nimic altceva."
           },
           "groups": {
             "addedAt": "Când ai fost adăugat în grup.",
@@ -4280,7 +4280,7 @@
     "description": "Primește mementouri și notificări de aprobare în aplicație.",
     "dismiss": "Ignoră sugestia de aplicație",
     "getApp": "Obține aplicația",
-    "title": "Z8 pentru telefonul tău"
+    "title": "offdot.time pentru telefonul tău"
   },
   "table": {
     "clearFilters": "Șterge filtrele",

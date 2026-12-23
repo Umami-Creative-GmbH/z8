@@ -8,7 +8,7 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 ## Overview
 
-Z8 supports both file exports and selected API-based payroll integrations. The exact behavior depends on the target system.
+offdot.time supports both file exports and selected API-based payroll integrations. The exact behavior depends on the target system.
 
 Users with assigned, active Payroll access can also review the employees within their authorized scope and download a combined PDF that includes the exact dates of approved absences.
 
@@ -80,7 +80,7 @@ Credentials are stored securely as organization-scoped secrets in Z8.
 
 ### Export Behavior
 
-When you start a Personio export, Z8 matches employees with the configured strategy and attempts to push attendance periods and approved absences. Each record is tracked individually so you can review synced, failed, and skipped results.
+When you start a Personio export, offdot.time matches employees with the configured strategy and attempts to push attendance periods and approved absences. Each record is tracked individually so you can review synced, failed, and skipped results.
 
 ---
 
@@ -121,7 +121,7 @@ Workday credentials are stored securely as organization-scoped secrets in Z8.
 
 ### Export Behavior
 
-When you start a Workday export, Z8 authenticates against your tenant, matches workers by employee number or email, then attempts to create attendance and absence records through Workday payroll input endpoints.
+When you start a Workday export, offdot.time authenticates against your tenant, matches workers by employee number or email, then attempts to create attendance and absence records through Workday payroll input endpoints.
 
 As with the other API-based connectors, you should still review failed and skipped rows after each run, especially while employee matching and tenant-specific rollout details are being tuned.
 
@@ -137,7 +137,7 @@ Workday should be treated as a live export path, not as a validation-only placeh
 
 ## Wage Type Mappings
 
-Use the **Wage Types** tab to map Z8 work categories, absence categories, and special categories to payroll-specific codes.
+Use the **Wage Types** tab to map offdot.time work categories, absence categories, and special categories to payroll-specific codes.
 
 Each mapping can carry different codes per export target, which lets one organization maintain DATEV, Lexware, Sage, and SuccessFactors mappings without duplicating categories.
 

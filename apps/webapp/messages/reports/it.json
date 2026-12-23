@@ -189,7 +189,7 @@
         "date": "Data",
         "employee": "Dipendente",
         "employeesTable": "Dipendenti",
-        "footer": "Generato da Z8",
+        "footer": "Generato da offdot.time",
         "generatedAt": "Generato il",
         "hours": "Ore",
         "invoicedHours": "Ore fatturate",
@@ -463,7 +463,7 @@
       },
       "error": "Errore",
       "export": {
-        "footer": "Generato da Z8",
+        "footer": "Generato da offdot.time",
         "generatedAt": "Generato il",
         "note": "Chilometri interi di lavoro completato, conteggiati nel mese in cui è iniziato il lavoro (ora locale in cui è stato registrato).",
         "period": "Periodo",

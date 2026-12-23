@@ -207,7 +207,7 @@
     "add": "Dodaj",
     "adding": "Dodavanje...",
     "all": "Sve",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Dodijeli",
     "back": "Nazad",
     "backToDashboard": "Nazad na kontrolnu tablu",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Ponovo učitajte stranicu za nastavak. Vaša posljednja radnja nije sačuvana.",
-        "title": "Z8 je ažuriran"
+        "title": "offdot.time je ažuriran"
       }
     },
     "description": "Opis",
@@ -376,7 +376,7 @@
       "agreementStale": "Smjena je promijenjena nakon postizanja sporazuma",
       "agreementStaleFrame": "Smjena ili vremenski okvir su promijenjeni od dogovora",
       "finding": {
-        "frameUnrecorded": "Z8 nema evidentiran vremenski okvir (referentne dane i sate) za ove uslove pripravnosti, pa ne može provjeriti pozive u odnosu na njega. Evidentirajte okvir koji je odredio poslodavac.",
+        "frameUnrecorded": "offdot.time nema evidentiran vremenski okvir (referentne dane i sate) za ove uslove pripravnosti, pa ne može provjeriti pozive u odnosu na njega. Evidentirajte okvir koji je odredio poslodavac.",
         "nearBand": "Za sedmicu je pozvano {used}, što se približava granici raspona pozivanja od {limit}",
         "other": "Pravilo rada na poziv u opasnosti",
         "outsideFrame": "{duration} ovog poziva je izvan vremenskog okvira pripravnosti. Zaposlenik ga može odbiti; rad u tom periodu zahtijeva njegov dobrovoljni pristanak.",
@@ -388,9 +388,9 @@
         "underBand": "Za sedmicu je pozvano {used}, što je ispod raspona pozivanja od {limit}"
       },
       "findingsTitle": "Provjere za posljednje i naredne četiri sedmice",
-      "frameNotChecked": "U Z8 nije evidentiran vremenski okvir (referentni dani i sati) za cijeli ili dio ovog perioda, pa Z8 tu ne može provjeriti pozive u odnosu na njega.",
+      "frameNotChecked": "U offdot.time nije evidentiran vremenski okvir (referentni dani i sati) za cijeli ili dio ovog perioda, pa offdot.time tu ne može provjeriti pozive u odnosu na njega.",
       "frame": {
-        "notRecorded": "Nije evidentirano u Z8",
+        "notRecorded": "Nije evidentirano u offdot.time",
         "timezone": "Vremena u {timezone}",
         "title": "Vremenski okvir za pozive (referentni dani i sati)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "Smjena još nije objavljena. Objavite je prije dokumentovanja dogovora sa zaposlenikom.",
         "reason": "Dobrovoljni pristanak zaposlenika (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Opišite kako je zaposlenik pristao na kratak rok.",
-        "scope": "Pozivi u kratkom roku, pozivi izvan vremenskog okvira pripravnosti, pozivi ispod minimuma, sedmice izvan opsega pozivanja i uslovi pripravnosti bez evidentiranog vremenskog okvira u Z8, u protekle četiri i narednih osam sedmica. Evidentiranje radnog vremena nikada nije blokirano.",
+        "scope": "Pozivi u kratkom roku, pozivi izvan vremenskog okvira pripravnosti, pozivi ispod minimuma, sedmice izvan opsega pozivanja i uslovi pripravnosti bez evidentiranog vremenskog okvira u offdot.time, u protekle četiri i narednih osam sedmica. Evidentiranje radnog vremena nikada nije blokirano.",
         "stale": "Smjena se promijenila nakon što je dogovor dokumentovan. Dokumentujte je ponovo ako i dalje vrijedi.",
         "termsFrom": "Uslovi od {from}",
         "termsPeriod": "Uslovi {period}",
@@ -522,7 +522,7 @@
       "version": "Obavještenje o lokaciji, verzija {version}",
       "viewers": "Možete vidjeti vlastite lokacije. Vlasnici organizacije i administratori, te osobe s izričitim odobrenjem, mogu ih vidjeti za jedan radni period, a svaki takav pregled se bilježi kako biste ga mogli vidjeti. To što je neko vaš menadžer ne daje mu pristup. Vijeće zaposlenika nikada ne vidi pojedinačne lokacije.",
       "viewersTitle": "Ko može vidjeti lokacije",
-      "what": "Kada se prijavite, odjavite, započnete ili završite pauzu u web aplikaciji Z8 na svom uređaju, lokacija vašeg uređaja se bilježi s tim događajem evidencije: geografska širina, geografska dužina, tačnost lokacije i vrijeme kada ju je uređaj odredio. Adresa, nadmorska visina ili brzina se ne bilježe, niti se išta bilježi između događaja evidencije.",
+      "what": "Kada se prijavite, odjavite, započnete ili završite pauzu u web aplikaciji offdot.time na svom uređaju, lokacija vašeg uređaja se bilježi s tim događajem evidencije: geografska širina, geografska dužina, tačnost lokacije i vrijeme kada ju je uređaj odredio. Adresa, nadmorska visina ili brzina se ne bilježe, niti se išta bilježi između događaja evidencije.",
       "whatTitle": "Šta se bilježi",
       "withdraw": "Lokacije se bilježe samo dok imate pristanak na to. Pristanak možete povući u bilo kojem trenutku u Postavke, Oznake lokacije. Povlačenje pristanka zaustavlja bilježenje i odmah briše sve vaše zabilježene lokacije. To da li pristajete nema utjecaja na vaše evidencije radnog vremena.",
       "withdrawTitle": "Vaš izbor"
@@ -802,7 +802,7 @@
     "generated": "Generisano (UTC)",
     "noProject": "Nema projekta",
     "noRate": "Ne primjenjuje se nijedna tarifa",
-    "notice": "Samo izvještaj za verifikaciju. Nije faktura niti knjižno odobrenje za samofakturisanje (Gutschrift): Z8 nikada ne izdaje fakture. Prikazuje rad zabilježen u Z8 i obračun prema ugovorenim tarifama izvođača, kako bi se faktura mogla provjeriti na osnovu njega.",
+    "notice": "Samo izvještaj za verifikaciju. Nije faktura niti knjižno odobrenje za samofakturisanje (Gutschrift): offdot.time nikada ne izdaje fakture. Prikazuje rad zabilježen u offdot.time i obračun prema ugovorenim tarifama izvođača, kako bi se faktura mogla provjeriti na osnovu njega.",
     "organization": "Organizacija",
     "page": "Stranica",
     "period": "Period",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Prijava se ne može sačuvati. Pokušajte ponovo ili odmah kontaktirajte svog odgovornog verifikatora.",
       "reportHelp": "Prijavite trenutnu nesposobnost za vožnju. Sva ovlaštenja za kategorije bit će odmah suspendovana. Niste obavezni navesti lične razloge.",
       "reporting": "Čuvanje prijave…",
-      "resolutionConfirmation": "Utvrdio/la sam da su otklonjene sve zapreke vezane za osobu, dokument i prijavljene zapreke, pregledao/la potrebne prateće dokaze izvan Z8 i izričito ponovo odobravam odabrane kategorije.",
+      "resolutionConfirmation": "Utvrdio/la sam da su otklonjene sve zapreke vezane za osobu, dokument i prijavljene zapreke, pregledao/la potrebne prateće dokaze izvan offdot.time i izričito ponovo odobravam odabrane kategorije.",
       "selectClasses": "Kategorije za ponovno vraćanje iz najnovije originalne provjere",
       "title": "Ne možete voziti?",
       "unresolvedReport": "Zapreka na nivou osobe koju je prijavio zaposlenik i dalje zahtijeva rješavanje."
@@ -1495,7 +1495,7 @@
       "savedOff": "Lokalni MFA zahtjev je isključen",
       "savedOn": "Lokalni MFA zahtjev je sačuvan",
       "saving": "Spremanje…",
-      "sso": "Verifikovana prijava putem trenutnog SSO pružaoca usluga ove organizacije je izvan lokalne MFA osnovne linije. Organizacija primjenjuje MFA kod svog pružaoca identiteta; Z8 ne verifikuje garanciju za IdP MFA. Zahtijevanje SSO-a ostaje odvojeno i nema lokalnu rezervnu opciju.",
+      "sso": "Verifikovana prijava putem trenutnog SSO pružaoca usluga ove organizacije je izvan lokalne MFA osnovne linije. Organizacija primjenjuje MFA kod svog pružaoca identiteta; offdot.time ne verifikuje garanciju za IdP MFA. Zahtijevanje SSO-a ostaje odvojeno i nema lokalnu rezervnu opciju.",
       "ssoLink": "Upravljanje SSO pružaocima usluga",
       "ssoTitle": "Članovi koji se prijavljuju putem SSO-a",
       "stateOff": "Nije obavezno",
@@ -1619,7 +1619,7 @@
       "viewAll": "Prikaži sva obavještenja"
     },
     "channels": {
-      "viewInZ8": "Prikaži u Z8"
+      "viewInZ8": "Prikaži u offdot.time"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "Potrebno je pregledati tarifu vanjskog saradnika"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "Radnja ({action, select, clock_in {prijava} clock_out {odjava} start_break {početak pauze} resume_break {povratak s pauze} other {evidencija}}) zaposlenika {employeeName} u {time} na kiosku {kioskName} nije zabilježena: {reason, select, wrong_pin {PIN nije bio tačan} pin_locked {PIN kioska je zaključan nakon previše netačnih pokušaja} no_pin {nije bilo PIN-a kioska s kojim bi se uporedio} pin_unchecked {PIN se nije mogao provjeriti} kiosk_retired {kiosk je opozvan ili ponovo uparen prije nego što se ponovo povezao} contact_unverifiable {Z8 nije mogao potvrditi posljednje povezivanje kioska} outside_window {vrijeme je bilo izvan vremenskog okvira koji Z8 prihvata} clock_untrusted {satu kioska se nije moglo vjerovati za ovu radnju} not_assigned {zaposlenik nije dodijeljen na lokaciju kioska} not_adopted {organizacija ne prihvata vanmrežne evidencije s kioska} month_closed {mjesec je zaključen} holiday {dan je praznik bez evidencije radnog vremena} conflict {postoji konflikt s drugim evidentiranim vremenom} other {Z8 to nije mogao prihvatiti}}. Evidentirajte vrijeme za njih ili ga provjerite s njima.",
-        "message": "Vaša radnja ({action, select, clock_in {prijava} clock_out {odjava} start_break {početak pauze} resume_break {povratak s pauze} other {evidencija}}) u {time} na kiosku {kioskName} nije zabilježena: {reason, select, wrong_pin {PIN nije bio tačan} pin_locked {PIN kioska je zaključan nakon previše netačnih pokušaja} no_pin {nije bilo PIN-a kioska s kojim bi se uporedio} pin_unchecked {PIN se nije mogao provjeriti} kiosk_retired {kiosk je opozvan ili ponovo uparen prije nego što se ponovo povezao} contact_unverifiable {Z8 nije mogao potvrditi posljednje povezivanje kioska} outside_window {vrijeme je bilo izvan vremenskog okvira koji Z8 prihvata} clock_untrusted {satu kioska se nije moglo vjerovati za ovu radnju} not_assigned {niste dodijeljeni na lokaciju kioska} not_adopted {organizacija ne prihvata vanmrežne evidencije s kioska} month_closed {mjesec je zaključen} holiday {dan je praznik bez evidencije radnog vremena} conflict {postoji konflikt s drugim evidentiranim vremenom} other {Z8 to nije mogao prihvatiti}}. Ponovo evidentirajte svoje vrijeme ili zatražite od menadžera da ga ispravi.",
+        "forwardedMessage": "Radnja ({action, select, clock_in {prijava} clock_out {odjava} start_break {početak pauze} resume_break {povratak s pauze} other {evidencija}}) zaposlenika {employeeName} u {time} na kiosku {kioskName} nije zabilježena: {reason, select, wrong_pin {PIN nije bio tačan} pin_locked {PIN kioska je zaključan nakon previše netačnih pokušaja} no_pin {nije bilo PIN-a kioska s kojim bi se uporedio} pin_unchecked {PIN se nije mogao provjeriti} kiosk_retired {kiosk je opozvan ili ponovo uparen prije nego što se ponovo povezao} contact_unverifiable {offdot.time nije mogao potvrditi posljednje povezivanje kioska} outside_window {vrijeme je bilo izvan vremenskog okvira koji offdot.time prihvata} clock_untrusted {satu kioska se nije moglo vjerovati za ovu radnju} not_assigned {zaposlenik nije dodijeljen na lokaciju kioska} not_adopted {organizacija ne prihvata vanmrežne evidencije s kioska} month_closed {mjesec je zaključen} holiday {dan je praznik bez evidencije radnog vremena} conflict {postoji konflikt s drugim evidentiranim vremenom} other {offdot.time to nije mogao prihvatiti}}. Evidentirajte vrijeme za njih ili ga provjerite s njima.",
+        "message": "Vaša radnja ({action, select, clock_in {prijava} clock_out {odjava} start_break {početak pauze} resume_break {povratak s pauze} other {evidencija}}) u {time} na kiosku {kioskName} nije zabilježena: {reason, select, wrong_pin {PIN nije bio tačan} pin_locked {PIN kioska je zaključan nakon previše netačnih pokušaja} no_pin {nije bilo PIN-a kioska s kojim bi se uporedio} pin_unchecked {PIN se nije mogao provjeriti} kiosk_retired {kiosk je opozvan ili ponovo uparen prije nego što se ponovo povezao} contact_unverifiable {offdot.time nije mogao potvrditi posljednje povezivanje kioska} outside_window {vrijeme je bilo izvan vremenskog okvira koji offdot.time prihvata} clock_untrusted {satu kioska se nije moglo vjerovati za ovu radnju} not_assigned {niste dodijeljeni na lokaciju kioska} not_adopted {organizacija ne prihvata vanmrežne evidencije s kioska} month_closed {mjesec je zaključen} holiday {dan je praznik bez evidencije radnog vremena} conflict {postoji konflikt s drugim evidentiranim vremenom} other {offdot.time to nije mogao prihvatiti}}. Ponovo evidentirajte svoje vrijeme ili zatražite od menadžera da ga ispravi.",
         "title": "Evidencija na kiosku nije zabilježena"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "Nešto zahtijeva vašu pažnju"
       },
-      "body": "Otvorite Z8 da vidite detalje.",
+      "body": "Otvorite offdot.time da vidite detalje.",
       "document": {
         "title": "Novosti o vašim dokumentima"
       },
@@ -2335,7 +2335,7 @@
         "title": "Novosti o projektu"
       },
       "reminder": {
-        "title": "Podsjetnik od Z8"
+        "title": "Podsjetnik od offdot.time"
       },
       "requestUpdate": {
         "title": "Vaš zahtjev je ažuriran"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Službenici za troškove (vaši odobreni izvještaji o putnim troškovima i njihovi računi):",
       "accessExpenseRead": "čitati odobrene izvještaje",
       "accessExpenseReimburse": "evidentirati refundacije",
-      "accessIntro": "Pored vas, ove osobe u organizaciji {organization} mogu pristupiti vašim podacima u Z8, u trenutku kreiranja ovog izvoza:",
+      "accessIntro": "Pored vas, ove osobe u organizaciji {organization} mogu pristupiti vašim podacima u offdot.time, u trenutku kreiranja ovog izvoza:",
       "accessManagerDirect": "{name} (vaš menadžer)",
       "accessManagers": "Menadžeri (vaše radno vrijeme, odsustva, rasporedi i zahtjevi, u skladu s njihovom ulogom):",
       "accessManagerTeam": "{name} (dozvole za vaš tim)",
@@ -2615,7 +2615,7 @@
             "derivedDays": "Dani dodatnog odmora koje evidentirani status omogućava za tu godinu.",
             "differenceDays": "Dani o kojima je HR odlučio.",
             "earningYear": "Zatvorena godina godišnjeg odmora kojoj dodatni odmor pripada.",
-            "reasonCode": "Zašto dani nisu vraćeni: granted_outside_z8 (već odobreno ili kompenzirano izvan Z8), status_not_confirmed (status nije potvrđen za ovaj period) ili earlier_entry_corrected (ispravka ranijeg unosa); prazno u slučaju vraćanja.",
+            "reasonCode": "Zašto dani nisu vraćeni: granted_outside_z8 (već odobreno ili kompenzirano izvan offdot.time), status_not_confirmed (status nije potvrđen za ovaj period) ili earlier_entry_corrected (ispravka ranijeg unosa); prazno u slučaju vraćanja.",
             "restoredDays": "Vraćeni dani; 0 kada nijedan nije vraćen.",
             "restoredIntoYear": "Godina godišnjeg odmora u kojoj se vraćeni dani mogu iskoristiti; prazno kada nijedan nije vraćen.",
             "summary": "Odluke HR-a o dodatnom odmoru (§ 208 SGB IX) za godinu odmora koja je već bila zatvorena kada je vaš status za nju evidentiran: jesu li dodatni dani vraćeni za tu godinu odmora."
@@ -3389,7 +3389,7 @@
             "endedAt": "Kada je prestalo jer ste napustili organizaciju; prazno ako nije.",
             "liftedAt": "Kada vas je administrator vratio u provjere; prazno ako nije.",
             "reason": "Razlog koji je administrator naveo za vaše izostavljanje.",
-            "summary": "Vremena kada vas je organizacija izostavila iz svojih provjera za puštanje u rad tokom postavljanja Z8 i razlog za to. Ne utječu ni na šta drugo."
+            "summary": "Vremena kada vas je organizacija izostavila iz svojih provjera za puštanje u rad tokom postavljanja offdot.time i razlog za to. Ne utječu ni na šta drugo."
           },
           "groups": {
             "addedAt": "Kada ste dodani u grupu.",
@@ -4280,7 +4280,7 @@
     "description": "Primajte podsjetnike i obavijesti o odobrenjima u aplikaciji.",
     "dismiss": "Odbaci prijedlog za aplikaciju",
     "getApp": "Preuzmite aplikaciju",
-    "title": "Z8 za vaš telefon"
+    "title": "offdot.time za vaš telefon"
   },
   "table": {
     "clearFilters": "Očisti filtere",

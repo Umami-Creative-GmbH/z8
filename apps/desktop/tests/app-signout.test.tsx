@@ -131,7 +131,7 @@ it("signs out from the real settings dialog and replaces the company clock with 
 	await userEvent.click(screen.getByRole("button", { name: "Open settings" }));
 	await screen.findByRole("button", { name: "Sign out" });
 	await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-	await screen.findByRole("button", { name: "Sign in with Z8" });
+	await screen.findByRole("button", { name: "Sign in with offdot.time" });
 	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	expect(screen.queryByText("Example Company")).toBeNull();
 	expect(screen.queryByText("Clock actions paused")).toBeNull();

@@ -199,7 +199,7 @@
         "revoke": "Shfuqizo distinktivin",
         "revoked": "Distinktivi i kioskës u shfuqizua",
         "revokedOn": "Nuk ka distinktiv aktiv për kioskën. I fundit u shfuqizua më {date}.",
-        "saveNow": "Ruajeni PDF-në tani: Z8 nuk mund ta shfaqë më këtë distinktiv. Mund të riprintoni një kopje të ruajtur. Nëse skedari ose distinktivi humbet, zëvendësoni distinktivin."
+        "saveNow": "Ruajeni PDF-në tani: offdot.time nuk mund ta shfaqë më këtë distinktiv. Mund të riprintoni një kopje të ruajtur. Nëse skedari ose distinktivi humbet, zëvendësoni distinktivin."
       },
       "kioskFob": {
         "confirmRemoveText": "Çipi ndalon menjëherë së funksionuari në kioska dhe mund të regjistrohet përsëri. PIN-i i kioskës dhe distinktivi i kioskës së punonjësit vazhdojnë të funksionojnë.",

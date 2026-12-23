@@ -53,7 +53,7 @@ export function TimezoneDialog({
 					{t("Cancel")}
 				</button>
 				<button type="button" className="secondary-action" onClick={onUpdate}>
-					{t("Update saved timezone in Z8")}
+					{t("Update saved timezone in offdot.time")}
 				</button>
 				<button type="button" className="primary-action" onClick={onContinue}>
 					{t("Continue once")}

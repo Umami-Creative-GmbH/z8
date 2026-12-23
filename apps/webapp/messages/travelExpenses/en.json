@@ -128,7 +128,7 @@
       "back": "Back to expense finance",
       "bulk": {
         "action": "Mark as reimbursed",
-        "description": "Each selected expense is reimbursed in full, in its own currency, with this payment date and reference. Z8 does not transfer any money.",
+        "description": "Each selected expense is reimbursed in full, in its own currency, with this payment date and reference. offdot.time does not transfer any money.",
         "failed": "The expenses could not be marked as reimbursed. Please retry.",
         "nothing": "Nothing here awaits reimbursement in full. No payment is recorded.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Show all approved expenses",
         "title": "{count, plural, one {# approved expense awaits reimbursement that no expense officer covers} other {# approved expenses await reimbursement that no expense officer covers}}"
       },
-      "description": "Approved expenses and what is still owed to employees. Recording a reimbursement documents a payment made outside Z8; no money is transferred.",
+      "description": "Approved expenses and what is still owed to employees. Recording a reimbursement documents a payment made outside offdot.time; no money is transferred.",
       "earlierClaim": "Earlier {type} claim",
       "employeePaid": "Employee-paid {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Export history",
         "loading": "Loading exports…",
         "markReimbursed": "Mark as reimbursed",
-        "markReimbursedDescription": "Each expense report in this export is reimbursed in full, in its own currency, with this payment date and reference. Adjustments count toward the report they correct. Z8 does not transfer any money.",
+        "markReimbursedDescription": "Each expense report in this export is reimbursed in full, in its own currency, with this payment date and reference. Adjustments count toward the report they correct. offdot.time does not transfer any money.",
         "notPayment": "Not a payment: exporting does not mark anything as reimbursed.",
         "requested": "Requested {date} by {name}",
         "retry": "Retry",
@@ -1133,7 +1133,7 @@
         "date": "Payment date",
         "label": "Record a reimbursement",
         "note": "Note (optional)",
-        "notice": "Record money already paid to the employee. Z8 does not transfer any money.",
+        "notice": "Record money already paid to the employee. offdot.time does not transfer any money.",
         "reference": "Payment reference",
         "referenceHint": "For example the bank transfer or payroll run reference.",
         "submit": "Record reimbursement"
@@ -1141,14 +1141,14 @@
       "history": "Recorded payments",
       "loading": "Loading reimbursement balance…",
       "ownerAwaitingReimbursement": "Finance records each payment here. Once everything owed to you is paid, this expense shows as Reimbursed.",
-      "ownerOverpaid": "More was paid than is now approved. Finance records here when the difference has been returned; Z8 does not move any money.",
+      "ownerOverpaid": "More was paid than is now approved. Finance records here when the difference has been returned; offdot.time does not move any money.",
       "recorded": "Reimbursement recorded.",
       "recordedAlready": "This payment was already recorded.",
       "recovered": "Recovered",
       "recoveryForm": {
         "amount": "Amount recovered ({currency})",
         "date": "Recovery date",
-        "explanation": "The employee was paid more than is now approved. Record money they already paid back to cover the overpayment; the original reimbursement stays as recorded and nothing is offset against other reports. Z8 does not transfer any money.",
+        "explanation": "The employee was paid more than is now approved. Record money they already paid back to cover the overpayment; the original reimbursement stays as recorded and nothing is offset against other reports. offdot.time does not transfer any money.",
         "label": "Record a recovery",
         "submit": "Record recovery"
       },

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { OffdotTimeLogo } from "@/components/brand/offdot-time-logo";
 import { MfaRequirements } from "@/components/organization-mfa/requirements";
 import { MfaSignOut } from "@/components/organization-mfa/sign-out";
 import { MfaVerification } from "@/components/organization-mfa/verification";
@@ -78,9 +79,7 @@ async function SecurityVerification({
 			className={`mx-auto min-h-svh max-w-3xl space-y-7 break-words bg-background px-5 py-10 sm:px-8 ${pageSafeAreaPaddingClassName}`}
 		>
 			<header className="space-y-5">
-				<p className="text-sm font-semibold text-primary" translate="no">
-					Z8
-				</p>
+				<OffdotTimeLogo className="h-5 w-auto text-foreground" variant="full" />
 				<PageHeader
 					title={t("mfa.page.title", "Security verification")}
 					scope={selectedOrganization?.organizationName}

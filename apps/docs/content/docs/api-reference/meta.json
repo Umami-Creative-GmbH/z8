@@ -1,7 +1,7 @@
 {
   "root": true,
   "title": "API Reference",
-  "description": "The Z8 Public API v1: read your organization's data with an API key",
+  "description": "The offdot.time Public API v1: read your organization's data with an API key",
   "icon": "Code",
   "pages": [
     "index",

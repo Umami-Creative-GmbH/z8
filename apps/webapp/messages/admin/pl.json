@@ -398,7 +398,7 @@
         "sendTest": "Wyślij test"
       },
       "defaultFallback": "Domyślny szablon zastępczy",
-      "defaultFallbackDescription": "Jeśli ten szablon korzysta z ustawień domyślnych systemu, Z8 wyśle kopię i temat platformy:",
+      "defaultFallbackDescription": "Jeśli ten szablon korzysta z ustawień domyślnych systemu, offdot.time wyśle kopię i temat platformy:",
       "description": "Zarządzaj wiadomościami e-mail dotyczącymi rozliczeń i systemu należącymi do platformy. Te szablony są wysyłane wyłącznie za pomocą systemowego transportu poczty elektronicznej i nie są przypisane do organizacji.",
       "editBodyBeforeSaving": "Edytuj treść wiadomości e-mail przed zapisaniem pierwszego niestandardowego szablonu.",
       "empty": "Brak dostępnych systemowych szablonów wiadomości e-mail platformy.",

@@ -159,9 +159,9 @@
         "browser": "Oturum açma sayfası açılamadı. Lütfen tekrar deneyin.",
         "expired": "Oturum açma işlemi tamamlanamadı veya süresi doldu. Lütfen tekrar deneyin.",
         "rateLimited": "Çok fazla oturum açma denemesi yapıldı. Lütfen biraz bekleyip tekrar deneyin.",
-        "unavailable": "Z8'e ulaşılamadı. Bağlantınızı kontrol edin ve tekrar deneyin."
+        "unavailable": "offdot.time'e ulaşılamadı. Bağlantınızı kontrol edin ve tekrar deneyin."
       },
-      "title": "Z8'de oturum aç",
+      "title": "offdot.time'de oturum aç",
       "waiting": "Oturum açılması bekleniyor…"
     },
     "terms": {

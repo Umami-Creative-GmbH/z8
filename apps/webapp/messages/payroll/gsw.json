@@ -642,7 +642,7 @@
       "employees": "Mitarbeiter",
       "endBeforeStart": "S Endi muess am oder nach em Start sii",
       "endDate": "Bis",
-      "formDescription": "Markier Tääg als zahlt, wenn du us em PDF oder usserhalb vo Z8 zahlsch. Nur Tääg mit Iiträg werded abgrechnet. Spöteri Lohndateie lönd abgrechneti Tääg us. Abrechne sperrt keini Date.",
+      "formDescription": "Markier Tääg als zahlt, wenn du us em PDF oder usserhalb vo offdot.time zahlsch. Nur Tääg mit Iiträg werded abgrechnet. Spöteri Lohndateie lönd abgrechneti Tääg us. Abrechne sperrt keini Date.",
       "formTitle": "Tääg vo Hand abrechne",
       "historyDescription": "Tääg vo {period}, abgrechnet oder nöd abgrechnet, di neuschte zersch.",
       "historyEmpty": "Es sind no keini Tääg vo dere Periodä abgrechnet worde.",

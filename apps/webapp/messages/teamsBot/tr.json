@@ -6,7 +6,7 @@
       "approving": "Onaylanıyor...",
       "reject": "Reddet",
       "rejecting": "Reddediliyor...",
-      "viewInZ8": "Z8'de Görüntüle"
+      "viewInZ8": "offdot.time'de Görüntüle"
     },
     "durationDays": "{count, plural, other {# gün} }",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Bugün herkes müsait",
     "noOneClockedIn": "Henüz giriş yapan kimse yok",
     "noPendingApprovals": "Bekleyen onay yok",
-    "openDashboard": "Z8 Panosunu Aç",
+    "openDashboard": "offdot.time Panosunu Aç",
     "openShifts": "Açık Vardiyalar",
     "pendingApprovals": "Bekleyen Onaylar",
     "pendingExceptionRequests": "{count, plural, other {# inceleme bekleyen istisna talebi} }",

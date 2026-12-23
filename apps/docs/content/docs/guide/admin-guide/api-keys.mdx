@@ -1,6 +1,6 @@
 ---
 title: API Keys
-description: Let your organization's own systems read Z8 data through the Public API
+description: Let your organization's own systems read offdot.time data through the Public API
 icon: Key
 ---
 
@@ -58,7 +58,7 @@ curl https://time.offdot.eu/api/v1/employees \
   -H "Authorization: Bearer z8_org…"
 ```
 
-Use the address you sign in to Z8 at. Every endpoint, its parameters and its responses are in the [API reference](/docs/api-reference). The OpenAPI document is at `/api/v1/openapi.json`.
+Use the address you sign in to offdot.time at. Every endpoint, its parameters and its responses are in the [API reference](/docs/api-reference). The OpenAPI document is at `/api/v1/openapi.json`.
 
 Employees, projects and customers carry their custom field values in `customFields`, keyed by field id. The values are read as of `asOf`, today in your organization's timezone unless you pass a date. To list the fields themselves, call the record kind's `custom-fields` endpoint:
 

@@ -114,7 +114,7 @@
       "genderDesc": "Acest lucru ajută la personalizarea experienței tale.",
       "genderOptional": "Gen (Opțional)",
       "helpImproveProduct": "Ajutați-ne să îmbunătățim această aplicație",
-      "helpImproveProductDesc": "Partajați statistici de utilizare pentru a ne ajuta să facem Z8 mai fiabilă și mai utilă. Puteți modifica acest lucru mai târziu în setările profilului.",
+      "helpImproveProductDesc": "Partajați statistici de utilizare pentru a ne ajuta să facem offdot.time mai fiabilă și mai utilă. Puteți modifica acest lucru mai târziu în setările profilului.",
       "lastName": "Nume de familie",
       "lastNamePlaceholder": "Popescu",
       "personalInfo": "Informații personale",
@@ -125,8 +125,8 @@
       "saveContinue": "Salvați și continuați",
       "skip": "Omite pentru moment",
       "skipError": "Nu s-a putut omite configurarea profilului",
-      "stepDescription": "Adăugați detaliile personale și alegeți modul în care Z8 afișează timpul. Puteți modifica aceste setări mai târziu în profilul dvs.",
-      "stepLabel": "Profilul dvs. Z8",
+      "stepDescription": "Adăugați detaliile personale și alegeți modul în care offdot.time afișează timpul. Puteți modifica aceste setări mai târziu în profilul dvs.",
+      "stepLabel": "Profilul dvs. offdot.time",
       "success": "Profil actualizat cu succes!",
       "timeFormat": "Format oră",
       "timeFormat12h": "12 ore (8:00 AM)",
@@ -214,7 +214,7 @@
       "sessionPending": "Se așteaptă sesiunea dvs.…",
       "sessionUnavailable": "Sesiunea dvs. nu este disponibilă. Vă rugăm să vă conectați din nou sau să reîncercați.",
       "subtitle": "Să începem cu o configurare rapidă. Aceasta va dura doar câteva minute.",
-      "title": "Bun venit la Z8!"
+      "title": "Bun venit la offdot.time!"
     },
     "wellness": {
       "cadence": "O memento la fiecare {minutes} minute în timpul pontajului activ.",

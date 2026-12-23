@@ -199,7 +199,7 @@
         "revoke": "Revocați ecusonul",
         "revoked": "Ecuson de chioșc revocat",
         "revokedOn": "Niciun ecuson de chioșc activ. Ultimul a fost revocat pe {date}.",
-        "saveNow": "Salvați PDF-ul acum: Z8 nu poate afișa din nou acest ecuson. Puteți retipări o copie salvată. Dacă fișierul sau ecusonul se pierde, înlocuiți ecusonul."
+        "saveNow": "Salvați PDF-ul acum: offdot.time nu poate afișa din nou acest ecuson. Puteți retipări o copie salvată. Dacă fișierul sau ecusonul se pierde, înlocuiți ecusonul."
       },
       "kioskFob": {
         "confirmRemoveText": "Brelocul încetează imediat să funcționeze la chioșcuri și poate fi înregistrat din nou. PIN-ul și ecusonul de chioșc ale angajatului continuă să funcționeze.",

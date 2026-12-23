@@ -135,7 +135,7 @@
     "billableTime": {
       "accounting": {
         "apiKey": "API anahtarı",
-        "apiKeyHelp": "Kuruluşunuzun gizli deposunda saklanır. Z8 bunu bir daha asla göstermez.",
+        "apiKeyHelp": "Kuruluşunuzun gizli deposunda saklanır. offdot.time bunu bir daha asla göstermez.",
         "apiKeyRequired": "API anahtarını girin",
         "chooseTool": "Bir muhasebe aracı seçin",
         "connect": "Bağlan",
@@ -143,7 +143,7 @@
         "connectedOnBy": "{date}, {name} tarafından",
         "connectedToast": "Muhasebe aracı bağlandı",
         "connection": {
-          "description": "Z8, muhasebe aracınızda fatura taslakları oluşturur ve muhasebeciniz bunları orada son haline getirir. Z8 orada asla fatura düzenlemez veya kişi oluşturmaz.",
+          "description": "offdot.time, muhasebe aracınızda fatura taslakları oluşturur ve muhasebeciniz bunları orada son haline getirir. offdot.time orada asla fatura düzenlemez veya kişi oluşturmaz.",
           "title": "Muhasebe bağlantısı"
         },
         "contactPerson": {
@@ -158,7 +158,7 @@
           "link": "Bağla",
           "linked": "Bağlandı",
           "minLength": "En az {count} karakter girin",
-          "noResults": "Eşleşen kişi bulunamadı. Kişiyi önce muhasebe aracında oluşturun; Z8 orada asla kişi oluşturmaz.",
+          "noResults": "Eşleşen kişi bulunamadı. Kişiyi önce muhasebe aracında oluşturun; offdot.time orada asla kişi oluşturmaz.",
           "search": "Araçtaki kişileri ara",
           "searching": "Aranıyor…",
           "searchPlaceholder": "Ad veya müşteri numarası",
@@ -220,14 +220,14 @@
         "loading": "Muhasebe ayarları yükleniyor",
         "netPrices": {
           "label": "Bu sevdesk hesabı, fatura fiyatlarını net fiyatlar olarak girer",
-          "required": "Z8 net fiyatları aktarır. sevdesk'in fiyatları net fiyatlar olarak girdiğini onaylayın"
+          "required": "offdot.time net fiyatları aktarır. sevdesk'in fiyatları net fiyatlar olarak girdiğini onaylayın"
         },
         "noProviders": "Bu kurulumda henüz hiçbir muhasebe aracı bağlanamaz.",
         "providerUnavailable": "Bu araç bu kurulumda mevcut değil. Bağlantıyı değiştirin veya kaldırın.",
         "remove": "Bağlantıyı kaldır",
         "removeConfirm": "Bağlantıyı kaldır",
         "removed": "Muhasebe bağlantısı kaldırıldı",
-        "removeDescription": "Z8, API anahtarını siler ve artık fatura taslakları oluşturamaz. Araçta halihazırda bulunan taslaklar orada kalır. Aynı hesabı yeniden bağlarsanız kişi bağlantıları geri gelir.",
+        "removeDescription": "offdot.time, API anahtarını siler ve artık fatura taslakları oluşturamaz. Araçta halihazırda bulunan taslaklar orada kalır. Aynı hesabı yeniden bağlarsanız kişi bağlantıları geri gelir.",
         "removeTitle": "Muhasebe bağlantısı kaldırılsın mı?",
         "replace": "Bağlantıyı değiştir",
         "replaced": "Muhasebe bağlantısı değiştirildi",
@@ -499,7 +499,7 @@
         "release": {
           "action": "Serbest bırak",
           "confirm": "Serbest bırak",
-          "description": "Çalışmaları yeniden faturalandırılmamış duruma gelir ve tekrar aktarılabilir. Z8, muhasebe aracındaki taslağı değiştirmez: Taslağı orada kendiniz silin veya iptal edin.",
+          "description": "Çalışmaları yeniden faturalandırılmamış duruma gelir ve tekrar aktarılabilir. offdot.time, muhasebe aracındaki taslağı değiştirmez: Taslağı orada kendiniz silin veya iptal edin.",
           "done": "{count, plural, other {Serbest bırakıldı. # çalışma dönemi yeniden faturalandırılmamış duruma getirildi.} }",
           "reason": "Neden (isteğe bağlı)",
           "title": "Bu aktarım serbest bırakılsın mı?"
@@ -532,7 +532,7 @@
           "date": "Tarih",
           "employee": "Çalışan",
           "end": "Bitiş",
-          "footer": "Z8 tarafından oluşturuldu",
+          "footer": "offdot.time tarafından oluşturuldu",
           "generatedAt": "Oluşturulma tarihi",
           "hours": "Saat",
           "note": "Saatler, çalışmanın kaydedildiği yere göre yereldir. Saatler, çalışma dönemi başına iki ondalık basamağa yuvarlanır.",
@@ -641,7 +641,7 @@
       "approvalKindsHeading": "Onay türüne göre destek",
       "delivery": {
         "active": "Bu onay türü için teslimat etkinleştirildi",
-        "inactive": "Teslimat etkinleştirilmediği sürece Z8 gelen kutusunda işlenir"
+        "inactive": "Teslimat etkinleştirilmediği sürece offdot.time gelen kutusunda işlenir"
       },
       "description": "Özellik kullanılabilirliği ve onay kartı davranışı, bağlantı hazır olma durumundan ayrı olarak gösterilir.",
       "escalationDeliveryOnlyNote": "Yalnızca kanal teslimatını kontrol eder; zaman aşımı eskalasyon politikası tarafından yönetilir.",
@@ -656,10 +656,10 @@
       "featuresHeading": "Kanal özellikleri",
       "mode": {
         "inChatDecision": "Sohbet içi karar",
-        "reviewInZ8": "Z8'de İncele",
+        "reviewInZ8": "offdot.time'de İncele",
         "unverified": "Doğrulanmadı"
       },
-      "slackReviewNote": "Slack onay kartları, kimliği doğrulanmış inceleme ve kararlar için Z8'e bağlantı verir.",
+      "slackReviewNote": "Slack onay kartları, kimliği doğrulanmış inceleme ve kararlar için offdot.time'e bağlantı verir.",
       "state": {
         "disabled": "Devre Dışı",
         "enabled": "Etkin"
@@ -1213,7 +1213,7 @@
       "endpointCopyFailed": "URL kopyalanamadı. Manuel olarak seçip kopyalayın.",
       "endpointHelp": "Önce aşağıdaki kimlik bilgilerini kaydedin, ardından Discord'un imzalı bir PING gönderebilmesi için bu URL'yi Discord Geliştirici Portalı'na yapıştırın.",
       "errors": {
-        "appClaimedByOtherOrg": "Bu Discord uygulaması başka bir Z8 kuruluşu tarafından zaten sahiplenilmiş.",
+        "appClaimedByOtherOrg": "Bu Discord uygulaması başka bir offdot.time kuruluşu tarafından zaten sahiplenilmiş.",
         "applicationIdMismatch": "Uygulama Kimliği sağlanan bot belirteciyle eşleşmiyor.",
         "candidateNotReady": "Geçiş yapmadan önce uygulama kimliği, imzalı etkileşim PING'i ve özel DM doğrulamasını tamamlayın.",
         "candidateVerificationExpired": "Aday doğrulama kanıtlarının süresi doldu. Geçiş yapmadan önce yeniden doğrulayın.",
@@ -1273,12 +1273,12 @@
       "retryCommands": "Komutları tekrar dene",
       "revokeButton": "Botu iptal et",
       "revokeConfirm": {
-        "description": "Bu işlem, bu kurulum için Discord teslimatını ve geri çağırmaları anında durdurur. Bekleyen onaylar Z8'de erişilebilir kalmaya devam eder.",
+        "description": "Bu işlem, bu kurulum için Discord teslimatını ve geri çağırmaları anında durdurur. Bekleyen onaylar offdot.time'de erişilebilir kalmaya devam eder.",
         "title": "Discord botu iptal edilsin mi?"
       },
-      "revokedAnnouncement": "Discord kurulumu anında iptal edildi. Bekleyen onaylar Z8 gelen kutusunda erişilebilir kalmaya devam eder.",
+      "revokedAnnouncement": "Discord kurulumu anında iptal edildi. Bekleyen onaylar offdot.time gelen kutusunda erişilebilir kalmaya devam eder.",
       "revokeHeading": "Etkin Discord botunu iptal et",
-      "revokeHelp": "Bekleyen onayları Z8 gelen kutusunda tutarken Discord yetkilendirmesini anında durdurur.",
+      "revokeHelp": "Bekleyen onayları offdot.time gelen kutusunda tutarken Discord yetkilendirmesini anında durdurur.",
       "rotateButton": "Belirteci döndür",
       "rotatedAnnouncement": "Discord bot belirteci, yazışmalar ve onay kartı sahipliği korunarak sorunsuzca döndürüldü.",
       "rotateHeading": "Discord bot belirtecini döndür",
@@ -1363,7 +1363,7 @@
         "timecorrections": "Zaman düzeltmeleri"
       },
       "defaultFallback": "Varsayılan yedek",
-      "defaultFallbackDescription": "Bu şablon sistem varsayılanını kullanıyorsa, Z8 sistem kopyasını ve konusunu gönderir:",
+      "defaultFallbackDescription": "Bu şablon sistem varsayılanını kullanıyorsa, offdot.time sistem kopyasını ve konusunu gönderir:",
       "definitions": {
         "absence-recorded-by-manager": {
           "description": "Bir yöneticinin çalışan adına izin kaydettiğini çalışana bildirir.",
@@ -1439,7 +1439,7 @@
         "fallbackDescription": "Doğrulama için ve görsel düzenleyicinin işleyememesi durumunda güvenli bir alternatif olarak kullanılır.",
         "htmlFallback": "HTML alternatifi",
         "loading": "E-posta düzenleyici yükleniyor…",
-        "singleLanguageNote": "Özel bir şablon, dilleri ne olursa olsun her alıcıya yazıldığı gibi gider. Bir şablon olmadığında Z8, çevrilmiş varsayılan e-postasını gönderir.",
+        "singleLanguageNote": "Özel bir şablon, dilleri ne olursa olsun her alıcıya yazıldığı gibi gider. Bir şablon olmadığında offdot.time, çevrilmiş varsayılan e-postasını gönderir.",
         "subject": "Konu"
       },
       "emailTemplates": "E-posta şablonları",
@@ -2005,7 +2005,7 @@
         "conditionWorn": "Yıpranmış",
         "confirmation": "Yukarıda listelenen ekipmanı teslimat tarihinde aldığımı onaylıyorum.",
         "contentHelp": "Belge, çalışanın ve teslim eden personelin kağıt üzerinde imzalaması için teslim edilenleri kaydedildiği şekliyle listeler.",
-        "corrected": "sonradan düzeltildi, bkz. Z8",
+        "corrected": "sonradan düzeltildi, bkz. offdot.time",
         "create": "PDF Oluştur",
         "description": "Teslim edilen ekipmanın tutanağı (Übergabeprotokoll).",
         "done": "Bitti",
@@ -2031,7 +2031,7 @@
         "print": "Teslim belgesi PDF'sini yazdır",
         "quantity": "Adet",
         "ready": "Teslim belgesi PDF'si yazdırılmaya ve imzalanmaya hazır.",
-        "recordedAt": "Z8'de kaydedildi",
+        "recordedAt": "offdot.time'de kaydedildi",
         "reference": "Belge referansı",
         "returnDeadline": "İade son tarihi",
         "returnRequired": "İade gerekli",
@@ -2768,25 +2768,25 @@
         "approvalRules": {
           "confirmationLabel": "Onay sürecimizin kararlaştırıldığını onaylayın",
           "confirmedLabel": "Onaylandı: Onay sürecimiz kararlaştırıldı",
-          "goLiveGroupHelperText": "Z8, canlıya geçiş grubundaki herkesin her türlü talebinin karara bağlanabilmesini denetler. Silme talepleri ve tarih değişiklikleri onaya gittiğinden, zaman düzeltmeleri her zaman bir onaylayıcıya ihtiyaç duyar. Onay sürecinizin kararlaştırıldığını teyit etmek isteğe bağlıdır."
+          "goLiveGroupHelperText": "offdot.time, canlıya geçiş grubundaki herkesin her türlü talebinin karara bağlanabilmesini denetler. Silme talepleri ve tarih değişiklikleri onaya gittiğinden, zaman düzeltmeleri her zaman bir onaylayıcıya ihtiyaç duyar. Onay sürecinizin kararlaştırıldığını teyit etmek isteğe bağlıdır."
         },
         "firstWorkflows": {
           "actionLabel": "Zaman takibini aç",
-          "description": "Kuruluşunuzun Z8 ile çalışmaya gerçekten başladığını görün.",
-          "helperText": "Z8; gerçek etkinliklerden ilk giriş kaydını, karara bağlanan ilk talebi ve ilk başarılı bordro dışa aktarımını algılar. Bu durum canlıya geçiş hazırlığını hiçbir zaman etkilemez.",
+          "description": "Kuruluşunuzun offdot.time ile çalışmaya gerçekten başladığını görün.",
+          "helperText": "offdot.time; gerçek etkinliklerden ilk giriş kaydını, karara bağlanan ilk talebi ve ilk başarılı bordro dışa aktarımını algılar. Bu durum canlıya geçiş hazırlığını hiçbir zaman etkilemez.",
           "title": "İlk iş akışları"
         },
         "organizationStructure": {
           "goLiveDescription": "Canlıya geçmeden önce üyeleri, ekipleri ve sorumluluk sınırlarını onaylayın.",
-          "goLiveHelperText": "Manuel inceleme: Z8, kuruluş yapınızın nihai olup olmadığını bilemez. Kişi, ekip veya yönetici eklemek ya da kaldırmak onayı geçersiz kılar."
+          "goLiveHelperText": "Manuel inceleme: offdot.time, kuruluş yapınızın nihai olup olmadığını bilemez. Kişi, ekip veya yönetici eklemek ya da kaldırmak onayı geçersiz kılar."
         },
         "payrollReadiness": {
           "confirmationLabel": "Bordro dışa aktarma kurulumumuzun kararlaştırıldığını onaylayın",
           "confirmedLabel": "Onaylandı: Bordro dışa aktarma kurulumumuz kararlaştırıldı",
-          "goLiveGroupHelperText": "Z8, canlıya geçiş grubundaki herkes için bordro kurulumunu denetler: dışa aktarma hedefi, ücret türü eşlemeleri, onaylanmış istihdam şartları ve personel tanımlayıcıları. Etkin bir bordro dışa aktarma hedefi olmadan bordro dışa aktarımı isteğe bağlı bir entegrasyondur ve kontrol listesi ilerlemesine sayılmaz."
+          "goLiveGroupHelperText": "offdot.time, canlıya geçiş grubundaki herkes için bordro kurulumunu denetler: dışa aktarma hedefi, ücret türü eşlemeleri, onaylanmış istihdam şartları ve personel tanımlayıcıları. Etkin bir bordro dışa aktarma hedefi olmadan bordro dışa aktarımı isteğe bağlı bir entegrasyondur ve kontrol listesi ilerlemesine sayılmaz."
         },
         "workPolicies": {
-          "goLiveGroupHelperText": "Z8, canlıya geçiş grubundaki herkesin bugün geçerli bir çalışma politikası olup olmadığını denetler. Davet edilen kişiler, davetlerinde belirtilen ekibe göre denetlenir."
+          "goLiveGroupHelperText": "offdot.time, canlıya geçiş grubundaki herkesin bugün geçerli bir çalışma politikası olup olmadığını denetler. Davet edilen kişiler, davetlerinde belirtilen ekibe göre denetlenir."
         }
       },
       "progress": {
@@ -2832,7 +2832,7 @@
           "viaPolicy": "Onay politikası {policy}"
         },
         "choosePerson": "Bir kişi seçin",
-        "description": "Z8'in canlıya geçiş grubundaki bir kişi için ne yapacağını görün: çalışma politikası, taleplerini kimin karara bağladığı ve bordro ön koşulları. Hiçbir şey kaydedilmez veya gönderilmez.",
+        "description": "offdot.time'in canlıya geçiş grubundaki bir kişi için ne yapacağını görün: çalışma politikası, taleplerini kimin karara bağladığı ve bordro ön koşulları. Hiçbir şey kaydedilmez veya gönderilmez.",
         "errors": {
           "memberNotChecked": "Bu kişi artık canlıya geçiş grubunda değil, bu nedenle denenecek bir şey yok. Güncel grubu görmek için sayfayı yeniden yükleyin.",
           "unavailable": "Deneme tamamlanamadı."
@@ -2860,7 +2860,7 @@
         "runFor": "{name} için canlıya geçiş provası yap",
         "running": "Hesaplanıyor…",
         "searchPerson": "Canlıya geçiş grubunda ara",
-        "sheetDescription": "Z8'in bugün {name} için yapacağı işlemler. Hiçbir şey kaydedilmez veya gönderilmez.",
+        "sheetDescription": "offdot.time'in bugün {name} için yapacağı işlemler. Hiçbir şey kaydedilmez veya gönderilmez.",
         "stage": {
           "departedNobody": "{name} ayrıldı ve yerine bakan kimse yok.",
           "labelled": "Aşama {sequence}: {label}",
@@ -2984,10 +2984,10 @@
           "alreadyBilled": "Clockodo'da zaten faturalandırıldı. Faturalanmış çalışma olarak değil, faturalandırılabilir çalışma olarak içe aktarıldı.",
           "billable": "Faturalandırılabilir",
           "noBillableValue": "Faturalandırılabilir bir değer olmadan hazırlandı; faturalandırılamaz çalışma olarak kaydedilir.",
-          "noCustomer": "Clockodo'da faturalandırılabilir ancak Z8 projesinin müşterisi yok.",
+          "noCustomer": "Clockodo'da faturalandırılabilir ancak offdot.time projesinin müşterisi yok.",
           "nonBillable": "Faturalandırılamaz",
           "noProject": "Clockodo'da faturalandırılabilir ancak kaydın projesi yok.",
-          "unmappedProject": "Clockodo'da faturalandırılabilir ancak Clockodo projesi bir Z8 projesiyle eşleştirilmemiş."
+          "unmappedProject": "Clockodo'da faturalandırılabilir ancak Clockodo projesi bir offdot.time projesiyle eşleştirilmemiş."
         },
         "commitAccepted": "Kabul edilen satırları kaydet",
         "commitConfirm": {
@@ -3026,7 +3026,7 @@
             "invalidRow": "Kişinin kullanılabilir bir adı yok.",
             "linkTargetMissing": "Seçilen müşteri artık mevcut değil."
           },
-          "match": "Z8'de eşleşme",
+          "match": "offdot.time'de eşleşme",
           "nameTaken": "{name} aynı ada sahip ve zaten başka bir kişiyle ilişkilendirilmiş",
           "noMatch": "Eşleşme yok",
           "paging": {
@@ -3415,16 +3415,16 @@
       },
       "form": {
         "endsOn": "Son gün",
-        "guidance": "Yalnızca geçerlilik tarihlerini girin; Z8 herhangi bir süre hesaplamaz ve hangi durumun geçerli olduğunu kaydetmez. Yasal rehber: Doğumdan sonra 8 hafta veya erken ya da çoğul doğumdan sonra veya çalışanın talebi üzerine 8 hafta içinde çocukta tıbbi olarak bir engellilik tespit edilirse 12 hafta; artı erken doğum nedeniyle kısalan doğum öncesi koruma süresinin günleri. Sağlık raporuyla getirilen tam yasak, raporda belirtilen tarihleri kapsar. Bir tarihi düzeltmek için dönemi geçersiz kılın ve yeni bir dönem kaydedin.",
+        "guidance": "Yalnızca geçerlilik tarihlerini girin; offdot.time herhangi bir süre hesaplamaz ve hangi durumun geçerli olduğunu kaydetmez. Yasal rehber: Doğumdan sonra 8 hafta veya erken ya da çoğul doğumdan sonra veya çalışanın talebi üzerine 8 hafta içinde çocukta tıbbi olarak bir engellilik tespit edilirse 12 hafta; artı erken doğum nedeniyle kısalan doğum öncesi koruma süresinin günleri. Sağlık raporuyla getirilen tam yasak, raporda belirtilen tarihleri kapsar. Bir tarihi düzeltmek için dönemi geçersiz kılın ve yeni bir dönem kaydedin.",
         "kind": "Dönem türü",
         "limits": "Çalışma süresi kısıtlamaları: Yasal sınırlar dahilinde çalışma planlanabilir",
-        "limitsGuidance": "Yalnızca geçerlilik tarihlerini girin, her ikisi de zorunludur; Z8 hangi durumun geçerli olduğunu kaydetmez. Bu günlerde yasal sınırlar geçerlidir: Günde en fazla 8,5 saat ve ardışık 14 günde en fazla 90 saat (18 yaş altı: 8 ve 80), en az 11 saat kesintisiz dinlenme, 20:00 ile 06:00 saatleri arasında ve pazar günleri ile resmi tatillerde çalışma yasağı (saat 22:00'ye kadar ve pazar/tatil günleri için istisnalar İncelemeler ve Çakışmalar bölümünde dikkate alınır; fazla mesai ve gece çalışması için aşağıda kayıtlı bir izin gerekir). Resmi tatiller, tatil ayarlarında çalışana atanan tatillerdir; atanmamışsa yalnızca pazar günleri değerlendirilir. Bu kurallardan birini ihlal eden bir vardiyanın yayınlanması reddedilir. Bir tarihi düzeltmek için dönemi geçersiz kılın ve yeni bir dönem kaydedin.",
+        "limitsGuidance": "Yalnızca geçerlilik tarihlerini girin, her ikisi de zorunludur; offdot.time hangi durumun geçerli olduğunu kaydetmez. Bu günlerde yasal sınırlar geçerlidir: Günde en fazla 8,5 saat ve ardışık 14 günde en fazla 90 saat (18 yaş altı: 8 ve 80), en az 11 saat kesintisiz dinlenme, 20:00 ile 06:00 saatleri arasında ve pazar günleri ile resmi tatillerde çalışma yasağı (saat 22:00'ye kadar ve pazar/tatil günleri için istisnalar İncelemeler ve Çakışmalar bölümünde dikkate alınır; fazla mesai ve gece çalışması için aşağıda kayıtlı bir izin gerekir). Resmi tatiller, tatil ayarlarında çalışana atanan tatillerdir; atanmamışsa yalnızca pazar günleri değerlendirilir. Bu kurallardan birini ihlal eden bir vardiyanın yayınlanması reddedilir. Bir tarihi düzeltmek için dönemi geçersiz kılın ve yeni bir dönem kaydedin.",
         "mandatory": "Zorunlu: Hiçbir çalışma planlanamaz",
         "periodTitle": "Koruma dönemi kaydet",
         "startsOn": "İlk gün",
         "submit": "Dönemi kaydet",
         "waivable": "Feragat edilebilir: Çalışan istekli olduğu sürece çalışma planlanabilir",
-        "waivableGuidance": "Yalnızca geçerlilik tarihlerini girin; Z8 herhangi bir süre hesaplamaz ve hangi durumun geçerli olduğunu kaydetmez. Yasal rehber: Beklenen doğumdan 6 hafta önce, doğum gününe kadar; gebelik kaybından sonra 13., 17. veya 20. haftadan itibaren 2, 6 veya 8 hafta. Çalışan istekli olduğunu beyan edene kadar hiçbir çalışma planlanamaz; bu beyanı istediği zaman geri çekebilir. Bir tarihi düzeltmek için dönemi geçersiz kılın ve yeni bir beyan gerektiren yeni bir dönem kaydedin."
+        "waivableGuidance": "Yalnızca geçerlilik tarihlerini girin; offdot.time herhangi bir süre hesaplamaz ve hangi durumun geçerli olduğunu kaydetmez. Yasal rehber: Beklenen doğumdan 6 hafta önce, doğum gününe kadar; gebelik kaybından sonra 13., 17. veya 20. haftadan itibaren 2, 6 veya 8 hafta. Çalışan istekli olduğunu beyan edene kadar hiçbir çalışma planlanamaz; bu beyanı istediği zaman geri çekebilir. Bir tarihi düzeltmek için dönemi geçersiz kılın ve yeni bir beyan gerektiren yeni bir dönem kaydedin."
       },
       "kind": {
         "limitsPeriod": "Çalışma süresi kısıtlamaları",
@@ -3451,7 +3451,7 @@
         "confirmDeclare": "Beyanı onayla",
         "declare": "Çalışma isteğini beyan et",
         "declaredAttested": "Beyan bir kuruluş yöneticisi tarafından tasdik edildi",
-        "declaredSelf": "Z8 içinde beyan edildi",
+        "declaredSelf": "offdot.time içinde beyan edildi",
         "declaredToast": "Çalışma isteği beyan edildi",
         "declareExplanation": "Şu andan itibaren bu dönemde çalışmaya istekli olduğunuzu beyan edersiniz. Bu sizin özgür seçiminizdir ve derhal geçerli olmak üzere buradan istediğiniz zaman geri çekebilirsiniz.",
         "effectiveFrom": "Geçerlilik başlangıcı ({timezone})",
@@ -3465,7 +3465,7 @@
         },
         "revoke": "İstekliliği geri çek",
         "revokedAttested": "Geri çekme bir kuruluş yöneticisi tarafından onaylandı",
-        "revokedSelf": "Z8'de geri çekildi",
+        "revokedSelf": "offdot.time'de geri çekildi",
         "revokedToast": "İsteklilik geri çekildi",
         "scheduled": "Henüz çalışmaya istekli değil, {effective} tarihinden itibaren istekli",
         "willing": "Çalışmaya istekli",
@@ -3569,7 +3569,7 @@
         "copyCommand": "Kopyala",
         "copyFailed": "Bağlantı komutu kopyalanamadı",
         "description": "Hesabınızın kuruluşunuzun sohbet kanallarına nasıl bağlanacağını yönetin.",
-        "discordInstructions": "Discord botuyla bu tek seferlik eğik çizgi komutunu çalıştırın (Z8 ardından doğrudan mesaj iletimini doğrulayacaktır):",
+        "discordInstructions": "Discord botuyla bu tek seferlik eğik çizgi komutunu çalıştırın (offdot.time ardından doğrudan mesaj iletimini doğrulayacaktır):",
         "dmRecheckFailed": "Discord doğrudan mesajları doğrulanamadı.",
         "dmVerified": "Discord doğrudan mesaj iletimi doğrulandı.",
         "errors": {
@@ -3586,10 +3586,10 @@
         "hints": {
           "discordEnableDms": "Discord gizlilik ayarları bu bottan gelen doğrudan mesajları engelledi (hata 50007). Discord sunucunuzun Gizlilik Ayarları'nı açın, Doğrudan Mesajlar'ı etkinleştirin, botun engellenmediğinden emin olun ve DM iletimini doğrula'ya tıklayın.",
           "discordLinkRequired": "Kısa süreli bir bağlantı kodu oluşturun ve kuruluşunuzun Discord botuyla `/link` komutunu çalıştırın.",
-          "discordShareServer": "Bu botla ortak bir sunucuda bulunmadığınız için Z8 bir Discord DM'si açamadı. Botla ortak bir sunucuya katılın, o sunucu için Doğrudan Mesajlar'ı etkinleştirin ve DM iletimini doğrula'ya tıklayın.",
+          "discordShareServer": "Bu botla ortak bir sunucuda bulunmadığınız için offdot.time bir Discord DM'si açamadı. Botla ortak bir sunucuya katılın, o sunucu için Doğrudan Mesajlar'ı etkinleştirin ve DM iletimini doğrula'ya tıklayın.",
           "remediation": "Durumun doğrulanabilmesi için kuruluşunuzun bağlantısının bir yönetici tarafından incelenmesi gerekiyor.",
           "slackLinkRequired": "Hesabınızı bağlamak için kısa süreli bir bağlantı kodu oluşturun ve bunu Slack'te çalıştırın.",
-          "startPrivateChat": "Z8'in özel bildirimleri iletebilmesi için botla bir doğrudan mesaj başlatın.",
+          "startPrivateChat": "offdot.time'in özel bildirimleri iletebilmesi için botla bir doğrudan mesaj başlatın.",
           "teamsLinkRequired": "Kısa süreli bir bağlantı kodu oluşturun ve bunu kuruluşunuzun Teams uygulamasıyla bire bir sohbette gönderin.",
           "telegramLinkRequired": "Kısa süreli bir bağlantı kodu oluşturun ve kuruluşunuzun Telegram botuna gönderin.",
           "verificationError": "Bağlantı durumu doğrulanamadı. Tekrar kontrol etmeyi deneyin."
@@ -3600,7 +3600,7 @@
         "replacementChannelEnrolledHint": "Yedek bağlantı için kaydoldunuz. Yöneticiniz geçişi tamamlayana kadar mevcut etkin bağlantınız aktif kalır.",
         "replacementChannelHint": "Geçiş öncesinde hazırlanan yedeği bağlayın. Yöneticiniz geçişi yapana kadar mevcut bildirimleriniz kesintiye uğramaz.",
         "replacementChannelTitle": "Yedek {provider} bağlantısı hazırlandı",
-        "replacementDiscordInstructions": "Kuruluşunuzun yedek Discord botuyla bu tek seferlik eğik çizgi komutunu çalıştırın (Z8 ardından DM iletimini doğrulayacaktır):",
+        "replacementDiscordInstructions": "Kuruluşunuzun yedek Discord botuyla bu tek seferlik eğik çizgi komutunu çalıştırın (offdot.time ardından DM iletimini doğrulayacaktır):",
         "replacementEnrolled": "Kayıtlı",
         "replacementSlackInstructions": "Bu tek seferlik mesajı kuruluşunuzun yedek Slack uygulamasına doğrudan mesaj olarak gönderin:",
         "replacementTeamsInstructions": "Bu tek seferlik mesajı kuruluşunuzun yedek Teams uygulamasıyla 1:1 sohbette gönderin:",
@@ -3611,7 +3611,7 @@
           "connected": "Bağlandı",
           "couldNotVerify": "Doğrulanamadı"
         },
-        "teamsInstructions": "Bu tek seferlik mesajı Microsoft Teams'deki Z8 uygulamasıyla 1:1 sohbette gönderin:",
+        "teamsInstructions": "Bu tek seferlik mesajı Microsoft Teams'deki offdot.time uygulamasıyla 1:1 sohbette gönderin:",
         "telegramInstructions": "Bu tek seferlik komutu kuruluşunuzun Telegram botuyla olan özel bir sohbette gönderin:",
         "title": "Sohbet bağlantıları",
         "unlink": "Bağlantıyı kaldır",
@@ -3644,7 +3644,7 @@
         "connect": "Slack'i bağla",
         "connectFailed": "Slack bağlantısı başlatılamadı. Tekrar deneyin.",
         "connectRetired": "Dağıtım tarafından yönetilen Slack OAuth kullanımdan kaldırıldı. Yukarıdan kuruluşunuza ait Slack uygulamasını kurun.",
-        "connectUnavailable": "Slack bu Z8 kurulumunda kullanılamıyor.",
+        "connectUnavailable": "Slack bu offdot.time kurulumunda kullanılamıyor.",
         "description": "Kuruluşunuz için Slack bildirimlerini yapılandırın.",
         "orgOwnedConnectHint": "Yukarıdaki kurulum iş akışını kullanarak kuruluşunuza ait Slack uygulamasını hazırlayın, doğrulayın ve bu uygulamaya geçiş yapın."
       },
@@ -3925,7 +3925,7 @@
       "enabledDescription": "Bunu kapatmak, herkes için yakalamayı durdurur. Kaydedilen konumlar silinme tarihlerine kadar kalır.",
       "loadFailed": "Konum yakalama ayarları yüklenemedi",
       "noNotice": "Henüz bir bildirim yayımlanmadı. Bir amaç beyanı kaydetmek, sürüm 1'i yayımlar.",
-      "noticeDescription": "Çalışanların kabul ettiği koşullar: Z8'in sabit metni ve sizin amaç beyanınız. Amacı düzenlemek veya konumları daha uzun süre saklamak yeni bir sürüm yayımlar; saklama süresini kısaltmak ise yayımlamaz.",
+      "noticeDescription": "Çalışanların kabul ettiği koşullar: offdot.time'in sabit metni ve sizin amaç beyanınız. Amacı düzenlemek veya konumları daha uzun süre saklamak yeni bir sürüm yayımlar; saklama süresini kısaltmak ise yayımlamaz.",
       "noticeTitle": "Konum bildirimi",
       "previousVersions": "Önceki sürümler",
       "publishesVersion": "Kaydetmek, bildirimin {version} numaralı sürümünü yayımlar. Mevcut tüm onaylar, çalışanlar yeniden onaylayana kadar geçerliliğini yitirir.",
@@ -4004,7 +4004,7 @@
         "other": "Diğer"
       },
       "helpImproveProduct": "Bu uygulamayı geliştirmemize yardımcı olun",
-      "helpImproveProductDescription": "Z8'i daha güvenilir ve kullanışlı hale getirebilmemiz için kullanım istatistiklerini paylaşın.",
+      "helpImproveProductDescription": "offdot.time'i daha güvenilir ve kullanışlı hale getirebilmemiz için kullanım istatistiklerini paylaşın.",
       "information": "Profil Bilgileri",
       "informationDescription": "Kişisel bilgilerinizi ve profil resminizi güncelleyin",
       "lastName": "Soyad",
@@ -4467,10 +4467,10 @@
       },
       "revoke": {
         "confirmButton": "Anında iptali onaylayın",
-        "dialogDescription": "İptal işlemi, bu yükleme için yerel yetkilendirmeyi anında sonlandırır. Eşzamansız temizleme yalnızca bu kuruluşun kimlik bilgilerini kaldırır; paylaşılan dağıtım kimlik bilgilerini ve ilişkisiz kuruluşları etkilemez. Bekleyen onaylar Z8 gelen kutusunda kalmaya devam eder.",
+        "dialogDescription": "İptal işlemi, bu yükleme için yerel yetkilendirmeyi anında sonlandırır. Eşzamansız temizleme yalnızca bu kuruluşun kimlik bilgilerini kaldırır; paylaşılan dağıtım kimlik bilgilerini ve ilişkisiz kuruluşları etkilemez. Bekleyen onaylar offdot.time gelen kutusunda kalmaya devam eder.",
         "dialogTitle": "{channel} erişimi derhal iptal edilsin mi?",
         "openButton": "Erişimi derhal iptal et",
-        "successAnnouncement": "Yükleme derhal iptal edildi. Bekleyen onaylara Z8 gelen kutusundan erişilmeye devam edilebilir."
+        "successAnnouncement": "Yükleme derhal iptal edildi. Bekleyen onaylara offdot.time gelen kutusundan erişilmeye devam edilebilir."
       },
       "rotate": {
         "dialogDescription": "Birebir aynı uygulama ve çalışma alanı için yeni kimlik bilgilerini girin. Mevcut DM görüşmeleri, çalışan bağlantıları ve açık onay kartları korunur.",
@@ -4493,7 +4493,7 @@
     },
     "reportShareLinks": {
       "description": "Bir proje veya müşteri raporu paylaşan tüm bağlantıları görün ve iptal edin",
-      "pageDescription": "Z8 dışındaki birine bir proje veya müşteri raporunun sabitlenmiş anlık görüntüsünü gösteren bağlantılar. Bir bağlantıyı iptal etmek, çalışmasını anında durdurur ve anlık görüntüsünü siler.",
+      "pageDescription": "offdot.time dışındaki birine bir proje veya müşteri raporunun sabitlenmiş anlık görüntüsünü gösteren bağlantılar. Bir bağlantıyı iptal etmek, çalışmasını anında durdurur ve anlık görüntüsünü siler.",
       "projectsDisabledNotice": {
         "description": "Projeler şu anda bu kuruluş için kapalı olduğundan yeni rapor paylaşım bağlantıları oluşturulamaz. Mevcut bağlantıları buradan incelemeye ve iptal etmeye devam edebilirsiniz.",
         "title": "Projeler kapalı"
@@ -4627,7 +4627,7 @@
         "inFlightNotifications": "İletimdeki bildirimler",
         "inFlightNotificationsHint": "Yinelenen yeniden gönderimler olmaksızın orijinal yüklemelerine bağlıdır",
         "outstandingApprovals": "Bekleyen onay kartları",
-        "outstandingApprovalsHint": "{refresh} yenileme işi sıraya alındı; eski kartlar Z8 inceleme bağlantılarını korur",
+        "outstandingApprovalsHint": "{refresh} yenileme işi sıraya alındı; eski kartlar offdot.time inceleme bağlantılarını korur",
         "unknownReachability": "Bilinmeyen erişilebilirlik",
         "unknownReachabilityHint": "Yedek DM'si henüz doğrulanmamış bağlı kimlik",
         "verifiedReachable": "Erişilebilirliği doğrulandı",
@@ -4638,7 +4638,7 @@
       "refreshedAnnouncement": "Slack geçişi etki önizlemesi yenilendi.",
       "retirement": {
         "deadline": "Otomatik kullanımdan kaldırma son tarihi: {deadline}",
-        "description": "Kullanımdan kaldırılan yüklemeler, tüm açık kartlar sonuçlanana veya 30 günlük sınıra ulaşılana kadar mevcut onay kartlarını yenilemeye devam eder. Bekleyen onaylar her zaman Z8 gelen kutusunda kalır.",
+        "description": "Kullanımdan kaldırılan yüklemeler, tüm açık kartlar sonuçlanana veya 30 günlük sınıra ulaşılana kadar mevcut onay kartlarını yenilemeye devam eder. Bekleyen onaylar her zaman offdot.time gelen kutusunda kalır.",
         "noDeadline": "Açık kartlar sonuçlandığında kullanımdan kaldırılıyor",
         "outstandingCount": "{count} açık kart / iş",
         "previousApp": "Önceki Slack uygulaması",
@@ -4746,7 +4746,7 @@
       "description": "Aktif Teams kiracılarınızı kesintiye uğratmadan kuruluşa ait, tek kiracılı bir Microsoft Teams uygulamasını hazırlayın ve doğrulayın. Geçiş işlemi, doğrulama başarılı olduktan sonra ayrıca yapılır.",
       "emptyPrompt": "Özel bir tek kiracılı Teams uygulama paketi, mesajlaşma uç noktası ve Microsoft Teams Yönetim Merkezi dağıtım talimatları oluşturun. Mevcut Teams dağıtımınız kurulum boyunca trafiğe hizmet vermeye devam eder.",
       "errors": {
-        "appClaimed": "Bu Microsoft Teams Uygulama Kimliği zaten başka bir Z8 kuruluşu tarafından talep edilmiş.",
+        "appClaimed": "Bu Microsoft Teams Uygulama Kimliği zaten başka bir offdot.time kuruluşu tarafından talep edilmiş.",
         "candidateNotFound": "Aday Teams kurulumu bulunamadı. Sayfayı yeniden yükleyin ve uygulamayı tekrar hazırlayın.",
         "credentialsMissing": "Kayıtlı kimlik bilgileri bulunamadı. Tek kiracılı kimlik bilgilerinizi yeniden girin ve kaydedin.",
         "credentialsNotConfigured": "Proaktif testi çalıştırmadan önce tek kiracılı Teams kimlik bilgilerinizi kaydedin.",
@@ -4758,7 +4758,7 @@
         "proactiveTestFailed": "Proaktif özel test mesajı gönderilemedi.",
         "refreshFailed": "Teams doğrulama durumu yenilenemedi.",
         "saveCredentialsFailed": "Tek kiracılı Teams kimlik bilgileri kaydedilemedi.",
-        "tenantClaimed": "Bu Microsoft Teams kiracısı zaten başka bir Z8 kuruluşuna bağlı.",
+        "tenantClaimed": "Bu Microsoft Teams kiracısı zaten başka bir offdot.time kuruluşuna bağlı.",
         "tenantMismatch": "Yakalanan konuşma farklı bir Microsoft Teams kiracısına ait. Aday bota yapılandırılan kiracıdan mesaj gönderin ve tekrar deneyin."
       },
       "manifestDownloaded": "Teams uygulama bildirimi indirildi.",
@@ -4798,7 +4798,7 @@
           "title": "Tek kiracılı kimlik bilgileri ve kiracı sahipliği"
         },
         "inboundProof": {
-          "description": "Z8'in Bot Framework belirtecinizi, Uygulama Kimliğinizi, Kiracı Kimliğinizi ve kişisel konuşma erişilebilirliğini doğrulaması için aday Teams botunuzla bire bir (1:1) kişisel sohbet açın ve bir mesaj (örn. 'verify') gönderin.",
+          "description": "offdot.time'in Bot Framework belirtecinizi, Uygulama Kimliğinizi, Kiracı Kimliğinizi ve kişisel konuşma erişilebilirliğini doğrulaması için aday Teams botunuzla bire bir (1:1) kişisel sohbet açın ve bir mesaj (örn. 'verify') gönderin.",
           "retry": "Gelen etkinliği yeniden denetle",
           "title": "Kimliği doğrulanmış gelen etkinlik (eşleşen uygulama ve kiracı)"
         },
@@ -4847,7 +4847,7 @@
         "invalidCredentials": "Microsoft Uygulama Kimliğinizi, Entra Kiracı Kimliğinizi ve İstemci Parolanızı kontrol edip tekrar deneyin.",
         "invalidReplacementSettings": "İkame Teams ayarlarını (saat, saat dilimi ve üst birime iletme zaman aşımı) kontrol edip tekrar deneyin.",
         "migrationBlocked": "Geçiş yapmadan önce Microsoft Teams geçiş engelleyicilerini çözün.",
-        "missingPrivateReachability": "Test öncesinde Z8'in erişilebilirliği yakalayabilmesi için önce bu Teams botuna 1:1 kişisel mesaj gönderin.",
+        "missingPrivateReachability": "Test öncesinde offdot.time'in erişilebilirliği yakalayabilmesi için önce bu Teams botuna 1:1 kişisel mesaj gönderin.",
         "prepareRestoreFailed": "Bu Microsoft Teams yüklemesi geri yüklenmeye başlanamadı.",
         "refreshFailed": "Microsoft Teams geçiş önizlemesi yenilenemedi.",
         "revokeFailed": "Microsoft Teams yüklemesi iptal edilemedi.",
@@ -4906,10 +4906,10 @@
         "previousTenant": "Önceki Teams kiracısı",
         "title": "Kullanımdan kaldırılan Microsoft Teams kiracıları"
       },
-      "revokedAnnouncement": "Seçilen Microsoft Teams yüklemesi anında iptal edildi. Diğer kiracılar ve Z8 gelen kutusu onayları etkilenmez.",
+      "revokedAnnouncement": "Seçilen Microsoft Teams yüklemesi anında iptal edildi. Diğer kiracılar ve offdot.time gelen kutusu onayları etkilenmez.",
       "revokeDialog": {
         "confirm": "Anında iptali onayla",
-        "description": "{label} iptal edildiğinde yalnızca bu yükleme için yerel yetkilendirme derhal sonlandırılır. Kullanımdan kaldırılan diğer eş kiracılar, etkin Teams uygulamanız, paylaşılan dağıtım kimlik bilgileri ve Z8 gelen kutusundaki bekleyen onaylar etkilenmez.",
+        "description": "{label} iptal edildiğinde yalnızca bu yükleme için yerel yetkilendirme derhal sonlandırılır. Kullanımdan kaldırılan diğer eş kiracılar, etkin Teams uygulamanız, paylaşılan dağıtım kimlik bilgileri ve offdot.time gelen kutusundaki bekleyen onaylar etkilenmez.",
         "title": "Microsoft Teams yüklemesi iptal edilsin mi?"
       },
       "revokeTenantButton": "Kiracıyı iptal et",
@@ -4947,7 +4947,7 @@
       "credentialsSaved": "Telegram bot kimliği doğrulandı ve yeni bir kimlik bilgisi revizyonu depolandı.",
       "errors": {
         "actionFailed": "Telegram botu eylemi tamamlanamadı. Tekrar deneyin.",
-        "botClaimedByOtherOrg": "Bu Telegram botu başka bir Z8 kuruluşu tarafından zaten sahiplenilmiş.",
+        "botClaimedByOtherOrg": "Bu Telegram botu başka bir offdot.time kuruluşu tarafından zaten sahiplenilmiş.",
         "candidateChatRequired": "Telegram'da aday botunuza /start gönderin veya önce Telegram sohbet kimliğinizi girin.",
         "candidateNotReady": "Geçiş yapmadan önce bot kimliği, webhook alımı ve özel teslimat kontrollerini tamamlayın.",
         "candidateVerificationExpired": "Aday doğrulama kanıtlarının süresi doldu. Geçiş yapmadan önce yeniden doğrulayın.",
@@ -4990,8 +4990,8 @@
       "retryCommandsButton": "Komut kaydını yeniden dene",
       "retryWebhookButton": "Webhook kaydını yeniden dene",
       "revokeButton": "Erişimi iptal et",
-      "revoked": "Telegram kurulumu derhal iptal edildi. Bekleyen onaylar Z8'de kullanılabilir kalmaya devam eder.",
-      "revokeDescription": "Yerel yetkilendirmeyi derhal durdurur ve nesil sınırlı webhook temizliğini kuyruğa alır. Açık onaylar Z8'de erişilebilir kalır.",
+      "revoked": "Telegram kurulumu derhal iptal edildi. Bekleyen onaylar offdot.time'de kullanılabilir kalmaya devam eder.",
+      "revokeDescription": "Yerel yetkilendirmeyi derhal durdurur ve nesil sınırlı webhook temizliğini kuyruğa alır. Açık onaylar offdot.time'de erişilebilir kalır.",
       "revokeTitle": "Aktif Telegram botunu iptal et",
       "rotateButton": "Token'ı döndür",
       "rotated": "Kurulum, sohbetler ve webhook rotası korunarak Telegram bot token'ı döndürüldü.",
@@ -5005,8 +5005,8 @@
         "pending": "Beklemede"
       },
       "steps": {
-        "commandsHint": "Hataların kimlik bilgileri değiştirilmeden yeniden denenebilmesi için 11 Z8 eğik çizgi komutunu bağımsız olarak kaydeder.",
-        "commandsPassed": "Tüm 11 Z8 komutu Telegram bot menüsüne kaydedildi.",
+        "commandsHint": "Hataların kimlik bilgileri değiştirilmeden yeniden denenebilmesi için 11 offdot.time eğik çizgi komutunu bağımsız olarak kaydeder.",
+        "commandsPassed": "Tüm 11 offdot.time komutu Telegram bot menüsüne kaydedildi.",
         "commandsTitle": "3. Komut kaydı",
         "identityHint": "Webhook ayarlarını değiştirmeden önce sayısal Telegram bot kimliğini doğrular ve sahipliği talep eder.",
         "identityTitle": "1. Bot kimliği",
@@ -5473,7 +5473,7 @@
       "listDescription": "Arşivlenen araçlar artık seçilemez ancak kaydedildikleri işlerde kalmaya devam eder.",
       "loadFailed": "Araçlar yüklenemedi.",
       "logbookNotice": {
-        "description": "Z8, iş sırasında hangi aracın kullanıldığını ve kilometre sayacı değerlerini kaydeder. Vergiye uygun bir seyir defteri (Fahrtenbuch) değildir: sayaç değerleri düzeltilebilir, seyahat amacı veya iş ortağı kaydedilmez.",
+        "description": "offdot.time, iş sırasında hangi aracın kullanıldığını ve kilometre sayacı değerlerini kaydeder. Vergiye uygun bir seyir defteri (Fahrtenbuch) değildir: sayaç değerleri düzeltilebilir, seyahat amacı veya iş ortağı kaydedilmez.",
         "title": "Vergi seyir defteri değildir"
       },
       "noActive": "Aktif araç yok. Bir araç ekleyin veya arşivlenmiş bir aracı geri yükleyin.",

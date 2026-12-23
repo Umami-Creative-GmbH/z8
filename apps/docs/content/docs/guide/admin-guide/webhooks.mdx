@@ -1,12 +1,12 @@
 ---
 title: Webhooks
-description: Configure webhooks to receive real-time notifications when events occur in Z8
+description: Configure webhooks to receive real-time notifications when events occur in offdot.time
 icon: Webhook
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-Webhooks allow external systems to receive real-time notifications when events occur in your Z8 organization. Use webhooks to integrate with Slack, Teams, custom dashboards, or any system that can receive HTTP POST requests.
+Webhooks allow external systems to receive real-time notifications when events occur in your offdot.time organization. Use webhooks to integrate with Slack, Teams, custom dashboards, or any system that can receive HTTP POST requests.
 
 ---
 
@@ -76,7 +76,7 @@ Select which events should trigger notifications:
 
 ## Webhook Payload
 
-When an event occurs, Z8 sends an HTTP POST request with this format:
+When an event occurs, offdot.time sends an HTTP POST request with this format:
 
 ```json
 {
@@ -231,7 +231,7 @@ app.post('/webhook', async (req, res) => {
     await processEvent(req.body);
   } catch (error) {
     console.error('Webhook processing failed:', error);
-    // Don't throw - Z8 already got the 200 response
+    // Don't throw - offdot.time already got the 200 response
   }
 });
 ```

@@ -199,7 +199,7 @@
         "revoke": "Kartı iptal et",
         "revoked": "Kiosk kartı iptal edildi",
         "revokedOn": "Etkin kiosk kartı yok. Sonuncusu {date} tarihinde iptal edildi.",
-        "saveNow": "PDF'yi şimdi kaydedin: Z8 bu kartı bir daha gösteremez. Kaydedilen bir kopyayı yeniden yazdırabilirsiniz. Dosya veya kart kaybolursa kartı değiştirin."
+        "saveNow": "PDF'yi şimdi kaydedin: offdot.time bu kartı bir daha gösteremez. Kaydedilen bir kopyayı yeniden yazdırabilirsiniz. Dosya veya kart kaybolursa kartı değiştirin."
       },
       "kioskFob": {
         "confirmRemoveText": "Anahtarlık kiosklarda derhal çalışmayı durdurur ve yeniden kaydedilebilir. Çalışanın kiosk PIN'i ve kiosk rozeti çalışmaya devam eder.",

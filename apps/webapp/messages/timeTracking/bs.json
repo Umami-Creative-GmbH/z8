@@ -355,8 +355,8 @@
         "back": "Nazad",
         "conflict": "Ova radnja se nije mogla provjeriti na ovom kiosku. Provjerite svoj status kod svog menadžera prije ponovnog evidentiranja radnog vremena.",
         "title": "Provjerava se je li vaša radnja zabilježena",
-        "unavailable": "Z8 trenutno nije dostupan. Kiosk nastavlja provjeravati.",
-        "wait": "Nemojte ponovo evidentirati radno vrijeme. Kiosk nastavlja provjeravati i prikazat će vam rezultat čim Z8 odgovori, čak i ako se vratite kasnije."
+        "unavailable": "offdot.time trenutno nije dostupan. Kiosk nastavlja provjeravati.",
+        "wait": "Nemojte ponovo evidentirati radno vrijeme. Kiosk nastavlja provjeravati i prikazat će vam rezultat čim offdot.time odgovori, čak i ako se vratite kasnije."
       },
       "unreachableDescription": "Kiosk ne može uspostaviti vezu sa serverom. Provjerite mrežnu vezu; evidencija radnog vremena radi samo na mreži.",
       "unreachableTitle": "Kiosk je van mreže",

@@ -9,7 +9,7 @@ export const imprint: LegalDocument = {
 		de: [
 			{
 				heading: "Angaben gemäß § 5 DDG",
-				body: ["Umami Creative GmbH", "Bismarckstraße 9", "91054 Erlangen", "Deutschland"],
+				body: ["offdot. GmbH", "Bismarckstraße 9", "91054 Erlangen", "Deutschland"],
 			},
 			{
 				heading: "Vertreten durch",
@@ -17,7 +17,7 @@ export const imprint: LegalDocument = {
 			},
 			{
 				heading: "Kontakt",
-				body: ["E-Mail: z8@umami-creative.de", "Telefon: [Telefonnummer]"],
+				body: ["E-Mail: hello@time.offdot.eu", "Telefon: [Telefonnummer]"],
 			},
 			{
 				heading: "Registereintrag",
@@ -41,7 +41,7 @@ export const imprint: LegalDocument = {
 		en: [
 			{
 				heading: "Information according to § 5 DDG (German Digital Services Act)",
-				body: ["Umami Creative GmbH", "Bismarckstraße 9", "91054 Erlangen", "Germany"],
+				body: ["offdot. GmbH", "Bismarckstraße 9", "91054 Erlangen", "Germany"],
 			},
 			{
 				heading: "Represented by",
@@ -49,7 +49,7 @@ export const imprint: LegalDocument = {
 			},
 			{
 				heading: "Contact",
-				body: ["Email: z8@umami-creative.de", "Phone: [phone number]"],
+				body: ["Email: hello@time.offdot.eu", "Phone: [phone number]"],
 			},
 			{
 				heading: "Commercial register",

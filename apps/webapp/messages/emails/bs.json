@@ -6,36 +6,36 @@
         "amountLabel": "Iznos za plaćanje",
         "body": "Faktura {invoiceNumber} za {organizationName} je spremna.",
         "dueDateLabel": "Datum dospijeća",
-        "subject": "Vaša Z8 faktura {invoiceNumber} je spremna",
+        "subject": "Vaša offdot.time faktura {invoiceNumber} je spremna",
         "title": "Vaša faktura je spremna"
       },
       "paymentFailed": {
         "action": "Ažurirajte način plaćanja",
         "body": "Nismo uspjeli naplatiti iznos od {invoiceAmount} za {organizationName}.",
         "retry": "Ažurirajte način plaćanja prije sljedećeg pokušaja {paymentRetryDate} kako biste izbjegli prekid usluge.",
-        "subject": "Potrebna radnja: Neuspjelo Z8 plaćanje",
+        "subject": "Potrebna radnja: Neuspjelo offdot.time plaćanje",
         "title": "Vaše plaćanje nije uspjelo"
       },
       "subscriptionPaused": {
         "action": "Upravljanje naplatom",
         "body": "Pretplata na plan {planName} za {organizationName} je pauzirana.",
         "limits": "Podaci o praćenju vremena ostaju dostupni, ali funkcije plaćenog plana mogu biti ograničene dok se naplata ne nastavi.",
-        "subject": "Vaša Z8 pretplata je pauzirana",
+        "subject": "Vaša offdot.time pretplata je pauzirana",
         "title": "Vaša pretplata je pauzirana"
       },
       "subscriptionResumed": {
         "action": "Prikaži detalje naplate",
-        "active": "Vaše plaćene Z8 funkcije su ponovo aktivne.",
+        "active": "Vaše plaćene offdot.time funkcije su ponovo aktivne.",
         "body": "Pretplata na plan {planName} za {organizationName} nastavljena je {resumeDate}.",
-        "subject": "Vaša Z8 pretplata je nastavljena",
+        "subject": "Vaša offdot.time pretplata je nastavljena",
         "title": "Vaša pretplata je nastavljena"
       },
       "trialEnding": {
         "action": "Pregledajte postavke naplate",
         "body": "Vaš probni period za plan {planName} za {organizationName} ističe {trialEndsAt}.",
-        "paymentMethod": "Kako bi Z8 nastavio raditi bez prekida, dodajte način plaćanja u postavkama naplate.",
-        "subject": "{daysRemaining, plural, one {Vaš probni period za Z8 ističe za # dan} other {Vaš probni period za Z8 ističe za # dana} }",
-        "subjectSoon": "Vaš probni period za Z8 uskoro ističe",
+        "paymentMethod": "Kako bi offdot.time nastavio raditi bez prekida, dodajte način plaćanja u postavkama naplate.",
+        "subject": "{daysRemaining, plural, one {Vaš probni period za offdot.time ističe za # dan} other {Vaš probni period za offdot.time ističe za # dana} }",
+        "subjectSoon": "Vaš probni period za offdot.time uskoro ističe",
         "title": "Vaš probni period ističe"
       },
       "values": {
@@ -94,7 +94,7 @@
       "categories": "Uključeni podaci",
       "expiresAt": "Dostupno do",
       "fileSize": "Veličina datoteke",
-      "note": "Prijavite se na Z8 kao administrator organizacije kako biste preuzeli datoteku. Svako preuzimanje započinje novim, sigurnim linkom. Nakon gore navedenog datuma, datoteka izvoza se automatski briše.",
+      "note": "Prijavite se na offdot.time kao administrator organizacije kako biste preuzeli datoteku. Svako preuzimanje započinje novim, sigurnim linkom. Nakon gore navedenog datuma, datoteka izvoza se automatski briše.",
       "title": "Vaš izvoz podataka je spreman"
     },
     "invitation": {
@@ -129,7 +129,7 @@
       "suspended": "Zahtjev je trenutno suspendovan. Ponovno omogućavanje vraća dodijeljeni rok."
     },
     "notification": {
-      "openAction": "Otvori Z8"
+      "openAction": "Otvori offdot.time"
     },
     "organizationDeletion": {
       "action": "Oporavi organizaciju",
@@ -180,16 +180,16 @@
       "ipAddress": "IP adresa",
       "notYou": "Ako niste vi izvršili ovu promjenu, odmah osigurajte svoj račun: promijenite lozinku i pregledajte sigurnosne postavke.",
       "passwordChanged": {
-        "description": "Lozinka za vaš Z8 račun je promijenjena.",
+        "description": "Lozinka za vaš offdot.time račun je promijenjena.",
         "title": "Lozinka promijenjena"
       },
       "time": "Vrijeme",
       "twoFactorDisabled": {
-        "description": "Dvofaktorska autentifikacija je isključena za vaš Z8 račun.",
+        "description": "Dvofaktorska autentifikacija je isključena za vaš offdot.time račun.",
         "title": "Dvofaktorska autentifikacija je onemogućena"
       },
       "twoFactorEnabled": {
-        "description": "Dvofaktorska autentifikacija je uključena za vaš Z8 račun.",
+        "description": "Dvofaktorska autentifikacija je uključena za vaš offdot.time račun.",
         "title": "Dvofaktorska autentifikacija je omogućena"
       }
     },
@@ -215,7 +215,7 @@
       "verifyEmail": "Potvrdite svoju email adresu"
     },
     "vacationLeaveNotice": {
-      "action": "Zatražite godišnji odmor u Z8",
+      "action": "Zatražite godišnji odmor u offdot.time",
       "contact": "Ako vas nešto spriječi da iskoristite ove dane na vrijeme, obratite se organizaciji {organization} prije isteka roka.",
       "correction": "Ova obavijest ispravlja prethodnu obavijest u kojoj je kao rok naveden {previousDeadline}. Taj datum je bio netačan; rok je {deadline}.",
       "daysValue": "{days, plural, one {# dan} other {# dana}}",
@@ -234,7 +234,7 @@
     },
     "verification": {
       "action": "Potvrdite email adresu",
-      "body": "Dobrodošli u Z8! Molimo potvrdite svoju email adresu klikom na dugme ispod kako biste dovršili registraciju.",
+      "body": "Dobrodošli u offdot.time! Molimo potvrdite svoju email adresu klikom na dugme ispod kako biste dovršili registraciju.",
       "note": "Ako niste kreirali račun, možete ignorisati ovaj email. Link ističe za 1 sat.",
       "title": "Potvrdite svoju email adresu"
     }

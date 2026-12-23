@@ -316,7 +316,7 @@
           "pin": "De PIN isch nöd akzeptiert worde.",
           "time": "D Ziit dervo hät nöd chönne akzeptiert wärde."
         },
-        "recovery": "Der Kiosk prüft automatisch erneut, sobald Z8 erreichbar ist. Wiederholen Sie keine Aktion, deren Ergebnis unbekannt ist.",
+        "recovery": "Der Kiosk prüft automatisch erneut, sobald offdot.time erreichbar ist. Wiederholen Sie keine Aktion, deren Ergebnis unbekannt ist.",
         "refused": "{name}: {action} um {time}, offline gspicheret, isch nöd akzeptiert worde. {reason}",
         "title": "Offline-Stämplige nöd akzeptiert"
       },
@@ -355,8 +355,8 @@
         "back": "Zrugg",
         "conflict": "Die Aktion hät uf dem Kiosk nöd chönne überprüft werde. Prüef din Status bi dinere Füehrigschraft, bevor du dich namal istempflisch.",
         "title": "Überprüefe, ob dini Aktion erfasst worde isch",
-        "unavailable": "Z8 isch im Moment nöd erreichbar. De Kiosk prüeft's wiiter.",
-        "wait": "Stempfel nöd namal. De Kiosk prüeft's wiiter und zeigt dir s Ergebnis, sobald Z8 antwortet – au wenn spöter zruggchunsch."
+        "unavailable": "offdot.time isch im Moment nöd erreichbar. De Kiosk prüeft's wiiter.",
+        "wait": "Stempfel nöd namal. De Kiosk prüeft's wiiter und zeigt dir s Ergebnis, sobald offdot.time antwortet – au wenn spöter zruggchunsch."
       },
       "unreachableDescription": "Der Kiosk kann den Server nicht erreichen. Überprüfen Sie die Netzwerkverbindung; Stempeln funktioniert nur online.",
       "unreachableTitle": "Kiosk offline",

@@ -355,8 +355,8 @@
         "back": "Back",
         "conflict": "This action could not be checked on this kiosk. Check your status with your manager before you clock again.",
         "title": "Checking whether your action was recorded",
-        "unavailable": "Z8 cannot be reached right now. The kiosk keeps checking.",
-        "wait": "Do not clock again. The kiosk keeps checking and shows you the result as soon as Z8 answers, also if you come back later."
+        "unavailable": "offdot.time cannot be reached right now. The kiosk keeps checking.",
+        "wait": "Do not clock again. The kiosk keeps checking and shows you the result as soon as offdot.time answers, also if you come back later."
       },
       "unreachableDescription": "The kiosk cannot reach the server. Check the network connection; clocking works only while online.",
       "unreachableTitle": "Kiosk offline",

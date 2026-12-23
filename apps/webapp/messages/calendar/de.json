@@ -262,7 +262,7 @@
       "balance": "verfügbarer Urlaub",
       "chooseCategory": "Kategorie auswählen…",
       "commitImport": "Geprüften Import historischer Abwesenheiten in die Warteschlange einreihen",
-      "confirmCategory": "Bestätigte Z8-Kategorie",
+      "confirmCategory": "Bestätigte offdot.time-Kategorie",
       "contextFailed": "Überprüfung historischer Abwesenheiten konnte nicht geladen werden. Aktualisieren Sie die Seite, um es erneut zu versuchen.",
       "current": "bereits genommene Tage",
       "dated": "Neu datierte Tage",

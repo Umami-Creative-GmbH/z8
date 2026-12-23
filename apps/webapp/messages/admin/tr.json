@@ -398,7 +398,7 @@
         "sendTest": "Test gönder"
       },
       "defaultFallback": "Varsayılan yedek",
-      "defaultFallbackDescription": "Bu şablon sistem varsayılanını kullanıyorsa, Z8 platform kopyasını ve konusunu gönderir:",
+      "defaultFallbackDescription": "Bu şablon sistem varsayılanını kullanıyorsa, offdot.time platform kopyasını ve konusunu gönderir:",
       "description": "Platforma ait faturalandırma ve sistem e-postalarını yönetin. Bu şablonlar yalnızca sistem e-posta aktarımı ile gönderilir ve bir organizasyonla sınırlandırılmaz.",
       "editBodyBeforeSaving": "İlk özel şablonu kaydetmeden önce e-posta gövdesini düzenleyin.",
       "empty": "Kullanılabilir platform sistem e-posta şablonu yok.",

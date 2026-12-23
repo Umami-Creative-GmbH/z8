@@ -4,17 +4,17 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Z8 Documentation',
-  description: 'Browse Z8 product, desktop, and technical documentation by scope.',
+  title: 'offdot.time Documentation',
+  description: 'Browse offdot.time product, desktop, and technical documentation by scope.',
 } satisfies Metadata;
 
 export default function DocsOverviewPage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
       <div className="space-y-3">
-        <p className="text-sm font-medium text-blue-600 dark:text-blue-300">Documentation</p>
+        <p className="text-sm font-medium text-fd-primary">Documentation</p>
         <h1 className="text-3xl font-semibold tracking-tight text-fd-foreground sm:text-4xl">
-          Browse Z8 guides by scope
+          Browse offdot.time guides by scope
         </h1>
         <p className="max-w-3xl text-base text-fd-muted-foreground">
           Start with the area that matches your role or task, then jump into the most common guides from there.

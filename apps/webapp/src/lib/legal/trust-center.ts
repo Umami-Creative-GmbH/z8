@@ -10,7 +10,7 @@ export const trustCenter: LegalDocument = {
 			{
 				heading: "Hosting",
 				body: [
-					"Z8 wird bei Scaleway SAS in der EU gehostet. Für selbst betriebene Installationen gelten die Angaben des jeweiligen Betreibers.",
+					"offdot.time wird bei Scaleway SAS in der EU gehostet. Für selbst betriebene Installationen gelten die Angaben des jeweiligen Betreibers.",
 				],
 			},
 			{
@@ -29,7 +29,7 @@ export const trustCenter: LegalDocument = {
 			{
 				heading: "Nachvollziehbarkeit",
 				body: [
-					"Z8 protokolliert sicherheits- und prüfungsrelevante Aktionen in einem Audit-Log, das berechtigte Administratoren einsehen können.",
+					"offdot.time protokolliert sicherheits- und prüfungsrelevante Aktionen in einem Audit-Log, das berechtigte Administratoren einsehen können.",
 				],
 			},
 			{
@@ -55,7 +55,7 @@ export const trustCenter: LegalDocument = {
 			{
 				heading: "Hosting",
 				body: [
-					"Z8 is hosted by Scaleway SAS in the EU. For self-hosted installations, the information provided by their operator applies.",
+					"offdot.time is hosted by Scaleway SAS in the EU. For self-hosted installations, the information provided by their operator applies.",
 				],
 			},
 			{
@@ -74,7 +74,7 @@ export const trustCenter: LegalDocument = {
 			{
 				heading: "Traceability",
 				body: [
-					"Z8 records security- and audit-relevant actions in an audit log that authorized administrators can view.",
+					"offdot.time records security- and audit-relevant actions in an audit log that authorized administrators can view.",
 				],
 			},
 			{

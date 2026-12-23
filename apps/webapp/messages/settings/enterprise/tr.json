@@ -248,7 +248,7 @@
         "regenerating": "Yeniden oluşturuluyor…",
         "registration": "Kayıt",
         "registrationHelp": "Yeni kişilerin burada hesap oluşturmasına izin verin. Kapalı olduğunda yalnızca daveti olan kişiler kaydolabilir.",
-        "routingInstruction": "Bir alt alan adı için, {domain} alanını {target} hedefine yönlendiren bir CNAME kaydı ekleyin. Bir apex alan adı için, Z8 yük dengeleyici IP adresine yönlendiren bir A kaydı ekleyin. Bu kayıt için CDN proxy özelliğini kapatın.",
+        "routingInstruction": "Bir alt alan adı için, {domain} alanını {target} hedefine yönlendiren bir CNAME kaydı ekleyin. Bir apex alan adı için, offdot.time yük dengeleyici IP adresine yönlendiren bir A kaydı ekleyin. Bu kayıt için CDN proxy özelliğini kapatın.",
         "saveConfiguration": "Yapılandırmayı Kaydet",
         "secretKey": "Gizli Anahtar",
         "secretKeyPlaceholder": "Gizli anahtarı girin",
@@ -539,18 +539,18 @@
             "skip": "{step} adımına atla"
           },
           "activeNotice": "{domain} için kurumsal oturum açma etkin. Aşağıdaki her adımı inceleyebilirsiniz.",
-          "description": "Çalışanların şirketinizin kimlik sağlayıcısındaki iş hesaplarıyla Z8'de oturum açmasına izin verin. İlerlemeniz her adımdan sonra kaydedilir, böylece istediğiniz zaman durup geri dönebilirsiniz.",
+          "description": "Çalışanların şirketinizin kimlik sağlayıcısındaki iş hesaplarıyla offdot.time'de oturum açmasına izin verin. İlerlemeniz her adımdan sonra kaydedilir, böylece istediğiniz zaman durup geri dönebilirsiniz.",
           "domain": {
             "continue": "Oturum açmayı test etmeye devam et",
             "copyName": "Adı kopyala",
             "copyValue": "Değeri kopyala",
             "create": "DNS kaydı oluştur",
-            "createHelp": "Z8, yayınlamanız için benzersiz bir değer oluşturur. SSO Sağlayıcıları altında zaten bir tane oluşturduysanız son adıma atlayabilirsiniz.",
+            "createHelp": "offdot.time, yayınlamanız için benzersiz bir değer oluşturur. SSO Sağlayıcıları altında zaten bir tane oluşturduysanız son adıma atlayabilirsiniz.",
             "description": "Şirketinizin bu alan adını kontrol ettiğini kanıtlamak için bir DNS kaydı ekleyin. Yalnızca doğrulanmış alan adları kurumsal oturum açmayı kullanabilir.",
             "fallbackName": "alan adınız",
             "fullNameHint": "DNS sağlayıcınız tam adı isterse {fullName} değerini kullanın.",
             "nav": "Alan adını doğrula",
-            "needsConnection": "Önce kimlik sağlayıcınızı bağlayın. Z8, bu bağlantı için DNS kaydını oluşturur.",
+            "needsConnection": "Önce kimlik sağlayıcınızı bağlayın. offdot.time, bu bağlantı için DNS kaydını oluşturur.",
             "notVerified": "Henüz doğrulanmadı",
             "publishHelp": "Cloudflare, GoDaddy veya IONOS gibi DNS sağlayıcınızda oturum açın ve tam olarak gösterildiği gibi yeni bir TXT kaydı ekleyin. Alan adınızı başka biri yönetiyorsa bu değerleri onlara gönderin.",
             "recordName": "Ad (ana bilgisayar olarak da adlandırılır)",
@@ -558,13 +558,13 @@
             "recordValue": "Değer (içerik olarak da adlandırılır)",
             "stepCreate": "DNS kaydını oluşturun",
             "stepPublish": "Alan adınızın yönetildiği yere ekleyin",
-            "stepVerify": "Z8'in kaydı kontrol etmesini sağlayın",
+            "stepVerify": "offdot.time'in kaydı kontrol etmesini sağlayın",
             "title": "{domain} alan adının sahibi olduğunuzu doğrulayın",
             "toast": {
-              "notFound": "Z8 henüz DNS kaydını bulamadı. Adı ve değeri kontrol edin, ardından birkaç dakika sonra tekrar deneyin.",
+              "notFound": "offdot.time henüz DNS kaydını bulamadı. Adı ve değeri kontrol edin, ardından birkaç dakika sonra tekrar deneyin.",
               "verified": "Alan adı doğrulandı"
             },
-            "verifiedHelp": "Z8 DNS kaydınızı buldu. Olduğu gibi bırakabilirsiniz.",
+            "verifiedHelp": "offdot.time DNS kaydınızı buldu. Olduğu gibi bırakabilirsiniz.",
             "verify": "Alan adını doğrula",
             "verifyHelp": "Yeni kayıtlar genellikle birkaç dakika içinde görünür, ancak 48 saate kadar sürebilir. Bu sayfadan ayrılıp daha sonra tekrar kontrol edebilirsiniz."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Kurulum ilerlemesi",
           "provider": {
             "changeWarning": "Bu sağlayıcı zaten bağlı. Sağlayıcı kimliğini veya e-posta alan adını değiştirmek, yeniden bağlanmanız ve doğrulamanız gerekeceği anlamına gelir.",
-            "description": "Z8'e şirketinizin iş hesapları için hangi hizmeti kullandığını ve çalışanlarınızın hangi e-posta alan adına sahip olduğunu bildirin.",
+            "description": "offdot.time'e şirketinizin iş hesapları için hangi hizmeti kullandığını ve çalışanlarınızın hangi e-posta alan adına sahip olduğunu bildirin.",
             "domainHelp": "E-posta adresi bu alan adıyla biten çalışanlar, sağlayıcınız üzerinden oturum açacaktır.",
             "domainInvalid": "Yalnızca @ işaretinden sonraki kısmı girin; örneğin example.com.",
             "domainLabel": "İş e-postası alan adı",
@@ -593,7 +593,7 @@
             "prepTester": "Giriş yapmayı denemek için bir iş arkadaşınızın iş hesabı veya bir test hesabı",
             "prepTitle": "Başlamadan önce",
             "presetLegend": "Şirketiniz hangi kimlik sağlayıcıyı kullanıyor?",
-            "protocolLegend": "Z8 nasıl bağlanmalı?",
+            "protocolLegend": "offdot.time nasıl bağlanmalı?",
             "providerIdHelp": "Giriş bağlantılarında kullanılan bu bağlantı için kısa bir ad. Küçük harfler, sayılar ve tire işaretleri; örneğin acme-okta.",
             "providerIdInvalid": "Yalnızca küçük harfler, sayılar ve tire işaretleri kullanın; başında veya sonunda tire olmamalıdır.",
             "saml": "SAML 2.0",
@@ -622,11 +622,11 @@
             "title": "İncele ve etkinleştir"
           },
           "scim": {
-            "description": "SCIM kullanarak {provider} sağlayıcısının sizin adınıza Z8 hesapları oluşturmasına, güncellemesine ve devre dışı bırakmasına izin verin. Bu adımı atlayabilir ve daha sonra kurabilirsiniz.",
+            "description": "SCIM kullanarak {provider} sağlayıcısının sizin adınıza offdot.time hesapları oluşturmasına, güncellemesine ve devre dışı bırakmasına izin verin. Bu adımı atlayabilir ve daha sonra kurabilirsiniz.",
             "nav": "Kullanıcıları senkronize et",
             "roleHelp": "Bağlantıyı oluşturmadan önce bir rol şablonu seçin. Yeni hesaplar bu rolle başlar.",
             "roleLabel": "Sağlayıcınız tarafından oluşturulan kişiler için rol",
-            "skipHelp": "Sağlayıcınız SCIM desteklemiyorsa veya Z8'e kişileri kendiniz eklemeyi tercih ediyorsanız bu adımı atlayın. Çalışanlar yine de kurumsal giriş ile giriş yapabilir.",
+            "skipHelp": "Sağlayıcınız SCIM desteklemiyorsa veya offdot.time'e kişileri kendiniz eklemeyi tercih ediyorsanız bu adımı atlayın. Çalışanlar yine de kurumsal giriş ile giriş yapabilir.",
             "title": "Kullanıcıları otomatik olarak senkronize et"
           },
           "sso": {
@@ -639,18 +639,18 @@
             "connectedHelp": "Bağlantı ayrıntılarını değiştirmek için bu sağlayıcıyı SSO Sağlayıcıları altından kaldırın ve burada tekrar bağlayın.",
             "continue": "Alan adı doğrulamasına devam et",
             "copyAcs": "ACS URL'sini kopyala",
-            "description": "{provider} üzerinde Z8 için bir uygulama oluşturun, ardından size verilen ayrıntıları buraya yapıştırın.",
+            "description": "{provider} üzerinde offdot.time için bir uygulama oluşturun, ardından size verilen ayrıntıları buraya yapıştırın.",
             "issuerHelp": "Sağlayıcınızı tanımlayan web adresi. Uygulamanın ayarlarında listelenir ve https:// ile başlar.",
             "issuerRequired": "Sağlayıcınızın veren URL'sini girin.",
             "manageLink": "SSO Sağlayıcılarını Aç",
             "metadataRequired": "Sağlayıcınızdan aldığınız meta veri XML'ini yapıştırın.",
             "nav": "Bağlan",
-            "needsProvider": "Z8'in bağlantı ayrıntılarını hazırlayabilmesi için önce kimlik sağlayıcınızı ve e-posta alan adınızı seçin.",
-            "partOne": "{provider} üzerinde Z8 için bir uygulama oluşturun",
+            "needsProvider": "offdot.time'in bağlantı ayrıntılarını hazırlayabilmesi için önce kimlik sağlayıcınızı ve e-posta alan adınızı seçin.",
+            "partOne": "{provider} üzerinde offdot.time için bir uygulama oluşturun",
             "partTwo": "{provider} üzerinden alınan ayrıntıları yapıştırın",
             "samlIntro": "{provider} üzerinde bir SAML uygulaması oluşturun ve bu adresi assertion consumer service (ACS) veya yanıt URL'si olarak girin. Ardından uygulamanın meta veri XML'ini indirin.",
             "save": "Sağlayıcıyı bağla",
-            "title": "{provider} sağlayıcısını Z8'e bağlayın"
+            "title": "{provider} sağlayıcısını offdot.time'e bağlayın"
           },
           "ssoTest": {
             "description": "Herhangi bir özelliği etkinleştirmeden önce, bir çalışanın {provider} üzerinden gerçekten giriş yapabildiğini doğrulayın.",
@@ -662,7 +662,7 @@
             "goToDomain": "Alan adını doğrula",
             "howPrivate": "Gizli veya özel bir tarayıcı penceresi açın. Bir sorun çıkması durumunda yönetici olarak oturumunuzun açık kalması için bu pencereyi açık tutun.",
             "howRecord": "Buraya geri dönün ve çalışıp çalışmadığını kaydedin.",
-            "howSignIn": "Z8 giriş sayfasına gidin ve @{domain} ile biten bir iş e-posta adresiyle giriş yapın.",
+            "howSignIn": "offdot.time giriş sayfasına gidin ve @{domain} ile biten bir iş e-posta adresiyle giriş yapın.",
             "howTitle": "Nasıl test edilir",
             "nav": "Girişi test et",
             "needsConnection": "Girişi test etmeden önce kimlik sağlayıcınızı bağlayın.",
@@ -672,7 +672,7 @@
             "recordFail": "Giriş başarısız oldu",
             "recordPass": "Giriş başarılı oldu",
             "recordTitle": "Sonucu kaydet",
-            "selfReported": "Z8 bu testi gözlemleyemez; bu nedenle sonuç sizin bildirdiğiniz şekilde kaydedilir. Sağlayıcıyı kaydetmek ve DNS'i doğrulamak, girişin çalıştığını kanıtlamaz.",
+            "selfReported": "offdot.time bu testi gözlemleyemez; bu nedenle sonuç sizin bildirdiğiniz şekilde kaydedilir. Sağlayıcıyı kaydetmek ve DNS'i doğrulamak, girişin çalıştığını kanıtlamaz.",
             "title": "Gerçek bir hesapla girişi test edin"
           },
           "status": {
@@ -764,9 +764,9 @@
         "generateToken": "TXT belirteci oluştur",
         "guide": {
           "addDescription": "Sağlayıcınızın kurulum talimatlarını izleyin, ardından kuruluşunuza bağlayın.",
-          "afterSave": "Kaydettikten sonra, Z8'deki DNS TXT kaydı ile e-posta alan adınızı doğrulayın. Mevcut yönetici oturumunuzu açık tutarken hedeflenen bir kullanıcıyla pilot giriş yapın. Kılavuzlu kurulumda, sağlayıcı listesinde gösterilen sağlayıcı kimliğini ve e-posta alan adını kaydedin, ardından SSO Zorunlu Kıl seçeneğini değerlendirmeden önce gözlemlenen giriş sonucunu manuel olarak kaydedin. Kaydetme ve DNS doğrulaması başarılı bir girişi kanıtlamaz.",
+          "afterSave": "Kaydettikten sonra, offdot.time'deki DNS TXT kaydı ile e-posta alan adınızı doğrulayın. Mevcut yönetici oturumunuzu açık tutarken hedeflenen bir kullanıcıyla pilot giriş yapın. Kılavuzlu kurulumda, sağlayıcı listesinde gösterilen sağlayıcı kimliğini ve e-posta alan adını kaydedin, ardından SSO Zorunlu Kıl seçeneğini değerlendirmeden önce gözlemlenen giriş sonucunu manuel olarak kaydedin. Kaydetme ve DNS doğrulaması başarılı bir girişi kanıtlamaz.",
           "afterSaveTitle": "Sağlayıcınızı kaydettikten sonra",
-          "callback": "Z8 geri çağırma URL'si",
+          "callback": "offdot.time geri çağırma URL'si",
           "connectionHelp": "Bu değerleri sağlayıcınızın uygulama ayarlarından kopyalayın.",
           "connectionSettings": "Bağlantı ayarları",
           "copied": "Panoya kopyalandı",
@@ -782,30 +782,30 @@
             "description": "Kuruluşunuzun Microsoft dizinini tek kiracılı bir OpenID Connect uygulamasıyla bağlayın.",
             "generatedIssuer": "Veren URL'si · kiracı kimliğinizden oluşturuldu",
             "ids": {
-              "body": "Uygulamanın Genel Bakış bölümünden Dizin (kiracı) kimliğini ve Uygulama (istemci) kimliğini Z8'e kopyalayın. Nesne kimliği farklı bir değerdir. Z8, kiracıya özel veren URL'sini sizin için oluşturur.",
+              "body": "Uygulamanın Genel Bakış bölümünden Dizin (kiracı) kimliğini ve Uygulama (istemci) kimliğini offdot.time'e kopyalayın. Nesne kimliği farklı bir değerdir. offdot.time, kiracıya özel veren URL'sini sizin için oluşturur.",
               "link": "Uygulama kaydı talimatları",
               "title": "Kiracı ve uygulama kimliklerini kopyalayın"
             },
-            "introduction": "Bir Web uygulaması kaydı oluşturun, kiracı ve uygulama kimliklerinizi kopyalayın ve bir istemci parolası ekleyin. Z8, veren URL'sini oluşturur ve her adımda size rehberlik eder.",
-            "permissions": "Z8, oturum açmak için openid, email ve profile izinlerini kullanır. Bazı bağlantılar yenileme belirteçleri için offline_access iznini de talep eder. Dizin genelinde Microsoft Graph izinlerine ihtiyacınız yoktur. Kiracınızın onay ilkesi yine de yönetici onayı gerektirebilir.",
+            "introduction": "Bir Web uygulaması kaydı oluşturun, kiracı ve uygulama kimliklerinizi kopyalayın ve bir istemci parolası ekleyin. offdot.time, veren URL'sini oluşturur ve her adımda size rehberlik eder.",
+            "permissions": "offdot.time, oturum açmak için openid, email ve profile izinlerini kullanır. Bazı bağlantılar yenileme belirteçleri için offline_access iznini de talep eder. Dizin genelinde Microsoft Graph izinlerine ihtiyacınız yoktur. Kiracınızın onay ilkesi yine de yönetici onayı gerektirebilir.",
             "portal": "Entra yönetim merkezini aç",
             "redirect": {
-              "body": "Kimlik Doğrulama bölümünde Web platformu için bir yeniden yönlendirme URI'si ekleyin. Burada gösterilen Z8 geri çağırmasını birebir yapıştırın. Tek sayfalı uygulama değil, Web platformunu kullanın. Örtük izin vermeyi (implicit grant) etkinleştirmeniz gerekmez.",
+              "body": "Kimlik Doğrulama bölümünde Web platformu için bir yeniden yönlendirme URI'si ekleyin. Burada gösterilen offdot.time geri çağırmasını birebir yapıştırın. Tek sayfalı uygulama değil, Web platformunu kullanın. Örtük izin vermeyi (implicit grant) etkinleştirmeniz gerekmez.",
               "link": "Yeniden yönlendirme URI'si talimatları",
               "title": "Web yeniden yönlendirme URI'sini ekleyin"
             },
-            "redirectError": "AADSTS50011: Web yeniden yönlendirme URI'sinin, ana bilgisayar adı ve yolu da dahil olmak üzere Z8 tarafından gösterilen geri çağırmayla tam olarak eşleştiğini kontrol edin.",
+            "redirectError": "AADSTS50011: Web yeniden yönlendirme URI'sinin, ana bilgisayar adı ve yolu da dahil olmak üzere offdot.time tarafından gösterilen geri çağırmayla tam olarak eşleştiğini kontrol edin.",
             "register": {
-              "body": "Entra ID → Uygulama kayıtları → Yeni kayıt adımlarını izleyin. Uygulamaya Z8 adını verin ve Yalnızca bu kuruluş dizinindeki hesaplar seçeneğini belirleyin. Önce kuruluşunuzun dizinini seçin. Uygulama kaydedemiyorsanız Entra yöneticinizden sizin için bir tane oluşturmasını isteyin.",
+              "body": "Entra ID → Uygulama kayıtları → Yeni kayıt adımlarını izleyin. Uygulamaya offdot.time adını verin ve Yalnızca bu kuruluş dizinindeki hesaplar seçeneğini belirleyin. Önce kuruluşunuzun dizinini seçin. Uygulama kaydedemiyorsanız Entra yöneticinizden sizin için bir tane oluşturmasını isteyin.",
               "title": "Bir uygulama kaydedin"
             },
             "secret": {
-              "body": "Sertifikalar ve gizli diziler → İstemci gizli dizileri → Yeni istemci gizli dizisi bölümüne gidin. Gizli Dizi Kimliğini değil, Değerini Z8'e yapıştırın. Değer yalnızca bir kez gösterilir. Bitiş tarihini kaydedin ve süresi dolmadan önce kimlik bilgisini yenileyin. Değeri yalnızca kuruluşunuzun güvenli kanalı üzerinden paylaşın.",
+              "body": "Sertifikalar ve gizli diziler → İstemci gizli dizileri → Yeni istemci gizli dizisi bölümüne gidin. Gizli Dizi Kimliğini değil, Değerini offdot.time'e yapıştırın. Değer yalnızca bir kez gösterilir. Bitiş tarihini kaydedin ve süresi dolmadan önce kimlik bilgisini yenileyin. Değeri yalnızca kuruluşunuzun güvenli kanalı üzerinden paylaşın.",
               "link": "İstemci gizli dizisi talimatları",
               "title": "İstemci gizli dizisi oluştur"
             },
             "secretError": "Geçersiz istemci gizli dizisi: Gizli dizinin Kimliğini değil, Değerini kullanın. Bu uygulamaya ait olduğunu ve süresinin dolmadığını kontrol edin. Artık Değere sahip değilseniz yeni bir gizli dizi oluşturun.",
-            "secretHelp": "Sertifikalar ve gizli diziler → İstemci gizli dizileri. Gizli Dizi Kimliğini değil, Değeri yapıştırın. Z8 bunu tekrar görüntülemez.",
+            "secretHelp": "Sertifikalar ve gizli diziler → İstemci gizli dizileri. Gizli Dizi Kimliğini değil, Değeri yapıştırın. offdot.time bunu tekrar görüntülemez.",
             "secretValue": "İstemci gizli dizisi Değeri",
             "start": "Microsoft Entra ID'yi ayarlayın",
             "tenantError": "Yanlış kiracı: Dizin (kiracı) Kimliğini, istemci kimliğiyle aynı uygulama kaydından kopyalayın. Bu kılavuzlu kurulum common veya organizations yerine belirli bir kiracıyı kullanır.",
@@ -823,7 +823,7 @@
             },
             "description": "Yetkilendirme kodu akışına sahip gizli bir Web uygulaması oluşturmak için sağlayıcınızın belgelerini kullanın.",
             "redirect": {
-              "body": "Burada gösterilen Z8 geri çağırma (callback) adresini uygulamanın izin verilen yeniden yönlendirme URI'lerine ekleyin. Kuruluş ana bilgisayar adı ve yol dahil olmak üzere tam olarak kopyalayın.",
+              "body": "Burada gösterilen offdot.time geri çağırma (callback) adresini uygulamanın izin verilen yeniden yönlendirme URI'lerine ekleyin. Kuruluş ana bilgisayar adı ve yol dahil olmak üzere tam olarak kopyalayın.",
               "title": "Geri çağırma URL'sini kaydedin"
             },
             "register": {
@@ -837,7 +837,7 @@
           "handoff": {
             "copy": "BT kontrol listesini kopyalayın",
             "description": "Kurulum talimatlarını ve kuruluşunuzun geri çağırma URL'sini kopyalayın. Kontrol listesi hiçbir zaman kimlik bilgilerini içermez.",
-            "return": "Kiracı kimliğini (Entra için) ve uygulama istemci kimliğini Z8 yöneticisine iletin. İstemci gizli dizisi Değerini güvenli bir kanal üzerinden ayrı olarak aktarın; bu kontrol listesine yapıştırmayın.",
+            "return": "Kiracı kimliğini (Entra için) ve uygulama istemci kimliğini offdot.time yöneticisine iletin. İstemci gizli dizisi Değerini güvenli bir kanal üzerinden ayrı olarak aktarın; bu kontrol listesine yapıştırmayın.",
             "title": "BT yöneticinizden yardıma mı ihtiyacınız var?"
           },
           "manual": "Diğer sağlayıcı / manuel OIDC",

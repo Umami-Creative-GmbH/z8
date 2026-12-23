@@ -199,7 +199,7 @@
         "revoke": "Återkalla bricka",
         "revoked": "Kioskbricka återkallad",
         "revokedOn": "Ingen aktiv kioskbricka. Den senaste återkallades den {date}.",
-        "saveNow": "Spara PDF-filen nu: Z8 kan inte visa denna bricka igen. Du kan skriva ut en sparad kopia igen. Om filen eller brickan tappas bort, ersätt brickan."
+        "saveNow": "Spara PDF-filen nu: offdot.time kan inte visa denna bricka igen. Du kan skriva ut en sparad kopia igen. Om filen eller brickan tappas bort, ersätt brickan."
       },
       "kioskFob": {
         "confirmRemoveText": "Brickan slutar omedelbart att fungera på kiosker och kan registreras igen. Medarbetarens PIN-kod och kort för kiosken fortsätter att fungera.",

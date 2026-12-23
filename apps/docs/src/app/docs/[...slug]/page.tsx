@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const data = page.data as any;
 
   return {
-    title: `${data.title} | Z8 Docs`,
+    title: `${data.title} | offdot.time Docs`,
     description: data.description,
     openGraph: {
       title: data.title,

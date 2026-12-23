@@ -7,7 +7,7 @@ icon: Key
 import { Steps, Step } from 'fumadocs-ui/components/steps';
 import { Callout } from 'fumadocs-ui/components/callout';
 
-The z8 Timer uses secure OAuth authentication through your web browser. This means you sign in using the same credentials as the Z8 web app.
+The z8 Timer uses secure OAuth authentication through your web browser. This means you sign in using the same credentials as the offdot.time web app.
 
 ## How Authentication Works
 
@@ -20,7 +20,7 @@ The z8 Timer uses secure OAuth authentication through your web browser. This mea
                                                  │
                                                  ▼
                                           ┌──────────────┐
-                                          │  Z8 Server   │
+                                          │  offdot.time Server   │
                                           └──────────────┘
                                                  │
                                     3. Authenticate
@@ -30,8 +30,8 @@ The z8 Timer uses secure OAuth authentication through your web browser. This mea
 └──────────────┘    z8://auth/callback?token=...
 ```
 
-1. You click "Sign in with Z8" in the desktop app
-2. Your default browser opens to the Z8 login page
+1. You click "Sign in with offdot.time" in the desktop app
+2. Your default browser opens to the offdot.time login page
 3. You enter your credentials (or use SSO if configured)
 4. After successful login, the browser redirects back to the desktop app
 5. The app receives your session token and you're logged in
@@ -44,26 +44,26 @@ The z8 Timer uses secure OAuth authentication through your web browser. This mea
   <Step>
     **Configure your server URL first**
 
-    Before signing in, you need to set your organization's Z8 webapp URL:
+    Before signing in, you need to set your organization's offdot.time webapp URL:
     1. Click the tray icon to open the app
     2. Click the **Settings** (gear) icon
     3. Enter your webapp URL (e.g., `https://time.yourcompany.com`)
     4. Click **Save**
   </Step>
   <Step>
-    **Click "Sign in with Z8"**
+    **Click "Sign in with offdot.time"**
 
     On the login screen, click the sign-in button. Your default browser will open.
   </Step>
   <Step>
     **Authenticate in the browser**
 
-    Enter your Z8 credentials or use your organization's SSO provider (Google, Microsoft, etc.)
+    Enter your offdot.time credentials or use your organization's SSO provider (Google, Microsoft, etc.)
   </Step>
   <Step>
     **Return to the desktop app**
 
-    After successful login, click **"Open Z8 Desktop"** in the browser. The desktop app will receive your session.
+    After successful login, click **"Open offdot.time Desktop"** in the browser. The desktop app will receive your session.
   </Step>
 </Steps>
 
@@ -109,7 +109,7 @@ To sign out:
 2. Try opening a URL manually to test
 3. Restart the desktop app
 
-### "Open Z8 Desktop" doesn't work
+### "Open offdot.time Desktop" doesn't work
 
 **Cause**: Deep link protocol not registered correctly
 
@@ -154,7 +154,7 @@ The session token is stored in `%APPDATA%\com.z8.timer\`.
 ### Revoking access
 
 To revoke desktop app access from the server:
-1. Log in to the Z8 web app
+1. Log in to the offdot.time web app
 2. Go to **Settings → Security → Sessions**
 3. Find the desktop app session
 4. Click **"Revoke"**

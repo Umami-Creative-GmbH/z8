@@ -1,8 +1,8 @@
 [Deutsch](README.md) | English
 
-![./docs/z8-banner.png](./docs/z8-banner.png)
+![offdot.time](./docs/offdot-time-banner.png)
 
-# Z8 - Modern Workforce Management
+# offdot.time - Modern Workforce Management
 
 ## Local development
 
@@ -34,20 +34,20 @@ For direct access without the proxy, use `bun run --filter webapp dev:direct`
 (Next.js's normal port selection applies). For Webpack, use
 `bun run --filter webapp dev:webpack`.
 
-Z8 is a workforce management platform built for organizations that need reliable time tracking, audit-ready records, and clear operational control under German labor law and GoBD compliance (*Grundsätze zur ordnungsmäßigen Führung und Aufbewahrung von Büchern*).
+offdot.time is a workforce management platform built for organizations that need reliable time tracking, audit-ready records, and clear operational control under German labor law and GoBD compliance (*Grundsätze zur ordnungsmäßigen Führung und Aufbewahrung von Büchern*).
 
-On the web and the Windows desktop, Z8 gives teams a dependable operational system for time tracking, absences, travel expenses, and day-to-day workforce management.
+On the web and the Windows desktop, offdot.time gives teams a dependable operational system for time tracking, absences, travel expenses, and day-to-day workforce management.
 
 > [!IMPORTANT]
 > **WIP Notice**  
-> Z8 is still a work in progress. It is already used by several companies of different sizes, but some parts of the product may still change as the platform continues to mature.  
+> offdot.time is still a work in progress. It is already used by several companies of different sizes, but some parts of the product may still change as the platform continues to mature.  
 > Not all export options have been tested in all circumstances yet. If you run into a bug, an export edge case, or other unexpected behavior, please open a GitHub issue.
 
 ---
 
 ## 🛡️ GoBD & Legal Compliance
 
-Z8 is designed to help organizations operate with confidence in compliance-sensitive environments.
+offdot.time is designed to help organizations operate with confidence in compliance-sensitive environments.
 
 - **Audit-Ready Records**: Time, absence, and related workforce records are captured in a consistent structure that supports dependable reporting, review, and oversight.
 - **Immutable Ledger**: Time records keep an append-only, tamper-evident history for clear traceability and audit readiness.
@@ -59,7 +59,7 @@ Z8 is designed to help organizations operate with confidence in compliance-sensi
 
 - **Two Clock Clients**: Clock in via the full-featured **Web Dashboard** or the low-profile **Tauri Desktop widget** for Windows.
 - **Correction Workflows**: Streamlined process for employees to request time corrections, with approval-aware reviews and fast manager follow-up.
-- **Clock-In Import Hub**: Bring historical or external clock-in data into Z8 with a guided import flow instead of manual re-entry.
+- **Clock-In Import Hub**: Bring historical or external clock-in data into offdot.time with a guided import flow instead of manual re-entry.
 - **Quick Actions**: Global "Time Clock" popover in the web header for friction-less clock-in/out even when navigating other modules.
 - **Live Status**: Real-time visibility into who is currently clocked in within your team.
 
@@ -83,7 +83,7 @@ Z8 is designed to help organizations operate with confidence in compliance-sensi
 - **Personio**: Export time and payroll data for HR workflows.
 - **SAP SuccessFactors**: Export time and payroll records for enterprise HR workflows.
 - **Workday**: Export payroll and workforce records for enterprise HR operations.
-- **Clockodo**: Import time records into Z8 for a smoother transition.
+- **Clockodo**: Import time records into offdot.time for a smoother transition.
 - **Clockin**: Import clock-in records into Z8.
 
 ## 🔔 Modern Experience
@@ -96,7 +96,7 @@ Z8 is designed to help organizations operate with confidence in compliance-sensi
 
 ## 👍 Fair Usage Policy
 
-Z8 is free for deployments with up to 25 concurrent active users. Organizations exceeding this threshold require an enterprise license to support sustainable development and continued innovation. Use is also subject to additional restrictions in the [License](LICENSE), including restrictions on competing SaaS offerings and billing functionality. Read the [Fair Usage Policy](FairUsagePolicy.md) for details on:
+offdot.time is free for deployments with up to 25 concurrent active users. Organizations exceeding this threshold require an enterprise license to support sustainable development and continued innovation. Use is also subject to additional restrictions in the [License](LICENSE), including restrictions on competing SaaS offerings and billing functionality. Read the [Fair Usage Policy](FairUsagePolicy.md) for details on:
 
 - Free tier eligibility and active user counting
 - Anonymous telemetry and privacy guarantees
@@ -109,7 +109,7 @@ Z8 is free for deployments with up to 25 concurrent active users. Organizations 
 
 For deeper dives into specific areas of the platform, please refer to:
 
-- **[User Guide](USER_GUIDE.md)**: How to use Z8 as an employee or manager.
+- **[User Guide](USER_GUIDE.md)**: How to use offdot.time as an employee or manager.
 - **[Admin Guide](ADMIN_GUIDE.md)**: Configuration, compliance settings, and organization setup.
 - **[Development Guide](DEVELOPMENT.md)**: Technical architecture, setup instructions, and contribution guidelines.
 - **[Fair Usage Policy](FairUsagePolicy.md)**: Licensing terms for deployments exceeding 25 users.

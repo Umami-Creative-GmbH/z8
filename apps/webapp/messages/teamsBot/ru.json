@@ -6,7 +6,7 @@
       "approving": "Утверждение...",
       "reject": "Отклонить",
       "rejecting": "Отклонение...",
-      "viewInZ8": "Просмотреть в Z8"
+      "viewInZ8": "Просмотреть в offdot.time"
     },
     "durationDays": "{count, plural, one {# день} many {# дней} other {# дня} }",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Сегодня все доступны",
     "noOneClockedIn": "Пока никто не вышел на смену",
     "noPendingApprovals": "Нет запросов на утверждении",
-    "openDashboard": "Открыть панель Z8",
+    "openDashboard": "Открыть панель offdot.time",
     "openShifts": "Открытые смены",
     "pendingApprovals": "Ожидающие согласования",
     "pendingExceptionRequests": "{count, plural, one {# запрос на исключение ожидает рассмотрения} few {# запроса на исключение ожидают рассмотрения} other {# запросов на исключение ожидают рассмотрения} }",

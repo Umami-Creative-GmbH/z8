@@ -6,7 +6,7 @@
       "approving": "Godkänner...",
       "reject": "Avslå",
       "rejecting": "Avslår...",
-      "viewInZ8": "Visa i Z8"
+      "viewInZ8": "Visa i offdot.time"
     },
     "durationDays": "{count, plural, one {# dag} other {# dagar}}",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Alla är tillgängliga idag",
     "noOneClockedIn": "Ingen har stämplat in än",
     "noPendingApprovals": "Inga väntande godkännanden",
-    "openDashboard": "Öppna Z8-översikten",
+    "openDashboard": "Öppna offdot.time-översikten",
     "openShifts": "Lediga pass",
     "pendingApprovals": "Väntande godkännanden",
     "pendingExceptionRequests": "{count, plural, one {# väntande undantagsbegäran som väntar på granskning} other {# väntande undantagsbegäranden som väntar på granskning}}",

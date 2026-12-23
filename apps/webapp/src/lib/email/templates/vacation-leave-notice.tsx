@@ -20,7 +20,7 @@ export interface VacationLeaveNoticeEmailProps {
 }
 
 /**
- * A Z8 leave notice (#2083): asks the employee to take a leave year's outstanding days by a
+ * A offdot.time leave notice (#2083): asks the employee to take a leave year's outstanding days by a
  * deadline and warns that they can lapse. The composed text is kept exactly as sent.
  */
 export function VacationLeaveNoticeEmail({
@@ -39,7 +39,7 @@ export function VacationLeaveNoticeEmail({
 			preview={paragraphs[1]}
 			details={details}
 			action={{
-				label: t("emails.vacationLeaveNotice.action", "Request vacation in Z8"),
+				label: t("emails.vacationLeaveNotice.action", "Request vacation in offdot.time"),
 				href: actionUrl,
 			}}
 		>

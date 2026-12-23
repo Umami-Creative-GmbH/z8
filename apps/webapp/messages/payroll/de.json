@@ -642,7 +642,7 @@
       "employees": "Mitarbeiter",
       "endBeforeStart": "Das Enddatum muss am oder nach dem Startdatum liegen",
       "endDate": "Bis",
-      "formDescription": "Markieren Sie Tage als bezahlt, wenn Sie anhand der PDF oder außerhalb von Z8 zahlen. Nur Tage mit Einträgen werden abgerechnet. Spätere Abrechnungsdateien schließen abgerechnete Tage aus. Das Abrechnen sperrt keine Daten.",
+      "formDescription": "Markieren Sie Tage als bezahlt, wenn Sie anhand der PDF oder außerhalb von offdot.time zahlen. Nur Tage mit Einträgen werden abgerechnet. Spätere Abrechnungsdateien schließen abgerechnete Tage aus. Das Abrechnen sperrt keine Daten.",
       "formTitle": "Tage manuell abrechnen",
       "historyDescription": "Tage von {period} abgerechnet oder nicht abgerechnet, neueste zuerst.",
       "historyEmpty": "In diesem Zeitraum wurden noch keine Tage abgerechnet.",

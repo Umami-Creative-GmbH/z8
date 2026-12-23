@@ -161,7 +161,7 @@
   "billing": {
     "suspended": {
       "accessConsequence": "Faturalandırma güncellenene kadar bu kuruluşa erişim duraklatıldı.",
-      "adminDescription": "Deneme süreniz sona erdi veya aboneliğiniz artık geçerli değil. Z8'i kullanmaya devam etmek için faturalandırmayı güncelleyin.",
+      "adminDescription": "Deneme süreniz sona erdi veya aboneliğiniz artık geçerli değil. offdot.time'i kullanmaya devam etmek için faturalandırmayı güncelleyin.",
       "goToBilling": "Faturalandırmaya git",
       "memberDescription": "Bu kuruluş askıya alındı. Faturalandırmayı güncellemek için bir kuruluş yöneticisiyle iletişime geçin.",
       "title": "Kuruluş askıya alındı"
@@ -207,7 +207,7 @@
     "add": "Ekle",
     "adding": "Ekleniyor...",
     "all": "Tümü",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Ata",
     "back": "Geri",
     "backToDashboard": "Kontrol paneline dön",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Devam etmek için sayfayı yeniden yükleyin. Son işleminiz kaydedilmedi.",
-        "title": "Z8 güncellendi"
+        "title": "offdot.time güncellendi"
       }
     },
     "description": "Açıklama",
@@ -376,7 +376,7 @@
       "agreementStale": "Vardiya sözleşmeden bu yana değişti",
       "agreementStaleFrame": "Vardiya veya zaman aralığı anlaşmadan bu yana değişti",
       "finding": {
-        "frameUnrecorded": "Z8'de bu çağrı üzerine çalışma şartları için kayıtlı bir zaman aralığı (referans günler ve saatler) bulunmuyor, bu nedenle çağrılar buna göre denetlenemiyor. İşverenin belirlediği zaman aralığını kaydedin.",
+        "frameUnrecorded": "offdot.time'de bu çağrı üzerine çalışma şartları için kayıtlı bir zaman aralığı (referans günler ve saatler) bulunmuyor, bu nedenle çağrılar buna göre denetlenemiyor. İşverenin belirlediği zaman aralığını kaydedin.",
         "nearBand": "Haftalık çağrılan süre: {used}; çağrı bandının {limit} olan sınırına yaklaşıyor",
         "other": "Çağrı üzerine çalışma kuralı risk altında",
         "outsideFrame": "Bu çağrının {duration} kadarı çağrı üzerine çalışma zaman aralığının dışındadır. Çalışan bunu reddedebilir; bu sürede çalışması gönüllü onayını gerektirir.",
@@ -388,9 +388,9 @@
         "underBand": "Haftalık çağrılan süre: {used}; çağrı bandının {limit} olan sınırının altında"
       },
       "findingsTitle": "Son ve sonraki dört haftanın kontrolleri",
-      "frameNotChecked": "Bu dönemin tamamı veya bir kısmı için Z8'de kayıtlı bir zaman aralığı (referans günler ve saatler) bulunmamaktadır, bu nedenle Z8 çağrıları burada denetleyemez.",
+      "frameNotChecked": "Bu dönemin tamamı veya bir kısmı için offdot.time'de kayıtlı bir zaman aralığı (referans günler ve saatler) bulunmamaktadır, bu nedenle offdot.time çağrıları burada denetleyemez.",
       "frame": {
-        "notRecorded": "Z8'de kayıtlı değil",
+        "notRecorded": "offdot.time'de kayıtlı değil",
         "timezone": "Saatler {timezone} saat dilimindedir",
         "title": "Çağrılar için zaman aralığı (referans günler ve saatler)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "Vardiya henüz yayınlanmadı. Çalışanın anlaşmasını belgelemeden önce vardiyayı yayınlayın.",
         "reason": "Çalışanın gönüllü anlaşması (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Çalışanın kısa bildirimi nasıl kabul ettiğini açıklayın.",
-        "scope": "Geçtiğimiz dört ve önümüzdeki sekiz haftadaki kısa bildirimli çağrılar, çağrı üzerine çalışma zaman aralığı dışındaki çağrılar, asgarinin altındaki çağrılar, çağrı bandı dışındaki haftalar ve Z8'de zaman aralığı kaydedilmemiş çağrı şartları. Giriş-çıkış kaydı hiçbir zaman engellenmez.",
+        "scope": "Geçtiğimiz dört ve önümüzdeki sekiz haftadaki kısa bildirimli çağrılar, çağrı üzerine çalışma zaman aralığı dışındaki çağrılar, asgarinin altındaki çağrılar, çağrı bandı dışındaki haftalar ve offdot.time'de zaman aralığı kaydedilmemiş çağrı şartları. Giriş-çıkış kaydı hiçbir zaman engellenmez.",
         "stale": "Vardiya, anlaşma belgelendikten sonra değişti. Hâlâ geçerliyse tekrar belgeleyin.",
         "termsFrom": "{from} tarihinden itibaren şartlar",
         "termsPeriod": "{period} şartları",
@@ -522,7 +522,7 @@
       "version": "Konum bildirimi, sürüm {version}",
       "viewers": "Kendi konumlarınızı görebilirsiniz. Kuruluş sahipleri ve yöneticileri ile kendilerine açıkça izin verilmiş kişiler, bunları tek bir çalışma dönemi için görebilir ve görmeniz için bu tür her görüntüleme günlüğe kaydedilir. Yöneticiniz olmak erişim hakkı vermez. İşyeri konseyi bireysel konumları asla görmez.",
       "viewersTitle": "Konumları kimler görebilir",
-      "what": "Cihazınızdaki Z8 web uygulamasında işe giriş veya çıkış yaptığınızda, bir mola başlattığınızda veya bitirdiğinizde cihazınızın konumu bu giriş/çıkış işlemiyle birlikte kaydedilir: enlem, boylam, konumun doğruluk derecesi ve cihazın bunu ne zaman belirlediği. Adres, irtifa veya hız kaydedilmez ve giriş/çıkış işlemleri arasında hiçbir şey kaydedilmez.",
+      "what": "Cihazınızdaki offdot.time web uygulamasında işe giriş veya çıkış yaptığınızda, bir mola başlattığınızda veya bitirdiğinizde cihazınızın konumu bu giriş/çıkış işlemiyle birlikte kaydedilir: enlem, boylam, konumun doğruluk derecesi ve cihazın bunu ne zaman belirlediği. Adres, irtifa veya hız kaydedilmez ve giriş/çıkış işlemleri arasında hiçbir şey kaydedilmez.",
       "whatTitle": "Neler kaydedilir",
       "withdraw": "Konumlar yalnızca siz onay verdiğiniz sürece kaydedilir. Onayınızı Ayarlar, Konum damgaları altından istediğiniz zaman geri çekebilirsiniz. Onayı geri çekmek kaydı durdurur ve kaydedilen tüm konumlarınızı anında siler. Onay verip vermemenizin giriş/çıkış kayıtlarınıza hiçbir etkisi yoktur.",
       "withdrawTitle": "Tercihiniz"
@@ -802,7 +802,7 @@
     "generated": "Oluşturulma zamanı (UTC)",
     "noProject": "Proje yok",
     "noRate": "Geçerli bir ücret yok",
-    "notice": "Yalnızca doğrulama ekstresidir. Fatura veya kendi kendine faturalandırma alacak dekontu (Gutschrift) değildir: Z8 asla fatura düzenlemez. Faturanın kontrol edilebilmesi için Z8'de kaydedilen çalışmaları ve yüklenicinin anlaşmalı ücretlerine göre karşılığını listeler.",
+    "notice": "Yalnızca doğrulama ekstresidir. Fatura veya kendi kendine faturalandırma alacak dekontu (Gutschrift) değildir: offdot.time asla fatura düzenlemez. Faturanın kontrol edilebilmesi için offdot.time'de kaydedilen çalışmaları ve yüklenicinin anlaşmalı ücretlerine göre karşılığını listeler.",
     "organization": "Kuruluş",
     "page": "Sayfa",
     "period": "Dönem",
@@ -1071,7 +1071,7 @@
       "reinstate": "Seçilen sınıfları yeniden etkinleştir",
       "reinstated": "Seçilen sınıflar açıkça yeniden etkinleştirildi.",
       "reinstateFailed": "Yeniden etkinleştirme reddedildi. Yenileyin ve geçerli kaydı, sorumluluğunuzu ve yeni bir orijinal kontrolü gözden geçirin.",
-      "reinstateHelp": "Askıya alma işleminden sonra önce yeni bir şahsi orijinal kontrol kaydedin. Tüm engellerin çözüldüğünden emin olun; Z8 dışındaki gerekli tüm destekleyici kanıtları inceleyin. Yalnızca ehliyet kartını görmek yetersiz olabilir. Yalnızca başarıyla kontrol edilmiş seçili sınıflar yeniden etkinleştirilecektir.",
+      "reinstateHelp": "Askıya alma işleminden sonra önce yeni bir şahsi orijinal kontrol kaydedin. Tüm engellerin çözüldüğünden emin olun; offdot.time dışındaki gerekli tüm destekleyici kanıtları inceleyin. Yalnızca ehliyet kartını görmek yetersiz olabilir. Yalnızca başarıyla kontrol edilmiş seçili sınıflar yeniden etkinleştirilecektir.",
       "reinstateTitle": "Sürüş yetkisini açıkça yeniden etkinleştir",
       "reinstating": "Yeniden etkinleştirme kaydediliyor…",
       "report": "Araç kullanamadığımı bildir",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Bildirim kaydedilemedi. Yeniden deneyin veya sorumlu doğrulayıcınızla hemen iletişime geçin.",
       "reportHelp": "Şu anda araç kullanamadığınızı bildirin. Tüm sınıf yetkilendirmeleri derhal askıya alınacaktır. Kişisel nedenler belirtmeniz gerekmez.",
       "reporting": "Bildirim kaydediliyor…",
-      "resolutionConfirmation": "Kişi genelindeki, belge genelindeki ve bildirilen tüm engellerin çözüldüğünü tespit ettim, Z8 dışındaki gerekli destekleyici kanıtları inceledim ve seçilen sınıfları açıkça yeniden yetkilendiriyorum.",
+      "resolutionConfirmation": "Kişi genelindeki, belge genelindeki ve bildirilen tüm engellerin çözüldüğünü tespit ettim, offdot.time dışındaki gerekli destekleyici kanıtları inceledim ve seçilen sınıfları açıkça yeniden yetkilendiriyorum.",
       "selectClasses": "Son orijinal kontrolden yeniden etkinleştirilecek sınıflar",
       "title": "Araç kullanamıyor musunuz?",
       "unresolvedReport": "Çalışan tarafından bildirilen kişi genelindeki bir engelin hâlâ çözülmesi gerekiyor."
@@ -1495,7 +1495,7 @@
       "savedOff": "Yerel MFA gereksinimi kapatıldı",
       "savedOn": "Yerel MFA gereksinimi kaydedildi",
       "saving": "Kaydediliyor…",
-      "sso": "Bu kuruluşun geçerli SSO sağlayıcısı üzerinden yapılan doğrulanmış oturum açma, yerel MFA temelinin dışındadır. Kuruluş, kimlik sağlayıcısında MFA'yı zorunlu kılar; Z8, IdP MFA güvencesini doğrulamaz. SSO Zorunluluğu ayrı kalır ve yerel bir yedekleme mekanizmasına sahip değildir.",
+      "sso": "Bu kuruluşun geçerli SSO sağlayıcısı üzerinden yapılan doğrulanmış oturum açma, yerel MFA temelinin dışındadır. Kuruluş, kimlik sağlayıcısında MFA'yı zorunlu kılar; offdot.time, IdP MFA güvencesini doğrulamaz. SSO Zorunluluğu ayrı kalır ve yerel bir yedekleme mekanizmasına sahip değildir.",
       "ssoLink": "SSO sağlayıcılarını yönet",
       "ssoTitle": "SSO ile giriş yapan üyeler",
       "stateOff": "Gerekli değil",
@@ -1619,7 +1619,7 @@
       "viewAll": "Tüm bildirimleri görüntüle"
     },
     "channels": {
-      "viewInZ8": "Z8'de Görüntüle"
+      "viewInZ8": "offdot.time'de Görüntüle"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "Bir Dış Yüklenicinin ücretinin incelenmesi gerekiyor"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "{employeeName} tarafından {time} saatinde {kioskName} kioskunda yapılan bir {action, select, clock_in {giriş kaydı} clock_out {çıkış kaydı} start_break {mola başlangıcı kaydı} resume_break {moladan dönüş kaydı} other {zaman kaydı}} kaydedilmedi: {reason, select, wrong_pin {PIN yanlıştı} pin_locked {kiosk PIN'i çok fazla hatalı deneme nedeniyle kilitlendi} no_pin {karşılaştırma yapılacak bir kiosk PIN'i yoktu} pin_unchecked {PIN kontrol edilemedi} kiosk_retired {kiosk yeniden bağlanmadan önce iptal edildi veya yeniden eşleştirildi} contact_unverifiable {Z8 kiosk'un son bağlantısını doğrulayamadı} outside_window {saati Z8'in kabul ettiği aralığın dışındaydı} clock_untrusted {bunun için kiosk saatine güvenilemedi} not_assigned {çalışan kiosk'un konumuna atanmamış} not_adopted {kuruluş çevrimdışı kiosk kayıtlarını kabul etmiyor} month_closed {ay kapatıldı} holiday {gün zaman kaydı yapılmayan bir tatil} conflict {kaydedilmiş başka bir zamanla çakışıyor} other {Z8 bunu kabul edemedi}}. Zamanı onlar için kaydedin veya kendileriyle kontrol edin.",
-        "message": "{kioskName} kioskunda {time} saatinde yaptığınız {action, select, clock_in {giriş kaydı} clock_out {çıkış kaydı} start_break {mola başlangıcı kaydı} resume_break {moladan dönüş kaydı} other {zaman kaydı}} kaydedilmedi: {reason, select, wrong_pin {PIN yanlıştı} pin_locked {kiosk PIN'i çok fazla hatalı deneme nedeniyle kilitlendi} no_pin {karşılaştırma yapılacak bir kiosk PIN'i yoktu} pin_unchecked {PIN kontrol edilemedi} kiosk_retired {kiosk yeniden bağlanmadan önce iptal edildi veya yeniden eşleştirildi} contact_unverifiable {Z8 kiosk'un son bağlantısını doğrulayamadı} outside_window {saati Z8'in kabul ettiği aralığın dışındaydı} clock_untrusted {bunun için kiosk saatine güvenilemedi} not_assigned {çalışan kiosk'un konumuna atanmamış} not_adopted {kuruluş çevrimdışı kiosk kayıtlarını kabul etmiyor} month_closed {ay kapatıldı} holiday {gün zaman kaydı yapılmayan bir tatil} conflict {kaydedilmiş başka bir zamanla çakışıyor} other {Z8 bunu kabul edemedi}}. Zamanınızı tekrar kaydedin veya yöneticinizden düzeltmesini isteyin.",
+        "forwardedMessage": "{employeeName} tarafından {time} saatinde {kioskName} kioskunda yapılan bir {action, select, clock_in {giriş kaydı} clock_out {çıkış kaydı} start_break {mola başlangıcı kaydı} resume_break {moladan dönüş kaydı} other {zaman kaydı}} kaydedilmedi: {reason, select, wrong_pin {PIN yanlıştı} pin_locked {kiosk PIN'i çok fazla hatalı deneme nedeniyle kilitlendi} no_pin {karşılaştırma yapılacak bir kiosk PIN'i yoktu} pin_unchecked {PIN kontrol edilemedi} kiosk_retired {kiosk yeniden bağlanmadan önce iptal edildi veya yeniden eşleştirildi} contact_unverifiable {offdot.time kiosk'un son bağlantısını doğrulayamadı} outside_window {saati offdot.time'in kabul ettiği aralığın dışındaydı} clock_untrusted {bunun için kiosk saatine güvenilemedi} not_assigned {çalışan kiosk'un konumuna atanmamış} not_adopted {kuruluş çevrimdışı kiosk kayıtlarını kabul etmiyor} month_closed {ay kapatıldı} holiday {gün zaman kaydı yapılmayan bir tatil} conflict {kaydedilmiş başka bir zamanla çakışıyor} other {offdot.time bunu kabul edemedi}}. Zamanı onlar için kaydedin veya kendileriyle kontrol edin.",
+        "message": "{kioskName} kioskunda {time} saatinde yaptığınız {action, select, clock_in {giriş kaydı} clock_out {çıkış kaydı} start_break {mola başlangıcı kaydı} resume_break {moladan dönüş kaydı} other {zaman kaydı}} kaydedilmedi: {reason, select, wrong_pin {PIN yanlıştı} pin_locked {kiosk PIN'i çok fazla hatalı deneme nedeniyle kilitlendi} no_pin {karşılaştırma yapılacak bir kiosk PIN'i yoktu} pin_unchecked {PIN kontrol edilemedi} kiosk_retired {kiosk yeniden bağlanmadan önce iptal edildi veya yeniden eşleştirildi} contact_unverifiable {offdot.time kiosk'un son bağlantısını doğrulayamadı} outside_window {saati offdot.time'in kabul ettiği aralığın dışındaydı} clock_untrusted {bunun için kiosk saatine güvenilemedi} not_assigned {çalışan kiosk'un konumuna atanmamış} not_adopted {kuruluş çevrimdışı kiosk kayıtlarını kabul etmiyor} month_closed {ay kapatıldı} holiday {gün zaman kaydı yapılmayan bir tatil} conflict {kaydedilmiş başka bir zamanla çakışıyor} other {offdot.time bunu kabul edemedi}}. Zamanınızı tekrar kaydedin veya yöneticinizden düzeltmesini isteyin.",
         "title": "Kiosk zaman kaydı kaydedilmedi"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "İlgilenmeniz gereken bir konu var"
       },
-      "body": "Ayrıntıları görmek için Z8'i açın.",
+      "body": "Ayrıntıları görmek için offdot.time'i açın.",
       "document": {
         "title": "Belgeleriniz hakkında gelişmeler"
       },
@@ -2335,7 +2335,7 @@
         "title": "Bir proje hakkında gelişmeler"
       },
       "reminder": {
-        "title": "Z8'den hatırlatma"
+        "title": "offdot.time'den hatırlatma"
       },
       "requestUpdate": {
         "title": "Talebiniz güncellendi"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Masraf sorumluları (onaylanan seyahat masrafı raporlarınız ve makbuzları):",
       "accessExpenseRead": "onaylanan raporları görüntüle",
       "accessExpenseReimburse": "geri ödemeleri kaydet",
-      "accessIntro": "Bu dışa aktarma oluşturulduğu an itibarıyla, {organization} bünyesinde sizin dışınızda şu kişiler Z8'deki verilerinize erişebilir:",
+      "accessIntro": "Bu dışa aktarma oluşturulduğu an itibarıyla, {organization} bünyesinde sizin dışınızda şu kişiler offdot.time'deki verilerinize erişebilir:",
       "accessManagerDirect": "{name} (yöneticiniz)",
       "accessManagers": "Yöneticiler (rollerinin izin verdiği ölçüde çalışma süreniz, devamsızlıklarınız, çizelgeleriniz ve talepleriniz):",
       "accessManagerTeam": "{name} (ekibiniz için ekip izinleri)",
@@ -2581,7 +2581,7 @@
         "payslip": "Bordrolar",
         "sickNote": "Hastalık raporları"
       },
-      "drivingLicenceRetention": "Sürücü belgesi kanıtı, artık aktif bir yetkilendirmeyi desteklemediğinde kuruluşun gerekçelendirilmiş kontrol saklama süresine tabi olur. Belirli bir yasal dava için belgelenmiş bir alıkoyma silme işlemini erteler. Geçerli bağlam için driving_licence ilkesine, saklama ve alıkoyma kayıtlarına başvurun; dışa aktarma oluşturmak Z8'deki kanıt saklama süresini uzatmaz.",
+      "drivingLicenceRetention": "Sürücü belgesi kanıtı, artık aktif bir yetkilendirmeyi desteklemediğinde kuruluşun gerekçelendirilmiş kontrol saklama süresine tabi olur. Belirli bir yasal dava için belgelenmiş bir alıkoyma silme işlemini erteler. Geçerli bağlam için driving_licence ilkesine, saklama ve alıkoyma kayıtlarına başvurun; dışa aktarma oluşturmak offdot.time'deki kanıt saklama süresini uzatmaz.",
       "emptyFilesOmitted": "Dışa aktarılabilir verisi olmayan dosyalar atlanır. Boş tablolar ve mevcut olmayan isteğe bağlı kayıtlar, başka veriler içeren JSON dosyalarında kalmaya devam eder. Hiç yapılandırılmamış isteğe bağlı ayarlar veri olarak sayılmaz.",
       "fields": {
         "absences": {
@@ -2615,7 +2615,7 @@
             "derivedDays": "Kayıtlı durumun o yıl için sağladığı ek izin günleri.",
             "differenceDays": "İK'nın hakkında karar verdiği günler.",
             "earningYear": "Ek iznin ait olduğu kapanmış izin yılı.",
-            "reasonCode": "Neden hiçbir günün geri yüklenmediği: granted_outside_z8 (Z8 dışında zaten verilmiş veya telafi edilmiş), status_not_confirmed (bu dönem için durum onaylanmadı) veya earlier_entry_corrected (önceki bir kaydın düzeltilmesi); geri yükleme durumunda boştur.",
+            "reasonCode": "Neden hiçbir günün geri yüklenmediği: granted_outside_z8 (offdot.time dışında zaten verilmiş veya telafi edilmiş), status_not_confirmed (bu dönem için durum onaylanmadı) veya earlier_entry_corrected (önceki bir kaydın düzeltilmesi); geri yükleme durumunda boştur.",
             "restoredDays": "Geri yüklenen günler; hiçbiri geri yüklenmediğinde 0.",
             "restoredIntoYear": "Geri yüklenen günlerin kullanılabileceği izin yılı; hiçbiri geri yüklenmediğinde boştur.",
             "summary": "Durumunuz kaydedildiğinde zaten kapanmış olan bir izin yılına ait ek izin (§ 208 SGB IX) hakkındaki İK kararları: fazladan günlerin o izin yılına geri yüklenip yüklenmediği."
@@ -3389,7 +3389,7 @@
             "endedAt": "Kuruluştan ayrıldığınız için sona erdiği zaman; ayrılmadıysanız boştur.",
             "liftedAt": "Bir yöneticinin sizi kontrollere yeniden dahil ettiği zaman; dahil etmediyse boştur.",
             "reason": "Bir yöneticinin sizi hariç tutma gerekçesi.",
-            "summary": "Kuruluşun Z8'i kurarken sizi canlıya geçiş kontrollerinden hariç tuttuğu zamanlar ve nedeni. Başka hiçbir şeyi etkilemez."
+            "summary": "Kuruluşun offdot.time'i kurarken sizi canlıya geçiş kontrollerinden hariç tuttuğu zamanlar ve nedeni. Başka hiçbir şeyi etkilemez."
           },
           "groups": {
             "addedAt": "Gruba eklendiğiniz tarih.",
@@ -3497,7 +3497,7 @@
             "eventKind": "beyan veya geri alma.",
             "periodEndsOn": "Geçerli olduğu dönemin son günü.",
             "periodStartsOn": "Geçerli olduğu dönemin ilk günü.",
-            "provenance": "employee_declaration: bunu Z8'e siz girdiniz. org_admin_attestation: bir kuruluş yöneticisi bunu onayladı.",
+            "provenance": "employee_declaration: bunu offdot.time'e siz girdiniz. org_admin_attestation: bir kuruluş yöneticisi bunu onayladı.",
             "recordedAt": "Ne zaman kaydedildiği.",
             "recordedBy": "Kimin kaydettiği.",
             "summary": "Feragat edilebilir bir çalışma yasağı döneminde çalışmaya istekli olduğunuza dair beyanlarınız ve geri almalarınız."
@@ -4280,7 +4280,7 @@
     "description": "Uygulamada hatırlatıcılar ve onay bildirimleri alın.",
     "dismiss": "Uygulama önerisini yoksay",
     "getApp": "Uygulamayı edinin",
-    "title": "Telefonunuz için Z8"
+    "title": "Telefonunuz için offdot.time"
   },
   "table": {
     "clearFilters": "Filtreleri temizle",

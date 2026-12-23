@@ -135,7 +135,7 @@
     "billableTime": {
       "accounting": {
         "apiKey": "API ključ",
-        "apiKeyHelp": "Pohranjeno u spremištu tajni vaše organizacije. Z8 ga više nikada neće prikazati.",
+        "apiKeyHelp": "Pohranjeno u spremištu tajni vaše organizacije. offdot.time ga više nikada neće prikazati.",
         "apiKeyRequired": "Unesite API ključ",
         "chooseTool": "Odaberite računovodstveni alat",
         "connect": "Poveži",
@@ -143,7 +143,7 @@
         "connectedOnBy": "{date}, {name}",
         "connectedToast": "Računovodstveni alat je povezan",
         "connection": {
-          "description": "Z8 stvara skice računa u vašem računovodstvenom alatu, gdje ih vaš računovođa dovršava. Z8 tamo nikada ne izdaje račune niti stvara kontakte.",
+          "description": "offdot.time stvara skice računa u vašem računovodstvenom alatu, gdje ih vaš računovođa dovršava. offdot.time tamo nikada ne izdaje račune niti stvara kontakte.",
           "title": "Računovodstvena veza"
         },
         "contactPerson": {
@@ -158,7 +158,7 @@
           "link": "Poveži",
           "linked": "Povezano",
           "minLength": "Unesite najmanje {count} znakova",
-          "noResults": "Nema podudarnih kontakata. Najprije izradite kontakt u računovodstvenom alatu; Z8 ondje nikada ne stvara kontakte.",
+          "noResults": "Nema podudarnih kontakata. Najprije izradite kontakt u računovodstvenom alatu; offdot.time ondje nikada ne stvara kontakte.",
           "search": "Pretraži kontakte u alatu",
           "searching": "Pretraživanje…",
           "searchPlaceholder": "Naziv ili broj kupca",
@@ -220,14 +220,14 @@
         "loading": "Učitavanje postavki računovodstva",
         "netPrices": {
           "label": "Ovaj sevdesk korisnički račun unosi cijene računa kao neto cijene",
-          "required": "Z8 prosljeđuje neto cijene. Potvrdite da sevdesk unosi cijene kao neto cijene."
+          "required": "offdot.time prosljeđuje neto cijene. Potvrdite da sevdesk unosi cijene kao neto cijene."
         },
         "noProviders": "U ovoj instalaciji još nije moguće povezati nijedan računovodstveni alat.",
         "providerUnavailable": "Ovaj alat nije dostupan u ovoj instalaciji. Zamijenite ili uklonite vezu.",
         "remove": "Ukloni vezu",
         "removeConfirm": "Ukloni vezu",
         "removed": "Računovodstvena veza uklonjena",
-        "removeDescription": "Z8 briše API ključ i više ne može stvarati nacrte računa. Nacrti koji su već u alatu ostaju tamo. Poveznice kontakata vraćaju se ako ponovno povežete isti račun.",
+        "removeDescription": "offdot.time briše API ključ i više ne može stvarati nacrte računa. Nacrti koji su već u alatu ostaju tamo. Poveznice kontakata vraćaju se ako ponovno povežete isti račun.",
         "removeTitle": "Ukloniti računovodstvenu vezu?",
         "replace": "Zamijeni vezu",
         "replaced": "Računovodstvena veza zamijenjena",
@@ -499,7 +499,7 @@
         "release": {
           "action": "Otpusti",
           "confirm": "Otpusti",
-          "description": "Njegov rad ponovno postaje nefakturiran i može se ponovno prenijeti. Z8 ne mijenja nacrt u računovodstvenom alatu: sami ga tamo izbrišite ili poništite.",
+          "description": "Njegov rad ponovno postaje nefakturiran i može se ponovno prenijeti. offdot.time ne mijenja nacrt u računovodstvenom alatu: sami ga tamo izbrišite ili poništite.",
           "done": "{count, plural, one {Otpušteno. # radno razdoblje ponovno je nefakturirano.} other {Otpušteno. # radnih razdoblja ponovno je nefakturirano.}}",
           "reason": "Razlog (neobavezno)",
           "title": "Otpustiti ovaj prijenos?"
@@ -532,7 +532,7 @@
           "date": "Datum",
           "employee": "Zaposlenik",
           "end": "Završetak",
-          "footer": "Generirao Z8",
+          "footer": "Generirao offdot.time",
           "generatedAt": "Generirano",
           "hours": "Sati",
           "note": "Vremena su lokalna u odnosu na mjesto gdje je rad zabilježen. Sati se zaokružuju na dvije decimale po radnom razdoblju.",
@@ -641,7 +641,7 @@
       "approvalKindsHeading": "Podrška prema vrsti odobrenja",
       "delivery": {
         "active": "Isporuka je omogućena za ovu vrstu odobrenja",
-        "inactive": "Obrađuje se u ulaznoj pošti Z8 osim ako je isporuka omogućena"
+        "inactive": "Obrađuje se u ulaznoj pošti offdot.time osim ako je isporuka omogućena"
       },
       "description": "Dostupnost značajke i ponašanje kartice odobrenja prikazuju se odvojeno od spremnosti veze.",
       "escalationDeliveryOnlyNote": "Upravlja samo isporukom putem kanala; istek vremena reguliran je pravilom eskalacije.",
@@ -656,10 +656,10 @@
       "featuresHeading": "Značajke kanala",
       "mode": {
         "inChatDecision": "Odluka unutar chata",
-        "reviewInZ8": "Pregledajte u Z8",
+        "reviewInZ8": "Pregledajte u offdot.time",
         "unverified": "Nepotvrđeno"
       },
-      "slackReviewNote": "Slackove kartice za odobrenje vode na Z8 radi autentificiranog pregleda i donošenja odluka.",
+      "slackReviewNote": "Slackove kartice za odobrenje vode na offdot.time radi autentificiranog pregleda i donošenja odluka.",
       "state": {
         "disabled": "Onemogućeno",
         "enabled": "Omogućeno"
@@ -1213,7 +1213,7 @@
       "endpointCopyFailed": "Kopiranje URL-a nije uspjelo. Odaberite ga i kopirajte ručno.",
       "endpointHelp": "Najprije spremite vjerodajnice u nastavku, a zatim zalijepite ovaj URL u Discord Developer Portal kako bi Discord poslao potpisani PING.",
       "errors": {
-        "appClaimedByOtherOrg": "Ovu Discord aplikaciju već je preuzela druga Z8 organizacija.",
+        "appClaimedByOtherOrg": "Ovu Discord aplikaciju već je preuzela druga offdot.time organizacija.",
         "applicationIdMismatch": "ID aplikacije ne odgovara navedenom tokenu bota.",
         "candidateNotReady": "Prije prebacivanja dovršite provjeru identiteta aplikacije, potpisanog interakcijskog PING-a i privatnih izravnih poruka.",
         "candidateVerificationExpired": "Dokazi o provjeri kandidata su istekli. Ponovno izvršite provjeru prije prebacivanja.",
@@ -1363,7 +1363,7 @@
         "timecorrections": "Ispravci radnog vremena"
       },
       "defaultFallback": "Zadana pričuva",
-      "defaultFallbackDescription": "Ako ovaj predložak koristi zadane postavke sustava, Z8 šalje sistemski tekst i predmet:",
+      "defaultFallbackDescription": "Ako ovaj predložak koristi zadane postavke sustava, offdot.time šalje sistemski tekst i predmet:",
       "definitions": {
         "absence-recorded-by-manager": {
           "description": "Obavještava zaposlenika da je voditelj unio odsutnost u njegovo ime.",
@@ -1439,7 +1439,7 @@
         "fallbackDescription": "Koristi se za provjeru valjanosti i kao sigurna zamjenska opcija ako se vizualni uređivač ne može prikazati.",
         "htmlFallback": "Zamjenski HTML",
         "loading": "Učitavanje uređivača e-pošte…",
-        "singleLanguageNote": "Prilagođeni predložak šalje se svakom primatelju kako je napisan, bez obzira na njihov jezik. Bez njega Z8 šalje svoju prevedenu zadanu e-poruku.",
+        "singleLanguageNote": "Prilagođeni predložak šalje se svakom primatelju kako je napisan, bez obzira na njihov jezik. Bez njega offdot.time šalje svoju prevedenu zadanu e-poruku.",
         "subject": "Predmet"
       },
       "emailTemplates": "Predlošci e-pošte",
@@ -2005,7 +2005,7 @@
         "conditionWorn": "Istrošeno",
         "confirmation": "Potvrđujem primitak gore navedene opreme na datum izdavanja.",
         "contentHelp": "Dokument navodi što je izdano, kako je zabilježeno, kako bi zaposlenik i djelatnik koji izdaje opremu to potpisali na papiru.",
-        "corrected": "ispravljeno kasnije, pogledajte Z8",
+        "corrected": "ispravljeno kasnije, pogledajte offdot.time",
         "create": "Stvori PDF",
         "description": "Potvrda o izdanoj opremi (Übergabeprotokoll).",
         "done": "Gotovo",
@@ -2031,7 +2031,7 @@
         "print": "Ispiši PDF zaduženja",
         "quantity": "Kol.",
         "ready": "PDF zaduženja spreman je za ispis i potpisivanje.",
-        "recordedAt": "Evidentirano u Z8",
+        "recordedAt": "Evidentirano u offdot.time",
         "reference": "Referenca dokumenta",
         "returnDeadline": "Rok povrata",
         "returnRequired": "Obavezan povrat",
@@ -2768,25 +2768,25 @@
         "approvalRules": {
           "confirmationLabel": "Potvrdite da je naš postupak odobravanja usuglašen",
           "confirmedLabel": "Potvrđeno: naš postupak odobravanja je usuglašen",
-          "goLiveGroupHelperText": "Z8 provjerava može li se za svakoga u grupi za puštanje u rad donijeti odluka za svaku vrstu zahtjeva. Za ispravke radnog vremena uvijek je potreban odobravatelj jer zahtjevi za brisanje i promjene datuma idu na odobrenje. Potvrda da je vaš postupak odobravanja usuglašen nije obavezna."
+          "goLiveGroupHelperText": "offdot.time provjerava može li se za svakoga u grupi za puštanje u rad donijeti odluka za svaku vrstu zahtjeva. Za ispravke radnog vremena uvijek je potreban odobravatelj jer zahtjevi za brisanje i promjene datuma idu na odobrenje. Potvrda da je vaš postupak odobravanja usuglašen nije obavezna."
         },
         "firstWorkflows": {
           "actionLabel": "Otvori praćenje radnog vremena",
           "description": "Uvjerite se da je vaša organizacija doista počela raditi sa Z8.",
-          "helperText": "Z8 bilježi prvu prijavu rada, prvi riješeni zahtjev i prvi uspješan izvoz obračuna plaća iz stvarnih aktivnosti. To nikada ne utječe na spremnost za puštanje u rad.",
+          "helperText": "offdot.time bilježi prvu prijavu rada, prvi riješeni zahtjev i prvi uspješan izvoz obračuna plaća iz stvarnih aktivnosti. To nikada ne utječe na spremnost za puštanje u rad.",
           "title": "Prvi tijekovi rada"
         },
         "organizationStructure": {
           "goLiveDescription": "Potvrdite članove, timove i granice odgovornosti prije puštanja u rad.",
-          "goLiveHelperText": "Ručni pregled: Z8 ne može znati je li vaša organizacijska struktura konačna. Dodavanje ili uklanjanje osoba, timova ili voditelja poništava valjanost potvrde."
+          "goLiveHelperText": "Ručni pregled: offdot.time ne može znati je li vaša organizacijska struktura konačna. Dodavanje ili uklanjanje osoba, timova ili voditelja poništava valjanost potvrde."
         },
         "payrollReadiness": {
           "confirmationLabel": "Potvrdite da je naša postavka izvoza obračuna plaća usuglašena",
           "confirmedLabel": "Potvrđeno: naša postavka izvoza obračuna plaća je usuglašena",
-          "goLiveGroupHelperText": "Z8 provjerava postavke obračuna plaća za sve u grupi za puštanje u rad: odredište izvoza, mapiranja vrsta primanja, potvrđene uvjete zaposlenja i identifikatore osoblja. Bez aktivnog odredišta izvoza obračuna plaća, izvoz obračuna plaća je neobavezna integracija i ne računa se u napredak kontrolnog popisa."
+          "goLiveGroupHelperText": "offdot.time provjerava postavke obračuna plaća za sve u grupi za puštanje u rad: odredište izvoza, mapiranja vrsta primanja, potvrđene uvjete zaposlenja i identifikatore osoblja. Bez aktivnog odredišta izvoza obračuna plaća, izvoz obračuna plaća je neobavezna integracija i ne računa se u napredak kontrolnog popisa."
         },
         "workPolicies": {
-          "goLiveGroupHelperText": "Z8 provjerava ima li svatko u grupi za puštanje u rad važeća pravila rada danas. Pozvane osobe provjeravaju se prema timu navedenom u njihovoj pozivnici."
+          "goLiveGroupHelperText": "offdot.time provjerava ima li svatko u grupi za puštanje u rad važeća pravila rada danas. Pozvane osobe provjeravaju se prema timu navedenom u njihovoj pozivnici."
         }
       },
       "progress": {
@@ -2832,7 +2832,7 @@
           "viaPolicy": "Pravilo odobravanja {policy}"
         },
         "choosePerson": "Odaberite osobu",
-        "description": "Pogledajte što bi Z8 učinio za jednu osobu u grupi za puštanje u rad: njezina pravila rada, tko odlučuje o njezinim zahtjevima i preduvjete za obračun plaća. Ništa se ne sprema niti šalje.",
+        "description": "Pogledajte što bi offdot.time učinio za jednu osobu u grupi za puštanje u rad: njezina pravila rada, tko odlučuje o njezinim zahtjevima i preduvjete za obračun plaća. Ništa se ne sprema niti šalje.",
         "errors": {
           "memberNotChecked": "Ova osoba više nije u grupi za puštanje u rad, pa se proba ne može provesti. Ponovno učitajte stranicu kako biste vidjeli trenutačnu grupu.",
           "unavailable": "Proba se nije mogla dovršiti."
@@ -2860,7 +2860,7 @@
         "runFor": "Isprobajte puštanje u rad za: {name}",
         "running": "Izračunavanje…",
         "searchPerson": "Pretražite grupu za puštanje u rad",
-        "sheetDescription": "Što bi Z8 danas učinio za: {name}. Ništa se ne sprema niti šalje.",
+        "sheetDescription": "Što bi offdot.time danas učinio za: {name}. Ništa se ne sprema niti šalje.",
         "stage": {
           "departedNobody": "{name} više nije u organizaciji i nitko ga/ju ne zamjenjuje.",
           "labelled": "Faza {sequence}: {label}",
@@ -2984,7 +2984,7 @@
           "alreadyBilled": "Već obračunato u Clockodou. Uvezeno kao naplativi rad, a ne kao fakturirani rad.",
           "billable": "Naplativo",
           "noBillableValue": "Pripremljeno bez naplative vrijednosti; sprema se kao nenaplativi rad.",
-          "noCustomer": "Naplativo u Clockodou, ali projekt Z8 nema klijenta.",
+          "noCustomer": "Naplativo u Clockodou, ali projekt offdot.time nema klijenta.",
           "nonBillable": "Nenaplativo",
           "noProject": "Naplativo u Clockodou, ali unos nema projekt.",
           "unmappedProject": "Naplativo u Clockodou, ali Clockodo projekt nije mapiran na projekt Z8."
@@ -3026,7 +3026,7 @@
             "invalidRow": "Kontakt nema upotrebljivo ime.",
             "linkTargetMissing": "Odabrani klijent više ne postoji."
           },
-          "match": "Podudaranje u Z8",
+          "match": "Podudaranje u offdot.time",
           "nameTaken": "{name} ima isto ime i već je povezan s drugim kontaktom",
           "noMatch": "Nema podudaranja",
           "paging": {
@@ -3415,16 +3415,16 @@
       },
       "form": {
         "endsOn": "Zadnji dan",
-        "guidance": "Unesite samo važeće datume; Z8 ne izračunava razdoblje i ne bilježi koji se slučaj primjenjuje. Zakonske smjernice: 8 tjedana nakon poroda ili 12 tjedana nakon prijevremenog ili višestrukog poroda ili, na zahtjev zaposlenice, kada se invaliditet djeteta medicinski utvrdi unutar tih 8 tjedana, plus dani razdoblja zaštite prije poroda koji su skraćeni ranijim porodom. Potpuna zabrana prema liječničkoj potvrdi pokriva datume koji su u njoj navedeni. Da biste ispravili datum, poništite razdoblje i evidentirajte novo.",
+        "guidance": "Unesite samo važeće datume; offdot.time ne izračunava razdoblje i ne bilježi koji se slučaj primjenjuje. Zakonske smjernice: 8 tjedana nakon poroda ili 12 tjedana nakon prijevremenog ili višestrukog poroda ili, na zahtjev zaposlenice, kada se invaliditet djeteta medicinski utvrdi unutar tih 8 tjedana, plus dani razdoblja zaštite prije poroda koji su skraćeni ranijim porodom. Potpuna zabrana prema liječničkoj potvrdi pokriva datume koji su u njoj navedeni. Da biste ispravili datum, poništite razdoblje i evidentirajte novo.",
         "kind": "Vrsta razdoblja",
         "limits": "Ograničenja radnog vremena: rad se može planirati unutar zakonskih ograničenja",
-        "limitsGuidance": "Unesite samo važeće datume, oba su obavezna; Z8 ne bilježi koji se slučaj primjenjuje. Zakonska ograničenja primjenjuju se na ove dane: najviše 8,5 sati dnevno i 90 sati u bilo kojih 14 uzastopnih dana (za mlađe od 18 godina: 8 i 80), najmanje 11 sati neprekinutog odmora, zabrana rada između 20:00 i 06:00 te nedjeljom i državnim praznicima (iznimke do 22:00 te za nedjelje i praznike evidentiraju se u Pregledima i sukobima; prekovremeni i noćni rad zahtijevaju odobrenje evidentirano u nastavku). Državni praznici su oni dodijeljeni zaposleniku u postavkama praznika; ako ih nema, procjenjuju se samo nedjelje. Objavljivanje smjene koja krši pravilo bit će odbijeno. Da biste ispravili datum, poništite razdoblje i evidentirajte novo.",
+        "limitsGuidance": "Unesite samo važeće datume, oba su obavezna; offdot.time ne bilježi koji se slučaj primjenjuje. Zakonska ograničenja primjenjuju se na ove dane: najviše 8,5 sati dnevno i 90 sati u bilo kojih 14 uzastopnih dana (za mlađe od 18 godina: 8 i 80), najmanje 11 sati neprekinutog odmora, zabrana rada između 20:00 i 06:00 te nedjeljom i državnim praznicima (iznimke do 22:00 te za nedjelje i praznike evidentiraju se u Pregledima i sukobima; prekovremeni i noćni rad zahtijevaju odobrenje evidentirano u nastavku). Državni praznici su oni dodijeljeni zaposleniku u postavkama praznika; ako ih nema, procjenjuju se samo nedjelje. Objavljivanje smjene koja krši pravilo bit će odbijeno. Da biste ispravili datum, poništite razdoblje i evidentirajte novo.",
         "mandatory": "Obavezno: rad se ne smije planirati",
         "periodTitle": "Evidentiraj razdoblje zaštite",
         "startsOn": "Prvi dan",
         "submit": "Evidentiraj razdoblje",
         "waivable": "Odrecivo: rad se može planirati dok je zaposlenica suglasna",
-        "waivableGuidance": "Unesite samo važeće datume; Z8 ne izračunava razdoblje i ne bilježi koji se slučaj primjenjuje. Zakonske smjernice: 6 tjedana prije očekivanog poroda, do dana poroda; nakon gubitka trudnoće 2, 6 ili 8 tjedana od 13., 17. ili 20. tjedna. Rad se ne smije planirati dok zaposlenica ne izjavi da je suglasna s radom; izjavu može opozvati u bilo kojem trenutku. Da biste ispravili datum, poništite razdoblje i evidentirajte novo, za koje je potrebna nova izjava."
+        "waivableGuidance": "Unesite samo važeće datume; offdot.time ne izračunava razdoblje i ne bilježi koji se slučaj primjenjuje. Zakonske smjernice: 6 tjedana prije očekivanog poroda, do dana poroda; nakon gubitka trudnoće 2, 6 ili 8 tjedana od 13., 17. ili 20. tjedna. Rad se ne smije planirati dok zaposlenica ne izjavi da je suglasna s radom; izjavu može opozvati u bilo kojem trenutku. Da biste ispravili datum, poništite razdoblje i evidentirajte novo, za koje je potrebna nova izjava."
       },
       "kind": {
         "limitsPeriod": "Ograničenja radnog vremena",
@@ -3451,7 +3451,7 @@
         "confirmDeclare": "Potvrdite izjavu",
         "declare": "Izjavi suglasnost",
         "declaredAttested": "Izjavu potvrdio administrator organizacije",
-        "declaredSelf": "Izjavljeno u Z8",
+        "declaredSelf": "Izjavljeno u offdot.time",
         "declaredToast": "Suglasnost izjavljena",
         "declareExplanation": "Izjavljujete da ste suglasni s radom u ovom razdoblju, od sada pa nadalje. To je vaš slobodan izbor i možete ga ovdje opozvati u bilo kojem trenutku, s trenutačnim učinkom.",
         "effectiveFrom": "Vrijedi od ({timezone})",
@@ -3465,7 +3465,7 @@
         },
         "revoke": "Opozovi spremnost",
         "revokedAttested": "Opoziv potvrdio administrator organizacije",
-        "revokedSelf": "Opozvano u Z8",
+        "revokedSelf": "Opozvano u offdot.time",
         "revokedToast": "Spremnost opozvana",
         "scheduled": "Trenutačno nije spremno za rad, spremno od {effective}",
         "willing": "Spremno za rad",
@@ -3569,7 +3569,7 @@
         "copyCommand": "Kopiraj",
         "copyFailed": "Nije uspjelo kopiranje naredbe za povezivanje",
         "description": "Upravljajte načinom na koji je vaš račun povezan s komunikacijskim kanalima vaše organizacije.",
-        "discordInstructions": "Pokrenite ovu jednokratnu naredbu s kosom crtom putem Discord bota (Z8 će zatim potvrditi isporuku izravnih poruka):",
+        "discordInstructions": "Pokrenite ovu jednokratnu naredbu s kosom crtom putem Discord bota (offdot.time će zatim potvrditi isporuku izravnih poruka):",
         "dmRecheckFailed": "Nije bilo moguće provjeriti izravne poruke na Discordu.",
         "dmVerified": "Isporuka izravnih poruka na Discordu je potvrđena.",
         "errors": {
@@ -3586,10 +3586,10 @@
         "hints": {
           "discordEnableDms": "Postavke privatnosti Discorda blokirale su izravne poruke ovog bota (pogreška 50007). Otvorite Postavke privatnosti svog Discord poslužitelja, omogućite Izravne poruke, provjerite da bot nije blokiran i kliknite Provjeri isporuku izravnih poruka.",
           "discordLinkRequired": "Generirajte kratkotrajni kod za povezivanje i pokrenite `/link` s Discord botom svoje organizacije.",
-          "discordShareServer": "Z8 nije mogao otvoriti izravnu poruku na Discordu jer ne dijelite poslužitelj s ovim botom. Pridružite se zajedničkom poslužitelju s botom, omogućite Izravne poruke za taj poslužitelj i kliknite Provjeri isporuku izravnih poruka.",
+          "discordShareServer": "offdot.time nije mogao otvoriti izravnu poruku na Discordu jer ne dijelite poslužitelj s ovim botom. Pridružite se zajedničkom poslužitelju s botom, omogućite Izravne poruke za taj poslužitelj i kliknite Provjeri isporuku izravnih poruka.",
           "remediation": "Povezivanje vaše organizacije zahtijeva radnju administratora prije nego što se status može provjeriti.",
           "slackLinkRequired": "Generirajte kratkotrajni kod za povezivanje i pokrenite ga u Slacku kako biste povezali svoj račun.",
-          "startPrivateChat": "Otvorite izravnu poruku s botom kako bi vam Z8 mogao slati privatne obavijesti.",
+          "startPrivateChat": "Otvorite izravnu poruku s botom kako bi vam offdot.time mogao slati privatne obavijesti.",
           "teamsLinkRequired": "Generirajte kratkotrajni kod za povezivanje i pošaljite ga u 1:1 čavrljanju s aplikacijom Teams vaše organizacije.",
           "telegramLinkRequired": "Generirajte kratkotrajni kod za povezivanje i pošaljite ga Telegram botu vaše organizacije.",
           "verificationError": "Status veze nije bilo moguće provjeriti. Pokušajte ponovno provjeriti."
@@ -3600,7 +3600,7 @@
         "replacementChannelEnrolledHint": "Prijavljeni ste za zamjensku vezu. Vaša trenutačna aktivna veza ostaje aktivna sve dok administrator ne dovrši prijelaz.",
         "replacementChannelHint": "Povežite pripremljenu zamjenu prije prijelaza. Vaše trenutačne obavijesti nastavit će stizati bez prekida sve dok administrator ne izvrši prijelaz.",
         "replacementChannelTitle": "Pripremljena je zamjenska veza za {provider}",
-        "replacementDiscordInstructions": "Pokrenite ovu jednokratnu naredbu s kosom crtom putem zamjenskog Discord bota vaše organizacije (Z8 će zatim potvrditi isporuku izravnih poruka):",
+        "replacementDiscordInstructions": "Pokrenite ovu jednokratnu naredbu s kosom crtom putem zamjenskog Discord bota vaše organizacije (offdot.time će zatim potvrditi isporuku izravnih poruka):",
         "replacementEnrolled": "Prijavljeno",
         "replacementSlackInstructions": "Pošaljite ovu jednokratnu poruku kao izravnu poruku zamjenskoj aplikaciji Slack vaše organizacije:",
         "replacementTeamsInstructions": "Pošaljite ovu jednokratnu poruku u 1:1 čavrljanju sa zamjenskom aplikacijom Teams vaše organizacije:",
@@ -3611,7 +3611,7 @@
           "connected": "Povezano",
           "couldNotVerify": "Provjera nije uspjela"
         },
-        "teamsInstructions": "Pošaljite ovu jednokratnu poruku u 1:1 čavrljanju s aplikacijom Z8 u Microsoft Teamsu:",
+        "teamsInstructions": "Pošaljite ovu jednokratnu poruku u 1:1 čavrljanju s aplikacijom offdot.time u Microsoft Teamsu:",
         "telegramInstructions": "Pošaljite ovu jednokratnu naredbu u privatnom chatu s Telegram botom svoje organizacije:",
         "title": "Povezivanja chata",
         "unlink": "Prekini vezu",
@@ -3644,7 +3644,7 @@
         "connect": "Poveži Slack",
         "connectFailed": "Povezivanje sa Slackom nije se moglo pokrenuti. Pokušajte ponovno.",
         "connectRetired": "Slack OAuth kojim upravlja implementacija povučen je iz upotrebe. Gore postavite Slack aplikaciju u vlasništvu svoje organizacije.",
-        "connectUnavailable": "Slack nije dostupan na ovoj Z8 instalaciji.",
+        "connectUnavailable": "Slack nije dostupan na ovoj offdot.time instalaciji.",
         "description": "Konfigurirajte Slack obavijesti za svoju organizaciju.",
         "orgOwnedConnectHint": "Pripremite, provjerite i prijeđite na Slack aplikaciju u vlasništvu svoje organizacije pomoću gore navedenog postupka postavljanja."
       },
@@ -3925,7 +3925,7 @@
       "enabledDescription": "Isključivanjem ove opcije zaustavlja se bilježenje za sve. Zabilježene lokacije ostaju pohranjene do datuma njihova brisanja.",
       "loadFailed": "Postavke bilježenja pozicije nisu se mogle učitati",
       "noNotice": "Nijedna obavijest još nije objavljena. Spremanjem izjave o svrsi objavljuje se verzija 1.",
-      "noticeDescription": "Na što zaposlenici pristaju: fiksni tekst platforme Z8 i vaša izjava o svrsi. Uređivanjem svrhe ili duljim čuvanjem lokacija objavljuje se nova verzija; skraćivanje razdoblja čuvanja ne stvara novu verziju.",
+      "noticeDescription": "Na što zaposlenici pristaju: fiksni tekst platforme offdot.time i vaša izjava o svrsi. Uređivanjem svrhe ili duljim čuvanjem lokacija objavljuje se nova verzija; skraćivanje razdoblja čuvanja ne stvara novu verziju.",
       "noticeTitle": "Obavijest o bilježenju lokacije",
       "previousVersions": "Ranije verzije",
       "publishesVersion": "Spremanjem se objavljuje verzija obavijesti {version}. Svaki postojeći pristanak prestaje važiti dok zaposlenici ponovno ne daju pristanak.",
@@ -4004,7 +4004,7 @@
         "other": "Drugo"
       },
       "helpImproveProduct": "Pomozite nam poboljšati ovu aplikaciju",
-      "helpImproveProductDescription": "Podijelite uvide o upotrebi kako bismo Z8 učinili pouzdanijim i korisnijim.",
+      "helpImproveProductDescription": "Podijelite uvide o upotrebi kako bismo offdot.time učinili pouzdanijim i korisnijim.",
       "information": "Podaci o profilu",
       "informationDescription": "Ažurirajte svoje osobne podatke i profilnu sliku",
       "lastName": "Prezime",
@@ -4627,7 +4627,7 @@
         "inFlightNotifications": "Obavijesti u tijeku",
         "inFlightNotificationsHint": "Povezano s izvornom instalacijom bez ponovnog slanja duplikata",
         "outstandingApprovals": "Preostale kartice za odobrenje",
-        "outstandingApprovalsHint": "{refresh} poslova osvježavanja u redu čekanja; stare kartice zadržavaju svoje Z8 poveznice za pregled",
+        "outstandingApprovalsHint": "{refresh} poslova osvježavanja u redu čekanja; stare kartice zadržavaju svoje offdot.time poveznice za pregled",
         "unknownReachability": "Nepoznata dostupnost",
         "unknownReachabilityHint": "Povezani identitet čija zamjenska izravna poruka još nije provjerena",
         "verifiedReachable": "Provjereno dostupno",
@@ -4638,7 +4638,7 @@
       "refreshedAnnouncement": "Pretpregled utjecaja prebacivanja na Slack osvježen.",
       "retirement": {
         "deadline": "Rok za automatsko povlačenje: {deadline}",
-        "description": "Instalacije u povlačenju nastavljaju osvježavati postojeće kartice za odobrenje dok se sve otvorene kartice ne riješe ili se ne dosegne ograničenje od 30 dana. Odobrenja na čekanju uvijek ostaju dostupna u Z8 ulaznoj pošti.",
+        "description": "Instalacije u povlačenju nastavljaju osvježavati postojeće kartice za odobrenje dok se sve otvorene kartice ne riješe ili se ne dosegne ograničenje od 30 dana. Odobrenja na čekanju uvijek ostaju dostupna u offdot.time ulaznoj pošti.",
         "noDeadline": "Povlačenje nakon rješavanja otvorenih kartica",
         "outstandingCount": "{count} otvorenih kartica / poslova",
         "previousApp": "Prethodna aplikacija Slack",
@@ -4746,7 +4746,7 @@
       "description": "Pripremite i provjerite Microsoft Teams aplikaciju za jednog zakupca u vlasništvu organizacije bez prekidanja aktivnih Teams zakupaca. Prebacivanje se odvija zasebno nakon uspješne provjere.",
       "emptyPrompt": "Generirajte namjenski paket Teams aplikacije za jednog zakupca, krajnju točku za razmjenu poruka i upute za implementaciju u Microsoft Teams centru za administratore. Vaša trenutačna implementacija Teamsa nastavlja posluživati promet tijekom postavljanja.",
       "errors": {
-        "appClaimed": "Ovaj Microsoft Teams ID aplikacije već koristi druga Z8 organizacija.",
+        "appClaimed": "Ovaj Microsoft Teams ID aplikacije već koristi druga offdot.time organizacija.",
         "candidateNotFound": "Pripremljena konfiguracija Teamsa nije pronađena. Ponovno učitajte stranicu i ponovno pripremite aplikaciju.",
         "credentialsMissing": "Pohranjene vjerodajnice nisu pronađene. Ponovno unesite i spremite svoje vjerodajnice za jednog zakupca.",
         "credentialsNotConfigured": "Spremite svoje Teams vjerodajnice za jednog zakupca prije pokretanja proaktivnog testiranja.",
@@ -4758,7 +4758,7 @@
         "proactiveTestFailed": "Nije uspjelo slanje proaktivne privatne testne poruke.",
         "refreshFailed": "Nije uspjelo osvježavanje statusa provjere za Teams.",
         "saveCredentialsFailed": "Spremanje single-tenant vjerodajnica za Teams nije uspjelo.",
-        "tenantClaimed": "Ovaj Microsoft Teams tenant već je povezan s drugom Z8 organizacijom.",
+        "tenantClaimed": "Ovaj Microsoft Teams tenant već je povezan s drugom offdot.time organizacijom.",
         "tenantMismatch": "Zabilježeni razgovor pripada drugom Microsoft Teams tenantu. Pošaljite poruku kandidatskom botu iz konfiguriranog tenanta i pokušajte ponovno."
       },
       "manifestDownloaded": "Manifest aplikacije Teams je preuzet.",
@@ -4798,7 +4798,7 @@
           "title": "Single-tenant vjerodajnice i vlasništvo nad tenantom"
         },
         "inboundProof": {
-          "description": "Otvorite osobni razgovor 1:1 sa svojim kandidatskim Teams botom i pošaljite poruku (npr. 'verify') kako bi Z8 potvrdio vaš Bot Framework token, App ID, Tenant ID i dosezivost osobnog razgovora.",
+          "description": "Otvorite osobni razgovor 1:1 sa svojim kandidatskim Teams botom i pošaljite poruku (npr. 'verify') kako bi offdot.time potvrdio vaš Bot Framework token, App ID, Tenant ID i dosezivost osobnog razgovora.",
           "retry": "Ponovno provjeri dolaznu aktivnost",
           "title": "Autentificirana dolazna aktivnost (odgovarajuća aplikacija i tenant)"
         },
@@ -4847,7 +4847,7 @@
         "invalidCredentials": "Provjerite svoj Microsoft App ID, Entra Tenant ID i Client Secret pa pokušajte ponovno.",
         "invalidReplacementSettings": "Provjerite zamjenske Teams postavke (vrijeme, vremensku zonu i istek vremena za eskalaciju) pa pokušajte ponovno.",
         "migrationBlocked": "Riješite prepreke za migraciju aplikacije Microsoft Teams prije prebacivanja.",
-        "missingPrivateReachability": "Najprije pošaljite osobnu 1:1 poruku ovom Teams botu kako bi Z8 mogao zabilježiti dostupnost prije testiranja.",
+        "missingPrivateReachability": "Najprije pošaljite osobnu 1:1 poruku ovom Teams botu kako bi offdot.time mogao zabilježiti dostupnost prije testiranja.",
         "prepareRestoreFailed": "Nije uspjelo pokretanje vraćanja ove instalacije aplikacije Microsoft Teams.",
         "refreshFailed": "Nije uspjelo osvježavanje pretpregleda prebacivanja aplikacije Microsoft Teams.",
         "revokeFailed": "Nije uspjelo opozivanje instalacije aplikacije Microsoft Teams.",
@@ -4909,7 +4909,7 @@
       "revokedAnnouncement": "Odabrana instalacija aplikacije Microsoft Teams odmah je opozvana. To ne utječe na ostale zakupce i odobrenja u pristigloj pošti Z8.",
       "revokeDialog": {
         "confirm": "Potvrdi trenutačni opoziv",
-        "description": "Opoziv stavke {label} odmah prekida lokalnu autorizaciju samo za ovu instalaciju. Povezani zakupci koji se povlače, vaša aktivna Teams aplikacija, dijeljene vjerodajnice za implementaciju i odobrenja na čekanju u pristigloj pošti Z8 ostaju nepromijenjeni.",
+        "description": "Opoziv stavke {label} odmah prekida lokalnu autorizaciju samo za ovu instalaciju. Povezani zakupci koji se povlače, vaša aktivna Teams aplikacija, dijeljene vjerodajnice za implementaciju i odobrenja na čekanju u pristigloj pošti offdot.time ostaju nepromijenjeni.",
         "title": "Opozvati instalaciju aplikacije Microsoft Teams?"
       },
       "revokeTenantButton": "Opozovi zakupca",
@@ -4947,7 +4947,7 @@
       "credentialsSaved": "Potvrđen je identitet Telegram bota i spremljena je nova revizija vjerodajnica.",
       "errors": {
         "actionFailed": "Radnju za Telegram bot nije bilo moguće dovršiti. Pokušajte ponovno.",
-        "botClaimedByOtherOrg": "Ovaj Telegram bot već je preuzela druga Z8 organizacija.",
+        "botClaimedByOtherOrg": "Ovaj Telegram bot već je preuzela druga offdot.time organizacija.",
         "candidateChatRequired": "Pošaljite /start svom kandidatskom botu na Telegramu ili prvo navedite svoj ID Telegram chata.",
         "candidateNotReady": "Dovršite provjere identiteta bota, primitka webhooka i privatne isporuke prije prebacivanja.",
         "candidateVerificationExpired": "Dokazi o provjeri kandidata su istekli. Ponovno provjerite prije prebacivanja.",
@@ -5005,8 +5005,8 @@
         "pending": "Na čekanju"
       },
       "steps": {
-        "commandsHint": "Registrira 11 Z8 slash naredbi neovisno kako bi se neuspjeli pokušaji mogli ponoviti bez promjene vjerodajnica.",
-        "commandsPassed": "Svih 11 Z8 naredbi registrirano je u izborniku Telegram bota.",
+        "commandsHint": "Registrira 11 offdot.time slash naredbi neovisno kako bi se neuspjeli pokušaji mogli ponoviti bez promjene vjerodajnica.",
+        "commandsPassed": "Svih 11 offdot.time naredbi registrirano je u izborniku Telegram bota.",
         "commandsTitle": "3. Registracija naredbi",
         "identityHint": "Verificira brojčani ID Telegram bota i preuzima vlasništvo prije promjene postavki webhooka.",
         "identityTitle": "1. Identitet bota",
@@ -5473,7 +5473,7 @@
       "listDescription": "Arhivirana vozila više se ne mogu odabrati, ali ostaju zabilježena na radu na kojem su se koristila.",
       "loadFailed": "Vozila se nisu mogla učitati.",
       "logbookNotice": {
-        "description": "Z8 bilježi koje je vozilo voženo tijekom rada i očitanja njegova brojača kilometara. To nije porezno priznata evidencija vožnji (Fahrtenbuch): očitanja se mogu ispraviti i ne bilježe se svrha putovanja niti poslovni partner.",
+        "description": "offdot.time bilježi koje je vozilo voženo tijekom rada i očitanja njegova brojača kilometara. To nije porezno priznata evidencija vožnji (Fahrtenbuch): očitanja se mogu ispraviti i ne bilježe se svrha putovanja niti poslovni partner.",
         "title": "Nije porezna evidencija vožnji"
       },
       "noActive": "Nema aktivnih vozila. Dodajte vozilo ili vratite arhivirano.",

@@ -651,7 +651,7 @@
           "afterEnd": "Nach dem Ende des Einsatzes am {date} verbleibt die Person als Auftragnehmer im Dienstplan. Ihre Schichten und Arbeitszeiten nach diesem Tag werden ebenfalls nicht nach dem Jugendarbeitsschutz beurteilt.",
           "beforeStart": "Vor dem Beginn des Einsatzes am {date} steht die Person als Auftragnehmer im Dienstplan. Ihre Schichten und Arbeitszeiten vor diesem Tag werden ebenfalls nicht nach dem Jugendarbeitsschutz beurteilt.",
           "confirm": "Bewertung erfassen",
-          "description": "Z8 beurteilt externe Auftragnehmer nicht nach den Grenzen des Jugendarbeitsschutzes. Das JArbSchG gilt dennoch für Minderjährige, deren Dienstleistungen der Arbeit von Beschäftigten ähneln (§ 1 Abs. 1 Nr. 3 JArbSchG). Prüfen Sie jeden Einsatz und erfassen Sie Ihre Bewertung. Sie öffnet sich erneut, wenn sich die Einsätze oder das Geburtsdatum der Person ändern oder sobald die Person nach Ende des Einsatzes als Auftragnehmer im Dienstplan steht.",
+          "description": "offdot.time beurteilt externe Auftragnehmer nicht nach den Grenzen des Jugendarbeitsschutzes. Das JArbSchG gilt dennoch für Minderjährige, deren Dienstleistungen der Arbeit von Beschäftigten ähneln (§ 1 Abs. 1 Nr. 3 JArbSchG). Prüfen Sie jeden Einsatz und erfassen Sie Ihre Bewertung. Sie öffnet sich erneut, wenn sich die Einsätze oder das Geburtsdatum der Person ändern oder sobald die Person nach Ende des Einsatzes als Auftragnehmer im Dienstplan steht.",
           "documented": "Bewertung erfasst",
           "empty": "Kein Auftragnehmer unter 18 Jahren muss überprüft werden.",
           "hint": "Wenn die Tätigkeit der eines Arbeitnehmers ähnelt (weisungsgebunden, in Ihre Organisation eingegliedert, keine eigenen Kunden oder kein Unternehmerrisiko), gilt der Jugendarbeitsschutz: Aktivieren Sie „Jugendarbeitsschutz (JArbSchG) auf minderjährige Auftragnehmer anwenden“ in den gesetzlichen Grenzwerten oder stellen Sie den Minderjährigen stattdessen an.",
@@ -820,7 +820,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Arbeitstagegrenze ({limit} Tage): durchschnittlich weniger als 5 Arbeitstage pro Woche, ein unregelmäßiges Beschäftigungsmuster oder solche Beschäftigung zusammen mit 5-Tage-Wochen oder vorherigen Arbeitstagen. Jeder Beschäftigungsabschnitt zählt mit seinen Arbeitstagen; Vorarbeitgeber werden berücksichtigt.",
-        "breakdown": "Z8-Arbeitszeit und geplante Schichten: {own}; Vorarbeitgeber: {prior}.",
+        "breakdown": "offdot.time-Arbeitszeit und geplante Schichten: {own}; Vorarbeitgeber: {prior}.",
         "calendarDays": "{count, plural, one {# Kalendertag} other {# Kalendertage}}",
         "declaration": {
           "edit": "Erklärung vom {date} bearbeiten · {number} · Beschäftigung ab {start}",
@@ -907,7 +907,7 @@
         "teamDefault": "Standard des Primärteams"
       },
       "statutory": {
-        "baselinesDescription": "Z8 pflegt diese Grenzen und deren Gültigkeitsdaten. Jeder Tag wird anhand der an diesem Tag gültigen Werte bewertet; Organisationen können diese nicht ändern.",
+        "baselinesDescription": "offdot.time pflegt diese Grenzen und deren Gültigkeitsdaten. Jeder Tag wird anhand der an diesem Tag gültigen Werte bewertet; Organisationen können diese nicht ändern.",
         "baselinesTitle": "Deutsche gesetzliche Grundlagen",
         "column": {
           "area": "Bereich",

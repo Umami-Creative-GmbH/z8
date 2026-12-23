@@ -398,7 +398,7 @@
         "sendTest": "Send test"
       },
       "defaultFallback": "Default fallback",
-      "defaultFallbackDescription": "If this template uses the system default, Z8 sends the platform copy and subject:",
+      "defaultFallbackDescription": "If this template uses the system default, offdot.time sends the platform copy and subject:",
       "description": "Manage platform-owned billing and system emails. These templates are sent with the system email transport only and are not scoped to an organization.",
       "editBodyBeforeSaving": "Edit the email body before saving a first custom template.",
       "empty": "No platform system email templates are available.",

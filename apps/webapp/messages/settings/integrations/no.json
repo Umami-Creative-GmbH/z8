@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Tilpass hvordan fraværshendelser vises i eksterne kalendere.",
-        "descriptionPlaceholder": "Fravær registrert i Z8",
+        "descriptionPlaceholder": "Fravær registrert i offdot.time",
         "descriptionTemplate": "Hendelsesbeskrivelse (valgfritt)",
         "title": "Tilpasning av hendelse",
         "titleHelp": "Tilgjengelige variabler: {categoryName}, {employeeName}, {status}",
@@ -59,7 +59,7 @@
         "token": "Bearer-token"
       },
       "mapping": {
-        "description": "Koble Clockin-ansatte til eksisterende Z8-ansatte. Automatiske e-postsamsvar er forhåndsvalgt.",
+        "description": "Koble Clockin-ansatte til eksisterende offdot.time-ansatte. Automatiske e-postsamsvar er forhåndsvalgt.",
         "mapEmployee": "Koble",
         "noEmail": "Ingen e-post i Clockin",
         "skipEmployee": "Hopp over denne ansatte",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Datatype",
-        "description": "Her er et sammendrag av dataene som ble funnet i Clockodo-kontoen din. Eksisterende Z8-data vises for sammenligning.",
+        "description": "Her er et sammendrag av dataene som ble funnet i Clockodo-kontoen din. Eksisterende offdot.time-data vises for sammenligning.",
         "inClockodo": "I Clockodo",
-        "inZ8": "Allerede i Z8",
+        "inZ8": "Allerede i offdot.time",
         "next": "Tilordne brukere",
         "title": "Forhåndsvisning av data"
       },
@@ -154,14 +154,14 @@
         "clockodoCustomer": "Clockodo-kunde",
         "clockodoProject": "Clockodo-prosjekt",
         "continue": "Fortsett",
-        "description": "Koble Clockodo-prosjekter til eksisterende Z8-prosjekter. Importerte timeregistreringer beholder prosjektet sitt og Clockodos fakturerbare verdi. Føringer på ikke-koblede prosjekter, eller på prosjekter uten kunde, importeres som ikke-fakturerbare. Ingen prosjekter blir opprettet.",
+        "description": "Koble Clockodo-prosjekter til eksisterende offdot.time-prosjekter. Importerte timeregistreringer beholder prosjektet sitt og Clockodos fakturerbare verdi. Føringer på ikke-koblede prosjekter, eller på prosjekter uten kunde, importeres som ikke-fakturerbare. Ingen prosjekter blir opprettet.",
         "mappedCount": "{mapped} av {total} prosjekter koblet",
         "noCustomer": "Dette prosjektet har ingen kunde, så importert tid er ikke-fakturerbar.",
         "noZ8Projects": "Denne organisasjonen har ingen prosjekter ennå. Opprett prosjekter først for å importere Clockodo-tid med prosjekt og fakturerbar verdi.",
         "title": "Koble prosjekter",
         "unmapped": "Ikke koblet (intet prosjekt)",
-        "z8Project": "Z8-prosjekt",
-        "z8ProjectFor": "Z8-prosjekt for {project}"
+        "z8Project": "offdot.time-prosjekt",
+        "z8ProjectFor": "offdot.time-prosjekt for {project}"
       },
       "review": {
         "startedToast": "Gjennomgangsskanning for import er startet. Gjennomgang kreves før oppføringene lagres."
@@ -193,7 +193,7 @@
         "autoMatched": "{count} automatisk matchet",
         "clockodoUser": "Clockodo-bruker",
         "continue": "Fortsett",
-        "description": "Tilordne Clockodo-brukere til eksisterende Z8-ansatte eller velg å opprette nye kontoer. Brukere som samsvarer på e-post, blir automatisk tilordnet.",
+        "description": "Tilordne Clockodo-brukere til eksisterende offdot.time-ansatte eller velg å opprette nye kontoer. Brukere som samsvarer på e-post, blir automatisk tilordnet.",
         "email": "E-post",
         "mappedTo": "Tilordnet til",
         "newEmployees": "{count} nye",
@@ -264,7 +264,7 @@
         "description": "Opprett og verifiser organisasjonens egen Slack-app uten å avbryte aktiv Slack-levering. Bytte skjer separat etter at verifiseringen er bestått.",
         "emptyPrompt": "Generer et dedikert Slack-appmanifest med organisasjonsomfattende verifiseringsadresser. Den nåværende Slack-tilkoblingen fortsetter å levere gjennom hele oppsettet.",
         "errors": {
-          "appClaimed": "Denne Slack-appen er allerede krevd av en annen Z8-organisasjon.",
+          "appClaimed": "Denne Slack-appen er allerede krevd av en annen offdot.time-organisasjon.",
           "candidateNotFound": "Kandidat-Slack-oppsett ble ikke funnet. Last inn på nytt og klargjør appen igjen.",
           "credentialsMissing": "Fant ikke lagret legitimasjon. Skriv inn på nytt og verifiser bot-tokenet og signeringshemmeligheten.",
           "credentialsNotConfigured": "Lagre og verifiser Slack-legitimasjonen din før du sender en testmelding.",
@@ -278,7 +278,7 @@
           "privateTestFailed": "Kunne ikke sende den syntetiske private testmeldingen.",
           "refreshFailed": "Kunne ikke oppdatere Slack-verifiseringsstatus.",
           "saveCredentialsFailed": "Kunne ikke verifisere og lagre Slack-påloggingsinformasjon.",
-          "workspaceClaimed": "Dette Slack-arbeidsområdet er allerede koblet til en annen Z8-organisasjon."
+          "workspaceClaimed": "Dette Slack-arbeidsområdet er allerede koblet til en annen offdot.time-organisasjon."
         },
         "manifestDownloaded": "Slack-appmanifest er lastet ned.",
         "prepareButton": "Generer Slack-appmanifest",

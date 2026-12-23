@@ -21,7 +21,7 @@ import { ThemeProvider } from "@/components/theme/theme-context";
 import { landingCopy } from "@/i18n/landing-copy";
 import { alternatePath, getLocalizedPath, isLocale } from "@/i18n/locales";
 
-const siteUrl = "https://z8-time.app";
+const siteUrl = "https://time.offdot.eu";
 
 // Public landing content must stay prerenderable as features are added.
 export const ensureStatic = "navigation";
@@ -56,7 +56,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 			title: `${copy.hero.title.join(" ")} | ${copy.header.brand}`,
 			description: copy.hero.description,
 			url: `${siteUrl}${path}`,
-			siteName: "Z8",
+			siteName: "offdot.time",
 			type: "website",
 			locale: locale === "de" ? "de_DE" : "en_US",
 		},

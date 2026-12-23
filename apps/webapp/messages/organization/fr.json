@@ -399,7 +399,7 @@
       "stateOrRegion": "État ou région (facultatif)",
       "title": "Profil de l'organisation",
       "tooLong": "Cette valeur est trop longue. Raccourcissez-la et réessayez.",
-      "vatHint": "Vérification de format élémentaire uniquement. Z8 ne vérifie pas l'enregistrement de TVA auprès d'un service externe.",
+      "vatHint": "Vérification de format élémentaire uniquement. offdot.time ne vérifie pas l'enregistrement de TVA auprès d'un service externe.",
       "vatId": "Numéro de TVA (facultatif)"
     },
     "recover": {

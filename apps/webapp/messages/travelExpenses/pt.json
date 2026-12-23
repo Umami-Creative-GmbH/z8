@@ -128,7 +128,7 @@
       "back": "Voltar para o financeiro de despesas",
       "bulk": {
         "action": "Marcar como reembolsado",
-        "description": "Cada despesa selecionada é reembolsada integralmente, na sua própria moeda, com esta data de pagamento e referência. O Z8 não transfere dinheiro.",
+        "description": "Cada despesa selecionada é reembolsada integralmente, na sua própria moeda, com esta data de pagamento e referência. O offdot.time não transfere dinheiro.",
         "failed": "Não foi possível marcar as despesas como reembolsadas. Tente novamente.",
         "nothing": "Nada aqui aguarda reembolso integral. Nenhum pagamento foi registrado.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Mostrar todas as despesas aprovadas",
         "title": "{count, plural, one {# despesa aprovada aguarda reembolso e não é coberta por nenhum responsável por despesas} other {# despesas aprovadas aguardam reembolso e não são cobertas por nenhum responsável por despesas}}"
       },
-      "description": "Despesas aprovadas e o que ainda é devido aos funcionários. Registrar um reembolso documenta um pagamento feito fora do Z8; nenhum dinheiro é transferido.",
+      "description": "Despesas aprovadas e o que ainda é devido aos funcionários. Registrar um reembolso documenta um pagamento feito fora do offdot.time; nenhum dinheiro é transferido.",
       "earlierClaim": "Solicitação de {type} anterior",
       "employeePaid": "Pago pelo funcionário: {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Histórico de exportações",
         "loading": "Carregando exportações…",
         "markReimbursed": "Marcar como reembolsada",
-        "markReimbursedDescription": "Cada relatório de despesas nesta exportação é reembolsado integralmente, em sua própria moeda, com esta data de pagamento e referência. Os ajustes são contabilizados no relatório que corrigem. O Z8 não transfere dinheiro.",
+        "markReimbursedDescription": "Cada relatório de despesas nesta exportação é reembolsado integralmente, em sua própria moeda, com esta data de pagamento e referência. Os ajustes são contabilizados no relatório que corrigem. O offdot.time não transfere dinheiro.",
         "notPayment": "Não é um pagamento: exportar não marca nada como reembolsado.",
         "requested": "Solicitado em {date} por {name}",
         "retry": "Tentar novamente",
@@ -1133,7 +1133,7 @@
         "date": "Data do pagamento",
         "label": "Registrar um reembolso",
         "note": "Observação (opcional)",
-        "notice": "Registre o dinheiro já pago ao funcionário. O Z8 não realiza transferências de dinheiro.",
+        "notice": "Registre o dinheiro já pago ao funcionário. O offdot.time não realiza transferências de dinheiro.",
         "reference": "Referência do pagamento",
         "referenceHint": "Por exemplo, a referência da transferência bancária ou do processamento da folha de pagamento.",
         "submit": "Registrar reembolso"
@@ -1141,14 +1141,14 @@
       "history": "Pagamentos registrados",
       "loading": "Carregando saldo de reembolso…",
       "ownerAwaitingReimbursement": "O financeiro registra cada pagamento aqui. Assim que tudo o que for devido for pago, esta despesa será exibida como Reembolsada.",
-      "ownerOverpaid": "Foi pago um valor maior do que o aprovado no momento. O departamento financeiro registra aqui quando a diferença for devolvida; o Z8 não movimenta dinheiro.",
+      "ownerOverpaid": "Foi pago um valor maior do que o aprovado no momento. O departamento financeiro registra aqui quando a diferença for devolvida; o offdot.time não movimenta dinheiro.",
       "recorded": "Reembolso registrado.",
       "recordedAlready": "Este pagamento já foi registrado.",
       "recovered": "Recuperado",
       "recoveryForm": {
         "amount": "Valor recuperado ({currency})",
         "date": "Data da recuperação",
-        "explanation": "O colaborador recebeu mais do que o valor aprovado agora. Registre o dinheiro que ele já devolveu para cobrir o pagamento a maior; o reembolso original permanece como registrado e nada é compensado em relação a outros relatórios. O Z8 não transfere nenhum dinheiro.",
+        "explanation": "O colaborador recebeu mais do que o valor aprovado agora. Registre o dinheiro que ele já devolveu para cobrir o pagamento a maior; o reembolso original permanece como registrado e nada é compensado em relação a outros relatórios. O offdot.time não transfere nenhum dinheiro.",
         "label": "Registrar uma recuperação",
         "submit": "Registrar recuperação"
       },

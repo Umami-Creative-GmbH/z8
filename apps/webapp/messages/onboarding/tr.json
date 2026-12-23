@@ -114,7 +114,7 @@
       "genderDesc": "Bu, deneyiminizi kişiselleştirmeye yardımcı olur.",
       "genderOptional": "Cinsiyet (İsteğe Bağlı)",
       "helpImproveProduct": "Bu uygulamayı geliştirmemize yardımcı olun",
-      "helpImproveProductDesc": "Z8'i daha güvenilir ve kullanışlı hale getirebilmemiz için kullanım istatistiklerini paylaşın. Bunu daha sonra profil ayarlarınızdan değiştirebilirsiniz.",
+      "helpImproveProductDesc": "offdot.time'i daha güvenilir ve kullanışlı hale getirebilmemiz için kullanım istatistiklerini paylaşın. Bunu daha sonra profil ayarlarınızdan değiştirebilirsiniz.",
       "lastName": "Soyad",
       "lastNamePlaceholder": "Doe",
       "personalInfo": "Kişisel Bilgiler",
@@ -125,8 +125,8 @@
       "saveContinue": "Kaydet ve devam et",
       "skip": "Şimdilik atla",
       "skipError": "Profil kurulumu atlanamadı",
-      "stepDescription": "Kişisel bilgilerinizi ekleyin ve Z8'in zamanı nasıl görüntüleyeceğini seçin. Bunları daha sonra profil ayarlarınızdan değiştirebilirsiniz.",
-      "stepLabel": "Z8 profiliniz",
+      "stepDescription": "Kişisel bilgilerinizi ekleyin ve offdot.time'in zamanı nasıl görüntüleyeceğini seçin. Bunları daha sonra profil ayarlarınızdan değiştirebilirsiniz.",
+      "stepLabel": "offdot.time profiliniz",
       "success": "Profil başarıyla güncellendi!",
       "timeFormat": "Zaman biçimi",
       "timeFormat12h": "12 saatlik (08:00 ÖÖ)",
@@ -214,7 +214,7 @@
       "sessionPending": "Oturumunuz bekleniyor…",
       "sessionUnavailable": "Oturumunuz kullanılamıyor. Lütfen tekrar giriş yapın veya yeniden deneyin.",
       "subtitle": "Hızlı bir kurulumla başlayalım. Bu sadece birkaç dakikanızı alacak.",
-      "title": "Z8'e hoş geldiniz!"
+      "title": "offdot.time'e hoş geldiniz!"
     },
     "wellness": {
       "cadence": "Giriş yapılmış durumdayken her {minutes} dakikada bir hatırlatıcı.",

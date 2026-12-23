@@ -135,7 +135,7 @@
     "billableTime": {
       "accounting": {
         "apiKey": "Çelësi API",
-        "apiKeyHelp": "Ruhet në depon e sekreteve të organizatës suaj. Z8 nuk e shfaq më kurrë atë.",
+        "apiKeyHelp": "Ruhet në depon e sekreteve të organizatës suaj. offdot.time nuk e shfaq më kurrë atë.",
         "apiKeyRequired": "Vendosni çelësin API",
         "chooseTool": "Zgjidhni një mjet kontabiliteti",
         "connect": "Lidh",
@@ -143,7 +143,7 @@
         "connectedOnBy": "{date} nga {name}",
         "connectedToast": "Mjeti i kontabilitetit u lidh",
         "connection": {
-          "description": "Z8 krijon drafte faturash në mjetin tuaj të kontabilitetit, ku llogaritari juaj i finalizon ato. Z8 nuk lëshon kurrë fatura dhe nuk krijon kontakte atje.",
+          "description": "offdot.time krijon drafte faturash në mjetin tuaj të kontabilitetit, ku llogaritari juaj i finalizon ato. offdot.time nuk lëshon kurrë fatura dhe nuk krijon kontakte atje.",
           "title": "Lidhja e kontabilitetit"
         },
         "contactPerson": {
@@ -158,7 +158,7 @@
           "link": "Lidh",
           "linked": "Lidhur",
           "minLength": "Vendosni të paktën {count} karaktere",
-          "noResults": "Asnjë kontakt nuk përputhet. Krijoni kontaktin fillimisht në mjetin e kontabilitetit; Z8 nuk krijon kurrë kontakte atje.",
+          "noResults": "Asnjë kontakt nuk përputhet. Krijoni kontaktin fillimisht në mjetin e kontabilitetit; offdot.time nuk krijon kurrë kontakte atje.",
           "search": "Kërkoni kontakte në mjet",
           "searching": "Duke kërkuar…",
           "searchPlaceholder": "Emri ose numri i klientit",
@@ -220,14 +220,14 @@
         "loading": "Po ngarkohen cilësimet e kontabilitetit",
         "netPrices": {
           "label": "Kjo llogari e sevdesk i regjistron çmimet e faturës si çmime neto",
-          "required": "Z8 dorëzon çmime neto. Konfirmoni që sevdesk i regjistron çmimet si çmime neto"
+          "required": "offdot.time dorëzon çmime neto. Konfirmoni që sevdesk i regjistron çmimet si çmime neto"
         },
         "noProviders": "Asnjë mjet kontabiliteti nuk mund të lidhet ende në këtë instalim.",
         "providerUnavailable": "Ky mjet nuk është i disponueshëm në këtë instalim. Zëvendësoni ose hiqni lidhjen.",
         "remove": "Hiq lidhjen",
         "removeConfirm": "Hiq lidhjen",
         "removed": "Lidhja e kontabilitetit u hoq",
-        "removeDescription": "Z8 fshin çelësin API dhe nuk mund të krijojë më drafte faturash. Draftet që ndodhen tashmë në mjet qëndrojnë aty. Lidhjet e kontakteve rikthehen nëse rilidhni të njëjtën llogari.",
+        "removeDescription": "offdot.time fshin çelësin API dhe nuk mund të krijojë më drafte faturash. Draftet që ndodhen tashmë në mjet qëndrojnë aty. Lidhjet e kontakteve rikthehen nëse rilidhni të njëjtën llogari.",
         "removeTitle": "Të hiqet lidhja e kontabilitetit?",
         "replace": "Zëvendëso lidhjen",
         "replaced": "Lidhja e kontabilitetit u zëvendësua",
@@ -499,7 +499,7 @@
         "release": {
           "action": "Lësho",
           "confirm": "Lësho",
-          "description": "Puna e saj bëhet sërish e pafaturuar dhe mund të dorëzohet nga e para. Z8 nuk e ndryshon draftin në mjetin e kontabilitetit: fshijeni ose anulojeni vetë atje.",
+          "description": "Puna e saj bëhet sërish e pafaturuar dhe mund të dorëzohet nga e para. offdot.time nuk e ndryshon draftin në mjetin e kontabilitetit: fshijeni ose anulojeni vetë atje.",
           "done": "{count, plural, one {U lëshua. # periudhë pune është sërish e pafaturuar.} other {U lëshuan. # periudha pune janë sërish të pafaturuara.}}",
           "reason": "Arsyeja (opsionale)",
           "title": "Dëshironi ta lëshoni këtë dorëzim?"
@@ -532,7 +532,7 @@
           "date": "Data",
           "employee": "Punonjësi",
           "end": "Përfundimi",
-          "footer": "Gjeneruar nga Z8",
+          "footer": "Gjeneruar nga offdot.time",
           "generatedAt": "Gjeneruar më",
           "hours": "Orët",
           "note": "Orët janë sipas zonës kohore ku u regjistrua puna. Orët rrumbullakosen në dy shifra dhjetore për çdo periudhë pune.",
@@ -641,7 +641,7 @@
       "approvalKindsHeading": "Mbështetja sipas llojit të miratimit",
       "delivery": {
         "active": "Dërgimi është aktivizuar për këtë lloj miratimi",
-        "inactive": "Trajtohet në kutinë hyrëse të Z8, përveç nëse dërgimi është aktivizuar"
+        "inactive": "Trajtohet në kutinë hyrëse të offdot.time, përveç nëse dërgimi është aktivizuar"
       },
       "description": "Disponueshmëria e veçorisë dhe sjellja e kartës së miratimit shfaqen veçmas nga gatishmëria e lidhjes.",
       "escalationDeliveryOnlyNote": "Kontrollon vetëm dërgimin e kanalit; skadimi i kohës menaxhohet nga politika e përshkallëzimit.",
@@ -656,10 +656,10 @@
       "featuresHeading": "Veçoritë e kanalit",
       "mode": {
         "inChatDecision": "Vendimmarrje brenda bisedës",
-        "reviewInZ8": "Shqyrto në Z8",
+        "reviewInZ8": "Shqyrto në offdot.time",
         "unverified": "I paverifikuar"
       },
-      "slackReviewNote": "Kartat e miratimit në Slack lidhen me Z8 për shqyrtim dhe vendime të vërtetuara.",
+      "slackReviewNote": "Kartat e miratimit në Slack lidhen me offdot.time për shqyrtim dhe vendime të vërtetuara.",
       "state": {
         "disabled": "Çaktivizuar",
         "enabled": "Aktivizuar"
@@ -1363,7 +1363,7 @@
         "timecorrections": "Korrigjimet e orarit"
       },
       "defaultFallback": "Rezervë e paracaktuar",
-      "defaultFallbackDescription": "Nëse ky shabllon përdor parazgjedhjen e sistemit, Z8 dërgon kopjen dhe subjektin e sistemit:",
+      "defaultFallbackDescription": "Nëse ky shabllon përdor parazgjedhjen e sistemit, offdot.time dërgon kopjen dhe subjektin e sistemit:",
       "definitions": {
         "absence-recorded-by-manager": {
           "description": "Njofton punonjësin se një menaxher ka regjistruar një mungesë në emër të tij.",
@@ -1439,7 +1439,7 @@
         "fallbackDescription": "Përdoret për vlefshmëri dhe si një alternativë e sigurt nëse redaktuesi vizual nuk mund të shfaqet.",
         "htmlFallback": "HTML rezervë",
         "loading": "Po ngarkohet redaktuesi i emailit…",
-        "singleLanguageNote": "Një shabllon i personalizuar i dërgohet çdo marrësi ashtu siç është shkruar, pavarësisht nga gjuha e tyre. Pa të, Z8 dërgon emailin e tij të paracaktuar dhe të përkthyer.",
+        "singleLanguageNote": "Një shabllon i personalizuar i dërgohet çdo marrësi ashtu siç është shkruar, pavarësisht nga gjuha e tyre. Pa të, offdot.time dërgon emailin e tij të paracaktuar dhe të përkthyer.",
         "subject": "Subjekti"
       },
       "emailTemplates": "Shabllonet e emailit",
@@ -2005,7 +2005,7 @@
         "conditionWorn": "E konsumuar",
         "confirmation": "Konfirmoj se kam marrë pajisjet e listuara më sipër në datën e dorëzimit.",
         "contentHelp": "Dokumenti liston ato çfarë u dorëzuan, ashtu siç u regjistruan, që punonjësi dhe anëtari i stafit lëshues t'i nënshkruajnë në letër.",
-        "corrected": "korrigjuar më vonë, shih Z8",
+        "corrected": "korrigjuar më vonë, shih offdot.time",
         "create": "Krijo PDF",
         "description": "Një vërtetim i pajisjeve të dorëzuara (Übergabeprotokoll).",
         "done": "U krye",
@@ -2031,7 +2031,7 @@
         "print": "Printo PDF-në e dorëzimit",
         "quantity": "Sasia",
         "ready": "PDF-ja e dorëzimit është gati për t'u printuar dhe nënshkruar.",
-        "recordedAt": "Regjistruar në Z8",
+        "recordedAt": "Regjistruar në offdot.time",
         "reference": "Referenca e dokumentit",
         "returnDeadline": "Afati i kthimit",
         "returnRequired": "Kërkohet kthimi",
@@ -2768,25 +2768,25 @@
         "approvalRules": {
           "confirmationLabel": "Konfirmoni që procesi ynë i miratimit është dakordësuar",
           "confirmedLabel": "E konfirmuar: procesi ynë i miratimit është dakordësuar",
-          "goLiveGroupHelperText": "Z8 kontrollon që për secilin në grupin e lëshimit në punë të merret vendim për çdo lloj kërkese. Korrigjimet e kohës kërkojnë gjithmonë një miratues, sepse kërkesat për fshirje dhe ndryshimet e datës kalojnë për miratim. Konfirmimi që procesi juaj i miratimit është dakordësuar është opsional."
+          "goLiveGroupHelperText": "offdot.time kontrollon që për secilin në grupin e lëshimit në punë të merret vendim për çdo lloj kërkese. Korrigjimet e kohës kërkojnë gjithmonë një miratues, sepse kërkesat për fshirje dhe ndryshimet e datës kalojnë për miratim. Konfirmimi që procesi juaj i miratimit është dakordësuar është opsional."
         },
         "firstWorkflows": {
           "actionLabel": "Hap regjistrimin e orarit",
           "description": "Shikoni që organizata juaj ka filluar me të vërtetë të punojë me Z8.",
-          "helperText": "Z8 vëren regjistrimin e parë të hyrjes, kërkesën e parë të vendosur dhe eksportimin e parë të suksesshëm të pagave nga aktiviteti real. Kjo nuk ndikon kurrë në gatishmërinë për lëshim në punë.",
+          "helperText": "offdot.time vëren regjistrimin e parë të hyrjes, kërkesën e parë të vendosur dhe eksportimin e parë të suksesshëm të pagave nga aktiviteti real. Kjo nuk ndikon kurrë në gatishmërinë për lëshim në punë.",
           "title": "Flukset e para të punës"
         },
         "organizationStructure": {
           "goLiveDescription": "Konfirmoni anëtarët, ekipet dhe kufijtë e përgjegjësive përpara lëshimit në punë.",
-          "goLiveHelperText": "Shqyrtimi manual: Z8 nuk mund të dijë nëse struktura e organizatës suaj është përfundimtare. Shtimi ose heqja e personave, ekipeve apo menaxherëve e bën konfirmimin të pavlefshëm."
+          "goLiveHelperText": "Shqyrtimi manual: offdot.time nuk mund të dijë nëse struktura e organizatës suaj është përfundimtare. Shtimi ose heqja e personave, ekipeve apo menaxherëve e bën konfirmimin të pavlefshëm."
         },
         "payrollReadiness": {
           "confirmationLabel": "Konfirmoni që konfigurimi ynë i eksportit të pagave është dakordësuar",
           "confirmedLabel": "E konfirmuar: konfigurimi ynë i eksportit të pagave është dakordësuar",
-          "goLiveGroupHelperText": "Z8 kontrollon konfigurimin e pagave për këdo në grupin e lëshimit në punë: destinacionin e eksportit, përputhjet e llojeve të pagës, kushtet e konfirmuara të punësimit dhe identifikuesit e personelit. Pa një destinacion aktiv të eksportit të pagave, eksporti i pagave është një integrim opsional dhe nuk llogaritet në ecurinë e listës së kontrollit."
+          "goLiveGroupHelperText": "offdot.time kontrollon konfigurimin e pagave për këdo në grupin e lëshimit në punë: destinacionin e eksportit, përputhjet e llojeve të pagës, kushtet e konfirmuara të punësimit dhe identifikuesit e personelit. Pa një destinacion aktiv të eksportit të pagave, eksporti i pagave është një integrim opsional dhe nuk llogaritet në ecurinë e listës së kontrollit."
         },
         "workPolicies": {
-          "goLiveGroupHelperText": "Z8 kontrollon që çdokush në grupin e lëshimit në punë të ketë një politikë pune aktive sot. Personat e ftuar kontrollohen sipas ekipit të përcaktuar në ftesën e tyre."
+          "goLiveGroupHelperText": "offdot.time kontrollon që çdokush në grupin e lëshimit në punë të ketë një politikë pune aktive sot. Personat e ftuar kontrollohen sipas ekipit të përcaktuar në ftesën e tyre."
         }
       },
       "progress": {
@@ -2832,7 +2832,7 @@
           "viaPolicy": "Politika e miratimit {policy}"
         },
         "choosePerson": "Zgjidhni një person",
-        "description": "Shikoni se çfarë do të bënte Z8 për një person në grupin e lëshimit në punë: politikën e punës, kush vendos për kërkesat e tyre dhe kushtet paraprake të pagave. Asgjë nuk ruhet apo dërgohet.",
+        "description": "Shikoni se çfarë do të bënte offdot.time për një person në grupin e lëshimit në punë: politikën e punës, kush vendos për kërkesat e tyre dhe kushtet paraprake të pagave. Asgjë nuk ruhet apo dërgohet.",
         "errors": {
           "memberNotChecked": "Ky person nuk është më në grupin e lëshimit në punë, prandaj nuk ka asgjë për të simuluar. Ringarkoni faqen për të parë grupin aktual.",
           "unavailable": "Simulimi nuk mund të përfundohej."
@@ -2860,7 +2860,7 @@
         "runFor": "Bëj provë aktivizimi për {name}",
         "running": "Po llogaritet…",
         "searchPerson": "Kërko grupin e aktivizimit",
-        "sheetDescription": "Çfarë do të bënte Z8 për {name} sot. Asgjë nuk ruhet ose dërgohet.",
+        "sheetDescription": "Çfarë do të bënte offdot.time për {name} sot. Asgjë nuk ruhet ose dërgohet.",
         "stage": {
           "departedNobody": "{name} është larguar dhe askush nuk e zëvendëson.",
           "labelled": "Faza {sequence}: {label}",
@@ -2984,7 +2984,7 @@
           "alreadyBilled": "Tashmë e faturuar në Clockodo. Importuar si punë e faturueshme, jo si punë e faturuar.",
           "billable": "E faturueshme",
           "noBillableValue": "E përgatitur pa një vlerë të faturueshme; regjistrohet si punë e pafaturueshme.",
-          "noCustomer": "E faturueshme në Clockodo, por projekti Z8 nuk ka klient.",
+          "noCustomer": "E faturueshme në Clockodo, por projekti offdot.time nuk ka klient.",
           "nonBillable": "E pafaturueshme",
           "noProject": "E faturueshme në Clockodo, por regjistrimi nuk ka projekt.",
           "unmappedProject": "E faturueshme në Clockodo, por projekti Clockodo nuk është i lidhur me një projekt Z8."
@@ -3026,7 +3026,7 @@
             "invalidRow": "Kontakti nuk ka një emër të përdorshëm.",
             "linkTargetMissing": "Klienti i zgjedhur nuk ekziston më."
           },
-          "match": "Përputhje në Z8",
+          "match": "Përputhje në offdot.time",
           "nameTaken": "{name} ka të njëjtin emër dhe është tashmë i lidhur me një kontakt tjetër",
           "noMatch": "Nuk ka përputhje",
           "paging": {
@@ -3415,16 +3415,16 @@
       },
       "form": {
         "endsOn": "Dita e fundit",
-        "guidance": "Vendosni vetëm datat efektive; Z8 nuk llogarit asnjë periudhë dhe nuk regjistron se cili rast zbatohet. Udhëzuesi ligjor: 8 javë pas lindjes, ose 12 javë pas një lindjeje të parakohshme ose të shumëfishtë ose, me kërkesë të punëmarrëses, kur një paaftësi e fëmijës vërtetohet mjekësisht brenda 8 javëve, plus ditët e periudhës së mbrojtjes para lindjes që u shkurtuan nga një lindje e parakohshme. Një ndalim total me certifikatë mjekësore mbulon datat që ajo specifikon. Për të korrigjuar një datë, shfuqizoni periudhën dhe regjistroni një të re.",
+        "guidance": "Vendosni vetëm datat efektive; offdot.time nuk llogarit asnjë periudhë dhe nuk regjistron se cili rast zbatohet. Udhëzuesi ligjor: 8 javë pas lindjes, ose 12 javë pas një lindjeje të parakohshme ose të shumëfishtë ose, me kërkesë të punëmarrëses, kur një paaftësi e fëmijës vërtetohet mjekësisht brenda 8 javëve, plus ditët e periudhës së mbrojtjes para lindjes që u shkurtuan nga një lindje e parakohshme. Një ndalim total me certifikatë mjekësore mbulon datat që ajo specifikon. Për të korrigjuar një datë, shfuqizoni periudhën dhe regjistroni një të re.",
         "kind": "Lloji i periudhës",
         "limits": "Kufijtë e orarit të punës: puna mund të planifikohet brenda kufijve ligjorë",
-        "limitsGuidance": "Vendosni vetëm datat efektive, të dyja të detyrueshme; Z8 nuk regjistron se cili rast zbatohet. Kufijtë ligjorë zbatohen në këto ditë: më së shumti 8,5 orë në ditë dhe 90 orë në çdo 14 ditë radhazi (nën 18 vjeç: 8 dhe 80), të paktën 11 orë pushim të pandërprerë, pa punë midis orës 20:00 dhe 06:00, dhe pa punë të dielave dhe festave zyrtare (përjashtimet deri në orën 22:00 dhe për të dielat e festat njihen te Shqyrtimet dhe Konfliktet; orët shtesë dhe puna e natës kërkojnë një autorizim të regjistruar më poshtë). Festat zyrtare janë ato të caktuara për punëmarrësen te cilësimet e pushimeve; pa to, vlerësohen vetëm të dielat. Publikimi i një turni që shkel një rregull refuzohet. Për të korrigjuar një datë, shfuqizoni periudhën dhe regjistroni një të re.",
+        "limitsGuidance": "Vendosni vetëm datat efektive, të dyja të detyrueshme; offdot.time nuk regjistron se cili rast zbatohet. Kufijtë ligjorë zbatohen në këto ditë: më së shumti 8,5 orë në ditë dhe 90 orë në çdo 14 ditë radhazi (nën 18 vjeç: 8 dhe 80), të paktën 11 orë pushim të pandërprerë, pa punë midis orës 20:00 dhe 06:00, dhe pa punë të dielave dhe festave zyrtare (përjashtimet deri në orën 22:00 dhe për të dielat e festat njihen te Shqyrtimet dhe Konfliktet; orët shtesë dhe puna e natës kërkojnë një autorizim të regjistruar më poshtë). Festat zyrtare janë ato të caktuara për punëmarrësen te cilësimet e pushimeve; pa to, vlerësohen vetëm të dielat. Publikimi i një turni që shkel një rregull refuzohet. Për të korrigjuar një datë, shfuqizoni periudhën dhe regjistroni një të re.",
         "mandatory": "E detyrueshme: nuk mund të planifikohet asnjë punë",
         "periodTitle": "Regjistro një periudhë mbrojtjeje",
         "startsOn": "Dita e parë",
         "submit": "Regjistro periudhën",
         "waivable": "E heqshme dorë: puna mund të planifikohet për sa kohë punëmarrësja është e gatshme",
-        "waivableGuidance": "Vendosni vetëm datat efektive; Z8 nuk llogarit asnjë periudhë dhe nuk regjistron se cili rast zbatohet. Udhëzuesi ligjor: 6 javë para lindjes së pritshme, deri në ditën e lindjes; pas një humbjeje shtatzënie 2, 6 ose 8 javë nga java e 13-të, e 17-të ose e 20-të. Asnjë punë nuk mund të planifikohet derisa punëmarrësja të deklarojë se është e gatshme; ajo mund ta tërheqë këtë në çdo kohë. Për të korrigjuar një datë, shfuqizoni periudhën dhe regjistroni një të re, e cila kërkon një deklaratë të re."
+        "waivableGuidance": "Vendosni vetëm datat efektive; offdot.time nuk llogarit asnjë periudhë dhe nuk regjistron se cili rast zbatohet. Udhëzuesi ligjor: 6 javë para lindjes së pritshme, deri në ditën e lindjes; pas një humbjeje shtatzënie 2, 6 ose 8 javë nga java e 13-të, e 17-të ose e 20-të. Asnjë punë nuk mund të planifikohet derisa punëmarrësja të deklarojë se është e gatshme; ajo mund ta tërheqë këtë në çdo kohë. Për të korrigjuar një datë, shfuqizoni periudhën dhe regjistroni një të re, e cila kërkon një deklaratë të re."
       },
       "kind": {
         "limitsPeriod": "Kufijtë e orarit të punës",
@@ -3451,7 +3451,7 @@
         "confirmDeclare": "Konfirmo deklaratën",
         "declare": "Deklaro gatishmërinë",
         "declaredAttested": "Deklarata u vërtetua nga një administrator organizate",
-        "declaredSelf": "Deklaruar në Z8",
+        "declaredSelf": "Deklaruar në offdot.time",
         "declaredToast": "Gatishmëria u deklarua",
         "declareExplanation": "Ju deklaroni se jeni e gatshme të punoni në këtë periudhë, që tani e tutje. Është zgjedhja juaj e lirë dhe mund ta revokoni këtu në çdo kohë, me efekt të menjëhershëm.",
         "effectiveFrom": "Në fuqi nga ({timezone})",
@@ -3465,7 +3465,7 @@
         },
         "revoke": "Revoko gatishmërinë",
         "revokedAttested": "Revokimi u vërtetua nga një administrator i organizatës",
-        "revokedSelf": "Revokuar në Z8",
+        "revokedSelf": "Revokuar në offdot.time",
         "revokedToast": "Gatishmëria u revokua",
         "scheduled": "Ende jo i gatshëm për të punuar, i gatshëm nga {effective}",
         "willing": "I gatshëm për të punuar",
@@ -3569,7 +3569,7 @@
         "copyCommand": "Kopjo",
         "copyFailed": "Nuk mund të kopjohej komanda e lidhjes",
         "description": "Menaxhoni mënyrën se si llogaria juaj lidhet me kanalet e bisedës të organizatës suaj.",
-        "discordInstructions": "Ekzekutoni këtë komandë të njëhershme me vijë të pjerrët (slash) me botin e Discord-it (Z8 më pas do të verifikojë dërgimin e mesazheve direkte):",
+        "discordInstructions": "Ekzekutoni këtë komandë të njëhershme me vijë të pjerrët (slash) me botin e Discord-it (offdot.time më pas do të verifikojë dërgimin e mesazheve direkte):",
         "dmRecheckFailed": "Nuk mund të verifikoheshin mesazhet direkte në Discord.",
         "dmVerified": "Dërgimi i mesazheve direkte në Discord është verifikuar.",
         "errors": {
@@ -3586,10 +3586,10 @@
         "hints": {
           "discordEnableDms": "Cilësimet e privatësisë në Discord bllokuan mesazhet direkte nga ky bot (gabimi 50007). Hapni cilësimet e privatësisë së serverit në Discord, aktivizoni mesazhet direkte, sigurohuni që boti të mos jetë i bllokuar dhe klikoni Verifiko dërgimin e DM-ve.",
           "discordLinkRequired": "Gjeneroni një kod të përkohshëm lidhjeje dhe ekzekutoni `/link` me botin e Discord-it të organizatës suaj.",
-          "discordShareServer": "Z8 nuk mund të hapte një DM në Discord sepse nuk keni një server të përbashkët me këtë bot. Bashkohuni në një server të përbashkët me botin, aktivizoni mesazhet direkte për atë server dhe klikoni Verifiko dërgimin e DM-ve.",
+          "discordShareServer": "offdot.time nuk mund të hapte një DM në Discord sepse nuk keni një server të përbashkët me këtë bot. Bashkohuni në një server të përbashkët me botin, aktivizoni mesazhet direkte për atë server dhe klikoni Verifiko dërgimin e DM-ve.",
           "remediation": "Lidhja e organizatës suaj kërkon vëmendje nga një administrator para se të mund të verifikohet statusi.",
           "slackLinkRequired": "Gjeneroni një kod të përkohshëm lidhjeje dhe ekzekutojeni në Slack për të lidhur llogarinë tuaj.",
-          "startPrivateChat": "Hapni një mesazh direkt me botin në mënyrë që Z8 të mund të dërgojë njoftime private.",
+          "startPrivateChat": "Hapni një mesazh direkt me botin në mënyrë që offdot.time të mund të dërgojë njoftime private.",
           "teamsLinkRequired": "Gjeneroni një kod të përkohshëm lidhjeje dhe dërgojeni në një bisedë 1:1 me aplikacionin Teams të organizatës suaj.",
           "telegramLinkRequired": "Gjeneroni një kod të përkohshëm lidhjeje dhe dërgojeni te boti i Telegram-it i organizatës suaj.",
           "verificationError": "Statusi i lidhjes nuk mund të verifikohej. Provoni ta kontrolloni përsëri."
@@ -3600,7 +3600,7 @@
         "replacementChannelEnrolledHint": "Jeni regjistruar për lidhjen zëvendësuese. Lidhja juaj aktuale aktive mbetet aktive derisa administratori juaj të përfundojë kalimin.",
         "replacementChannelHint": "Lidhni zëvendësimin e përgatitur përpara kalimit. Njoftimet tuaja aktuale mbeten pa ndërprerje derisa administratori juaj të bëjë kalimin.",
         "replacementChannelTitle": "Lidhja zëvendësuese me {provider} u përgatit",
-        "replacementDiscordInstructions": "Ekzekutoni këtë komandë të njëhershme me vijë të pjerrët me botin zëvendësues të Discord-it të organizatës suaj (Z8 më pas do të verifikojë dërgimin e DM-ve):",
+        "replacementDiscordInstructions": "Ekzekutoni këtë komandë të njëhershme me vijë të pjerrët me botin zëvendësues të Discord-it të organizatës suaj (offdot.time më pas do të verifikojë dërgimin e DM-ve):",
         "replacementEnrolled": "Regjistruar",
         "replacementSlackInstructions": "Dërgoni këtë mesazh të njëhershëm në një mesazh direkt te aplikacioni zëvendësues i Slack-ut të organizatës suaj:",
         "replacementTeamsInstructions": "Dërgoni këtë mesazh të njëhershëm në një bisedë 1:1 me aplikacionin zëvendësues Teams të organizatës suaj:",
@@ -3611,7 +3611,7 @@
           "connected": "Lidhur",
           "couldNotVerify": "Nuk mund të verifikohej"
         },
-        "teamsInstructions": "Dërgoni këtë mesazh të njëhershëm në një bisedë 1:1 me aplikacionin Z8 në Microsoft Teams:",
+        "teamsInstructions": "Dërgoni këtë mesazh të njëhershëm në një bisedë 1:1 me aplikacionin offdot.time në Microsoft Teams:",
         "telegramInstructions": "Dërgoni këtë komandë njëpërdorimëshe në një bisedë private me bot-in e Telegram-it të organizatës suaj:",
         "title": "Lidhjet e bisedave",
         "unlink": "Shkëput lidhjen",
@@ -3925,7 +3925,7 @@
       "enabledDescription": "Çaktivizimi i kësaj ndalon regjistrimin për të gjithë. Vendndodhjet e regjistruara ruhen deri në datën e fshirjes së tyre.",
       "loadFailed": "Cilësimet e regjistrimit të pozicionit nuk mund të ngarkoheshin",
       "noNotice": "Ende nuk është publikuar asnjë njoftim. Ruajtja e një deklarate qëllimi publikon versionin 1.",
-      "noticeDescription": "Ajo me të cilën bien dakord punonjësit: teksti fiks i Z8 dhe deklarata juaj e qëllimit. Modifikimi i qëllimit ose mbajtja e vendndodhjeve për më gjatë publikon një version të ri; shkurtimi i kohëzgjatjes së ruajtjes nuk e bën këtë.",
+      "noticeDescription": "Ajo me të cilën bien dakord punonjësit: teksti fiks i offdot.time dhe deklarata juaj e qëllimit. Modifikimi i qëllimit ose mbajtja e vendndodhjeve për më gjatë publikon një version të ri; shkurtimi i kohëzgjatjes së ruajtjes nuk e bën këtë.",
       "noticeTitle": "Njoftimi për vendndodhjen",
       "previousVersions": "Versionet e mëparshme",
       "publishesVersion": "Ruajtja publikon versionin {version} të njoftimit. Çdo pëlqim ekzistues skadon derisa punonjësit të bien sërish dakord.",
@@ -4004,7 +4004,7 @@
         "other": "Tjetër"
       },
       "helpImproveProduct": "Na ndihmoni ta përmirësojmë këtë aplikacion",
-      "helpImproveProductDescription": "Ndani të dhëna mbi përdorimin në mënyrë që ta bëjmë Z8 më të besueshëm dhe më të dobishëm.",
+      "helpImproveProductDescription": "Ndani të dhëna mbi përdorimin në mënyrë që ta bëjmë offdot.time më të besueshëm dhe më të dobishëm.",
       "information": "Të Dhënat e Profilit",
       "informationDescription": "Përditësoni të dhënat tuaja personale dhe foton e profilit",
       "lastName": "Mbiemri",
@@ -4627,7 +4627,7 @@
         "inFlightNotifications": "Njoftimet në proces",
         "inFlightNotificationsHint": "Të lidhura me instalimin e tyre origjinal pa ridërgime të dyfishta",
         "outstandingApprovals": "Kartat e papërfunduara të miratimit",
-        "outstandingApprovalsHint": "{refresh} detyra rifreskimi në radhë; kartat e vjetra ruajnë lidhjet e tyre të shqyrtimit në Z8",
+        "outstandingApprovalsHint": "{refresh} detyra rifreskimi në radhë; kartat e vjetra ruajnë lidhjet e tyre të shqyrtimit në offdot.time",
         "unknownReachability": "Arritshmëri e panjohur",
         "unknownReachabilityHint": "Identitet i lidhur, DM-ja zëvendësuese e të cilit nuk është verifikuar ende",
         "verifiedReachable": "E verifikuar si e arritshme",
@@ -4798,7 +4798,7 @@
           "title": "Kredencialet me një qiramarrës të vetëm dhe pronësia e qiramarrësit"
         },
         "inboundProof": {
-          "description": "Hapni një bisedë personale 1:1 me botin tuaj kandidat të Teams dhe dërgoni një mesazh (p.sh., 'verify') në mënyrë që Z8 të konfirmojë token-in e Bot Framework, ID-në e aplikacionit, ID-në e qiramarrësit dhe arritshmërinë e bisedës personale.",
+          "description": "Hapni një bisedë personale 1:1 me botin tuaj kandidat të Teams dhe dërgoni një mesazh (p.sh., 'verify') në mënyrë që offdot.time të konfirmojë token-in e Bot Framework, ID-në e aplikacionit, ID-në e qiramarrësit dhe arritshmërinë e bisedës personale.",
           "retry": "Rikontrollo aktivitetin hyrës",
           "title": "Aktivitet hyrës i vërtetuar (aplikacion dhe qiramarrës përputhës)"
         },
@@ -4847,7 +4847,7 @@
         "invalidCredentials": "Kontrolloni ID-në tuaj të Microsoft App, ID-në e Entra Tenant dhe Client Secret dhe provoni përsëri.",
         "invalidReplacementSettings": "Kontrolloni cilësimet zëvendësuese të Teams (koha, zona kohore dhe skadimi i kohës së përshkallëzimit) dhe provoni përsëri.",
         "migrationBlocked": "Zgjidhni pengesat e migrimit të Microsoft Teams përpara ndërrimit.",
-        "missingPrivateReachability": "Dërgoni fillimisht një mesazh personal 1:1 te ky bot i Teams në mënyrë që Z8 të mund të regjistrojë arritshmërinë përpara testimit.",
+        "missingPrivateReachability": "Dërgoni fillimisht një mesazh personal 1:1 te ky bot i Teams në mënyrë që offdot.time të mund të regjistrojë arritshmërinë përpara testimit.",
         "prepareRestoreFailed": "Nuk mund të nisej rikthimi i këtij instalimi të Microsoft Teams.",
         "refreshFailed": "Nuk mund të rifreskohej pamja paraprake e ndërrimit të Microsoft Teams.",
         "revokeFailed": "Nuk mund të revokohej instalimi i Microsoft Teams.",
@@ -4906,10 +4906,10 @@
         "previousTenant": "Qiramarrësi i mëparshëm i Teams",
         "title": "Qiramarrësit e Microsoft Teams në tërheqje"
       },
-      "revokedAnnouncement": "Instalimi i përzgjedhur i Microsoft Teams u revokua menjëherë. Qiramarrësit e tjerë dhe miratimet në kutinë hyrëse Z8 mbeten të paprekura.",
+      "revokedAnnouncement": "Instalimi i përzgjedhur i Microsoft Teams u revokua menjëherë. Qiramarrësit e tjerë dhe miratimet në kutinë hyrëse offdot.time mbeten të paprekura.",
       "revokeDialog": {
         "confirm": "Konfirmo revokimin e menjëhershëm",
-        "description": "Revokimi i {label} përfundon menjëherë autorizimin lokal vetëm për këtë instalim. Qiramarrësit e tjerë në tërheqje, aplikacioni juaj aktiv i Teams, kredencialet e përbashkëta të shpërndarjes dhe miratimet në pritje në kutinë hyrëse Z8 mbeten të paprekura.",
+        "description": "Revokimi i {label} përfundon menjëherë autorizimin lokal vetëm për këtë instalim. Qiramarrësit e tjerë në tërheqje, aplikacioni juaj aktiv i Teams, kredencialet e përbashkëta të shpërndarjes dhe miratimet në pritje në kutinë hyrëse offdot.time mbeten të paprekura.",
         "title": "Të revokohet instalimi i Microsoft Teams?"
       },
       "revokeTenantButton": "Revoko qiramarrësin",
@@ -5005,8 +5005,8 @@
         "pending": "Në pritje"
       },
       "steps": {
-        "commandsHint": "Regjistron 11 komandat me vizë të pjerrët të Z8 në mënyrë të pavarur, në mënyrë që dështimet të riprovohen pa ndryshuar kredencialet.",
-        "commandsPassed": "U regjistruan të 11 komandat e Z8 në menynë e bot-it të Telegramit.",
+        "commandsHint": "Regjistron 11 komandat me vizë të pjerrët të offdot.time në mënyrë të pavarur, në mënyrë që dështimet të riprovohen pa ndryshuar kredencialet.",
+        "commandsPassed": "U regjistruan të 11 komandat e offdot.time në menynë e bot-it të Telegramit.",
         "commandsTitle": "3. Regjistrimi i komandave",
         "identityHint": "Verifikon ID-në numerike të bot-it të Telegramit dhe merr pronësinë përpara se të ndryshohen cilësimet e webhook-ut.",
         "identityTitle": "1. Identiteti i bot-it",
@@ -5473,7 +5473,7 @@
       "listDescription": "Mjetet e arkivuara nuk mund të zgjidhen më, por mbeten në punët ku janë regjistruar.",
       "loadFailed": "Mjetet nuk mund të ngarkoheshin.",
       "logbookNotice": {
-        "description": "Z8 regjistron se cili mjet është ngarë gjatë punës dhe leximet e kilometrazhit të tij. Nuk është një ditar udhëtimi për qëllime tatimore (Fahrtenbuch): leximet mund të korrigjohen dhe nuk regjistrohet qëllimi i udhëtimit apo partneri i biznesit.",
+        "description": "offdot.time regjistron se cili mjet është ngarë gjatë punës dhe leximet e kilometrazhit të tij. Nuk është një ditar udhëtimi për qëllime tatimore (Fahrtenbuch): leximet mund të korrigjohen dhe nuk regjistrohet qëllimi i udhëtimit apo partneri i biznesit.",
         "title": "Nuk është ditar tatimor"
       },
       "noActive": "Nuk ka automjete aktive. Shtoni një automjet ose rikthini një të arkivuar.",

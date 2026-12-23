@@ -128,7 +128,7 @@
       "back": "Masraf finansmanına geri dön",
       "bulk": {
         "action": "Geri ödendi olarak işaretle",
-        "description": "Seçilen her masraf kendi para biriminde, bu ödeme tarihi ve referansıyla eksiksiz olarak geri ödenir. Z8 herhangi bir para transferi yapmaz.",
+        "description": "Seçilen her masraf kendi para biriminde, bu ödeme tarihi ve referansıyla eksiksiz olarak geri ödenir. offdot.time herhangi bir para transferi yapmaz.",
         "failed": "Masraflar geri ödendi olarak işaretlenemedi. Lütfen tekrar deneyin.",
         "nothing": "Burada eksiksiz geri ödeme bekleyen hiçbir masraf yok. Hiçbir ödeme kaydedilmedi.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Onaylanan tüm masrafları göster",
         "title": "{count, plural, other {Hiçbir masraf yetkilisinin kapsamadığı, geri ödeme bekleyen # onaylanmış masraf var} }"
       },
-      "description": "Onaylanan masraflar ve çalışanlara hâlâ borçlu olunan tutarlar. Geri ödeme kaydetmek, Z8 dışında yapılan bir ödemeyi belgeler; para transferi gerçekleştirilmez.",
+      "description": "Onaylanan masraflar ve çalışanlara hâlâ borçlu olunan tutarlar. Geri ödeme kaydetmek, offdot.time dışında yapılan bir ödemeyi belgeler; para transferi gerçekleştirilmez.",
       "earlierClaim": "Önceki {type} talebi",
       "employeePaid": "Çalışan tarafından ödenen: {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Dışa aktarma geçmişi",
         "loading": "Dışa aktarmalar yükleniyor…",
         "markReimbursed": "Geri ödendi olarak işaretle",
-        "markReimbursedDescription": "Bu dışa aktarmadaki her masraf raporunun geri ödemesi; bu ödeme tarihi ve referansıyla, kendi para biriminde tam olarak yapılır. Düzeltmeler, düzelttikleri rapor kapsamında sayılır. Z8 herhangi bir para aktarımı yapmaz.",
+        "markReimbursedDescription": "Bu dışa aktarmadaki her masraf raporunun geri ödemesi; bu ödeme tarihi ve referansıyla, kendi para biriminde tam olarak yapılır. Düzeltmeler, düzelttikleri rapor kapsamında sayılır. offdot.time herhangi bir para aktarımı yapmaz.",
         "notPayment": "Ödeme değildir: Dışa aktarma işlemi hiçbir şeyi geri ödendi olarak işaretlemez.",
         "requested": "{date} tarihinde {name} tarafından talep edildi",
         "retry": "Tekrar dene",
@@ -1068,7 +1068,7 @@
       },
       "reimbursementChannel": {
         "bankTransfer": "Banka havalesi",
-        "bankTransferDescription": "Masraf yetkilileri geri ödemeleri banka havalesiyle yapar ve Z8'e kaydeder.",
+        "bankTransferDescription": "Masraf yetkilileri geri ödemeleri banka havalesiyle yapar ve offdot.time'e kaydeder.",
         "intro": "Kuruluşunuzun geri ödemeleri nasıl yaptığı. Bu seçim tüm çalışanlar için geçerlidir.",
         "loadFailed": "Geri ödeme kanalı yüklenemedi.",
         "payrollRun": "Bordro işlemi",
@@ -1133,7 +1133,7 @@
         "date": "Ödeme tarihi",
         "label": "Geri ödeme kaydet",
         "note": "Not (isteğe bağlı)",
-        "notice": "Çalışana önceden ödenmiş parayı kaydedin. Z8 herhangi bir para transferi yapmaz.",
+        "notice": "Çalışana önceden ödenmiş parayı kaydedin. offdot.time herhangi bir para transferi yapmaz.",
         "reference": "Ödeme referansı",
         "referenceHint": "Örneğin banka havalesi veya bordro işlemi referansı.",
         "submit": "Geri ödemeyi kaydet"
@@ -1141,14 +1141,14 @@
       "history": "Kaydedilen ödemeler",
       "loading": "Geri ödeme bakiyesi yükleniyor…",
       "ownerAwaitingReimbursement": "Finans birimi her ödemeyi buraya kaydeder. Size borçlu olunan tutarın tamamı ödendiğinde bu masraf Geri Ödendi olarak görünür.",
-      "ownerOverpaid": "Şu anda onaylanandan daha fazla ödeme yapıldı. Fark iade edildiğinde Finans buraya kaydeder; Z8 herhangi bir para transferi yapmaz.",
+      "ownerOverpaid": "Şu anda onaylanandan daha fazla ödeme yapıldı. Fark iade edildiğinde Finans buraya kaydeder; offdot.time herhangi bir para transferi yapmaz.",
       "recorded": "Geri ödeme kaydedildi.",
       "recordedAlready": "Bu ödeme zaten kaydedilmişti.",
       "recovered": "Geri alındı",
       "recoveryForm": {
         "amount": "Geri alınan tutar ({currency})",
         "date": "Geri alma tarihi",
-        "explanation": "Çalışana şu anda onaylanandan daha fazla ödeme yapıldı. Fazla ödemeyi kapatmak için halihazırda geri ödedikleri tutarı kaydedin; asıl geri ödeme kaydedildiği gibi kalır ve diğer raporlara karşı hiçbir şey mahsup edilmez. Z8 herhangi bir para transferi yapmaz.",
+        "explanation": "Çalışana şu anda onaylanandan daha fazla ödeme yapıldı. Fazla ödemeyi kapatmak için halihazırda geri ödedikleri tutarı kaydedin; asıl geri ödeme kaydedildiği gibi kalır ve diğer raporlara karşı hiçbir şey mahsup edilmez. offdot.time herhangi bir para transferi yapmaz.",
         "label": "Geri alma kaydet",
         "submit": "Geri almayı kaydet"
       },

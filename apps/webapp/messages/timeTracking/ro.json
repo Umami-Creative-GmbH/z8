@@ -355,8 +355,8 @@
         "back": "Înapoi",
         "conflict": "Această acțiune nu a putut fi verificată pe acest chioșc. Verificați-vă starea cu managerul înainte de a ponta din nou.",
         "title": "Se verifică dacă acțiunea dvs. a fost înregistrată",
-        "unavailable": "Z8 nu poate fi contactat momentan. Chioșcul continuă verificarea.",
-        "wait": "Nu pontați din nou. Chioșcul continuă verificarea și vă va afișa rezultatul de îndată ce Z8 răspunde, chiar dacă reveniți mai târziu."
+        "unavailable": "offdot.time nu poate fi contactat momentan. Chioșcul continuă verificarea.",
+        "wait": "Nu pontați din nou. Chioșcul continuă verificarea și vă va afișa rezultatul de îndată ce offdot.time răspunde, chiar dacă reveniți mai târziu."
       },
       "unreachableDescription": "Kiosk-ul nu poate contacta serverul. Verificați conexiunea la rețea; pontarea funcționează doar online.",
       "unreachableTitle": "Kiosk offline",

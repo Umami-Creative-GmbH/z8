@@ -8,7 +8,7 @@ type FinalCtaProps = {
 };
 
 export function FinalCta({ copy }: FinalCtaProps) {
-	const { t, dark } = useThemeTokens();
+	const { t } = useThemeTokens();
 
 	return (
 		<section id="contact" className="relative z-10 px-8 py-24 lg:px-16">
@@ -34,17 +34,17 @@ export function FinalCta({ copy }: FinalCtaProps) {
 				</p>
 				<div className="flex items-center justify-center gap-3">
 					<a
-						href="mailto:hello@z8.app"
+						href="mailto:hello@time.offdot.eu"
 						className="rounded-xl px-8 py-4 text-[14px] font-bold transition-[background-color,color]"
 						style={{
-							backgroundColor: dark ? "#0a0a0a" : "#fff",
-							color: dark ? "#e8e8e8" : "#1a1a1a",
+							backgroundColor: "#7057FF",
+							color: "#FFFFFF",
 						}}
 					>
 						{copy.primaryCta}
 					</a>
 					<a
-						href="mailto:hello@z8.app"
+						href="mailto:hello@time.offdot.eu"
 						className="rounded-xl px-8 py-4 text-[14px] font-medium transition-colors"
 						style={{ border: `1px solid ${t.ctaInvertBorder}`, color: t.ctaInvertMuted }}
 					>

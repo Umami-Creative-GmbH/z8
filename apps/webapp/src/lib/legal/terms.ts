@@ -10,8 +10,8 @@ export const terms: LegalDocument = {
 			{
 				heading: "1. Geltungsbereich",
 				body: [
-					"Diese Nutzungsbedingungen gelten für alle Personen, die Z8 mit einem Benutzerkonto nutzen. Anbieter ist die Umami Creative GmbH, Bismarckstraße 9, 91054 Erlangen.",
-					"Der Vertrag über die Bereitstellung von Z8 besteht mit Ihrer Organisation, in der Regel Ihrem Arbeitgeber. Dafür gelten die Allgemeinen Geschäftsbedingungen (AGB). Bei Widersprüchen gehen die AGB und individuelle Vereinbarungen mit Ihrer Organisation vor.",
+					"Diese Nutzungsbedingungen gelten für alle Personen, die offdot.time mit einem Benutzerkonto nutzen. Anbieter ist die offdot. GmbH, Bismarckstraße 9, 91054 Erlangen.",
+					"Der Vertrag über die Bereitstellung von offdot.time besteht mit Ihrer Organisation, in der Regel Ihrem Arbeitgeber. Dafür gelten die Allgemeinen Geschäftsbedingungen (AGB). Bei Widersprüchen gehen die AGB und individuelle Vereinbarungen mit Ihrer Organisation vor.",
 				],
 			},
 			{
@@ -30,13 +30,13 @@ export const terms: LegalDocument = {
 			{
 				heading: "3. Zulässige Nutzung",
 				body: [
-					"Nutzen Sie Z8 nur für die Zwecke, für die Ihre Organisation es bereitstellt. Nicht erlaubt ist insbesondere:",
+					"Nutzen Sie offdot.time nur für die Zwecke, für die Ihre Organisation es bereitstellt. Nicht erlaubt ist insbesondere:",
 					{
 						list: [
 							"gegen geltendes Recht oder Rechte Dritter zu verstoßen,",
 							"bewusst falsche Zeiten oder Nachweise zu erfassen,",
 							"auf Daten zuzugreifen, für die Sie keine Berechtigung haben,",
-							"Schadcode zu übertragen oder Sicherheit und Betrieb von Z8 zu beeinträchtigen.",
+							"Schadcode zu übertragen oder Sicherheit und Betrieb von offdot.time zu beeinträchtigen.",
 						],
 					},
 				],
@@ -50,7 +50,7 @@ export const terms: LegalDocument = {
 			{
 				heading: "5. Verfügbarkeit und Änderungen am Dienst",
 				body: [
-					"Wir entwickeln Z8 laufend weiter. Funktionen können sich ändern, und Wartungen können die Nutzung vorübergehend einschränken. Zusagen zur Verfügbarkeit bestehen nur gegenüber Ihrer Organisation.",
+					"Wir entwickeln offdot.time laufend weiter. Funktionen können sich ändern, und Wartungen können die Nutzung vorübergehend einschränken. Zusagen zur Verfügbarkeit bestehen nur gegenüber Ihrer Organisation.",
 				],
 			},
 			{
@@ -75,7 +75,7 @@ export const terms: LegalDocument = {
 				heading: "9. Schlussbestimmungen und Kontakt",
 				body: [
 					"Es gilt deutsches Recht. Zwingende Verbraucherschutzvorschriften bleiben unberührt.",
-					"Kontakt: z8@umami-creative.de",
+					"Kontakt: hello@time.offdot.eu",
 					"Stand: [Datum]",
 				],
 			},
@@ -84,8 +84,8 @@ export const terms: LegalDocument = {
 			{
 				heading: "1. Scope",
 				body: [
-					"These terms apply to everyone who uses Z8 with a user account. The provider is Umami Creative GmbH, Bismarckstraße 9, 91054 Erlangen, Germany.",
-					"The contract for providing Z8 is with your organization, usually your employer, and is governed by our General Terms and Conditions. If they conflict with these terms, the General Terms and Conditions and individual agreements with your organization take precedence.",
+					"These terms apply to everyone who uses offdot.time with a user account. The provider is offdot. GmbH, Bismarckstraße 9, 91054 Erlangen, Germany.",
+					"The contract for providing offdot.time is with your organization, usually your employer, and is governed by our General Terms and Conditions. If they conflict with these terms, the General Terms and Conditions and individual agreements with your organization take precedence.",
 				],
 			},
 			{
@@ -104,13 +104,13 @@ export const terms: LegalDocument = {
 			{
 				heading: "3. Acceptable use",
 				body: [
-					"Use Z8 only for the purposes your organization provides it for. In particular, you must not:",
+					"Use offdot.time only for the purposes your organization provides it for. In particular, you must not:",
 					{
 						list: [
 							"break applicable law or violate the rights of others,",
 							"knowingly record false times or evidence,",
 							"access data you are not authorized to see,",
-							"transmit malicious code or impair the security or operation of Z8.",
+							"transmit malicious code or impair the security or operation of offdot.time.",
 						],
 					},
 				],
@@ -124,7 +124,7 @@ export const terms: LegalDocument = {
 			{
 				heading: "5. Availability and changes to the service",
 				body: [
-					"We keep developing Z8. Features can change, and maintenance can temporarily limit its use. Commitments on availability exist only towards your organization.",
+					"We keep developing offdot.time. Features can change, and maintenance can temporarily limit its use. Commitments on availability exist only towards your organization.",
 				],
 			},
 			{
@@ -149,7 +149,7 @@ export const terms: LegalDocument = {
 				heading: "9. Final provisions and contact",
 				body: [
 					"German law applies. Mandatory consumer protection rules remain unaffected.",
-					"Contact: z8@umami-creative.de",
+					"Contact: hello@time.offdot.eu",
 					"Last updated: [date]",
 				],
 			},

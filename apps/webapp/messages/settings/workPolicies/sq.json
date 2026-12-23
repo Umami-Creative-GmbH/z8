@@ -650,7 +650,7 @@
           "afterEnd": "Pasi të përfundojë angazhimi më {date}, personi mbetet në listë si kontraktor. Turnet dhe puna pas asaj dite nuk vlerësohen as sipas mbrojtjes së të rinjve në punë.",
           "beforeStart": "Përpara se angazhimi të fillojë më {date}, personi është në listë si kontraktor. Turnet dhe puna para asaj dite nuk vlerësohen as sipas mbrojtjes së të rinjve në punë.",
           "confirm": "Regjistro vlerësimin",
-          "description": "Z8 nuk i vlerëson kontraktorët e jashtëm sipas kufijve të mbrojtjes së të rinjve në punë. JArbSchG mbulon ende të miturit shërbimet e të cilëve ngjajnë me punën e një punonjësi (§ 1 Abs. 1 Nr. 3 JArbSchG). Kontrolloni çdo angazhim dhe regjistroni vlerësimin tuaj. Ai hapet përsëri kur ndryshojnë angazhimet e personit ose ditëlindja, ose sapo personi të jetë në listë si kontraktor pas përfundimit të angazhimit.",
+          "description": "offdot.time nuk i vlerëson kontraktorët e jashtëm sipas kufijve të mbrojtjes së të rinjve në punë. JArbSchG mbulon ende të miturit shërbimet e të cilëve ngjajnë me punën e një punonjësi (§ 1 Abs. 1 Nr. 3 JArbSchG). Kontrolloni çdo angazhim dhe regjistroni vlerësimin tuaj. Ai hapet përsëri kur ndryshojnë angazhimet e personit ose ditëlindja, ose sapo personi të jetë në listë si kontraktor pas përfundimit të angazhimit.",
           "documented": "Vlerësimi u regjistrua",
           "empty": "Asnjë kontraktor nën 18 vjeç nuk ka nevojë për shqyrtim.",
           "hint": "Nëse puna i ngjan asaj të një punonjësi (i detyruar nga udhëzimet, i integruar në organizatën tuaj, pa klientë të vetët apo rrezik biznesi), zbatohet mbrojtja e të rinjve: aktivizoni “Zbato mbrojtjen e të rinjve (JArbSchG) për kontraktorët e mitur” te kufijtë ligjorë, ose punësojeni të miturin në vend të kësaj.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Kufiri i ditëve të punës ({limit} ditë): mesatarisht më pak se 5 ditë pune në javë, një model i parregullt, ose punë e tillë së bashku me javët 5-ditore ose ditët e mëparshme të punës. Çdo periudhë angazhimi llogaritet me ditët e saj të punës; përfshihen punëdhënësit e mëparshëm.",
-        "breakdown": "Puna Z8 dhe turnet e planifikuara: {own}; punëdhënësit e mëparshëm: {prior}.",
+        "breakdown": "Puna offdot.time dhe turnet e planifikuara: {own}; punëdhënësit e mëparshëm: {prior}.",
         "calendarDays": "{count, plural, other {# ditë kalendarike} }",
         "declaration": {
           "edit": "Ndrysho deklaratën nga {date} · {number} · Punësimi nga {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "E paracaktuar e ekipit kryesor"
       },
       "statutory": {
-        "baselinesDescription": "Z8 ruan këta kufij dhe datat e tyre të hyrjes në fuqi. Çdo ditë vlerësohet kundrejt vlerave në fuqi në atë ditë; organizatat nuk mund t'i ndryshojnë ato.",
+        "baselinesDescription": "offdot.time ruan këta kufij dhe datat e tyre të hyrjes në fuqi. Çdo ditë vlerësohet kundrejt vlerave në fuqi në atë ditë; organizatat nuk mund t'i ndryshojnë ato.",
         "baselinesTitle": "Standardet ligjore gjermane",
         "column": {
           "area": "Fusha",

@@ -3,7 +3,6 @@ import {
 	IconLogin2,
 	IconSettings,
 	IconLoader2,
-	IconClock,
 } from "@tabler/icons-react";
 import { useTheme } from "../hooks/useTheme";
 import { useI18n } from "../lib/i18n";
@@ -54,9 +53,16 @@ export function LoginScreen({
 			</div>
 			<div className="login-brand">
 				<div className="login-logo">
-					<IconClock size={36} aria-hidden="true" />
+					<svg aria-hidden="true" height="34" viewBox="0 0 97 140" width="24" xmlns="http://www.w3.org/2000/svg">
+						<g transform="translate(4 4) scale(1)">
+							<circle cx="13.5" cy="116" fill="#7057FF" r="13.5" />
+							<g transform="translate(30 0) scale(1)">
+								<path d="M13 12H34V40H58V58H34V94Q34 110 49 110H59V129H45Q13 129 13 97V58H0V40H13Z" fill="currentColor" fillRule="evenodd" />
+							</g>
+						</g>
+					</svg>
 				</div>
-				<h1 className="login-title">z8 Timer</h1>
+				<h1 className="login-title">offdot.time</h1>
 				<p className="login-subtitle">{t("Your time tracking companion")}</p>
 			</div>
 			<div className="login-content">
@@ -73,7 +79,7 @@ export function LoginScreen({
 							) : (
 								<IconLogin2 size={20} />
 							)}
-							{t(opening ? "Opening browser…" : "Sign in with Z8")}
+							{t(opening ? "Opening browser…" : "Sign in with offdot.time")}
 						</button>
 						<p className="login-hint">
 							{t("Complete sign-in in your browser, then return here.")}
@@ -81,7 +87,7 @@ export function LoginScreen({
 						<p className="login-hint server-origin">{webappUrl}</p>
 					</>
 				) : (
-					<p>{t("Configure your Z8 server in settings.")}</p>
+					<p>{t("Configure your offdot.time server in settings.")}</p>
 				)}
 				{(error || authError) && (
 					<p role="alert" className="login-error">

@@ -5,9 +5,9 @@ import { isOrganizationCreationDisabled } from "@/lib/organization/creation-poli
 import OrganizationPageClient from "./organization-page-client";
 
 export const metadata: Metadata = {
-	title: "Organization setup | Z8",
+	title: "Organization setup | offdot.time",
 	description:
-		"Create or connect your organization during Z8 workspace onboarding.",
+		"Create or connect your organization during offdot.time workspace onboarding.",
 };
 
 // This step deliberately reads the creation policy and current-date suggestion per request.

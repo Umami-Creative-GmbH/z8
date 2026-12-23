@@ -128,7 +128,7 @@
       "back": "Zrugg zu de Spesefinanze",
       "bulk": {
         "action": "Als zurückerstattet markieren",
-        "description": "Jede ausgewählte Ausgabe wird vollständig in der eigenen Währung mit diesem Zahlungsdatum und dieser Referenz zurückerstattet. Z8 führt keine Geldüberweisungen durch.",
+        "description": "Jede ausgewählte Ausgabe wird vollständig in der eigenen Währung mit diesem Zahlungsdatum und dieser Referenz zurückerstattet. offdot.time führt keine Geldüberweisungen durch.",
         "failed": "Die Spesen konnten nicht als zurückerstattet markiert werden. Bitte versuchen Sie es erneut.",
         "nothing": "Hier wartet nichts auf vollständige Rückerstattung. Es wird keine Zahlung erfasst.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Alle genehmigten Spesen anzeigen",
         "title": "{count, plural, one {# genehmigte Spese wartet auf Rückerstattung, die kein Spesenverantwortlicher abdeckt} other {# genehmigte Spesen warten auf Rückerstattung, die kein Spesenverantwortlicher abdeckt}}"
       },
-      "description": "Bewilligti Spese und was de Mitarbeitende no gschuldet wird. D Erfassig vonere Rückerstattig dokumentiert e Zahlig, wo usserhalb vo Z8 gmacht worde isch; es wird keis Gäld überträit.",
+      "description": "Bewilligti Spese und was de Mitarbeitende no gschuldet wird. D Erfassig vonere Rückerstattig dokumentiert e Zahlig, wo usserhalb vo offdot.time gmacht worde isch; es wird keis Gäld überträit.",
       "earlierClaim": "Frühere {type}-Abrechnung",
       "employeePaid": "Vo Mitarbeitende zahlt {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Export-Verlauf",
         "loading": "Exporte wärded glade…",
         "markReimbursed": "Als zurückerstattet markieren",
-        "markReimbursedDescription": "Jede Spesenabrechnung in diesem Export wird vollständig in ihrer eigenen Währung mit diesem Zahlungsdatum und dieser Referenz zurückerstattet. Anpassungen werden der Abrechnung angerechnet, die sie korrigieren. Z8 überweist kein Geld.",
+        "markReimbursedDescription": "Jede Spesenabrechnung in diesem Export wird vollständig in ihrer eigenen Währung mit diesem Zahlungsdatum und dieser Referenz zurückerstattet. Anpassungen werden der Abrechnung angerechnet, die sie korrigieren. offdot.time überweist kein Geld.",
         "notPayment": "Kä Zahlig: Bim Exportiere wird nüt als rückvergüetet markiert.",
         "requested": "Aagforderet am {date} vo {name}",
         "retry": "Nomal probiere",
@@ -1133,7 +1133,7 @@
         "date": "Zahligsdatum",
         "label": "E Rückerstattig erfasse",
         "note": "Notiz (optional)",
-        "notice": "Erfass Gäld, wo em Mitarbeiter scho uszahlt worde isch. Z8 überwiist kes Gäld.",
+        "notice": "Erfass Gäld, wo em Mitarbeiter scho uszahlt worde isch. offdot.time überwiist kes Gäld.",
         "reference": "Zahligsreferenz",
         "referenceHint": "Zum Bispiel d Referenz vo de Banküberwisig oder vom Lohnlauf.",
         "submit": "Rückerstattig erfasse"
@@ -1141,14 +1141,14 @@
       "history": "Erfassti Zahlige",
       "loading": "Rückerstattigssaldo wird glade…",
       "ownerAwaitingReimbursement": "D Finanze erfasset jedi Zahlig da. Sobald dir alles gschuldeti zallt isch, wird die Usgab als 'Zruggzallt' aazeigt.",
-      "ownerOverpaid": "Es isch meh uszahlt worde, als jetzt gnähmigt isch. D Buechhaltig erfasst do, wenn d Differenz zruggzahlt worde isch; Z8 bewegt kes Gäld.",
+      "ownerOverpaid": "Es isch meh uszahlt worde, als jetzt gnähmigt isch. D Buechhaltig erfasst do, wenn d Differenz zruggzahlt worde isch; offdot.time bewegt kes Gäld.",
       "recorded": "Rückerstattig erfasst.",
       "recordedAlready": "Die Zahlig isch scho erfasst worde.",
       "recovered": "Zruggzahlt",
       "recoveryForm": {
         "amount": "Zruggzahlte Betrag ({currency})",
         "date": "Rückzahligsdatum",
-        "explanation": "De Mitarbeiter hät meh übercho als jetzt gnämiget isch. Trag s Gäld ii, wo bereits zruggzallt worde isch, zum d Überzahlig decke; die ursprünglichi Rückzahlig bliibt wie erfasst und es wird nüt mit andere Bricht verrechnet. Z8 überwiist kais Gäld.",
+        "explanation": "De Mitarbeiter hät meh übercho als jetzt gnämiget isch. Trag s Gäld ii, wo bereits zruggzallt worde isch, zum d Überzahlig decke; die ursprünglichi Rückzahlig bliibt wie erfasst und es wird nüt mit andere Bricht verrechnet. offdot.time überwiist kais Gäld.",
         "label": "E Rückzahlig erfasse",
         "submit": "Rückzahlig erfasse"
       },

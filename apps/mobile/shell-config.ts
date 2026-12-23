@@ -30,10 +30,10 @@ export const STORE_APP_USER_AGENT_MARKER = "Z8StoreApp";
 export const OFFLINE_PAGE = "z8-shell-offline.html";
 
 /**
- * Z8 brand blue of the splash screen, the generated icons (`scripts/generate-assets.ts`) and
+ * offdot.time Ink plate color of the splash screen, the generated icons (`scripts/generate-assets.ts`) and
  * the offline page (`www/z8-shell-offline.html`, static, so a test keeps it equal).
  */
-export const BRAND_COLOR = "#3860c6";
+export const BRAND_COLOR = "#131416";
 
 /** iOS honours at most 10 entries in `WKAppBoundDomains`. */
 const MAX_APP_BOUND_DOMAINS = 10;
@@ -84,7 +84,7 @@ export function resolveShellSettings(env: ShellEnvironment): ShellSettings {
 export function createCapacitorConfig(settings: ShellSettings): CapacitorConfig {
 	return {
 		appId: "com.z8.app",
-		appName: "Z8",
+		appName: "offdot.time",
 		webDir: "www",
 		server: {
 			url: `${settings.origin}/`,

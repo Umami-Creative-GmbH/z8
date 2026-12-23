@@ -48,10 +48,10 @@ function billingEmailContent(
 			return {
 				subject:
 					days === undefined
-						? t("emails.billing.trialEnding.subjectSoon", "Your Z8 trial ends soon")
+						? t("emails.billing.trialEnding.subjectSoon", "Your offdot.time trial ends soon")
 						: t(
 								"emails.billing.trialEnding.subject",
-								"Your Z8 trial ends in {daysRemaining, plural, one {# day} other {# days}}",
+								"Your offdot.time trial ends in {daysRemaining, plural, one {# day} other {# days}}",
 								{ daysRemaining: days },
 							),
 				title: t("emails.billing.trialEnding.title", "Your trial is ending"),
@@ -67,7 +67,7 @@ function billingEmailContent(
 					),
 					t(
 						"emails.billing.trialEnding.paymentMethod",
-						"To keep Z8 running without interruption, add a payment method in billing settings.",
+						"To keep offdot.time running without interruption, add a payment method in billing settings.",
 					),
 				],
 				action: t("emails.billing.trialEnding.action", "Review billing settings"),
@@ -75,7 +75,7 @@ function billingEmailContent(
 		}
 		case "billing-subscription-paused":
 			return {
-				subject: t("emails.billing.subscriptionPaused.subject", "Your Z8 subscription is paused"),
+				subject: t("emails.billing.subscriptionPaused.subject", "Your offdot.time subscription is paused"),
 				title: t("emails.billing.subscriptionPaused.title", "Your subscription is paused"),
 				paragraphs: [
 					t(
@@ -94,7 +94,7 @@ function billingEmailContent(
 			return {
 				subject: t(
 					"emails.billing.subscriptionResumed.subject",
-					"Your Z8 subscription has resumed",
+					"Your offdot.time subscription has resumed",
 				),
 				title: t("emails.billing.subscriptionResumed.title", "Your subscription has resumed"),
 				paragraphs: [
@@ -103,7 +103,7 @@ function billingEmailContent(
 						"The {planName} subscription for {organizationName} resumed on {resumeDate}.",
 						{ planName, organizationName, resumeDate: text(values.resumeDate) },
 					),
-					t("emails.billing.subscriptionResumed.active", "Your paid Z8 features are active again."),
+					t("emails.billing.subscriptionResumed.active", "Your paid offdot.time features are active again."),
 				],
 				action: t("emails.billing.subscriptionResumed.action", "View billing details"),
 			};
@@ -111,7 +111,7 @@ function billingEmailContent(
 			return {
 				subject: t(
 					"emails.billing.invoiceReady.subject",
-					"Your Z8 invoice {invoiceNumber} is ready",
+					"Your offdot.time invoice {invoiceNumber} is ready",
 					{ invoiceNumber: text(values.invoiceNumber) },
 				),
 				title: t("emails.billing.invoiceReady.title", "Your invoice is ready"),
@@ -136,7 +136,7 @@ function billingEmailContent(
 			};
 		case "billing-payment-failed":
 			return {
-				subject: t("emails.billing.paymentFailed.subject", "Action needed: Z8 payment failed"),
+				subject: t("emails.billing.paymentFailed.subject", "Action needed: offdot.time payment failed"),
 				title: t("emails.billing.paymentFailed.title", "Your payment failed"),
 				paragraphs: [
 					t(

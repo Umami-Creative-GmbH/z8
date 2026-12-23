@@ -6,10 +6,10 @@ icon: Lock
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-Z8 controls who can access an organization through its enterprise identity setup: SSO enforcement, domain and invite restrictions, and the role template applied to provisioned users. Each user also manages their own sign-in security.
+offdot.time controls who can access an organization through its enterprise identity setup: SSO enforcement, domain and invite restrictions, and the role template applied to provisioned users. Each user also manages their own sign-in security.
 
 <Callout type="info" title="Not Yet Available">
-  Z8 does not offer IP, location, device, or session access policies. Organizations cannot restrict access by IP address or country, require trusted or managed devices, require hardware-only authenticators, or set session duration, idle timeout, or concurrent session limits.
+  offdot.time does not offer IP, location, device, or session access policies. Organizations cannot restrict access by IP address or country, require trusted or managed devices, require hardware-only authenticators, or set session duration, idle timeout, or concurrent session limits.
 </Callout>
 
 ---
@@ -49,7 +49,7 @@ At the deadline, every interactive human session, including an owner's or admini
 
 - Password plus a successful TOTP authenticator verification.
 - A passkey authentication verified with PIN or biometrics. Synced passkeys qualify.
-- A verified sign-in through this organization's currently configured SSO provider. The organization controls MFA at its identity provider; Z8 does not verify the IdP's MFA assurance.
+- A verified sign-in through this organization's currently configured SSO provider. The organization controls MFA at its identity provider; offdot.time does not verify the IdP's MFA assurance.
 
 Registration alone, social login, a remembered-device cookie and backup-code recovery do not qualify. Qualifying local verification can be used across organizations in the same session, while each organization's deadline and SSO rules still apply. **Require SSO** remains independent: local verification is never its fallback, including during an IdP outage. Impersonation does not satisfy an enforced MFA requirement.
 
@@ -66,7 +66,7 @@ The coverage table separates enrolled methods from the last qualifying access to
 Password plus a valid, unused backup code provides replacement-enrollment access only. Verify a remaining or replacement TOTP authenticator or passkey before returning to the organization. Verify a planned replacement before removing the old method. A lost or compromised last factor can still be revoked: its evidence becomes invalid and no new grace period is granted. Password changes and backup-code recovery clear prior local verification and remembered-device trust.
 
 <Callout type="warn" title="Recovery has limits">
-  If a sole administrator loses every authentication and recovery route, the organization stays locked. Z8 offers no administrator/support bypass, temporary individual exemption or manual global-factor reset. Organization admins cannot reset another member's account-wide factors.
+  If a sole administrator loses every authentication and recovery route, the organization stays locked. offdot.time offers no administrator/support bypass, temporary individual exemption or manual global-factor reset. Organization admins cannot reset another member's account-wide factors.
 </Callout>
 
 Deadline assignments, reminders where time permits, and security changes create mandatory email and in-app notices. Notification preferences and tenant email templates cannot remove their required facts. An email delivery failure never extends the deadline. Security events are recorded under the affected organization using the existing audit controls.
@@ -97,10 +97,10 @@ When SCIM provisions or updates a user, Z8:
 2. Sets the user's employee role and organization-level team permissions from the template, and adds the template's default team if it has one.
 3. Records a `role_template_applied` provisioning event whenever the applied template changes.
 
-Z8 does not overwrite a role that was assigned manually, through SSO, or through an invite code.
+offdot.time does not overwrite a role that was assigned manually, through SSO, or through an invite code.
 
 <Callout type="info" title="No Template Editor">
-  Z8 has no settings page for creating role templates or group-to-template mappings. Choose from the templates already available to your organization.
+  offdot.time has no settings page for creating role templates or group-to-template mappings. Choose from the templates already available to your organization.
 </Callout>
 
 ---

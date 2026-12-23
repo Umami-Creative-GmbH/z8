@@ -199,7 +199,7 @@
         "revoke": "Revoca badge",
         "revoked": "Badge per chiosco revocato",
         "revokedOn": "Nessun badge per chiosco attivo. L'ultimo è stato revocato il {date}.",
-        "saveNow": "Salva subito il PDF: Z8 non potrà mostrare nuovamente questo badge. Puoi ristampare una copia salvata. In caso di smarrimento del file o del badge, sostituisci il badge."
+        "saveNow": "Salva subito il PDF: offdot.time non potrà mostrare nuovamente questo badge. Puoi ristampare una copia salvata. In caso di smarrimento del file o del badge, sostituisci il badge."
       },
       "kioskFob": {
         "confirmRemoveText": "Il portachiavi smette subito di funzionare sui chioschi e può essere registrato nuovamente. Il PIN e il badge per il chiosco del dipendente continuano a funzionare.",

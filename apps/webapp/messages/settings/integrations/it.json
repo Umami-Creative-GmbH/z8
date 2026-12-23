@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Personalizza come appaiono gli eventi di assenza nei calendari esterni.",
-        "descriptionPlaceholder": "Assenza registrata in Z8",
+        "descriptionPlaceholder": "Assenza registrata in offdot.time",
         "descriptionTemplate": "Descrizione evento (opzionale)",
         "title": "Personalizzazione evento",
         "titleHelp": "Variabili disponibili: {categoryName}, {employeeName}, {status}",
@@ -59,7 +59,7 @@
         "token": "Bearer Token"
       },
       "mapping": {
-        "description": "Associa i dipendenti Clockin ai dipendenti Z8 esistenti. Le corrispondenze email automatiche sono preselezionate.",
+        "description": "Associa i dipendenti Clockin ai dipendenti offdot.time esistenti. Le corrispondenze email automatiche sono preselezionate.",
         "mapEmployee": "Associa",
         "noEmail": "Nessuna email in Clockin",
         "skipEmployee": "Ignora questo dipendente",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Tipo di dati",
-        "description": "Ecco un riepilogo dei dati trovati nel tuo account Clockodo. I dati Z8 esistenti sono mostrati per confronto.",
+        "description": "Ecco un riepilogo dei dati trovati nel tuo account Clockodo. I dati offdot.time esistenti sono mostrati per confronto.",
         "inClockodo": "In Clockodo",
-        "inZ8": "Già in Z8",
+        "inZ8": "Già in offdot.time",
         "next": "Mappa utenti",
         "title": "Anteprima dati"
       },
@@ -154,14 +154,14 @@
         "clockodoCustomer": "Cliente Clockodo",
         "clockodoProject": "Progetto Clockodo",
         "continue": "Continua",
-        "description": "Mappa i progetti Clockodo su progetti Z8 esistenti. Le voci orarie importate mantengono il loro progetto e il valore fatturabile di Clockodo. Le voci su progetti non mappati o su progetti senza cliente vengono importate come non fatturabili. Non viene creato alcun progetto.",
+        "description": "Mappa i progetti Clockodo su progetti offdot.time esistenti. Le voci orarie importate mantengono il loro progetto e il valore fatturabile di Clockodo. Le voci su progetti non mappati o su progetti senza cliente vengono importate come non fatturabili. Non viene creato alcun progetto.",
         "mappedCount": "{mapped} di {total} progetti mappati",
         "noCustomer": "Questo progetto non ha un cliente, quindi il tempo importato non è fatturabile.",
         "noZ8Projects": "Questa organizzazione non ha ancora progetti. Crea prima i progetti per importare il tempo di Clockodo con il relativo progetto e valore fatturabile.",
         "title": "Mappa progetti",
         "unmapped": "Non mappato (nessun progetto)",
-        "z8Project": "Progetto Z8",
-        "z8ProjectFor": "Progetto Z8 per {project}"
+        "z8Project": "Progetto offdot.time",
+        "z8ProjectFor": "Progetto offdot.time per {project}"
       },
       "review": {
         "startedToast": "Scansione di revisione importazione avviata. È richiesta una revisione prima che i record vengano confermati."
@@ -193,7 +193,7 @@
         "autoMatched": "{count} corrispondenze automatiche",
         "clockodoUser": "Utente Clockodo",
         "continue": "Continua",
-        "description": "Mappa gli utenti Clockodo ai dipendenti Z8 esistenti o scegli di creare nuovi account. Gli utenti abbinati tramite email vengono mappati automaticamente.",
+        "description": "Mappa gli utenti Clockodo ai dipendenti offdot.time esistenti o scegli di creare nuovi account. Gli utenti abbinati tramite email vengono mappati automaticamente.",
         "email": "Email",
         "mappedTo": "Mappato a",
         "newEmployees": "{count} nuovi",

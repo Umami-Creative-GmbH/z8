@@ -355,8 +355,8 @@
         "back": "Atrás",
         "conflict": "No se pudo verificar esta acción en este quiosco. Consulte su estado con su responsable antes de fichar de nuevo.",
         "title": "Comprobando si se registró su acción",
-        "unavailable": "No se puede establecer conexión con Z8 en este momento. El quiosco sigue comprobándolo.",
-        "wait": "No fiche de nuevo. El quiosco sigue comprobándolo y le mostrará el resultado en cuanto Z8 responda, incluso si vuelve más tarde."
+        "unavailable": "No se puede establecer conexión con offdot.time en este momento. El quiosco sigue comprobándolo.",
+        "wait": "No fiche de nuevo. El quiosco sigue comprobándolo y le mostrará el resultado en cuanto offdot.time responda, incluso si vuelve más tarde."
       },
       "unreachableDescription": "El quiosco no puede conectarse con el servidor. Comprueba la conexión de red; el registro de jornada solo funciona con conexión.",
       "unreachableTitle": "Quiosco sin conexión",

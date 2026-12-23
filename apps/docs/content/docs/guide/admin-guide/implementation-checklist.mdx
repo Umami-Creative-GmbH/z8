@@ -1,12 +1,12 @@
 ---
 title: Implementation Checklist
-description: Check that Z8 actually works for the employees going live, rehearse what it would do for one of them, and see the first real workflows arrive.
+description: Check that offdot.time actually works for the employees going live, rehearse what it would do for one of them, and see the first real workflows arrive.
 icon: PlayerPlay
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-The implementation checklist tells you whether your organization is ready to go live with Z8. For the settings that decide whether people can work, it doesn't stop at "a policy exists": Z8 checks each person who is going live against the real setup and lists anyone it doesn't work for, with a link to the setting that fixes it.
+The implementation checklist tells you whether your organization is ready to go live with Z8. For the settings that decide whether people can work, it doesn't stop at "a policy exists": offdot.time checks each person who is going live against the real setup and lists anyone it doesn't work for, with a link to the setting that fixes it.
 
 Organization owners and admins open it in **Settings -> Implementation Checklist**. Managers and employees can't see it.
 
@@ -19,15 +19,15 @@ From top to bottom:
 1. **Go-live readiness**: whether the mandatory go-live checks pass, and when they were checked.
 2. **Go-live group**: who is checked, the teams going live and the go-live exclusions.
 3. **Setup progress**: how many of the checklist items that apply are done: nine, or eight when payroll export doesn't apply.
-4. **The checklist items**, each with its status, what Z8 checks and a link to the setting. The First workflows item holds the go-live rehearsal.
+4. **The checklist items**, each with its status, what offdot.time checks and a link to the setting. The First workflows item holds the go-live rehearsal.
 
 ---
 
 ## Checklist Items
 
-| Item | How Z8 decides | Counts for go-live readiness |
+| Item | How offdot.time decides | Counts for go-live readiness |
 |------|----------------|------------------------------|
-| **Organization structure** | Manual confirmation. Z8 can't know whether your structure is final, so you confirm it yourself. | No |
+| **Organization structure** | Manual confirmation. offdot.time can't know whether your structure is final, so you confirm it yourself. | No |
 | **Holidays** | Presence: an active holiday preset, a preset assignment or a custom holiday. | No |
 | **Work policies** | Go-live check: everyone in the go-live group has an effective work policy today. | Yes, mandatory |
 | **Approval rules** | Go-live check: everyone in the go-live group can get each kind of request decided. Confirming that your approval process is agreed is optional. | Yes, mandatory |
@@ -37,7 +37,7 @@ From top to bottom:
 | **First employee import** | Presence: the organization has more employees than the founding admin. | No |
 | **First workflows** | First-workflow evidence: the first real clock-in, decided request and payroll export. | No, never |
 
-Presence items tell you something is set up, not that it works. Z8 doesn't test whether notification channels or integrations actually deliver.
+Presence items tell you something is set up, not that it works. offdot.time doesn't test whether notification channels or integrations actually deliver.
 
 ### Item Statuses
 
@@ -47,7 +47,7 @@ Presence items tell you something is set up, not that it works. Z8 doesn't test 
 | **Configured** | Settings exist. For a go-live item, this means its settings exist but nobody in the go-live group could be checked. |
 | **Verified** | The go-live check passed for everyone in the go-live group. Only go-live checks can verify an item. Settings that exist and a manual confirmation never do. |
 | **Needs attention** | The go-live check failed for at least one person, or for the whole organization. |
-| **Unavailable** | A lookup failed, so Z8 can't say. Use **Retry checks**. An unavailable check never counts as passed. |
+| **Unavailable** | A lookup failed, so offdot.time can't say. Use **Retry checks**. An unavailable check never counts as passed. |
 | **Manually complete** | Organization structure, confirmed by an admin. A go-live item never shows it: its status always comes from its check. |
 
 The First workflows item has its own statuses: **Not started**, **Under way** (some first workflows seen) and **All seen**.
@@ -69,7 +69,7 @@ Without an active payroll export target, payroll export doesn't apply to your or
 
 ## Go-Live Readiness
 
-Go-live readiness combines the mandatory go-live checks for everyone in the go-live group. Z8 works it out afresh each time you open the page and never stores it, so it can't be out of date. The header shows when the checks ran, in your display time zone. **Retry checks** runs them again.
+Go-live readiness combines the mandatory go-live checks for everyone in the go-live group. offdot.time works it out afresh each time you open the page and never stores it, so it can't be out of date. The header shows when the checks ran, in your display time zone. **Retry checks** runs them again.
 
 | Readiness | Meaning |
 |-----------|---------|
@@ -114,7 +114,7 @@ All checks use today in the organization's time zone.
 
 ### Work Policy
 
-Everyone in the go-live group needs an effective work policy today. Z8 resolves it the same way as elsewhere: a policy assigned to the employee, then one assigned to their primary team, then the organization's. See [Work Policies](/docs/guide/admin-guide/work-policies).
+Everyone in the go-live group needs an effective work policy today. offdot.time resolves it the same way as elsewhere: a policy assigned to the employee, then one assigned to their primary team, then the organization's. See [Work Policies](/docs/guide/admin-guide/work-policies).
 
 Failures are grouped by team ("Team X has no work policy") or as "No organization work policy" for people in no team. The fix link, **Assign work policies**, opens the Assignments tab of the work policy settings.
 
@@ -129,7 +129,7 @@ Everyone in the go-live group needs someone who would decide each kind of reques
 - expense reports;
 - shift requests, when shifts are enabled.
 
-When period submissions or shifts are off, a note says so and that kind isn't checked. Z8 works out each route the way a real request would be routed, through [approval policies](/docs/guide/admin-guide/approval-policies), [change policies](/docs/guide/admin-guide/change-policies) and [manager assignments](/docs/guide/admin-guide/manager-assignments), without creating a request. Absence requests are checked for each absence category an approval policy names, and expense reports for report totals around each amount threshold.
+When period submissions or shifts are off, a note says so and that kind isn't checked. offdot.time works out each route the way a real request would be routed, through [approval policies](/docs/guide/admin-guide/approval-policies), [change policies](/docs/guide/admin-guide/change-policies) and [manager assignments](/docs/guide/admin-guide/manager-assignments), without creating a request. Absence requests are checked for each absence category an approval policy names, and expense reports for report totals around each amount threshold.
 
 Typical failures:
 
@@ -149,7 +149,7 @@ Some people need no approval for a kind. These count as passes and are listed as
 - for shift requests, they are the only manager or admin who can decide them, so their own requests wait until they approve them;
 - the owner approves their own expense reports, because nobody else can.
 
-**Time corrections always need an approver.** When no change policy applies, the change policy is in trust mode, or it only allows changes within its self-service days, people edit their own entries directly, and a note says so. But deletion requests and edits that change an entry's date always go to approval, so Z8 still checks that someone would decide them.
+**Time corrections always need an approver.** When no change policy applies, the change policy is in trust mode, or it only allows changes within its self-service days, people edit their own entries directly, and a note says so. But deletion requests and edits that change an entry's date always go to approval, so offdot.time still checks that someone would decide them.
 
 ### Payroll Setup
 
@@ -171,7 +171,7 @@ Invited people are skipped for employment terms and personnel identifiers until 
 
 ## Go-Live Group
 
-The go-live group is everyone Z8 checks. By default it is:
+The go-live group is everyone offdot.time checks. By default it is:
 
 - everyone on the current roster, and
 - everyone invited from **Settings -> Employees** who hasn't joined yet (pending, unexpired invitations),
@@ -209,7 +209,7 @@ Choosing teams, excluding someone and lifting an exclusion each write an entry t
 
 ## Go-Live Rehearsal
 
-The go-live rehearsal shows what Z8 would do for one person in the go-live group today. **It changes nothing, notifies nobody and delivers nothing**: no work records, approval requests, notifications, deliveries to payroll providers or audit entries.
+The go-live rehearsal shows what offdot.time would do for one person in the go-live group today. **It changes nothing, notifies nobody and delivers nothing**: no work records, approval requests, notifications, deliveries to payroll providers or audit entries.
 
 Start it from the First workflows item: choose a person and select **Rehearse**. You can also select **Rehearse** next to anyone in a failure list. A side panel shows:
 
@@ -223,7 +223,7 @@ The rehearsal shows the same result as the go-live checks for that person, trace
 
 ## Manual Confirmations
 
-Some things Z8 can't judge, such as whether your organization structure is final or whether your approval process is agreed. For these you record a manual confirmation:
+Some things offdot.time can't judge, such as whether your organization structure is final or whether your approval process is agreed. For these you record a manual confirmation:
 
 | Item | Action | What the confirmation covers |
 |------|--------|------------------------------|
@@ -235,14 +235,14 @@ On Approval rules and Payroll export, a confirmation is a business sign-off only
 
 ### When a Confirmation Goes Stale
 
-When you confirm, Z8 records a fingerprint of the configuration the confirmation covers. On each view it compares the current configuration with that fingerprint. Deleting something counts as a change, for example removing a team member or a wage-type mapping. Unrelated changes, such as adding a holiday or renaming an absence category, don't.
+When you confirm, offdot.time records a fingerprint of the configuration the confirmation covers. On each view it compares the current configuration with that fingerprint. Deleting something counts as a change, for example removing a team member or a wage-type mapping. Unrelated changes, such as adding a holiday or renaming an absence category, don't.
 
 **Adding or removing people makes an Organization structure confirmation stale.** It covers every employee's role and primary team and every member, so each new hire or removed member changes it. Confirm it again once the people going live are in place.
 
 | Note under the item | Counts toward progress |
 |---------------------|------------------------|
 | **Confirmed \{date\}** | Yes |
-| **Confirmed \{date\}, before change tracking**: confirmed before Z8 recorded fingerprints | Yes, until confirmed again |
+| **Confirmed \{date\}, before change tracking**: confirmed before offdot.time recorded fingerprints | Yes, until confirmed again |
 | **Settings changed since confirmed on \{date\}** | No |
 | **Couldn't check for settings changes since confirmed on \{date\}** | No |
 
@@ -274,7 +274,7 @@ First workflows never affects go-live readiness. It counts toward setup progress
 
 1. Work through the checklist items until go-live readiness shows **Ready to go live** for the people you want to start with.
 2. Use the go-live rehearsal on a few people from different teams, and anyone the checks flagged, to confirm their work policy, approvers and payroll prerequisites look right.
-3. For a phased go-live, narrow the go-live group to the teams going live first under **Teams going live**. Exclude anyone who won't use Z8, with a reason.
+3. For a phased go-live, narrow the go-live group to the teams going live first under **Teams going live**. Exclude anyone who won't use offdot.time, with a reason.
 4. Let those teams start working. First workflows shows their first clock-in, decided request and payroll export as they happen.
 5. Add the next teams. The checks cover them as soon as you save.
 
@@ -286,7 +286,7 @@ You don't need test employees or test requests to go live. Their work records wo
 
 ## Related Setup
 
-The checklist covers what Z8 can check. Before going live, also review:
+The checklist covers what offdot.time can check. Before going live, also review:
 
 - [Permissions](/docs/guide/admin-guide/permissions) and role assignments;
 - SSO, [SCIM](/docs/guide/admin-guide/scim-provisioning), [social OAuth](/docs/guide/admin-guide/social-oauth) and [access controls](/docs/guide/admin-guide/conditional-access), if your organization uses enterprise identity controls;

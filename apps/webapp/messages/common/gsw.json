@@ -161,7 +161,7 @@
   "billing": {
     "suspended": {
       "accessConsequence": "Der Zugriff auf diese Organisation ist pausiert, bis die Abrechnung aktualisiert wird.",
-      "adminDescription": "Dii Testphase isch abglaufe oder dis Abo isch nümme gültig. Aktualisier d'Abrechnig, zum Z8 wiiter z'nutze.",
+      "adminDescription": "Dii Testphase isch abglaufe oder dis Abo isch nümme gültig. Aktualisier d'Abrechnig, zum offdot.time wiiter z'nutze.",
       "goToBilling": "Zur Abrechnig",
       "memberDescription": "Die Organisation isch suspendiert. Kontaktier en Organisations-Admin, zum d'Abrechnig z'aktualisiere.",
       "title": "Organisation suspendiert"
@@ -207,7 +207,7 @@
     "add": "Hinzuefüege",
     "adding": "Wird hinzugefügt...",
     "all": "Alli",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Zueordne",
     "back": "Zrugg",
     "backToDashboard": "Zurück zum Dashboard",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Lad d Siite neu, zum wiitermache. Dini letscht Aktion isch nöd gspicheret worde.",
-        "title": "Z8 isch aktualisiert worde"
+        "title": "offdot.time isch aktualisiert worde"
       }
     },
     "description": "Beschriibig",
@@ -376,7 +376,7 @@
       "agreementStale": "Schicht sit de Vereinbarig gänderet",
       "agreementStaleFrame": "Schicht oder Zeitrahmen seit der Vereinbarung geändert",
       "finding": {
-        "frameUnrecorded": "In Z8 ist kein Zeitrahmen (Referenztage und -stunden) für diese Abrufbedingungen erfasst, daher können Abrufe nicht dagegen geprüft werden. Erfassen Sie den vom Arbeitgeber festgelegten Rahmen.",
+        "frameUnrecorded": "In offdot.time ist kein Zeitrahmen (Referenztage und -stunden) für diese Abrufbedingungen erfasst, daher können Abrufe nicht dagegen geprüft werden. Erfassen Sie den vom Arbeitgeber festgelegten Rahmen.",
         "nearBand": "Wuche abgruefe für {used}, näächeret sich de Abruefband-Limite vo {limit}",
         "other": "Abruefregle gföhrdet",
         "outsideFrame": "{duration} dieses Abrufs liegt ausserhalb des Abruf-Zeitrahmens. Der Mitarbeiter kann ihn ablehnen; die Arbeitsleistung erfordert seine freiwillige Zustimmung.",
@@ -388,9 +388,9 @@
         "underBand": "Wuche abgruefe für {used}, under em Abruefband vo {limit}"
       },
       "findingsTitle": "Überprüefige vo de letschte und nächste vier Wuche",
-      "frameNotChecked": "In Z8 ist für diesen Zeitraum ganz oder teilweise kein Zeitrahmen (Referenztage und -stunden) erfasst, sodass Z8 Abrufe dort nicht dagegen prüfen kann.",
+      "frameNotChecked": "In offdot.time ist für diesen Zeitraum ganz oder teilweise kein Zeitrahmen (Referenztage und -stunden) erfasst, sodass offdot.time Abrufe dort nicht dagegen prüfen kann.",
       "frame": {
-        "notRecorded": "Nicht in Z8 erfasst",
+        "notRecorded": "Nicht in offdot.time erfasst",
         "timezone": "Zeiten in {timezone}",
         "title": "Zeitrahmen für Abrufe (Referenztage und -stunden)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "D Schicht isch no nöd veröffetlicht. Veröffentlich si, bevor d Zuestimmig vom Mitarbeiter dokumentiert wird.",
         "reason": "Freiwilligi Zuestimmig vom Mitarbeiter (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beschriib, wie de Mitarbeiter de Churzfrischtigkeit zuegstimmt het.",
-        "scope": "Kurzfristige Abrufe, Abrufe ausserhalb des Abruf-Zeitrahmens, Abrufe unter dem Minimum, Wochen ausserhalb des Abrufbandes und Abrufbedingungen ohne in Z8 erfassten Zeitrahmen in den letzten vier und den nächsten acht Wochen. Die Zeiterfassung wird nie blockiert.",
+        "scope": "Kurzfristige Abrufe, Abrufe ausserhalb des Abruf-Zeitrahmens, Abrufe unter dem Minimum, Wochen ausserhalb des Abrufbandes und Abrufbedingungen ohne in offdot.time erfassten Zeitrahmen in den letzten vier und den nächsten acht Wochen. Die Zeiterfassung wird nie blockiert.",
         "stale": "D Schicht het sich gänderet, nochdem d Vereibarig dokumentiert worde isch. Dokumentier si nomal, wenn si immer no gilt.",
         "termsFrom": "Bedingungen ab {from}",
         "termsPeriod": "Bedingungen {period}",
@@ -522,7 +522,7 @@
       "version": "Standort-Hiiwiis, Version {version}",
       "viewers": "Du chasch dini eigene Standört gseh. Inhaber und Admins vo de Organisation sowie Persone mit expliziter Berächtigung chönd sie für e einzelni Arbetsperiode aaluege, und jede söttigi Zuegriff wird protokolliert, so dass du en gsehsch. Dini vorgsetzti Person z sii git no kein Zuegriff. De Betriibsroot gseht nie einzelni Standört.",
       "viewersTitle": "Wer Standört gseh chan",
-      "what": "Wänn du di i de Z8 Web-App uf dim Grät i- oder usstemplisch, oder e Pause aafangsch oder beändisch, wird de Standort vo dim Grät mit däm Ziteräignis erfasst: Bräiti, Längi, wie gnau de Standort isch und wänn s Grät en ermittlet hät. Es wird kei Adrässe, Höchi oder Gschwindigkeit erfasst, und zwüschet de Stemplige wird gar nüt erfasst.",
+      "what": "Wänn du di i de offdot.time Web-App uf dim Grät i- oder usstemplisch, oder e Pause aafangsch oder beändisch, wird de Standort vo dim Grät mit däm Ziteräignis erfasst: Bräiti, Längi, wie gnau de Standort isch und wänn s Grät en ermittlet hät. Es wird kei Adrässe, Höchi oder Gschwindigkeit erfasst, und zwüschet de Stemplige wird gar nüt erfasst.",
       "whatTitle": "Was erfasst wird",
       "withdraw": "Standört werded nur erfasst, solang du iiverstande bisch. Du chasch dini Zuestimmig jederziit under Iistellige, Standort-Stämpfel widerrüefe. En Widerruef stoppt d Erfassig und löscht sofort all dini erfasste Standört. Ob du zuestimmisch oder nöd, hät kein Iifluss uf dini Stempligsdate.",
       "withdrawTitle": "Dini Entscheidig"
@@ -802,7 +802,7 @@
     "generated": "Generiert (UTC)",
     "noProject": "Keis Projekt",
     "noRate": "Kein Aasatz aawändbar",
-    "notice": "Nur en Prüefbricht. Kei Rächmig oder Guetschrift (Gutschrift): Z8 stellt nie Rächnige us. Es listet di i Z8 erfassti Arbet uf und was si gmäss de veriibarte Aasätz vom Uftragnehmer choschtet, damit e Rächmig demit abgliche wärde chan.",
+    "notice": "Nur en Prüefbricht. Kei Rächmig oder Guetschrift (Gutschrift): offdot.time stellt nie Rächnige us. Es listet di i offdot.time erfassti Arbet uf und was si gmäss de veriibarte Aasätz vom Uftragnehmer choschtet, damit e Rächmig demit abgliche wärde chan.",
     "organization": "Organisation",
     "page": "Siite",
     "period": "Periode",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Die Meldung konnte nicht gespeichert werden. Versuchen Sie es erneut oder kontaktieren Sie umgehend Ihre zuständige Prüfperson.",
       "reportHelp": "Melden Sie eine aktuelle Fahruntauglichkeit. Alle Kategorieberechtigungen werden unverzüglich gesperrt. Sie müssen keine persönlichen Gründe angeben.",
       "reporting": "Meldung wird gespeichert…",
-      "resolutionConfirmation": "Ich habe festgestellt, dass alle personenbezogenen, dokumentweiten und gemeldeten Hindernisse behoben sind, habe die erforderlichen Nachweise ausserhalb von Z8 geprüft und erteile die ausgewählten Kategorien hiermit ausdrücklich wieder.",
+      "resolutionConfirmation": "Ich habe festgestellt, dass alle personenbezogenen, dokumentweiten und gemeldeten Hindernisse behoben sind, habe die erforderlichen Nachweise ausserhalb von offdot.time geprüft und erteile die ausgewählten Kategorien hiermit ausdrücklich wieder.",
       "selectClasses": "Aus der letzten Originalprüfung zu reaktivierende Kategorien",
       "title": "Fahruntauglich?",
       "unresolvedReport": "Ein von Mitarbeitenden gemeldetes personenbezogenes Hindernis muss noch behoben werden."
@@ -1495,7 +1495,7 @@
       "savedOff": "Lokali MFA-Aaforderig deaktiviert",
       "savedOn": "Lokali MFA-Aaforderig gspycheret",
       "saving": "Wird gspycheret…",
-      "sso": "E bestätigti Aamäldig über de aktuelli SSO-Aabieter vo dere Organisation liit usserhalb vo de lokale MFA-Baseline. D'Organisation erzwingt MFA bi irem Identity Provider; Z8 überprüft d'IdP-MFA-Zuesicherig nöd. SSO erzwinge bliibt separat und hät kein lokale Fallback.",
+      "sso": "E bestätigti Aamäldig über de aktuelli SSO-Aabieter vo dere Organisation liit usserhalb vo de lokale MFA-Baseline. D'Organisation erzwingt MFA bi irem Identity Provider; offdot.time überprüft d'IdP-MFA-Zuesicherig nöd. SSO erzwinge bliibt separat und hät kein lokale Fallback.",
       "ssoLink": "SSO-Aabieter verwalte",
       "ssoTitle": "Mitglieder, wo sich mit SSO aamälded",
       "stateOff": "Nöd erforderlich",
@@ -1619,7 +1619,7 @@
       "viewAll": "Alli Benachrichtigunge aaluege"
     },
     "channels": {
-      "viewInZ8": "In Z8 aaluege"
+      "viewInZ8": "In offdot.time aaluege"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "Der Ansatz eines externen Auftragnehmers muss überprüft werden"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "E {action, select, clock_in {Iistämplig} clock_out {Usstämplig} start_break {Pause-Aafang} resume_break {Ruckchehr us de Pause} other {Stämplig}} vo {employeeName} um {time} am Kiosk {kioskName} isch nöd erfasst worde: {reason, select, wrong_pin {de PIN isch falsch gsi} pin_locked {de Kiosk-PIN isch nach z vill falsche Versüech gsperrt worde} no_pin {es hät kei Kiosk-PIN zum Vergliiche geh} pin_unchecked {de PIN hät nöd chönne überprüft werde} kiosk_retired {de Kiosk isch widerruefe oder neu kopplet worde, bevor er sich wider verbunde hät} contact_unverifiable {Z8 hät die letscht Verbindig vom Kiosk nöd chönne bestätige} outside_window {d Ziit isch usserhalb vom Ziitfänschter gsi, wo Z8 akzeptiert} clock_untrusted {d Uhr vom Kiosk isch defür nöd vertrauenswürdig gsi} not_assigned {d Person isch em Standort vom Kiosk nöd zuegwise} not_adopted {d Organisation akzeptiert keini Offline-Kiosk-Stämplige} month_closed {de Monet isch abgschlosse} holiday {de Tag isch en Fiertig ohni Ziterfassig} conflict {es kollidiert mit anderi erfassti Ziite} other {Z8 hät das nöd chönne aanee}}. Trag d Ziit für si ii oder überprüef si mit ine.",
-        "message": "Dis {action, select, clock_in {Iistämple} clock_out {Usstämple} start_break {Pause aafange} resume_break {Zruggcho us de Pause} other {Stämple}} um {time} am Kiosk {kioskName} isch nöd erfasst worde: {reason, select, wrong_pin {de PIN isch falsch gsi} pin_locked {de Kiosk-PIN isch nach z vill falsche Versüech gsperrt worde} no_pin {es hät kei Kiosk-PIN zum Vergliiche geh} pin_unchecked {de PIN hät nöd chönne überprüft werde} kiosk_retired {de Kiosk isch widerruefe oder neu kopplet worde, bevor er sich wider verbunde hät} contact_unverifiable {Z8 hät die letscht Verbindig vom Kiosk nöd chönne bestätige} outside_window {d Ziit isch usserhalb vom Ziitfänschter gsi, wo Z8 akzeptiert} clock_untrusted {d Uhr vom Kiosk isch defür nöd vertrauenswürdig gsi} not_assigned {du bisch em Standort vom Kiosk nöd zuegwise} not_adopted {d Organisation akzeptiert keini Offline-Kiosk-Stämplige} month_closed {de Monet isch abgschlosse} holiday {de Tag isch en Fiertig ohni Ziterfassig} conflict {es kollidiert mit anderi erfassti Ziite} other {Z8 hät das nöd chönne aanee}}. Trag dini Ziit nomal ii oder bitte dini Füehrigschraft, das z korrigiere.",
+        "forwardedMessage": "E {action, select, clock_in {Iistämplig} clock_out {Usstämplig} start_break {Pause-Aafang} resume_break {Ruckchehr us de Pause} other {Stämplig}} vo {employeeName} um {time} am Kiosk {kioskName} isch nöd erfasst worde: {reason, select, wrong_pin {de PIN isch falsch gsi} pin_locked {de Kiosk-PIN isch nach z vill falsche Versüech gsperrt worde} no_pin {es hät kei Kiosk-PIN zum Vergliiche geh} pin_unchecked {de PIN hät nöd chönne überprüft werde} kiosk_retired {de Kiosk isch widerruefe oder neu kopplet worde, bevor er sich wider verbunde hät} contact_unverifiable {offdot.time hät die letscht Verbindig vom Kiosk nöd chönne bestätige} outside_window {d Ziit isch usserhalb vom Ziitfänschter gsi, wo offdot.time akzeptiert} clock_untrusted {d Uhr vom Kiosk isch defür nöd vertrauenswürdig gsi} not_assigned {d Person isch em Standort vom Kiosk nöd zuegwise} not_adopted {d Organisation akzeptiert keini Offline-Kiosk-Stämplige} month_closed {de Monet isch abgschlosse} holiday {de Tag isch en Fiertig ohni Ziterfassig} conflict {es kollidiert mit anderi erfassti Ziite} other {offdot.time hät das nöd chönne aanee}}. Trag d Ziit für si ii oder überprüef si mit ine.",
+        "message": "Dis {action, select, clock_in {Iistämple} clock_out {Usstämple} start_break {Pause aafange} resume_break {Zruggcho us de Pause} other {Stämple}} um {time} am Kiosk {kioskName} isch nöd erfasst worde: {reason, select, wrong_pin {de PIN isch falsch gsi} pin_locked {de Kiosk-PIN isch nach z vill falsche Versüech gsperrt worde} no_pin {es hät kei Kiosk-PIN zum Vergliiche geh} pin_unchecked {de PIN hät nöd chönne überprüft werde} kiosk_retired {de Kiosk isch widerruefe oder neu kopplet worde, bevor er sich wider verbunde hät} contact_unverifiable {offdot.time hät die letscht Verbindig vom Kiosk nöd chönne bestätige} outside_window {d Ziit isch usserhalb vom Ziitfänschter gsi, wo offdot.time akzeptiert} clock_untrusted {d Uhr vom Kiosk isch defür nöd vertrauenswürdig gsi} not_assigned {du bisch em Standort vom Kiosk nöd zuegwise} not_adopted {d Organisation akzeptiert keini Offline-Kiosk-Stämplige} month_closed {de Monet isch abgschlosse} holiday {de Tag isch en Fiertig ohni Ziterfassig} conflict {es kollidiert mit anderi erfassti Ziite} other {offdot.time hät das nöd chönne aanee}}. Trag dini Ziit nomal ii oder bitte dini Füehrigschraft, das z korrigiere.",
         "title": "Kiosk-Stämplig nöd erfasst"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "Öppis bruucht dini Ufmerksamkeit"
       },
-      "body": "Mach Z8 uf, zum d Details z gseh.",
+      "body": "Mach offdot.time uf, zum d Details z gseh.",
       "document": {
         "title": "Neuigkeite zu dine Dokumänt"
       },
@@ -2335,7 +2335,7 @@
         "title": "Neuigkeite zu me Projekt"
       },
       "reminder": {
-        "title": "Erinnerig vo Z8"
+        "title": "Erinnerig vo offdot.time"
       },
       "requestUpdate": {
         "title": "Dini Afrag isch aktualisiert worde"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Spesenverantwortliche (Ihre genehmigten Reisespesenabrechnungen und deren Belege):",
       "accessExpenseRead": "genehmigti Bricht läse",
       "accessExpenseReimburse": "Rückvergüetige erfasse",
-      "accessIntro": "Ussert dir chönd die Persone bi {organization} uf dini Date in Z8 zuegriffe, zum Zitpunkt, wo dä Export erstellt worde isch:",
+      "accessIntro": "Ussert dir chönd die Persone bi {organization} uf dini Date in offdot.time zuegriffe, zum Zitpunkt, wo dä Export erstellt worde isch:",
       "accessManagerDirect": "{name} (din Vorgesetzte)",
       "accessManagers": "Vorgesetzte (Ihre Zeiten, Absenzen, Einsatzpläne und Anträge, soweit es ihre Rolle erlaubt):",
       "accessManagerTeam": "{name} (Teamberechtigunge für dis Team)",
@@ -2581,7 +2581,7 @@
         "payslip": "Lohnabrechnige",
         "sickNote": "Arztzeugnisse"
       },
-      "drivingLicenceRetention": "Fahruuswiis-Nachwiis folged de grechtfertigte Prüefigs-Ufbewahrigsfrischt vo de Organisation, sobald si kei aktivi Bewilligung me understützed. E dokumentierti Sperri für en spezifische Rächtsfall verschiebt s Lösche. Lugg i d driving_licence-Richtlinie, Ufbewahrigs- und Sperriiträg für de zuträffendi Kontext; s Generiere vome Export verlengeret d Nachwiis-Ufbewahrig in Z8 nöd.",
+      "drivingLicenceRetention": "Fahruuswiis-Nachwiis folged de grechtfertigte Prüefigs-Ufbewahrigsfrischt vo de Organisation, sobald si kei aktivi Bewilligung me understützed. E dokumentierti Sperri für en spezifische Rächtsfall verschiebt s Lösche. Lugg i d driving_licence-Richtlinie, Ufbewahrigs- und Sperriiträg für de zuträffendi Kontext; s Generiere vome Export verlengeret d Nachwiis-Ufbewahrig in offdot.time nöd.",
       "emptyFilesOmitted": "Dateie ohni exportierbari Date werded usglah. Läärs Tabälle und fählendi optionali Datensätz bliibed i JSON-Dateie erhalte, wo anderi Date enthalted. Optionali Iistellige, wo nie konfiguriert worde sind, gelted nöd als Date.",
       "fields": {
         "absences": {
@@ -2615,7 +2615,7 @@
             "derivedDays": "D Zuesatzurlaubstäg, wo sich us em erfasste Status für das Jahr ergend.",
             "differenceDays": "D Täg, über die d HR entschiede hät.",
             "earningYear": "S abgschlossene Urlaubsjahr, zu däm de Zuesatzurlaub ghört.",
-            "reasonCode": "Werum kei Täg widerhergstellt worde sind: granted_outside_z8 (usserhalb vo Z8 scho gwährt oder abgolte), status_not_confirmed (Status für die Periode nöd bestätigt) oder earlier_entry_corrected (Korrektur vomene früenere Itrag); leer bi einere Widerherstellig.",
+            "reasonCode": "Werum kei Täg widerhergstellt worde sind: granted_outside_z8 (usserhalb vo offdot.time scho gwährt oder abgolte), status_not_confirmed (Status für die Periode nöd bestätigt) oder earlier_entry_corrected (Korrektur vomene früenere Itrag); leer bi einere Widerherstellig.",
             "restoredDays": "D Täg, wo widerhergstellt worde sind; 0, wenn keini widerhergstellt worde sind.",
             "restoredIntoYear": "S Urlaubsjahr, i däm d widerhergstellte Täg bezoge werde chönd; leer, wenn keini widerhergstellt worde sind.",
             "summary": "Entscheidige vo de HR zum Zuesatzurlaub (§ 208 SGB IX) vomene Urlaubsjahr, wo scho abgschlosse gsi isch, won din Status defür erfasst worde isch: öb die zuesätzliche Täg für das Urlaubsjahr widerhergstellt worde sind."
@@ -3389,7 +3389,7 @@
             "endedAt": "Zeitpunkt der Beendigung aufgrund des Austritts aus der Organisation; leer, falls nicht beendet.",
             "liftedAt": "Zeitpunkt, an dem ein Administrator Sie wieder in die Prüfungen aufgenommen hat; leer, falls nicht erfolgt.",
             "reason": "Der vom Administrator angegebene Grund für den Ausschluss.",
-            "summary": "Zeitpunkte, an denen die Organisation Sie bei der Einrichtung von Z8 von den Go-Live-Prüfungen ausgeschlossen hat, und der jeweilige Grund. Sie haben auf nichts anderes Auswirkungen."
+            "summary": "Zeitpunkte, an denen die Organisation Sie bei der Einrichtung von offdot.time von den Go-Live-Prüfungen ausgeschlossen hat, und der jeweilige Grund. Sie haben auf nichts anderes Auswirkungen."
           },
           "groups": {
             "addedAt": "Wenn du zu de Gruppe hinzuegfüegt worde bisch.",
@@ -3497,7 +3497,7 @@
             "eventKind": "declaration oder revocation.",
             "periodEndsOn": "De letscht Tag vo de Periode, für wos gilt.",
             "periodStartsOn": "De erst Tag vo de Periode, für wos gilt.",
-            "provenance": "employee_declaration: Du häsch es im Z8 iitreit. org_admin_attestation: En Organisations-Admin hät s bestätigt.",
+            "provenance": "employee_declaration: Du häsch es im offdot.time iitreit. org_admin_attestation: En Organisations-Admin hät s bestätigt.",
             "recordedAt": "Wenns erfasst worde isch.",
             "recordedBy": "Wer s erfasst hät.",
             "summary": "Dini Bereitschaftserklärige zum Schaffe während ere verzichtbare Arbetsverbot-Periode und dini Widerzüg."
@@ -4280,7 +4280,7 @@
     "description": "Chumm Erinnerige und Gnähmigungs-Benachrichtigunge i de App über.",
     "dismiss": "App-Vorschlag verwärfe",
     "getApp": "Hol der d'App",
-    "title": "Z8 für dis Handy"
+    "title": "offdot.time für dis Handy"
   },
   "table": {
     "clearFilters": "Filter zruggsetze",
