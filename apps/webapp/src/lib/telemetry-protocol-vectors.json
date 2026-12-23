@@ -1,0 +1,65 @@
+{
+  "comment": "Public test key. Never use it for a real installation.",
+  "key": {
+    "pkcs8DerBase64": "MC4CAQAwBQYDK2VwBCIEIDcLsO0PMGJtaI6dSwMTUCVEfxXPfHB9+EYrXXiB5b5L",
+    "publicKey": "MCowBQYDK2VwAyEAliFnQBE3p6guZEFGdgBo3QXC9JUzWIzT/n1c+R/BD8g="
+  },
+  "now": "2026-12-23T12:01:00.000Z",
+  "vectors": [
+    {
+      "name": "with domain",
+      "body": "{\"version\":\"2.1\",\"deployment_id\":\"0b9f4c1e-6d2a-4f7b-9c3e-5a1d8e7f6b20\",\"timestamp\":\"2026-12-23T11:59:30Z\",\"public_key\":\"MCowBQYDK2VwAyEAliFnQBE3p6guZEFGdgBo3QXC9JUzWIzT/n1c+R/BD8g=\",\"domain\":\"time.example.com\",\"metrics\":{\"active_users_24h\":18,\"total_organizations\":2,\"total_employees\":156,\"sessions_created_24h\":42,\"license_type\":\"community\"}}",
+      "bodySha256": "e1141c13428f78229edad936c203c214084b949126fefbdfedff053336318bfe",
+      "signedContent": "POST\n/api/telemetry\n0b9f4c1e-6d2a-4f7b-9c3e-5a1d8e7f6b20\n2026-12-23T12:00:00.123Z\n00112233445566778899aabbccddeeff\ne1141c13428f78229edad936c203c214084b949126fefbdfedff053336318bfe",
+      "headers": {
+        "X-Z8-Deployment-Id": "0b9f4c1e-6d2a-4f7b-9c3e-5a1d8e7f6b20",
+        "X-Z8-Nonce": "00112233445566778899aabbccddeeff",
+        "X-Z8-Signature": "WT5ywoMnrfVSu18Pq8YpDjab7Gvua6IqPCU9LEs1JAAboKJe6wTj2xMKNVftfTeODRwbva9thCT5fpWd9f6VDg==",
+        "X-Z8-Signed-At": "2026-12-23T12:00:00.123Z"
+      }
+    },
+    {
+      "name": "without domain, enterprise, with API requests",
+      "body": "{\"version\":\"2.1\",\"deployment_id\":\"0b9f4c1e-6d2a-4f7b-9c3e-5a1d8e7f6b20\",\"timestamp\":\"2026-12-23T11:59:30Z\",\"public_key\":\"MCowBQYDK2VwAyEAliFnQBE3p6guZEFGdgBo3QXC9JUzWIzT/n1c+R/BD8g=\",\"domain\":null,\"metrics\":{\"active_users_24h\":18,\"total_organizations\":2,\"total_employees\":156,\"sessions_created_24h\":42,\"license_type\":\"enterprise\",\"api_requests_24h\":8945}}",
+      "bodySha256": "134dece5a528f7e5babeef01bce849327a3b6b427ca220a08ce083c5673e9b71",
+      "signedContent": "POST\n/api/telemetry\n0b9f4c1e-6d2a-4f7b-9c3e-5a1d8e7f6b20\n2026-12-23T12:00:00.123Z\nffeeddccbbaa99887766554433221100\n134dece5a528f7e5babeef01bce849327a3b6b427ca220a08ce083c5673e9b71",
+      "headers": {
+        "X-Z8-Deployment-Id": "0b9f4c1e-6d2a-4f7b-9c3e-5a1d8e7f6b20",
+        "X-Z8-Nonce": "ffeeddccbbaa99887766554433221100",
+        "X-Z8-Signature": "TkxIk9m0Iubrs3a0ylzF1UnRxMji/Jm3j/KmFyakkUwI3+L7P4m94NV7cCTxj0SY4XKFCyr1I6jKhHdTIn+KCg==",
+        "X-Z8-Signed-At": "2026-12-23T12:00:00.123Z"
+      }
+    },
+    {
+      "name": "internal domain",
+      "body": "{\"version\":\"2.1\",\"deployment_id\":\"0b9f4c1e-6d2a-4f7b-9c3e-5a1d8e7f6b20\",\"timestamp\":\"2026-12-23T11:59:30Z\",\"public_key\":\"MCowBQYDK2VwAyEAliFnQBE3p6guZEFGdgBo3QXC9JUzWIzT/n1c+R/BD8g=\",\"domain\":\"time.local\",\"metrics\":{\"active_users_24h\":18,\"total_organizations\":2,\"total_employees\":156,\"sessions_created_24h\":42,\"license_type\":\"community\"}}",
+      "bodySha256": "1e1b3a107c6e378d4b810bc111287e48973670e14c28b240f6dbc32f46bed1f8",
+      "signedContent": "POST\n/api/telemetry\n0b9f4c1e-6d2a-4f7b-9c3e-5a1d8e7f6b20\n2026-12-23T12:00:00.123Z\n0123456789abcdef0123456789abcdef\n1e1b3a107c6e378d4b810bc111287e48973670e14c28b240f6dbc32f46bed1f8",
+      "headers": {
+        "X-Z8-Deployment-Id": "0b9f4c1e-6d2a-4f7b-9c3e-5a1d8e7f6b20",
+        "X-Z8-Nonce": "0123456789abcdef0123456789abcdef",
+        "X-Z8-Signature": "Q104APJS4MUgWpRwufMJjFq+dN/kzLeLfJe9TbyvJw+uxVhZ2vuKHVyBiqCAUpn9xpH99gLpW7BTKZ2bVZ+iBQ==",
+        "X-Z8-Signed-At": "2026-12-23T12:00:00.123Z"
+      }
+    }
+  ],
+  "domains": {
+    "accepted": [
+      "time.example.com",
+      "xn--mnchen-3ya.de",
+      "localhost",
+      "time.local"
+    ],
+    "refused": [
+      "",
+      "https://time.example.com",
+      "time.example.com/path",
+      "time.example.com:8080",
+      "time.example.com.",
+      "192.168.1.10",
+      "[::1]",
+      "time_1.example.com",
+      "münchen.de"
+    ]
+  }
+}

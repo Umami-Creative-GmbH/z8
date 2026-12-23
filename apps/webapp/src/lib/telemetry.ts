@@ -1,16 +1,19 @@
 import crypto from "node:crypto";
-import { count, countDistinct, eq, gte } from "drizzle-orm";
+import { count, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
 import * as authSchema from "@/db/auth-schema";
 import { employee, systemConfig } from "@/db/schema";
 import {
-	compareInstants,
 	dateFromInstant,
 	type Instant,
-	instantFromDate,
 	parseInstant,
 	systemClock,
 } from "@/lib/datetime/temporal-core";
+import {
+	countActiveUsers,
+	getInstallationDomain,
+	getInstallationLicenseType,
+} from "@/lib/installation";
 import { createLogger } from "@/lib/logger";
 import {
 	createTelemetryAuthHeaders,
@@ -68,16 +71,24 @@ export interface TelemetryIdentity {
 	signingKey: TelemetrySigningKey;
 }
 
+/**
+ * How a report ended. "refused" and "postponed" are final for this run and
+ * already logged: the next daily run sends a new report.
+ */
+export type TelemetryOutcome = "sent" | "refused" | "postponed" | "failed";
+
 export interface TelemetrySenderDependencies {
 	createAuthHeaders: typeof createTelemetryAuthHeaders;
 	fetch: (
 		input: string | URL | Request,
 		init?: RequestInit,
 	) => Promise<Response>;
+	getDomain: () => string | null;
 	getIdentity: () => Promise<TelemetryIdentity>;
 	now: () => Instant;
 	sleep: (milliseconds: number) => Promise<void>;
 	info: (context: Record<string, unknown>, message: string) => void;
+	warn: (context: Record<string, unknown>, message: string) => void;
 	error: (context: Record<string, unknown>, message: string) => void;
 	prepareReport: typeof prepareTelemetryReport;
 }
@@ -223,31 +234,23 @@ export async function getOrCreateTelemetryIdentity(
 	const signingKey = parseTelemetrySigningKey(winner);
 
 	if (inserted) {
-		info(
-			{
-				deploymentId,
-				publicKeySpkiBase64: signingKey.public_key_spki_base64,
-			},
-			"Generated telemetry signing identity",
-		);
+		info({ deploymentId }, "Generated telemetry signing identity");
 	}
 
 	return { deploymentId, signingKey };
 }
 
 /**
- * Calculate anonymous aggregated metrics from the database
+ * Calculate the counts of a report from the database, without any user data
  */
 export async function calculateTelemetryMetrics(): Promise<TelemetryMetrics> {
 	try {
-		const twentyFourHoursAgo = telemetryCutoffDate(systemClock.nowInstant());
+		const now = systemClock.nowInstant();
+		const twentyFourHoursAgo = telemetryCutoffDate(now);
 
-		const [activeUsersResult, orgsResult, employeesResult, newSessionsResult] =
+		const [activeUsers24h, orgsResult, employeesResult, newSessionsResult] =
 			await Promise.all([
-				db
-					.select({ count: countDistinct(authSchema.session.userId) })
-					.from(authSchema.session)
-					.where(gte(authSchema.session.updatedAt, twentyFourHoursAgo)),
+				countActiveUsers(now),
 
 				db.select({ count: count() }).from(authSchema.organization),
 
@@ -262,7 +265,7 @@ export async function calculateTelemetryMetrics(): Promise<TelemetryMetrics> {
 					.where(gte(authSchema.session.createdAt, twentyFourHoursAgo)),
 			]);
 
-		const activeUsers24h = activeUsersResult[0]?.count || 0;
+
 		const totalOrganizations = orgsResult[0]?.count || 0;
 		const totalEmployees = employeesResult[0]?.count || 0;
 		const sessionsCreated24h = newSessionsResult[0]?.count || 0;
@@ -272,7 +275,7 @@ export async function calculateTelemetryMetrics(): Promise<TelemetryMetrics> {
 			totalOrganizations,
 			totalEmployees,
 			sessionsCreated24h,
-			licenseType: "community",
+			licenseType: getInstallationLicenseType(),
 		};
 
 		logger.info({ metrics }, "Calculated telemetry metrics");
@@ -290,11 +293,10 @@ export function telemetryCutoffDate(now: Instant): Date {
 
 const TELEMETRY_ENDPOINT = "https://insights.time.offdot.eu/api/telemetry";
 const MAX_ATTEMPTS = 3;
-const MAX_TIMER_DELAY_MS = 2_147_483_647;
 const RFC3339_EXPLICIT_OFFSET =
 	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
-const HTTP_DATE =
-	/^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \d{2}-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{2} \d{2}:\d{2}:\d{2} GMT|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [ \d]\d \d{2}:\d{2}:\d{2} \d{4})$/;
+/** Temporary faults of the receiver. Every other refusal is final for this run. */
+const RETRYABLE_STATUSES = new Set([500, 503]);
 
 function createTelemetryTimeoutSignal(): AbortSignal {
 	const controller = new AbortController();
@@ -310,6 +312,7 @@ function createTelemetryTimeoutSignal(): AbortSignal {
 const defaultSenderDependencies: TelemetrySenderDependencies = {
 	createAuthHeaders: createTelemetryAuthHeaders,
 	fetch: (input, init) => fetch(input, init),
+	getDomain: getInstallationDomain,
 	getIdentity: getOrCreateTelemetryIdentity,
 	now: () => systemClock.nowInstant(),
 	sleep: (milliseconds) =>
@@ -317,6 +320,7 @@ const defaultSenderDependencies: TelemetrySenderDependencies = {
 			setTimeout(resolve, milliseconds);
 		}),
 	info: logger.info.bind(logger),
+	warn: logger.warn.bind(logger),
 	error: logger.error.bind(logger),
 	prepareReport: prepareTelemetryReport,
 };
@@ -345,36 +349,6 @@ function receiverIdentifiers(response: Response, body: unknown) {
 	};
 }
 
-function retryAfterMilliseconds(
-	header: string | null,
-	attemptInstant: Instant,
-): number | undefined {
-	if (header === null) return undefined;
-	if (/^\d+$/.test(header)) {
-		try {
-			const milliseconds = BigInt(header) * BigInt(1000);
-			return milliseconds <= BigInt(MAX_TIMER_DELAY_MS)
-				? Number(milliseconds)
-				: undefined;
-		} catch {
-			return undefined;
-		}
-	}
-
-	if (!HTTP_DATE.test(header)) return undefined;
-	const parsedDate = new Date(header);
-	if (!Number.isFinite(parsedDate.getTime())) return undefined;
-	const retryInstant = instantFromDate(parsedDate);
-	if (compareInstants(retryInstant, attemptInstant) <= 0) return 0;
-	const milliseconds = retryInstant.since(attemptInstant).total({
-		unit: "milliseconds",
-	});
-	return Number.isSafeInteger(milliseconds) &&
-		milliseconds <= MAX_TIMER_DELAY_MS
-		? milliseconds
-		: undefined;
-}
-
 function isValidSuccess(body: unknown, deploymentId: string): boolean {
 	if (!isRecord(body)) return false;
 	if (
@@ -397,7 +371,7 @@ export async function sendTelemetryReportWithDependencies(
 	deploymentId: string,
 	metrics: TelemetryMetrics,
 	dependencies: TelemetrySenderDependencies,
-): Promise<boolean> {
+): Promise<TelemetryOutcome> {
 	try {
 		const identity = await dependencies.getIdentity();
 		if (identity.deploymentId !== deploymentId) {
@@ -405,15 +379,17 @@ export async function sendTelemetryReportWithDependencies(
 				{ category: "identity_mismatch", deploymentId },
 				"Telemetry report validation failed",
 			);
-			return false;
+			return "failed";
 		}
 
 		const reportInstant = dependencies.now();
 		const report = dependencies.prepareReport(
 			{
-				version: "2.0",
+				version: "2.1",
 				deployment_id: deploymentId,
 				timestamp: reportInstant.toString(),
+				public_key: identity.signingKey.public_key_spki_base64,
+				domain: dependencies.getDomain(),
 				metrics: {
 					active_users_24h: metrics.activeUsers24h,
 					total_organizations: metrics.totalOrganizations,
@@ -452,7 +428,7 @@ export async function sendTelemetryReportWithDependencies(
 					},
 					"Telemetry request failed",
 				);
-				if (attempt === MAX_ATTEMPTS) return false;
+				if (attempt === MAX_ATTEMPTS) return "failed";
 				await dependencies.sleep(1000 * 2 ** (attempt - 1));
 				continue;
 			}
@@ -473,7 +449,7 @@ export async function sendTelemetryReportWithDependencies(
 						},
 						"Telemetry response body failed",
 					);
-					if (attempt === MAX_ATTEMPTS) return false;
+					if (attempt === MAX_ATTEMPTS) return "failed";
 					await dependencies.sleep(1000 * 2 ** (attempt - 1));
 					continue;
 				}
@@ -492,43 +468,37 @@ export async function sendTelemetryReportWithDependencies(
 						},
 						"Telemetry receiver response validation failed",
 					);
-					return false;
+					return "failed";
 				}
 				dependencies.info(
 					{ attempt, deploymentId },
 					"Telemetry sent successfully",
 				);
-				return true;
+				return "sent";
 			}
 
-			const identifiers = receiverIdentifiers(response, responseBody);
-			dependencies.error(
-				{
-					attempt,
-					category: "receiver",
-					deploymentId,
-					status: response.status,
-					...identifiers,
-				},
-				"Telemetry receiver rejected report",
-			);
-			if (
-				(response.status !== 429 && response.status !== 503) ||
-				attempt === MAX_ATTEMPTS
-			) {
-				return false;
+			const refusal = {
+				attempt,
+				category: "receiver",
+				deploymentId,
+				status: response.status,
+				...receiverIdentifiers(response, responseBody),
+			};
+			if (response.status === 429) {
+				// Retry-After can be as long as a day, so the job never waits for it.
+				dependencies.warn(
+					refusal,
+					"Telemetry report postponed to the next daily run",
+				);
+				return "postponed";
 			}
-			const fallback = 1000 * 2 ** (attempt - 1);
-			const delay =
-				response.status === 429
-					? (retryAfterMilliseconds(
-							response.headers.get("Retry-After"),
-							HTTP_DATE.test(response.headers.get("Retry-After") ?? "")
-								? dependencies.now()
-								: attemptInstant,
-						) ?? fallback)
-					: fallback;
-			await dependencies.sleep(delay);
+			if (!RETRYABLE_STATUSES.has(response.status)) {
+				dependencies.error(refusal, "Telemetry receiver refused report");
+				return "refused";
+			}
+			dependencies.error(refusal, "Telemetry receiver failed");
+			if (attempt === MAX_ATTEMPTS) return "failed";
+			await dependencies.sleep(1000 * 2 ** (attempt - 1));
 		}
 	} catch (error) {
 		dependencies.error(
@@ -539,16 +509,16 @@ export async function sendTelemetryReportWithDependencies(
 			},
 			"Telemetry report preparation failed",
 		);
-		return false;
+		return "failed";
 	}
-	return false;
+	return "failed";
 }
 
-/** Send one signed telemetry report, retrying only transient transport failures. */
+/** Send one signed telemetry report, retrying only temporary faults. */
 export async function sendTelemetryReport(
 	deploymentId: string,
 	metrics: TelemetryMetrics,
-): Promise<boolean> {
+): Promise<TelemetryOutcome> {
 	return sendTelemetryReportWithDependencies(
 		deploymentId,
 		metrics,

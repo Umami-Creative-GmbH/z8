@@ -157,6 +157,8 @@ Important worker inputs include:
 - `REDIS_HOST`, `REDIS_PORT`, optional `REDIS_USERNAME` and `REDIS_PASSWORD`, and `REDIS_TLS` with `REDIS_CA_CERT` for TLS
 - `WORKER_CONCURRENCY`
 - `ENABLE_CRON_JOBS`
+- `TELEMETRY_ENABLED` and `LICENSE_TYPE` for the [daily usage report](#daily-usage-report)
+- the same main address (`APP_URL`, `BETTER_AUTH_URL`, or `NEXT_PUBLIC_APP_URL`) as the web app
 - the same database and storage configuration used by the web app
 
 ### Docker Compose Shape
@@ -190,6 +192,17 @@ Scheduled work is registered in the worker and executed through BullMQ repeatabl
 | Notifications and reminders | Time tracking reminders and queued delivery |
 | Cleanup | Expired files and maintenance tasks |
 | Webhooks | Retried outbound delivery jobs |
+
+## Daily Usage Report
+
+The worker sends one signed usage report per day to `insights.time.offdot.eu`. It contains a random installation ID, a public key, the domain of the installation's main address, the license type, and totals such as active users. The first report registers the installation; there is no manual step.
+
+| Variable | Values | Purpose |
+|----------|--------|---------|
+| `TELEMETRY_ENABLED` | `true` (default), `false` | Set `false` on the worker to send nothing |
+| `LICENSE_TYPE` | `community` (default), `enterprise` | The license you have for this installation. It is only your own statement and unlocks nothing |
+
+[Usage Reports](/docs/guide/admin-guide/telemetry) lists every field.
 
 ## Desktop App Distribution
 

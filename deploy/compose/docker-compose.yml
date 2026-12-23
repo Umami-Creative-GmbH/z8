@@ -394,7 +394,12 @@ services:
       SCIM_CREDENTIAL_HASH_SECRET: ${SCIM_CREDENTIAL_HASH_SECRET:?SCIM_CREDENTIAL_HASH_SECRET is required}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
       ENABLE_CRON_JOBS: ${ENABLE_CRON_JOBS:-true}
+      # Main address of the installation, the same as for the webapp. The daily
+      # usage report contains its host name.
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?BETTER_AUTH_URL is required}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}
       TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-true}
+      LICENSE_TYPE: ${LICENSE_TYPE:-community}
       NODE_ENV: production
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}

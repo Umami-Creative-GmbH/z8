@@ -524,7 +524,37 @@ The worker container handles both one-off jobs and scheduled cron tasks using Bu
 | `cron:project-deadlines` | Hourly | Project deadline notifications |
 | `cron:telemetry` | Daily at 00:00 UTC | Telemetry collection |
 
-On first telemetry use, Z8 generates an Ed25519 keypair. The private signing key remains on the deployment and is never transmitted. The structured log field `publicKeySpkiBase64` is the canonical base64 SPKI public key; register it through the telemetry receiver administrator or Z8 support registration process. Reports fail authentication until this public key is registered.
+### Daily Usage Report
+
+`cron:telemetry` sends one signed report per day to
+`https://insights.time.offdot.eu/api/telemetry`. The first report registers the
+installation; there is no manual step. A report contains:
+
+- a random installation ID and the public key that belongs to its signature
+- the domain: the host name of the main address, taken from `APP_URL`, else
+  `BETTER_AUTH_URL`, else `NEXT_PUBLIC_APP_URL`. It is `null` for an IP address or
+  when no address is set. Organization names, customer subdomains, and custom
+  domains are never sent
+- totals for the whole installation: active users and new sessions in the last 24
+  hours, organizations, and active employees
+- the license type from `LICENSE_TYPE`
+
+Names, email addresses, and time data are never sent. The domain can reveal who
+operates the installation. See the [Fair Usage Policy](../FairUsagePolicy.md) for
+its purpose and retention.
+
+To turn the report off, set this on the worker:
+
+```bash
+TELEMETRY_ENABLED=false
+```
+
+Then nothing is sent and no key is generated. Turn it off on copies of a
+production database, too: the ID and key are stored in the `system_config` table,
+so a copy reports as the original installation.
+
+The worker logs a refused report once and sends the next one a day later. The
+private key never leaves the installation.
 
 Monitor jobs via Bull Board at http://localhost:3100 (admin/admin by default).
 
@@ -566,7 +596,8 @@ See `deploy/.env.template` for the full list. Key variables:
 | `POSTGRES_SSL_CA_CERT` | No | Inline CA certificate content when mounting a file is not practical |
 | `BETTER_AUTH_SECRET` | Yes | Session encryption key |
 | `SCIM_CREDENTIAL_HASH_SECRET` | Yes | Independent SCIM credential hashing secret (minimum 32 characters; do not reuse Better Auth secrets) |
-| `NEXT_PUBLIC_APP_URL` | Yes | Public URL of the application |
+| `NEXT_PUBLIC_APP_URL` | Yes | Public URL of the application (webapp and worker) |
+| `BETTER_AUTH_URL` | Yes | Base URL for Better Auth, usually the same as `NEXT_PUBLIC_APP_URL` (webapp and worker) |
 | `REDIS_HOST` | No | Redis-compatible cache host (default: localhost) |
 | `REDIS_PORT` | No | Redis-compatible cache port (default: 6379) |
 | `REDIS_USERNAME` | No | Redis-compatible cache ACL user |
@@ -575,7 +606,8 @@ See `deploy/.env.template` for the full list. Key variables:
 | `REDIS_CA_CERT` | No | Inline PEM CA certificate for managed Redis TLS |
 | `WORKER_CONCURRENCY` | No | Worker parallel jobs (default: 5) |
 | `ENABLE_CRON_JOBS` | No | Enable repeatable cron (default: true) |
-| `TELEMETRY_ENABLED` | No | Enable daily telemetry reporting (`true` or `false`, default: `true`); `false` disables telemetry before identity/key generation or network access |
+| `TELEMETRY_ENABLED` | No | Send the [daily usage report](#daily-usage-report) (`true` or `false`, default: `true`); `false` disables it before identity/key generation or network access |
+| `LICENSE_TYPE` | No | Your license for this installation (`community` or `enterprise`, default: `community`). Set `enterprise` on the worker if you have an enterprise license. It is only your own statement and unlocks nothing |
 
 `BETTER_AUTH_SECRET` and `SCIM_CREDENTIAL_HASH_SECRET` are both required by the webapp and worker. Configure them as independent values of at least 32 characters; never derive or fall back from one to the other.
 
