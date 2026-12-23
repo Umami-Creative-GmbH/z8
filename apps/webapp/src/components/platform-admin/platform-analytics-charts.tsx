@@ -25,37 +25,37 @@ const metricConfig = {
 	signups: {
 		labelKey: "admin:admin.analytics.metrics.signups",
 		fallback: "Signups",
-		color: "hsl(var(--chart-1))",
+		color: "var(--chart-1)",
 	},
 	organizations: {
 		labelKey: "admin:admin.analytics.metrics.organizations",
 		fallback: "Organizations",
-		color: "hsl(var(--chart-2))",
+		color: "var(--chart-2)",
 	},
 	activeUsers: {
 		labelKey: "admin:admin.analytics.metrics.activeUsers",
 		fallback: "Active users",
-		color: "hsl(var(--chart-1))",
+		color: "var(--chart-1)",
 	},
 	sessions: {
 		labelKey: "admin:admin.analytics.metrics.sessions",
 		fallback: "Sessions",
-		color: "hsl(var(--chart-2))",
+		color: "var(--chart-2)",
 	},
 	timeRecords: {
 		labelKey: "admin:admin.analytics.metrics.timeRecords",
 		fallback: "Time records",
-		color: "hsl(var(--chart-1))",
+		color: "var(--chart-1)",
 	},
 	seats: {
 		labelKey: "admin:admin.analytics.metrics.seats",
 		fallback: "Licensed seats",
-		color: "hsl(var(--chart-1))",
+		color: "var(--chart-1)",
 	},
 	mrr: {
 		labelKey: "admin:admin.analytics.metrics.mrr",
 		fallback: "Estimated MRR",
-		color: "hsl(var(--chart-2))",
+		color: "var(--chart-2)",
 	},
 };
 
@@ -209,7 +209,7 @@ function AnalyticsChartCard({
 						<li key={metric} className="flex items-center gap-1.5">
 							<span
 								className="size-2 rounded-full"
-								style={{ backgroundColor: `var(--color-${metric})` }}
+								style={{ backgroundColor: chartConfig[metric].color }}
 								aria-hidden="true"
 							/>
 							{chartConfig[metric].label}

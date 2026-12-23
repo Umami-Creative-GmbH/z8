@@ -85,6 +85,27 @@ describe("PlatformAnalyticsCharts", () => {
 		expect(screen.getByText("Commercial summary: 76 seats and €304 estimated MRR.")).toBeTruthy();
 	});
 
+	it("colors the legend with theme tokens, which resolve outside the chart container", () => {
+		render(<PlatformAnalyticsCharts data={createAnalyticsData()} />);
+
+		const legendColors = screen
+			.getAllByRole("listitem")
+			.map((item) => [
+				item.textContent,
+				item.querySelector<HTMLElement>("[aria-hidden]")?.style.backgroundColor,
+			]);
+
+		expect(legendColors).toEqual([
+			["Signups", "var(--chart-1)"],
+			["Organizations", "var(--chart-2)"],
+			["Active users", "var(--chart-1)"],
+			["Sessions", "var(--chart-2)"],
+			["Time records", "var(--chart-1)"],
+			["Licensed seats", "var(--chart-1)"],
+			["Estimated MRR", "var(--chart-2)"],
+		]);
+	});
+
 	it("shows cents of an MRR with yearly kiosk seats instead of rounding to whole euros", () => {
 		const data = createAnalyticsData();
 		render(<PlatformAnalyticsCharts data={{ ...data, kpis: { ...data.kpis, mrr: 16.5 } }} />);
