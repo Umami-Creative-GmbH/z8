@@ -123,7 +123,10 @@ jobs:
         run: |
           if [[ "$WORKSPACE_TESTS" == true && ( "$WEBAPP_TESTS" == true || "$DOCKER_TESTS" == true ) ]]; then
             bun install --frozen-lockfile
-          elif [[ "$WEBAPP_TESTS" == true || "$DOCKER_TESTS" == true ]]; then
+          elif [[ "$DOCKER_TESTS" == true ]]; then
+            # The Docker tests load the docs app's Next config.
+            bun install --filter webapp --filter docs --frozen-lockfile
+          elif [[ "$WEBAPP_TESTS" == true ]]; then
             bun install --filter webapp --frozen-lockfile
           else
             bun install --filter '!webapp' --frozen-lockfile
@@ -136,7 +139,7 @@ jobs:
       # Reuse the first shard's checkout and installed dependencies for auxiliary suites.
       - name: Run Docker runtime tests
         if: matrix.shard == 1 && needs.changes.outputs.docker == 'true'
-        run: node --test docker/scripts/prepare-target-runtime.test.mjs
+        run: node --test docker/scripts/prepare-target-runtime.test.mjs docker/scripts/verify-standalone.test.mjs docker/scripts/verify-runtime-image.test.mjs
       - name: Run other workspace tests
         if: matrix.shard == 1 && needs.changes.outputs.workspace == 'true'
         run: bun --filter '!webapp' --filter '!z8' --if-present test
