@@ -63,14 +63,29 @@ export class NativeSourceAnalysisAbandonedError extends Error {
  * releases each snapshot with a request and only then ends tsgo's stdin, so a client whose
  * transport stalled never ends its child. The API exposes no handle on the process, and the
  * socket option that would let us own the transport drops the virtual file system. So this
- * reads the client's `process` field; the real-process test in native-api-threads.test.ts
- * fails if a TypeScript upgrade moves it.
+ * reads the client's `process` field, and connectTsgo calls its `connect`; the real-process
+ * tests in native-api-threads.test.ts fail if a TypeScript upgrade moves them. A client still
+ * connecting has no process yet, so connectTsgo ends the one it spawns.
  */
 export function endTsgo(api: API): void {
+	endedApis.add(api);
 	const child = (api as unknown as { client?: { process?: ChildProcess } }).client?.process;
 	child?.stdin?.end();
 	// SIGKILL: with a request in flight, tsgo does not exit on SIGTERM (seen on Linux).
 	child?.kill("SIGKILL");
+}
+const endedApis = new WeakSet<API>();
+
+/**
+ * Connects a client, which spawns its tsgo; does nothing once connected. Await it before the
+ * first request: for a client that {@link endTsgo} ended meanwhile it ends the new process too
+ * and rejects with {@link NativeSourceAnalysisAbandonedError}.
+ */
+export async function connectTsgo(api: API): Promise<void> {
+	await (api as unknown as { client: { connect(): Promise<void> } }).client.connect();
+	if (!endedApis.has(api)) return;
+	endTsgo(api);
+	throw new NativeSourceAnalysisAbandonedError();
 }
 
 /*
@@ -296,12 +311,26 @@ function isGeneratorFunction(callback: (context: NativeSourceContext) => unknown
 	return Object.prototype.toString.call(callback) === "[object GeneratorFunction]";
 }
 
-async function invalidateRuntime(currentRuntime: NativeRuntime): Promise<void> {
+/** Clients whose close has not settled, each with what settles it once its tsgo was ended. */
+const closingApis = new Map<API, () => void>();
+
+/** Drops the runtime and closes its client; abandoning ends a close that stalled. */
+async function closeRuntime(currentRuntime: NativeRuntime): Promise<void> {
 	if (runtime === currentRuntime) {
 		runtime = undefined;
 	}
+	const { api } = currentRuntime;
+	const ended = new Promise<void>((resolve) => closingApis.set(api, resolve));
 	try {
-		await currentRuntime.api.close();
+		await Promise.race([api.close(), ended]);
+	} finally {
+		closingApis.delete(api);
+	}
+}
+
+async function invalidateRuntime(currentRuntime: NativeRuntime): Promise<void> {
+	try {
+		await closeRuntime(currentRuntime);
 	} catch {
 		// The disposal failure remains the useful error; this close is best-effort cleanup.
 	}
@@ -332,12 +361,16 @@ function collectNodes(sourceFile: SourceFile): Node[] {
 	return nodes;
 }
 
-/** Fetches everything the synchronous context can be asked, then builds that context. */
+/**
+ * Fetches everything the synchronous context can be asked, then builds that context. It checks
+ * the call after each reply, so an abandoned one sends nothing more.
+ */
 async function prefetchContext(
 	project: Project,
 	fileNames: readonly string[],
 	withChecker: boolean,
 	scope: { open: boolean },
+	call: PendingCall,
 ): Promise<{ checker: NativeChecker; program: NativeProgram }> {
 	// Like the remote objects they stand for, these answers end with the callback.
 	const inScope =
@@ -350,9 +383,11 @@ async function prefetchContext(
 	const sourceFiles = new Map<string, SourceFile>();
 	for (const fileName of fileNames) {
 		const sourceFile = await project.program.getSourceFile(fileName);
+		throwIfCancelled(call);
 		if (sourceFile) sourceFiles.set(fileName, sourceFile);
 	}
 	const diagnostics = await project.program.getSyntacticDiagnostics();
+	throwIfCancelled(call);
 	const program: NativeProgram = {
 		getSourceFileNames: inScope(() => [...sourceFiles.keys()]),
 		getSourceFile: inScope((fileName: string) =>
@@ -389,11 +424,13 @@ async function prefetchContext(
 	for (const sourceFile of sourceFiles.values()) {
 		const nodes = collectNodes(sourceFile);
 		const symbols = await remoteChecker.getSymbolAtLocation(nodes);
+		throwIfCancelled(call);
 		nodes.forEach((node, index) => symbolAt.set(node, symbols[index]));
 		const shorthands = nodes.filter(isShorthandPropertyAssignment);
 		const values = await Promise.all(
 			shorthands.map((node) => remoteChecker.getShorthandAssignmentValueSymbol(node)),
 		);
+		throwIfCancelled(call);
 		shorthands.forEach((node, index) => shorthandValue.set(node, values[index]));
 	}
 
@@ -406,6 +443,7 @@ async function prefetchContext(
 	for (const symbol of Array.from(remoteSymbols)) {
 		if ((symbol.flags & SymbolFlags.Alias) === 0) continue;
 		const aliased = await remoteChecker.getAliasedSymbol(symbol);
+		throwIfCancelled(call);
 		aliasedById.set(symbol.id, aliased);
 		remoteSymbols.add(aliased);
 	}
@@ -418,6 +456,7 @@ async function prefetchContext(
 				if (!resolvedHandles.has(handle)) resolvedHandles.set(handle, await handle.resolve());
 			}),
 	);
+	throwIfCancelled(call);
 
 	const handles = new Map<RemoteNodeHandle, NativeNodeHandle>();
 	const nativeHandle = (handle: RemoteNodeHandle): NativeNodeHandle => {
@@ -521,6 +560,8 @@ async function runNativeProgram<T>(
 	let failed = false;
 	const scope = { open: true };
 	try {
+		await connectTsgo(currentRuntime.api);
+		throwIfCancelled(call);
 		const previousSourceFileNames = currentRuntime.sourceFileNames;
 		const sourcesUnchanged =
 			currentRuntime.sources.size === normalizedSources.size &&
@@ -601,6 +642,7 @@ async function runNativeProgram<T>(
 			[...normalizedSources.keys()],
 			withChecker,
 			scope,
+			call,
 		);
 		const sourceFile = program.getSourceFile(normalizedEntryFileName);
 		if (!sourceFile) {
@@ -680,7 +722,8 @@ export function withNativeSource<T>(
 /**
  * Ends native source analysis now, without waiting on TypeScript: every pending call rejects
  * with {@link NativeSourceAnalysisAbandonedError} and never runs its callback, and the client's
- * tsgo process is ended. The next call opens a fresh client.
+ * tsgo process is ended, also when it was already closing; that close then settles. The next
+ * call opens a fresh client.
  */
 export function abandonNativeSourceAnalysis(): void {
 	for (const call of pendingCalls) {
@@ -691,14 +734,16 @@ export function abandonNativeSourceAnalysis(): void {
 	const currentRuntime = runtime;
 	runtime = undefined;
 	if (currentRuntime) endTsgo(currentRuntime.api);
+	for (const [api, settle] of closingApis) {
+		endTsgo(api);
+		settle();
+	}
 }
 
 /** Closes the client once the calls before it settled; it waits on TypeScript to release it. */
 export function closeNativeSourceAnalysis(): Promise<void> {
 	const close = queue.then(async () => {
-		const currentRuntime = runtime;
-		runtime = undefined;
-		await currentRuntime?.api.close();
+		if (runtime) await closeRuntime(runtime);
 	});
 	queue = close.then(
 		() => undefined,
