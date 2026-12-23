@@ -250,8 +250,8 @@ function renderDomainsTabs() {
 			initialBranding={branding}
 			organizationId="org_123"
 			defaultUrls={{
-				canonical: "https://acme.ui.z8-time.app",
-				alias: "https://org_123.ui.z8-time.app",
+				canonical: "https://acme.time.offdot.eu",
+				alias: "https://org_123.time.offdot.eu",
 			}}
 		/>,
 	);
@@ -595,8 +595,8 @@ describe("DomainsAndBrandingTabs behavior", () => {
 	it("renders generated platform URLs before custom domain setup", () => {
 		renderDomainsTabs();
 
-		expect(screen.getByText("https://acme.ui.z8-time.app")).toBeTruthy();
-		expect(screen.getByText("https://org_123.ui.z8-time.app")).toBeTruthy();
+		expect(screen.getByText("https://acme.time.offdot.eu")).toBeTruthy();
+		expect(screen.getByText("https://org_123.time.offdot.eu")).toBeTruthy();
 	});
 
 	it("offers only domain and branding tabs and preserves the selected view in the URL", async () => {

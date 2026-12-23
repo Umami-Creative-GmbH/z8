@@ -17,6 +17,7 @@ import {
 } from "@/lib/chat-installations/telegram-setup";
 import { ExternalServiceError, ValidationError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { isValidIanaTimeZone } from "@/lib/timezone/validation";
@@ -230,7 +231,7 @@ export const setupTelegramBot = organizationAction(
 				}
 			});
 
-			const appUrl = env.APP_URL || "https://z8-time.app";
+			const appUrl = env.APP_URL || HOSTED_APP_URL;
 			const webhookUrl = `${appUrl}/api/telegram/webhook/${webhookSecret}`;
 			const webhookRegistered = yield* telegram("setWebhook", "Failed to set up Telegram bot", () =>
 				setWebhook(input.botToken, webhookUrl, webhookSecret),

@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { organization } from "@/db/auth-schema";
 import { getOrganizationPlatformOrigins } from "@/lib/auth-domain-config";
 import { requireOrgAdminSettingsAccess } from "@/lib/auth-helpers";
+import { getPlatformRootDomain } from "@/lib/domain/platform-domain";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 import { getBrandingAction, getPlatformAuthConfigAction, listDomainsAction } from "../actions";
 
@@ -42,6 +43,7 @@ async function DomainSettingsContent({
 			initialPlatformAuth={platformAuth}
 			organizationId={organizationId}
 			defaultUrls={{ canonical: canonicalDefaultUrl }}
+			platformDomain={getPlatformRootDomain()}
 		/>
 	);
 }

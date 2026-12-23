@@ -1,5 +1,6 @@
 import type { EmailTemplateKey } from "@/db/schema";
 import { exportHistoryPath } from "@/lib/export/types";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import {
 	renderAbsenceRecordedByManager,
 	renderAbsenceRequestApproved,
@@ -47,7 +48,7 @@ export interface EmailTemplateDefinition<
 	renderDefault(data: TData): Promise<string>;
 }
 
-const appUrl = "https://app.z8-time.app";
+const appUrl = HOSTED_APP_URL;
 const approvalUrl = `${appUrl}/approvals/inbox`;
 
 const variableExamples: Record<string, string> = {

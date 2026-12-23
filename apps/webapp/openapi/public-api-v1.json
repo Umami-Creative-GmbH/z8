@@ -7,7 +7,7 @@
 	},
 	"servers": [
 		{
-			"url": "https://ui.z8-time.app",
+			"url": "https://time.offdot.eu",
 			"description": "Z8"
 		}
 	],

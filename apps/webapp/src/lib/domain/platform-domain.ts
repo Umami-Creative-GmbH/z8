@@ -3,6 +3,8 @@ import { db } from "@/db";
 import { organization } from "@/db/auth-schema";
 import { organizationBranding } from "@/db/schema";
 import { env } from "@/env";
+import { HOSTED_DOMAIN } from "@/lib/hosted-domain";
+import { ORGANIZATION_ALIAS_PREFIX } from "@/lib/organization/reserved-slugs";
 import { getConfiguredProviders } from "@/lib/social-oauth";
 import { getPlatformAuthConfig } from "./host-auth-config";
 import {
@@ -62,8 +64,7 @@ export function normalizeDomainHost(host: string | null): string | null {
 
 export function getPlatformRootDomain(): string {
 	return (
-		normalizeDomainHost(env.PLATFORM_DOMAIN ?? env.MAIN_DOMAIN ?? "ui.z8-time.app") ??
-		"ui.z8-time.app"
+		normalizeDomainHost(env.PLATFORM_DOMAIN ?? env.MAIN_DOMAIN ?? HOSTED_DOMAIN) ?? HOSTED_DOMAIN
 	);
 }
 
@@ -133,15 +134,15 @@ export function getPlatformOrganizationAliasLabel(organizationId: string): strin
 	const bytes = new TextEncoder().encode(organizationId);
 	const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 
-	return `orgid-${hex}`;
+	return `${ORGANIZATION_ALIAS_PREFIX}${hex}`;
 }
 
 function getOrganizationIdFromAliasLabel(label: string): string | null {
-	if (!label.startsWith("orgid-")) {
+	if (!label.startsWith(ORGANIZATION_ALIAS_PREFIX)) {
 		return null;
 	}
 
-	const hex = label.slice("orgid-".length);
+	const hex = label.slice(ORGANIZATION_ALIAS_PREFIX.length);
 	if (!hex || hex.length % 2 !== 0 || /[^0-9a-f]/.test(hex)) {
 		return null;
 	}

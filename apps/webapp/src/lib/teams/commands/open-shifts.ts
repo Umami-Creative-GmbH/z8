@@ -14,6 +14,7 @@ import {
 	OpenShiftsService,
 	OpenShiftsServiceLive,
 } from "@/lib/effect/services/open-shifts.service";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import { buildOpenShiftsCard } from "../cards/open-shifts-card";
 import { getCommandTemporalContext } from "./command-temporal";
@@ -141,7 +142,7 @@ async function openShiftsHandler(ctx: BotCommandContext): Promise<BotCommandResp
 		}
 
 		// Build Adaptive Card with pickup buttons
-		const appUrl = env.APP_URL || "https://z8-time.app";
+		const appUrl = env.APP_URL || HOSTED_APP_URL;
 		const card = buildOpenShiftsCard({
 			shifts,
 			timezone,

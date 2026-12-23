@@ -36,6 +36,7 @@ import {
 	IconUsers,
 } from "@tabler/icons-react";
 import type { FeatureFlagState } from "@/components/settings/settings-config";
+import { HOSTED_DOCS_URL } from "@/lib/hosted-domain";
 import {
 	MY_DRIVING_LICENCE_PATH,
 	TEAM_DRIVING_LICENCE_PATH,
@@ -631,7 +632,7 @@ export const APP_NAVIGATION_MANIFEST: readonly NavigationManifestEntry[] = [
 	},
 	{
 		id: "get-help",
-		href: "https://docs.z8-time.app/docs",
+		href: HOSTED_DOCS_URL,
 		titleKey: "nav.get-help",
 		titleDefault: "Get Help",
 		icon: IconHelp,

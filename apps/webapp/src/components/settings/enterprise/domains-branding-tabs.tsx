@@ -25,6 +25,7 @@ interface DomainsAndBrandingTabsProps {
 	defaultUrls: {
 		canonical: string;
 	};
+	platformDomain: string;
 	initialPlatformAuth: PlatformAuthConfigResponse;
 }
 
@@ -34,6 +35,7 @@ export function DomainsAndBrandingTabs({
 	initialPlatformAuth,
 	organizationId,
 	defaultUrls,
+	platformDomain,
 }: DomainsAndBrandingTabsProps) {
 	const { t } = useTranslate();
 
@@ -56,6 +58,7 @@ export function DomainsAndBrandingTabs({
 							initialDomains={initialDomains}
 							organizationId={organizationId}
 							defaultUrls={defaultUrls}
+							platformDomain={platformDomain}
 							initialPlatformAuth={initialPlatformAuth}
 						/>
 					),

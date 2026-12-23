@@ -95,7 +95,9 @@ vi.mock(
 );
 
 const { db } = await import("@/db");
-const { user: userTable } = await import("@/db/auth-schema");
+const { organization: organizationTable, user: userTable } = await import(
+	"@/db/auth-schema"
+);
 const {
 	captureAuthTransactions,
 	runCoordinatedAuthMutation,
@@ -164,6 +166,13 @@ describe("coordinated organization creation on PostgreSQL", () => {
 				},
 				organizationHooks: createCoordinatedOrganizationHooks({
 					beforeUpdateOrganization: async () => undefined,
+					findOrganizationSlug: async (organizationId) =>
+						(
+							await db.query.organization.findFirst({
+								where: eq(organizationTable.id, organizationId),
+								columns: { slug: true },
+							})
+						)?.slug,
 					beforeCreateInvitation: async () => undefined,
 					joinOnAcceptedInvitation: async () => async () => undefined,
 					joinOnAddedMember: async (_transaction, { user }) => async () => {
@@ -176,7 +185,7 @@ describe("coordinated organization creation on PostgreSQL", () => {
 	harness.auth = auth;
 
 	/** The create-organization dialog's request, through the coordinated `/api/auth` handler. */
-	const createOverHttp = () =>
+	const createOverHttp = (requestedSlug = slug) =>
 		handleCoordinatedAuthRequest(
 			auth.$context,
 			new Request(`${origin}/api/auth/organization/create`, {
@@ -186,7 +195,25 @@ describe("coordinated organization creation on PostgreSQL", () => {
 					authorization: `Bearer ${token}`,
 					"content-type": "application/json",
 				},
-				body: JSON.stringify({ name: "T359 created", slug }),
+				body: JSON.stringify({ name: "T359 created", slug: requestedSlug }),
+			}),
+			(request) => auth.handler(request),
+		);
+
+	const updateOverHttp = (
+		organizationId: string,
+		data: { name?: string; slug?: string },
+	) =>
+		handleCoordinatedAuthRequest(
+			auth.$context,
+			new Request(`${origin}/api/auth/organization/update`, {
+				method: "POST",
+				headers: {
+					origin,
+					authorization: `Bearer ${token}`,
+					"content-type": "application/json",
+				},
+				body: JSON.stringify({ organizationId, data }),
 			}),
 			(request) => auth.handler(request),
 		);
@@ -442,6 +469,49 @@ describe("coordinated organization creation on PostgreSQL", () => {
 
 			expect(response.status).toBeGreaterThanOrEqual(400);
 			await expectNothingCreated(rolloutRowsBefore);
+		});
+	});
+
+	describe("reserved slugs (#2357)", () => {
+		it.each(["docs", "Docs", "orgid-6f7267"])(
+			"refuses to create an organization as %s and leaves nothing behind",
+			async (reservedSlug) => {
+				const rolloutRowsBefore = await rolloutRowCount();
+
+				const response = await createOverHttp(reservedSlug);
+
+				expect(response.status).toBe(400);
+				expect(await response.json()).toMatchObject({
+					code: "ORGANIZATION_SLUG_RESERVED",
+				});
+				await expectNothingCreated(rolloutRowsBefore);
+			},
+		);
+
+		it("refuses a change to a reserved slug, but keeps one an organization already has", async () => {
+			const { id } = (await (await createOverHttp()).json()) as { id: string };
+
+			expect((await updateOverHttp(id, { slug: "DOCS" })).status).toBe(400);
+			expect((await createdRows()).organizationId).toBe(id);
+
+			await admin.query("update organization set slug = $1 where id = $2", [
+				"docs",
+				id,
+			]);
+			try {
+				const renamed = await updateOverHttp(id, {
+					name: "T359 renamed",
+					slug: "docs",
+				});
+				expect(renamed.status).toBe(200);
+				expect(await renamed.json()).toMatchObject({
+					name: "T359 renamed",
+					slug: "docs",
+				});
+				expect((await updateOverHttp(id, { slug: "api" })).status).toBe(400);
+			} finally {
+				await admin.query("delete from organization where id = $1", [id]);
+			}
 		});
 	});
 

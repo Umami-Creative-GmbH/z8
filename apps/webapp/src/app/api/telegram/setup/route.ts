@@ -19,6 +19,7 @@ import { env } from "@/env";
 import { auth } from "@/lib/auth";
 import { runActiveOrganizationActionActorCheck as requireActiveOrganizationActionActor } from "@/lib/auth/organization-action-authorization";
 import { hasOrganizationRole } from "@/lib/auth/organization-role";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import { checkRateLimit, createRateLimitResponse, getClientIp } from "@/lib/rate-limit";
 import { storeOrgSecret } from "@/lib/vault";
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
 		}
 
 		// Register webhook with Telegram
-		const appUrl = env.APP_URL || "https://z8-time.app";
+		const appUrl = env.APP_URL || HOSTED_APP_URL;
 		const webhookUrl = `${appUrl}/api/telegram/webhook/${webhookSecret}`;
 
 		const webhookRegistered = await setWebhook(botToken, webhookUrl, webhookSecret);

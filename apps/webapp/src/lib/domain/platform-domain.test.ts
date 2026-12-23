@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockState = vi.hoisted(() => ({
 	env: {
-		MAIN_DOMAIN: "ui.z8-time.app",
-		PLATFORM_DOMAIN: "ui.z8-time.app",
+		MAIN_DOMAIN: "time.offdot.eu" as string | undefined,
+		PLATFORM_DOMAIN: "time.offdot.eu" as string | undefined,
 		APP_URL: undefined as string | undefined,
 		BETTER_AUTH_URL: undefined as string | undefined,
 		NEXT_PUBLIC_APP_URL: undefined as string | undefined,
@@ -51,8 +51,8 @@ describe("platform domain host helpers", () => {
 		mockState.db.query.organization.findFirst.mockReset();
 		mockState.db.query.organizationBranding.findFirst.mockReset();
 		mockState.getConfiguredProviders.mockReset();
-		mockState.env.MAIN_DOMAIN = "ui.z8-time.app";
-		mockState.env.PLATFORM_DOMAIN = "ui.z8-time.app";
+		mockState.env.MAIN_DOMAIN = "time.offdot.eu";
+		mockState.env.PLATFORM_DOMAIN = "time.offdot.eu";
 		mockState.env.APP_URL = undefined;
 		mockState.env.BETTER_AUTH_URL = undefined;
 		mockState.env.NEXT_PUBLIC_APP_URL = undefined;
@@ -65,15 +65,15 @@ describe("platform domain host helpers", () => {
 	});
 
 	it("normalizes hosts by lowercasing and removing ports", () => {
-		expect(normalizeDomainHost("Acme.UI.Z8-Time.App:443")).toBe("acme.ui.z8-time.app");
-		expect(normalizeDomainHost("https://Acme.UI.Z8-Time.App/login")).toBe("acme.ui.z8-time.app");
+		expect(normalizeDomainHost("Acme.Time.OffDot.EU:443")).toBe("acme.time.offdot.eu");
+		expect(normalizeDomainHost("https://Acme.Time.OffDot.EU/login")).toBe("acme.time.offdot.eu");
 		expect(normalizeDomainHost("  ")).toBeNull();
 	});
 
 	it("classifies the main domain and localhost as main", () => {
-		expect(classifyDomainHost("ui.z8-time.app")).toEqual({
+		expect(classifyDomainHost("time.offdot.eu")).toEqual({
 			type: "main",
-			hostname: "ui.z8-time.app",
+			hostname: "time.offdot.eu",
 		});
 		expect(classifyDomainHost("localhost:3000")).toEqual({ type: "main", hostname: "localhost" });
 		expect(classifyDomainHost("tenant.localhost:3000")).toEqual({
@@ -83,13 +83,13 @@ describe("platform domain host helpers", () => {
 	});
 
 	it("classifies one-label platform organization subdomains", () => {
-		expect(classifyDomainHost("acme.ui.z8-time.app")).toEqual({
+		expect(classifyDomainHost("acme.time.offdot.eu")).toEqual({
 			type: "platformOrganization",
-			hostname: "acme.ui.z8-time.app",
+			hostname: "acme.time.offdot.eu",
 			label: "acme",
-			rootDomain: "ui.z8-time.app",
+			rootDomain: "time.offdot.eu",
 		});
-		expect(getPlatformOrganizationLabel("org_123.ui.z8-time.app")).toBe("org_123");
+		expect(getPlatformOrganizationLabel("org_123.time.offdot.eu")).toBe("org_123");
 	});
 
 	it("builds a dns-safe organization id alias label", () => {
@@ -108,11 +108,20 @@ describe("platform domain host helpers", () => {
 		});
 	});
 
+	it("uses the hosted platform domain when none is configured", () => {
+		mockState.env.PLATFORM_DOMAIN = undefined;
+		mockState.env.MAIN_DOMAIN = undefined;
+
+		expect(classifyDomainHost("time.offdot.eu")?.type).toBe("main");
+		expect(getPlatformOrganizationLabel("acme.time.offdot.eu")).toBe("acme");
+		expect(classifyDomainHost("a.b.time.offdot.eu")?.type).toBe("unknownPlatform");
+	});
+
 	it("does not classify multi-level platform hosts as organization subdomains", () => {
-		expect(classifyDomainHost("deep.acme.ui.z8-time.app")).toEqual({
+		expect(classifyDomainHost("deep.acme.time.offdot.eu")).toEqual({
 			type: "unknownPlatform",
-			hostname: "deep.acme.ui.z8-time.app",
-			rootDomain: "ui.z8-time.app",
+			hostname: "deep.acme.time.offdot.eu",
+			rootDomain: "time.offdot.eu",
 		});
 	});
 
@@ -151,8 +160,8 @@ describe("platform organization resolution", () => {
 		mockState.db.query.organization.findFirst.mockReset();
 		mockState.db.query.organizationBranding.findFirst.mockReset();
 		mockState.getConfiguredProviders.mockReset();
-		mockState.env.MAIN_DOMAIN = "ui.z8-time.app";
-		mockState.env.PLATFORM_DOMAIN = "ui.z8-time.app";
+		mockState.env.MAIN_DOMAIN = "time.offdot.eu";
+		mockState.env.PLATFORM_DOMAIN = "time.offdot.eu";
 		mockState.getConfiguredProviders.mockResolvedValue({
 			google: false,
 			github: false,
@@ -232,14 +241,14 @@ describe("platform organization resolution", () => {
 			apple: false,
 		});
 
-		const result = await getPlatformDomainConfig("acme.ui.z8-time.app");
+		const result = await getPlatformDomainConfig("acme.time.offdot.eu");
 
 		expect(mockState.getPlatformAuthConfig).toHaveBeenCalledWith("org_123");
 		expect(result).toEqual({
 			organizationId: "org_123",
 			organizationSlug: "acme",
-			domain: "acme.ui.z8-time.app",
-			canonicalDomain: "acme.ui.z8-time.app",
+			domain: "acme.time.offdot.eu",
+			canonicalDomain: "acme.time.offdot.eu",
 			isCanonical: true,
 			// The organization's own canonical-domain sign-in methods, SSO included (#1885).
 			authConfig: ENTRA_ONLY,
@@ -271,12 +280,12 @@ describe("platform organization resolution", () => {
 		mockState.db.query.organizationBranding.findFirst.mockResolvedValueOnce(null);
 		mockState.getPlatformAuthConfig.mockResolvedValueOnce(ENTRA_ONLY);
 
-		const result = await getPlatformDomainConfig("org_123.ui.z8-time.app");
+		const result = await getPlatformDomainConfig("org_123.time.offdot.eu");
 
 		expect(result?.organizationId).toBe("org_123");
 		expect(result?.organizationSlug).toBe("acme");
-		expect(result?.domain).toBe("org_123.ui.z8-time.app");
-		expect(result?.canonicalDomain).toBe("acme.ui.z8-time.app");
+		expect(result?.domain).toBe("org_123.time.offdot.eu");
+		expect(result?.canonicalDomain).toBe("acme.time.offdot.eu");
 		expect(result?.isCanonical).toBe(false);
 	});
 });

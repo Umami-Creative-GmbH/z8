@@ -11,6 +11,7 @@
 import type { NextRequest } from "next/server";
 import { connection, NextResponse } from "next/server";
 import { env } from "@/env";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 
 const logger = createLogger("SlackOAuthCallback");
@@ -22,7 +23,7 @@ async function handleSlackOAuthCallback(request: NextRequest) {
 	const error = searchParams.get("error");
 
 	if (error) {
-		const appUrl = env.APP_URL || "https://z8-time.app";
+		const appUrl = env.APP_URL || HOSTED_APP_URL;
 		const url = new URL("/settings/notification-channels", appUrl);
 		url.searchParams.set("tab", "slack");
 		url.searchParams.set("slack_error", error);

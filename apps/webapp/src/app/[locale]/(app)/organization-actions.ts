@@ -4,8 +4,10 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { organization } from "@/db/auth-schema";
 import { getRequestSession } from "@/lib/auth/request-session";
+import { isReservedOrganizationSlug } from "@/lib/organization/reserved-slugs";
 
-async function isSlugTaken(slug: string): Promise<boolean> {
+async function isSlugUnavailable(slug: string): Promise<boolean> {
+	if (isReservedOrganizationSlug(slug)) return true;
 	const existingOrg = await db.query.organization.findFirst({
 		where: eq(organization.slug, slug),
 	});
@@ -13,7 +15,7 @@ async function isSlugTaken(slug: string): Promise<boolean> {
 }
 
 /**
- * Check if an organization slug is available (not already taken)
+ * Check if an organization slug is available (neither reserved nor already taken)
  */
 export async function checkSlugAvailability(slug: string): Promise<boolean> {
 	const session = await getRequestSession();
@@ -21,12 +23,12 @@ export async function checkSlugAvailability(slug: string): Promise<boolean> {
 		throw new Error("Unauthorized");
 	}
 
-	return !(await isSlugTaken(slug));
+	return !(await isSlugUnavailable(slug));
 }
 
 /**
  * Generate a unique slug based on a name
- * If the base slug is taken, appends numbers until unique
+ * If the base slug is reserved or taken, appends numbers until unique
  */
 export async function generateUniqueSlug(baseName: string): Promise<string> {
 	const session = await getRequestSession();
@@ -38,12 +40,14 @@ export async function generateUniqueSlug(baseName: string): Promise<string> {
 		.toLowerCase()
 		.trim()
 		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "");
+		.replace(/^-+|-+$/g, "")
+		// Every "orgid-…" slug is reserved, so appending a number would never free it.
+		.replace(/^orgid(?=-|$)/, "org-id");
 
 	let slug = baseSlug;
 	let counter = 2;
 
-	while (await isSlugTaken(slug)) {
+	while (await isSlugUnavailable(slug)) {
 		slug = `${baseSlug}-${counter}`;
 		counter++;
 	}

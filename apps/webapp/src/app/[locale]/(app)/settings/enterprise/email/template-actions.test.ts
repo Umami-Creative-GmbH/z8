@@ -316,7 +316,7 @@ describe("email template settings actions", () => {
 			to: "admin@example.com",
 			organizationId: "org_1",
 			subject: "Reset Alex Morgan",
-			html: "<p>https://app.z8-time.app/reset-password?token=preview</p>",
+			html: "<p>https://time.offdot.eu/reset-password?token=preview</p>",
 		});
 	});
 
@@ -334,7 +334,7 @@ describe("email template settings actions", () => {
 			to: "admin@example.com",
 			organizationId: "org_1",
 			subject: "Reset Alex Morgan",
-			html: '<a href="https://app.z8-time.app/reset-password?token=preview">Reset password</a>',
+			html: '<a href="https://time.offdot.eu/reset-password?token=preview">Reset password</a>',
 		});
 	});
 

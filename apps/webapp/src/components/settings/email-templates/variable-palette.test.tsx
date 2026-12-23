@@ -36,7 +36,7 @@ describe("VariablePalette", () => {
 						label: "Verification URL",
 						description: "Verification link.",
 						example:
-							"https://app.z8-time.app/verify-email?token=preview-token-with-a-long-value",
+							"https://time.offdot.eu/verify-email?token=preview-token-with-a-long-value",
 					},
 				]}
 				onInsert={vi.fn()}
@@ -48,7 +48,7 @@ describe("VariablePalette", () => {
 		});
 		const token = screen.getByText("{{verificationUrl}}");
 		const example = screen.getByText(
-			"https://app.z8-time.app/verify-email?token=preview-token-with-a-long-value",
+			"https://time.offdot.eu/verify-email?token=preview-token-with-a-long-value",
 		);
 
 		expect(button.className).toContain("w-full");

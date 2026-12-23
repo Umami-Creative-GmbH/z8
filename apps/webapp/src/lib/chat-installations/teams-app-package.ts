@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import type { ChatInstallationStatus, ChatVerificationState } from "@/db/schema/chat-installations";
+import { HOSTED_APP_URL, HOSTED_DOMAIN } from "@/lib/hosted-domain";
 
 export const TEAMS_MANIFEST_SCHEMA_URL =
 	"https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json";
@@ -121,7 +122,7 @@ export interface TeamsCandidateSetupView {
 }
 
 function normalizeBaseUrl(rawUrl?: string): string {
-	const raw = (rawUrl || "https://z8-time.app").trim();
+	const raw = (rawUrl || HOSTED_APP_URL).trim();
 	return raw.replace(/\/+$/, "");
 }
 
@@ -129,7 +130,7 @@ function extractValidDomain(baseUrl: string): string {
 	try {
 		return new URL(baseUrl).hostname;
 	} catch {
-		return "z8-time.app";
+		return HOSTED_DOMAIN;
 	}
 }
 

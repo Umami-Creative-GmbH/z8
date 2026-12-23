@@ -45,7 +45,7 @@ describe("public OpenAPI download", () => {
 	});
 
 	it("keeps hosted imports on the hosted API instead of the documentation host", async () => {
-		installation.APP_URL = "https://ui.z8-time.app";
+		installation.APP_URL = "https://time.offdot.eu";
 		const response = await GET(
 			new Request("http://localhost:3000/api/v1/openapi.json"),
 		);
@@ -53,10 +53,10 @@ describe("public OpenAPI download", () => {
 		// Resolve the imported server even if the client was opened on the docs site.
 		const server = new URL(
 			imported.servers[0].url,
-			"https://docs.z8-time.app/docs/api-reference",
+			"https://docs.time.offdot.eu/docs/api-reference",
 		);
 		expect(new URL("/api/v1/work-periods", server).href).toBe(
-			"https://ui.z8-time.app/api/v1/work-periods",
+			"https://time.offdot.eu/api/v1/work-periods",
 		);
 	});
 
@@ -157,8 +157,8 @@ describe("public OpenAPI download", () => {
 					headers: {
 						Authorization: "Bearer PRIVATE-API-KEY",
 						Cookie: "better-auth.session_token=PRIVATE-SESSION",
-						Origin: "https://docs.z8-time.app",
-						"x-forwarded-host": "docs.z8-time.app",
+						Origin: "https://docs.time.offdot.eu",
+						"x-forwarded-host": "docs.time.offdot.eu",
 					},
 				},
 			),
