@@ -45,6 +45,10 @@ vi.mock("@/components/auth-shell-controls", () => ({
 	),
 }));
 
+vi.mock("@/components/brand-colors/request-brand-colors", () => ({
+	RequestBrandColors: () => null,
+}));
+
 vi.mock("@/components/info-footer", () => ({
 	InfoFooter: () => <footer>Info footer</footer>,
 }));

@@ -375,8 +375,12 @@ export async function getOrganizationBranding(
 	};
 }
 
+function patched(next: string | null | undefined, existing: string | null): string | null {
+	return next === undefined ? existing : next;
+}
+
 /**
- * Update organization branding
+ * Update organization branding: null clears a field, an omitted field keeps its value.
  */
 export async function updateOrganizationBranding(
 	organizationId: string,
@@ -390,11 +394,14 @@ export async function updateOrganizationBranding(
 		await db
 			.update(organizationBranding)
 			.set({
-				logoUrl: branding.logoUrl ?? existingBranding.logoUrl,
-				backgroundImageUrl: branding.backgroundImageUrl ?? existingBranding.backgroundImageUrl,
-				appName: branding.appName ?? existingBranding.appName,
-				primaryColor: branding.primaryColor ?? existingBranding.primaryColor,
-				accentColor: branding.accentColor ?? existingBranding.accentColor,
+				logoUrl: patched(branding.logoUrl, existingBranding.logoUrl),
+				backgroundImageUrl: patched(
+					branding.backgroundImageUrl,
+					existingBranding.backgroundImageUrl,
+				),
+				appName: patched(branding.appName, existingBranding.appName),
+				primaryColor: patched(branding.primaryColor, existingBranding.primaryColor),
+				accentColor: patched(branding.accentColor, existingBranding.accentColor),
 			})
 			.where(eq(organizationBranding.organizationId, organizationId));
 	} else {

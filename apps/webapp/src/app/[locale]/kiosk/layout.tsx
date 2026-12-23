@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 
 /**
@@ -14,6 +15,7 @@ export default function KioskLayout({
 }) {
 	return (
 		<RouteTranslationBoundary route="/kiosk" params={params}>
+			<RequestBrandColors />
 			{children}
 		</RouteTranslationBoundary>
 	);

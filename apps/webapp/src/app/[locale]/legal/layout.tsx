@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AuthShellControls } from "@/components/auth-shell-controls";
+import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
 import { InfoFooter } from "@/components/info-footer";
 import { pageSafeAreaPaddingClassName } from "@/components/ui/safe-area";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
@@ -13,6 +14,7 @@ export default function LegalLayout({
 }) {
 	return (
 		<RouteTranslationBoundary route="/legal" params={params}>
+			<RequestBrandColors />
 			<div className="min-h-svh overflow-x-hidden bg-background">
 				<section
 					className={`flex min-h-svh flex-col px-4 sm:px-8 lg:px-10 ${pageSafeAreaPaddingClassName}`}

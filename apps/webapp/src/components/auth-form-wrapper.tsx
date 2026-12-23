@@ -34,17 +34,9 @@ export function AuthFormWrapper({
 	// Read the inlined value directly: importing `@/env` would ship every env schema to the auth pages.
 	const visibleBuildHash = buildHash ?? process.env.NEXT_PUBLIC_BUILD_HASH;
 
-	const customStyles = branding?.primaryColor
-		? ({
-				"--primary": branding.primaryColor,
-				"--ring": branding.primaryColor,
-			} as React.CSSProperties)
-		: undefined;
-
 	return (
 		<div
 			className={cn("mx-auto w-full max-w-md", className)}
-			style={customStyles}
 			{...props}
 		>
 			<Card className="relative w-full border-border bg-card shadow-sm">
