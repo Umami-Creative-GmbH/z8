@@ -1,5 +1,6 @@
 import type { ReviewedDecisionTarget } from "../evidence/work-period-evidence";
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { decodeApprovalDatabaseTimestampWithoutTimeZone } from "../approval-database-row";
 import type {
@@ -80,12 +81,7 @@ function fail(message?: string): never {
 }
 
 function resultRows(result: unknown): unknown[] {
-	return typeof result === "object" &&
-		result !== null &&
-		"rows" in result &&
-		Array.isArray(result.rows)
-		? result.rows
-		: [];
+	return readSqlRows(result) ?? [];
 }
 
 interface OrdinaryWorkPeriodEvidenceRow {

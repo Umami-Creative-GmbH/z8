@@ -4,6 +4,7 @@ import { Temporal } from "temporal-polyfill";
 import { vacationAllowance, vacationPolicyRevision } from "@/db/schema";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import type { VacationPolicy } from "./vacation-policy-store";
+import { sqlRows } from "@/db/sql-rows";
 
 export type VacationPolicyResolution =
 	| {
@@ -55,7 +56,7 @@ export async function loadEmployeeVacationPolicy(
 	const result = await database.execute<PolicyAtRow>(
 		sql`select * from vacation_policy_at(${input.organizationId},${input.employeeId}::uuid,${date}::date)`,
 	);
-	const row = result.rows[0];
+	const row = sqlRows(result)[0];
 	if (!row || row.status === "missing") return { status: "missing" };
 	if (row.status === "incompatible_transition")
 		return {
@@ -147,7 +148,7 @@ export async function loadEmployeeVacationPolicyPeriods(
   LEFT JOIN vacation_allowance p ON p.id=r.policy_ids[1] AND p.organization_id=${input.organizationId}
   WHERE s.next_day IS NOT NULL ORDER BY s.employee_id,s.boundary_date
  `);
-	for (const row of rows.rows) {
+	for (const row of sqlRows(rows)) {
 		let resolution: VacationPolicyResolution;
 		if (row.status === "resolved" && row.policy)
 			resolution = {

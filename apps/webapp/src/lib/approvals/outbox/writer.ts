@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import { dateFromInstant } from "@/lib/datetime/temporal-core";
 import type {
 	ApprovalDbService,
@@ -24,18 +25,16 @@ export class ApprovalOutboxIdempotencyConflictError extends Error {
 }
 
 function insertedId(result: unknown): string | null {
-	if (!result || typeof result !== "object" || !("rows" in result)) return null;
-	const rows = (result as { rows?: unknown }).rows;
-	if (!Array.isArray(rows) || rows.length === 0) return null;
+	const rows = readSqlRows(result);
+	if (!rows || rows.length === 0) return null;
 	const row = rows[0];
 	if (!row || typeof row !== "object" || !("id" in row)) return null;
 	return typeof row.id === "string" ? row.id : null;
 }
 
 function existingOutboxRow(result: unknown): ExistingOutboxRow | null {
-	if (!result || typeof result !== "object" || !("rows" in result)) return null;
-	const rows = result.rows;
-	if (!Array.isArray(rows) || rows.length !== 1) return null;
+	const rows = readSqlRows(result);
+	if (!rows || rows.length !== 1) return null;
 	const row = rows[0];
 	if (
 		!row ||

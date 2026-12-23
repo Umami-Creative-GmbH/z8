@@ -7,7 +7,7 @@
  */
 
 import { and, eq, isNull } from "drizzle-orm";
-import { db } from "..";
+import type { SeedDatabase } from "./seed-database";
 import { workPolicyPreset } from "../schema";
 import type { TimeRegulationBreakRulesPreset } from "../schema/types";
 
@@ -186,7 +186,7 @@ export const workPolicyPresetsData = [
  * Seeds the work policy presets into the database
  * Upserts system presets while preserving organization-owned custom presets
  */
-export async function seedWorkPolicyPresets() {
+export async function seedWorkPolicyPresets(db: SeedDatabase) {
 	console.log("  Seeding work policy presets...");
 
 	let upserted = 0;

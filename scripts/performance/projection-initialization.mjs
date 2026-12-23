@@ -2,19 +2,14 @@
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { bunScriptArgs } from "./bun-runner.mjs";
+/** Bun CLI arguments: the initializer runs on Bun behind the worker preload, like the worker image. */
 export function projectionInitializationArgs(manifest, progress, asOf) {
-	return [
-		"exec",
-		"tsx",
-		"--tsconfig",
-		"./tsconfig.json",
-		"--import",
-		"./src/worker-preload.mjs",
+	return bunScriptArgs(
 		"scripts/initialize-performance-projections.ts",
-		manifest,
-		progress,
-		asOf,
-	];
+		[manifest, progress, asOf],
+		{ preload: "./src/worker-preload.mjs" },
+	);
 }
 export async function preserveProjectionProgress(directory) {
 	const source = join(directory, "fixture-projection-progress.json");

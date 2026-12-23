@@ -13,6 +13,7 @@ import {
 	markDurableDispatchUncertain,
 	recordDurableDispatchIntent,
 } from "@/lib/chat-installations/durable-dispatch";
+import { sqlRows } from "@/db/sql-rows";
 
 export interface TelegramDigestDeliveryKey {
 	organizationId: string;
@@ -68,7 +69,7 @@ export async function claimTelegramDigestDelivery(
 		RETURNING "id"
 	`);
 
-	return result.rows.length === 1;
+	return sqlRows(result).length === 1;
 }
 
 export async function markTelegramDigestDeliverySent(
@@ -190,7 +191,7 @@ export async function beginTelegramDigestDispatch(
 				AND "logical_date" = ${key.logicalDate}
 			LIMIT 1
 		`);
-		const status = (existing.rows[0] as { status?: string } | undefined)?.status ?? null;
+		const status = (sqlRows(existing)[0] as { status?: string } | undefined)?.status ?? null;
 		if (status === "sent") {
 			const sentAttempt =
 				(await markDurableDispatchSent(

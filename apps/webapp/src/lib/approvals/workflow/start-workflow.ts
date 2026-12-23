@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import type { Instant } from "@/lib/datetime/temporal-core";
 import { parseInstant, systemClock } from "@/lib/datetime/temporal-core";
 import type {
@@ -1002,19 +1003,15 @@ export async function loadApprovalWorkflowStartPolicies(
 			) policy
 		) policy_row
 	`);
-	if (
-		!isRecord(policyResult) ||
-		!Array.isArray(policyResult.rows) ||
-		policyResult.rows.length !== 1 ||
-		!isRecord(policyResult.rows[0]) ||
-		!Array.isArray(policyResult.rows[0].policies)
-	) {
+	const policyRows = readSqlRows(policyResult);
+	const policyRow = policyRows?.length === 1 ? policyRows[0] : undefined;
+	if (!isRecord(policyRow) || !Array.isArray(policyRow.policies)) {
 		return fail("INVALID_POLICY", { field: "query_result" });
 	}
 	let policyJsonBytes: number;
 	try {
 		policyJsonBytes = new TextEncoder().encode(
-			JSON.stringify(policyResult.rows[0].policies),
+			JSON.stringify(policyRow.policies),
 		).byteLength;
 	} catch (error) {
 		return fail("INVALID_POLICY", { field: "policy.json" }, error);
@@ -1023,7 +1020,7 @@ export async function loadApprovalWorkflowStartPolicies(
 		return fail("INVALID_POLICY", { field: "policy.json" });
 	}
 	try {
-		return decodePolicies(policyResult.rows[0].policies, input.organizationId);
+		return decodePolicies(policyRow.policies, input.organizationId);
 	} catch (error) {
 		if (error instanceof ApprovalWorkflowStartError) throw error;
 		return fail("INVALID_POLICY", {}, error);

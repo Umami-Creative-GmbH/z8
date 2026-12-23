@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/effect/errors";
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
@@ -38,15 +39,7 @@ export type DeleteLocationOutcome =
 	  };
 
 function toRows(result: unknown): Record<string, unknown>[] {
-	if (
-		typeof result === "object" &&
-		result !== null &&
-		"rows" in result &&
-		Array.isArray(result.rows)
-	) {
-		return result.rows as Record<string, unknown>[];
-	}
-	return [];
+	return (readSqlRows(result) ?? []) as Record<string, unknown>[];
 }
 
 /**

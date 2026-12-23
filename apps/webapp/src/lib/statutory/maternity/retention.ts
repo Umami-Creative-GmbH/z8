@@ -37,6 +37,7 @@ import { maternityAcknowledgementKinds } from "../acknowledgement-kinds";
 import { lockProtectionRecordsForWrite } from "./protection-lock";
 import { type MaternityRetentionFacts, maternityRetentionEndsAt } from "./retention-deadline";
 import { withoutBoundValues } from "./value-free-failure";
+import { sqlRows } from "@/db/sql-rows";
 
 type Reader = Pick<DatabaseClient, "select" | "execute">;
 
@@ -69,8 +70,10 @@ export async function loadOrganizationsWithMaternityProtection(
 	db: Pick<DatabaseClient, "execute">,
 ): Promise<string[]> {
 	return withoutBoundValues("loadOrganizationsWithMaternityProtection", async () => {
-		const { rows } = await db.execute<{ organization_id: string }>(
-			sql`select distinct organization_id from (${retainedRows}) retained order by 1`,
+		const rows = sqlRows(
+			await db.execute<{ organization_id: string }>(
+				sql`select distinct organization_id from (${retainedRows}) retained order by 1`,
+			),
 		);
 		return rows.map((row) => row.organization_id);
 	});
@@ -88,7 +91,8 @@ async function loadRetained(
 	db: Reader,
 	scope: { readonly organizationId: string; readonly employeeId?: string },
 ): Promise<RetainedEmployee[]> {
-	const { rows } = await db.execute<RetainedEmployee>(sql`
+	const rows = sqlRows(
+		await db.execute<RetainedEmployee>(sql`
 		select employee_id, max(ends_on)::text as ends_on,
 			to_char(max(changed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as changed_at
 		from (${retainedRows}) retained
@@ -96,7 +100,8 @@ async function loadRetained(
 			${scope.employeeId ? sql`and employee_id = ${scope.employeeId}` : sql``}
 		group by employee_id
 		order by employee_id
-	`);
+	`),
+	);
 	return rows;
 }
 
@@ -123,8 +128,8 @@ async function lockForErasure(
 	scope: { readonly organizationId: string; readonly employeeId: string },
 ): Promise<void> {
 	await tx.execute(sql`select id from organization where id = ${scope.organizationId} for share`);
-	const { rows } = await tx.execute<{ before: string }>(
-		sql`select current_setting('lock_timeout') as before`,
+	const rows = sqlRows(
+		await tx.execute<{ before: string }>(sql`select current_setting('lock_timeout') as before`),
 	);
 	const setting = (value: string) =>
 		tx.execute(sql`select set_config('lock_timeout', ${value}, true)`);

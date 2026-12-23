@@ -34,6 +34,7 @@ import {
 import type { DrivingLicenceActor } from "./context";
 import { beginDrivingLicenceRetentionChange } from "./retention-state";
 import type { DrivingLicenceTransaction } from "./verifiers";
+import { sqlRows } from "@/db/sql-rows";
 
 async function assertAdministrator(
 	tx: DrivingLicenceTransaction,
@@ -241,7 +242,7 @@ async function listReports(
 	for (const { report, employeeName, endedAt } of reports) {
 		const periodEnd = [
 			...(endedAt ? [instantFromDate(endedAt)] : []),
-			...departures.rows
+			...sqlRows(departures)
 				.filter(
 					(d) =>
 						d.employee_id === report.employeeId &&

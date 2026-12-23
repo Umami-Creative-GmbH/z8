@@ -61,7 +61,11 @@ This chooses lower wasted computation over the earliest possible passing result 
 
 Seed the Bun install cache first, from trusted `dev` code in an independent workflow. Start with one measured warm-up, then seed only after dependency inputs change: the root lockfile, workspace configuration or relevant package manifests. Consolidate rapid updates with concurrency. A matching exact cache hit should avoid a redundant seed install. PR validation must not depend on the seed job succeeding.
 
-Linux warming installs the workspace dependencies; Windows warming installs the desktop dependencies. Match the existing setup-bun/setup-node actions, the `bun.lock` cache key, platform, architecture and the Bun install cache path (`~/.bun/install/cache`). Cache compatibility depends on archive version and paths as well as its displayed key. PRs can restore default/base-branch caches; other PR merge refs cannot share their caches directly.
+Linux warming installs the workspace dependencies; Windows warming installs the desktop dependencies. Match the pinned `oven-sh/setup-bun` action (Bun `1.5.0`), the `bun.lock` cache key, platform, architecture and the Bun install cache path (`~/.bun/install/cache`). Cache compatibility depends on archive version and paths as well as its displayed key. PRs can restore default/base-branch caches; other PR merge refs cannot share their caches directly.
+
+### Node.js only where Node runs
+
+Since the Bun `1.5.0` container runtime (#2326), four workflows run Bun alone and install no Node.js: `check-package-lock-sync`, `ci-cache-warm`, `code-quality` and `typecheck` (which generates route types with `bun --bun next typegen`). Keep `actions/setup-node` with Node 26 only in workflows that run `node --test`, the ESM CI and desktop release scripts, or runner-side Docker helpers such as `docker/scripts/cache-mounts.mjs`. A new workflow adds Node only when one of its steps runs Node. The Docker build cache-mount helper transfers the `bun-cache` and `next-cache` mounts through `oven/bun:1.5.0-slim`, the image the webapp build mounts them in, under `webapp-mounts-v2-` keys that hash `bun.lock` and `bunfig.toml`.
 
 Keep normal cold-install fallback for changed dependencies, cache misses and eviction. Avoid Windows compilation solely to seed Rust on every push; it could duplicate more work than it saves. Extend warming to Rust only after measuring cold rebuild demand. Do not run frequent scheduled installs simply to keep unused caches alive.
 

@@ -4,10 +4,10 @@ import { and, eq, ne, type SQL, type SQLWrapper, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { db } from "@/db";
 import { user } from "@/db/auth-schema";
+import { isPostgresError } from "@/db/postgres-error";
 import { employee } from "@/db/schema";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import { DatabaseError, ValidationError } from "@/lib/effect/errors";
-import { isConstraintViolation } from "@/lib/projects/constraint-violation";
 import { PERSONNEL_NUMBER_WHITESPACE_SQL } from "./personnel-number";
 import { PERSONNEL_NUMBER_TAKEN, personnelNumberTakenMessage } from "./personnel-number-refusal";
 
@@ -100,17 +100,12 @@ export async function assertPersonnelNumberFree(
 
 /** Whether a write failed on the personnel number unique index (a concurrent save won). */
 export function isPersonnelNumberConflict(error: unknown): boolean {
-	return isConstraintViolation(error, "23505", PERSONNEL_NUMBER_UNIQUE_INDEX);
+	return isPostgresError(error, "23505", PERSONNEL_NUMBER_UNIQUE_INDEX);
 }
 
 /** Whether a serializable transaction was rolled back because a concurrent one conflicted. */
 function isSerializationFailure(error: unknown): boolean {
-	let candidate: unknown = error;
-	for (let depth = 0; depth < 5 && candidate && typeof candidate === "object"; depth += 1) {
-		if ((candidate as { code?: unknown }).code === "40001") return true;
-		candidate = (candidate as { cause?: unknown }).cause;
-	}
-	return false;
+	return isPostgresError(error, "40001");
 }
 
 class PersonnelNumberManagedByIdp extends Error {}

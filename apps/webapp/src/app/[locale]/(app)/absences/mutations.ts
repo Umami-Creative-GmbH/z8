@@ -3,6 +3,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { employee } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import { notifyAbsenceDeputies } from "@/lib/absences/deputy-notifier";
 import { kickApprovalDelivery } from "@/lib/approvals/delivery/kick";
 import {
@@ -31,12 +32,7 @@ export interface CancelAbsenceEmployeeContext {
 }
 
 function resultRows(value: unknown): unknown[] {
-	return typeof value === "object" &&
-		value !== null &&
-		"rows" in value &&
-		Array.isArray(value.rows)
-		? value.rows
-		: [];
+	return readSqlRows(value) ?? [];
 }
 
 async function notifyManagersOfApprovedSelfCancellation(

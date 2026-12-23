@@ -28,8 +28,11 @@ export type StoreAppSignInResult =
 			reason: "rate-limited" | "unavailable" | "browser" | "callback" | "exchange";
 	  };
 
+/** A fetch call, without runtime-specific members such as Bun's `fetch.preconnect`. */
+type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
 export type StoreAppSignInDependencies = {
-	fetch: typeof fetch;
+	fetch: FetchLike;
 	/** Opens the system browser's auth session and waits for the callback. */
 	openAuthSession: (url: string, callbackScheme: string) => Promise<AuthSessionOutcome>;
 };
@@ -54,7 +57,7 @@ function codeFromCallback(callbackUrl: string): string | null {
 }
 
 function postJson(
-	fetcher: typeof fetch,
+	fetcher: FetchLike,
 	url: string,
 	body: unknown,
 	headers: Record<string, string> = {},

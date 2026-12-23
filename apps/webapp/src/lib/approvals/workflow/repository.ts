@@ -1,4 +1,6 @@
 import { sql } from "drizzle-orm";
+import { extractPostgresSqlState } from "@/db/postgres-error";
+import { readSqlRows } from "@/db/sql-rows";
 import { instantFromDB, instantToDB } from "@/lib/datetime/drizzle-adapter";
 import type { Clock, Instant } from "@/lib/datetime/temporal-core";
 import {
@@ -180,7 +182,7 @@ function integer(value: unknown): value is number {
 }
 
 function resultRows(result: unknown): unknown[] {
-	return isRecord(result) && Array.isArray(result.rows) ? result.rows : [];
+	return readSqlRows(result) ?? [];
 }
 
 function oneRow(
@@ -200,11 +202,7 @@ function exactlyOne(result: unknown, entity: string): void {
 }
 
 function databaseErrorCode(error: unknown): string | undefined {
-	if (!isRecord(error)) return undefined;
-	if (typeof error.code === "string") return error.code;
-	return isRecord(error.cause) && typeof error.cause.code === "string"
-		? error.cause.code
-		: undefined;
+	return extractPostgresSqlState(error);
 }
 
 function cloneJson(value: unknown, ancestors = new Set<object>()): JsonValue {

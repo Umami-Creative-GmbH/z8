@@ -31,6 +31,7 @@ import type {
 	OffboardingReviewKind,
 	PastDeparturePreview,
 } from "./view-types";
+import { sqlRows } from "@/db/sql-rows";
 
 type QueryDatabase = Pick<typeof rootDatabase, "execute" | "select">;
 
@@ -202,13 +203,13 @@ async function loadFollowUp(
 		WHERE organization_id = ${input.organizationId} AND ${input.anchor}
 		ORDER BY created_at, id
 	`);
-	const failedTasks = tasks.rows
+	const failedTasks = sqlRows(tasks)
 		.filter((task) => task.status === "failed")
 		.map((task) => ({
 			id: task.id,
 			kind: task.kind as OffboardingFollowUpTaskKind,
 		}));
-	const reviews = reviewRows.rows.map((review) => ({
+	const reviews = sqlRows(reviewRows).map((review) => ({
 		id: review.id,
 		kind: review.kind,
 		status: review.status,
@@ -219,7 +220,7 @@ async function loadFollowUp(
 		failedTasks,
 		reviews,
 		followUp: {
-			pending: tasks.rows.filter(
+			pending: sqlRows(tasks).filter(
 				(task) => task.status === "pending" || task.status === "processing",
 			).length,
 			failed: failedTasks.length,
@@ -243,7 +244,7 @@ export async function getDeactivationFollowUp(
 		WHERE organization_id = ${input.organizationId} AND id = ${input.deactivationId}::uuid
 			AND employee_id = ${input.employeeId}::uuid
 	`);
-	if (owned.rows.length === 0) return null;
+	if (sqlRows(owned).length === 0) return null;
 	return loadFollowUp(database, {
 		organizationId: input.organizationId,
 		employeeId: input.employeeId,
@@ -286,7 +287,7 @@ async function resolveViewer(
 			AND manager.user_id = ${input.actorUserId} AND manager.is_active = true
 		LIMIT 1
 	`);
-	return manager.rows.length > 0 ? "manager" : null;
+	return sqlRows(manager).length > 0 ? "manager" : null;
 }
 
 /**
@@ -322,7 +323,7 @@ export async function getEmployeeOffboardingView(
 		FROM employee e
 		WHERE e.organization_id = ${input.organizationId} AND e.id = ${input.employeeId}::uuid
 	`);
-	const target = employees.rows[0];
+	const target = sqlRows(employees)[0];
 	if (!target) return { kind: "not_found" };
 	const viewer = await resolveViewer(database, input);
 	// Spec #1921 Story 22: scoped managers cannot view employee leaving dates or departure details.
@@ -351,7 +352,7 @@ export async function getEmployeeOffboardingView(
 	const derived = deriveOffboardingState({
 		employeeActive: target.is_active,
 		openPeriodId: target.open_period_id,
-		departures: departures.rows.map((row) => ({
+		departures: sqlRows(departures).map((row) => ({
 			id: row.id,
 			employmentPeriodId: row.employment_period_id,
 			mode: row.mode,
@@ -500,7 +501,7 @@ async function countFutureWork(
 					AND h.review_state = 'confirmed'
 					AND h.valid_from >= ${dateFromInstant(input.cutoff)}) AS employment_terms
 	`);
-	const row = result.rows[0];
+	const row = sqlRows(result)[0];
 	return {
 		shifts: Number(row?.shifts ?? 0),
 		absences: Number(row?.absences ?? 0),
@@ -553,7 +554,7 @@ export async function previewEmployeeDeparture(
 		JOIN organization o ON o.id = e.organization_id
 		WHERE e.organization_id = ${input.organizationId} AND e.id = ${input.employeeId}::uuid
 	`);
-	const target = targets.rows[0];
+	const target = sqlRows(targets)[0];
 	if (!target) return { kind: "not_found" };
 	if (target.user_id === input.actorUserId) return { kind: "forbidden" };
 
@@ -633,7 +634,7 @@ export async function previewEmployeeDeparture(
 				WHERE a.organization_id = ${input.organizationId} AND a.employee_id = ${input.employeeId}::uuid
 					AND a.end_date >= ${cutoffDate}::date AND a.status IN ('pending', 'approved')) AS future_absences
 	`);
-	const fact = facts.rows[0];
+	const fact = sqlRows(facts)[0];
 	// Bounded preview page (max 50); full searchable picker uses `searchReplacementEmployees`.
 	const options = await database.execute<{
 		id: string;
@@ -706,7 +707,7 @@ export async function previewEmployeeDeparture(
 			cutoff: cutoff.cutoff.toString(),
 			timezone: cutoff.timezone,
 			pendingDutyCount: canonicalDuties + legacyDuties,
-			replacementOptions: options.rows.map((row) => ({
+			replacementOptions: sqlRows(options).map((row) => ({
 				employeeId: row.id,
 				name: row.name ?? "",
 			})),
@@ -775,7 +776,7 @@ export async function previewPastDeparture(
 			AND e.id = ${input.employeeId}::uuid
 		LIMIT 1
 	`);
-	const target = targets.rows[0];
+	const target = sqlRows(targets)[0];
 	if (!target) return { kind: "not_found" };
 	if (target.user_id === input.actorUserId) return { kind: "forbidden" };
 	if (!target.open_period_id) {
@@ -856,7 +857,7 @@ export async function previewPastDeparture(
 				WHERE a.organization_id = ${input.organizationId} AND a.employee_id = ${input.employeeId}::uuid
 					AND a.end_date >= ${cutoffDate}::date AND a.status IN ('pending', 'approved')) AS future_absences
 	`);
-	const fact = facts.rows[0];
+	const fact = sqlRows(facts)[0];
 	const [impact, authority, hasReplacement, deputyAbsences, equipment] = await Promise.all([
 		inspectRetrospectiveDepartureImpact(database, {
 			organizationId: input.organizationId,

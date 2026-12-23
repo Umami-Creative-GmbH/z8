@@ -15,6 +15,7 @@ import {
 	workPolicyScheduleDay,
 	workPolicyVersion,
 } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
 import {
 	dateFromInstant,
@@ -169,15 +170,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 const PLAIN_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 function toRows(result: unknown): Record<string, unknown>[] {
-	if (
-		typeof result === "object" &&
-		result !== null &&
-		"rows" in result &&
-		Array.isArray(result.rows)
-	) {
-		return result.rows as Record<string, unknown>[];
-	}
-	return [];
+	return (readSqlRows(result) ?? []) as Record<string, unknown>[];
 }
 
 function parseVersionSummaryRow(row: Record<string, unknown>): PolicyVersionSummary {

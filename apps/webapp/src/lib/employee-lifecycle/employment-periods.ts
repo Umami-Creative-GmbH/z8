@@ -13,6 +13,7 @@ import { termsCalendarDate } from "@/lib/employment-history/terms-in-force";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { EmploymentInterval } from "./employment-coverage";
 import type { LifecycleClient } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 type CoverageDatabase = Pick<typeof rootDatabase, "select">;
 
@@ -28,7 +29,7 @@ export async function hasEndedEmploymentWithoutRehire(
 	const result = await database.execute<{ ended: boolean }>(
 		sql`SELECT employee_employment_ended_without_rehire(${input.organizationId}, ${input.employeeId}::uuid) AS ended`,
 	);
-	return result.rows[0]?.ended === true;
+	return sqlRows(result)[0]?.ended === true;
 }
 
 export class EmploymentPeriodError extends Error {

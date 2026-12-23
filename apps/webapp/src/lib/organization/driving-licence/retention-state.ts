@@ -12,6 +12,7 @@ import {
 	instantFromDate,
 } from "@/lib/datetime/temporal-core";
 import type { DrivingLicenceTransaction } from "./verifiers";
+import { sqlRows } from "@/db/sql-rows";
 
 /** Caller holds the organization driving-control lock. Metadata is separate from immutable evidence. */
 export async function beginDrivingLicenceRetentionChange(
@@ -74,7 +75,7 @@ async function reconcile(
 		subjects.map((s) => [`${s.employeeId}:${s.employmentPeriodId}`, s]),
 	);
 	const departureByPeriod = new Map(
-		departures.rows.map((d) => [
+		sqlRows(departures).map((d) => [
 			`${d.employee_id}:${d.employment_period_id}`,
 			d,
 		]),

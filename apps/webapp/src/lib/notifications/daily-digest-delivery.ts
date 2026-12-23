@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
+import { sqlRows } from "@/db/sql-rows";
 
 interface DailyDigestDeliveryKey {
 	organizationId: string;
@@ -37,7 +38,7 @@ export async function claimDailyDigestDelivery(
 		RETURNING id
 	`);
 
-	return result.rows[0]?.id ?? null;
+	return sqlRows(result)[0]?.id ?? null;
 }
 
 export async function markDailyDigestDeliverySent(

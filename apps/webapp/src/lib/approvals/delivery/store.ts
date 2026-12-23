@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, gt, inArray, isNotNull, lt, ne, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { isPostgresError } from "@/db/postgres-error";
 import {
 	type ApprovalDeliveryEffect,
 	type ApprovalDeliveryLifecycle,
@@ -19,6 +20,7 @@ import {
 	approvalWorkflowStage,
 	workPeriod,
 } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import {
 	dateFromInstant,
 	type Instant,
@@ -41,9 +43,7 @@ export type ApprovalDeliveryExecutor = typeof db | DatabaseTransaction;
 export const APPROVAL_DELIVERY_LEASE_MS = 120_000;
 
 function rows(result: unknown): Record<string, unknown>[] {
-	if (!result || typeof result !== "object" || !("rows" in result)) return [];
-	const value = (result as { rows?: unknown }).rows;
-	return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+	return (readSqlRows(result) ?? []) as Record<string, unknown>[];
 }
 
 function text(value: unknown, field: string): string {
@@ -1945,11 +1945,7 @@ export type RecordDeliveredMessageResult =
 class LegacyLifecyclePurgedError extends Error {}
 
 function isForeignKeyViolation(error: unknown): boolean {
-	for (let current = error; current && typeof current === "object";) {
-		if ("code" in current && current.code === "23503") return true;
-		current = "cause" in current ? current.cause : undefined;
-	}
-	return false;
+	return isPostgresError(error, "23503");
 }
 
 /**

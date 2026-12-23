@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
+import { extractPostgresErrorDetails, isPostgresError } from "@/db/postgres-error";
 import {
 	type ContractChangeBatch,
 	type ContractChangeBatchItem,
@@ -39,6 +40,7 @@ import { adoptContractDefaultInTx, commitContractChangeInTx } from "./commit-con
 import { type ContractWriteTx, parseIsoCalendarDate } from "./contract-validation";
 import { resolveEffectiveContractOnDay } from "./resolve-contract";
 import { type CustomWorkDay, storedBalanceMode, type WorkModel } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 const logger = createLogger("ContractChangeBatchEngine");
 
@@ -265,9 +267,7 @@ export function computeBatchRequestFingerprint(input: {
 }
 
 function isPgUniqueViolation(error: unknown): boolean {
-	if (!error || typeof error !== "object") return false;
-	const rec = error as { code?: unknown; cause?: { code?: unknown } };
-	return rec.code === "23505" || rec.cause?.code === "23505";
+	return isPostgresError(error, "23505");
 }
 
 async function defaultEnqueueAsyncBatchJob(input: {
@@ -863,27 +863,11 @@ async function markBatchItemOutcomeInTx(
 }
 
 function isSourceBatchItemUniqueViolation(error: unknown): boolean {
-	let cursor: unknown = error;
-	const seen = new Set<unknown>();
-	while (cursor && typeof cursor === "object" && !seen.has(cursor)) {
-		seen.add(cursor);
-		const candidate = cursor as {
-			code?: unknown;
-			constraint?: unknown;
-			detail?: unknown;
-			message?: unknown;
-			cause?: unknown;
-		};
-		if (candidate.code === "23505") {
-			const hay =
-				`${String(candidate.constraint ?? "")} ${String(candidate.detail ?? "")} ${String(candidate.message ?? "")}`.toLowerCase();
-			if (hay.includes("source_batch_item_id") || hay.includes("batch_item")) {
-				return true;
-			}
-		}
-		cursor = candidate.cause;
-	}
-	return false;
+	const details = extractPostgresErrorDetails(error);
+	if (details?.sqlState !== "23505") return false;
+	const hay =
+		`${details.constraint ?? ""} ${details.detail ?? ""} ${details.message ?? ""}`.toLowerCase();
+	return hay.includes("source_batch_item_id") || hay.includes("batch_item");
 }
 
 async function executeSparseContractMutationInTx(
@@ -1339,7 +1323,7 @@ export async function runContractChangeBatch(
 				FOR UPDATE SKIP LOCKED
 			`);
 
-			if (locked.rows.length === 0) {
+			if (sqlRows(locked).length === 0) {
 				return null;
 			}
 
@@ -1615,7 +1599,7 @@ export async function runContractChangeBatch(
 									LIMIT 1
 								) w
 							`);
-							if (winningTerms.rows[0]?.is_legacy !== true) {
+							if (sqlRows(winningTerms)[0]?.is_legacy !== true) {
 								await markBatchItemOutcomeInTx(tx, {
 									organizationId: input.organizationId,
 									itemId: item.id,
@@ -2103,7 +2087,7 @@ export async function runContractChangeBatchRecovery(
 		`);
 
 		const claimed: { id: string; organizationId: string; leaseToken: string }[] = [];
-		for (const row of rows.rows) {
+		for (const row of sqlRows(rows)) {
 			const leaseToken = randomUUID();
 			await tx
 				.update(contractChangeBatch)

@@ -2572,6 +2572,222 @@ database.delete(approvalRequest);`;
 		).toEqual([]);
 	});
 
+	it.each([
+		[
+			"named alias factory",
+			`import { drizzle as createDb } from "drizzle-orm/bun-sql";
+import { approvalRequest } from "@/db";
+const database = createDb(client);
+database.delete(approvalRequest);`,
+			FILE_NAME,
+		],
+		[
+			"namespace factory",
+			`import * as bunSql from "drizzle-orm/bun-sql";
+import { approvalRequest } from "@/db";
+const database = bunSql.drizzle(client);
+database.delete(approvalRequest);`,
+			FILE_NAME,
+		],
+		[
+			"CommonJS factory",
+			`const { drizzle: createDb } = require("drizzle-orm/bun-sql");
+const { approvalRequest } = require("@/db");
+const database = createDb(client);
+database.delete(approvalRequest);`,
+			"/repo/apps/webapp/scripts/database.cjs",
+		],
+		[
+			"dynamic factory",
+			`const { drizzle: createDb } = await import("drizzle-orm/bun-sql");
+const { approvalRequest } = await import("@/db");
+const database = createDb(client);
+database.delete(approvalRequest);`,
+			"/repo/apps/webapp/scripts/database.mjs",
+		],
+		[
+			"BunSQLDatabase type",
+			`import type { BunSQLDatabase } from "drizzle-orm/bun-sql";
+import { approvalRequest } from "@/db/schema/approval";
+const database: BunSQLDatabase = makeDb();
+database.delete(approvalRequest);`,
+			FILE_NAME,
+		],
+		[
+			"qualified BunSQLDatabase type",
+			`import type * as bunSql from "drizzle-orm/bun-sql";
+declare const database: bunSql.BunSQLDatabase;
+database.execute("delete from approval_request");`,
+			FILE_NAME,
+		],
+		[
+			"imported BunSQLDatabase type",
+			`declare const database: import("drizzle-orm/bun-sql").BunSQLDatabase;
+database.execute("delete from approval_request");`,
+			FILE_NAME,
+		],
+	] as const)(
+		"detects an approval write through a Drizzle bun-sql %s",
+		async (_name, source, fileName) => {
+			expect(
+				(await analyzeApprovalWriteMutations(source, fileName)).map(
+					({ operation, table }) => ({ operation, table }),
+				),
+			).toEqual([{ operation: "delete", table: "approval_request" }]);
+		},
+	);
+
+	it.each([
+		[
+			"constructed SQL unsafe()",
+			`import { SQL as BunSql } from "bun";
+const client = new BunSql();
+client.unsafe("delete from approval_request");`,
+			FILE_NAME,
+		],
+		[
+			"namespace-constructed SQL unsafe()",
+			`import * as bun from "bun";
+const client = new bun.SQL();
+client["unsafe"]("delete from approval_request");`,
+			FILE_NAME,
+		],
+		[
+			"constructed SQL tagged template",
+			`import { SQL } from "bun";
+const client = new SQL();
+await client\`delete from approval_request\`;`,
+			FILE_NAME,
+		],
+		[
+			"default sql tagged template",
+			`import { sql } from "bun";
+await sql\`delete from approval_request where id = \${id}\`;`,
+			FILE_NAME,
+		],
+		[
+			"default sql unsafe()",
+			`import { sql as query } from "bun";
+query.unsafe("delete from approval_request");`,
+			FILE_NAME,
+		],
+		[
+			"SQL typed declaration",
+			`import type { SQL } from "bun";
+declare const client: SQL;
+client.unsafe("delete from approval_request");`,
+			FILE_NAME,
+		],
+		[
+			"qualified ReservedSQL type",
+			`import type * as bun from "bun";
+declare const client: bun.ReservedSQL;
+await client\`delete from approval_request\`;`,
+			FILE_NAME,
+		],
+		[
+			"imported TransactionSQL type",
+			`declare const tx: import("bun").TransactionSQL;
+tx.unsafe("delete from approval_request");`,
+			FILE_NAME,
+		],
+		[
+			"global Bun.SQL construction",
+			`const client = new Bun.SQL();
+client.unsafe("delete from approval_request");`,
+			FILE_NAME,
+		],
+		[
+			"global Bun.sql tagged template",
+			"await Bun.sql`delete from approval_request`;",
+			FILE_NAME,
+		],
+		[
+			"global Bun.SQL type",
+			`declare const client: Bun.SQL;
+client.unsafe("delete from approval_request");`,
+			FILE_NAME,
+		],
+		[
+			"CommonJS construction",
+			`const { SQL } = require("bun");
+const client = new SQL();
+client.unsafe("delete from approval_request");`,
+			"/repo/apps/webapp/scripts/client.cjs",
+		],
+		[
+			"dynamic namespace construction",
+			`const bun = await import("bun");
+const client = new bun.SQL();
+client.unsafe("delete from approval_request");`,
+			"/repo/apps/webapp/scripts/client.mjs",
+		],
+		[
+			"reserve() connection",
+			`import { sql } from "bun";
+const reserved = await sql.reserve();
+reserved.unsafe("delete from approval_request");`,
+			FILE_NAME,
+		],
+		[
+			"begin() transaction client",
+			`import { sql } from "bun";
+await sql.begin(async (tx) => {
+	await tx\`delete from approval_request\`;
+});`,
+			FILE_NAME,
+		],
+		[
+			"begin() transaction client with options",
+			`import { SQL } from "bun";
+const client = new SQL();
+await client.begin("read write", (tx) => tx.unsafe("delete from approval_request"));`,
+			FILE_NAME,
+		],
+		[
+			"savepoint() client",
+			`import { sql } from "bun";
+await sql.begin(async (tx) => {
+	await tx.savepoint(async (sp) => sp\`delete from approval_request\`);
+});`,
+			FILE_NAME,
+		],
+	] as const)(
+		"detects an approval write through a Bun %s",
+		async (_name, source, fileName) => {
+			expect(
+				(await analyzeApprovalWriteMutations(source, fileName)).map(
+					({ operation, table }) => ({ operation, table }),
+				),
+			).toEqual([{ operation: "delete", table: "approval_request" }]);
+		},
+	);
+
+	it("does not trust Bun SQL names from unrelated sources or shadowed globals", async () => {
+		const source = `import { SQL, sql } from "unrelated-bun";
+import * as bun from "unrelated-bun-namespace";
+import { drizzle } from "unrelated-drizzle/bun-sql";
+import { approvalRequest } from "@/db";
+const Bun = { SQL: class {}, sql: (strings: TemplateStringsArray) => strings };
+const importedClient = new SQL();
+const namespaceClient = new bun.SQL();
+const shadowedClient = new Bun.SQL();
+importedClient.unsafe("delete from approval_request");
+namespaceClient.unsafe("delete from approval_request");
+shadowedClient.unsafe("delete from approval_request");
+await sql\`delete from approval_request\`;
+await Bun.sql\`delete from approval_request\`;
+drizzle(client).delete(approvalRequest);`;
+		const commonJs = `const { SQL } = require("unrelated-bun");
+const client = new SQL();
+client.unsafe("delete from approval_request");`;
+
+		expect(await analyzeApprovalWriteMutations(source, FILE_NAME)).toEqual([]);
+		expect(
+			await analyzeApprovalWriteMutations(commonJs, "/repo/apps/webapp/scripts/client.cjs"),
+		).toEqual([]);
+	});
+
 	it("keeps trusted typed database provenance across an opaque initializer", async () => {
 		const source = `import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { approvalRequest } from "@/db/schema/approval";
@@ -3450,6 +3666,33 @@ describe("approval write boundary production ownership", () => {
 			for (let index = 0; index < 6_143; index += 1) writeFileSync(join(sourceRoot, `${index}.ts`), "");
 			expect(await scanApprovalWriteBoundary({ roots: ["src"], workspaceRoot })).toEqual([
 				expect.objectContaining({ kind: "mutation", operation: "insert", path: "src/unowned.ts", table: "approval_workflow" }),
+			]);
+		});
+	});
+
+	it("detects approval writes through Bun.SQL and Drizzle bun-sql in a repository scan", async () => {
+		const files = {
+			"scripts/bun-unsafe.ts": `import { SQL } from "bun";
+const client = new SQL();
+client.unsafe("delete from approval_request");`,
+			"scripts/bun-tag.ts": `import { sql } from "bun";
+await sql\`update approval_workflow set version = 2\`;`,
+			"scripts/bun-global.ts": "await Bun.sql`delete from approval_outbox`;",
+			"scripts/bun-sql-drizzle.ts": `import { drizzle } from "drizzle-orm/bun-sql";
+import { approvalRequest } from "@/db";
+drizzle(client).delete(approvalRequest);`,
+		} as const;
+
+		await withApprovalWriteTree(files, async (workspaceRoot) => {
+			expect(
+				(await scanApprovalWriteBoundary({ roots: ["scripts"], workspaceRoot })).map(
+					({ operation, path, table }) => ({ operation, path, table }),
+				),
+			).toEqual([
+				{ operation: "delete", path: "scripts/bun-global.ts", table: "approval_outbox" },
+				{ operation: "delete", path: "scripts/bun-sql-drizzle.ts", table: "approval_request" },
+				{ operation: "update", path: "scripts/bun-tag.ts", table: "approval_workflow" },
+				{ operation: "delete", path: "scripts/bun-unsafe.ts", table: "approval_request" },
 			]);
 		});
 	});

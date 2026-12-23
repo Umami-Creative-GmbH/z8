@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { ApprovalDeliveryIntentEvent } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import type { ApprovalDatabase } from "../server/types";
 import type { TimeApprovalWorkflowType } from "../time-approval-kinds";
 import type { ApprovalWorkflowType } from "../workflow/ports";
@@ -80,9 +81,7 @@ export async function recordLegacyTransferIntent(
 }
 
 function resultRows(result: unknown): Record<string, unknown>[] {
-	return result && typeof result === "object" && "rows" in result && Array.isArray(result.rows)
-		? (result.rows as Record<string, unknown>[])
-		: [];
+	return (readSqlRows(result) ?? []) as Record<string, unknown>[];
 }
 
 /**

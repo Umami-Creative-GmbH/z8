@@ -30,6 +30,7 @@ import {
 import { loadVacationBalances } from "./vacation-balance-store";
 import { isAuthorizedReconciledAbsence } from "./vacation-reconciliation-authorization";
 import { reconciliationInputSchema } from "./vacation-reconciliation-types";
+import { sqlRows } from "@/db/sql-rows";
 
 export class HistoricalVacationError extends Error {
 	constructor(
@@ -88,7 +89,7 @@ export async function assertHistoricalVacationNotOverlapping(
           ))
         limit 1
     `);
-	const rows = Array.isArray(result) ? result : result.rows;
+	const rows = sqlRows(result);
 	if (rows.length)
 		throw new HistoricalVacationError("overlap", OVERLAP_MESSAGE);
 }

@@ -7,6 +7,7 @@ import { memberIsAccessibleOwnerOrAdmin } from "@/lib/employee-lifecycle/authori
 import { createLogger } from "@/lib/logger";
 import { insertInAppNotification } from "@/lib/notifications/notification-service";
 import type { CreateNotificationParams } from "@/lib/notifications/types";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * One-time notices that a built-in absence category is available (#1000). Migration 0195
@@ -52,7 +53,7 @@ async function ownersAndAdmins(database: Database, organizationId: string, now: 
 		WHERE m.organization_id = ${organizationId}
 			AND ${memberIsAccessibleOwnerOrAdmin(sql`${dateFromInstant(now)}::timestamptz`)}
 	`);
-	return result.rows.map((row) => row.user_id);
+	return sqlRows(result).map((row) => row.user_id);
 }
 
 export interface AbsenceCategoryNoticesResult {

@@ -140,6 +140,15 @@ export async function collectTarget(target) {
   }
 
   for (const includeEntry of includeEntries) {
+    // `package:<name>` installs a package the code loads by name only, such as a Pino transport.
+    if (includeEntry.startsWith("package:")) {
+      const packageName = includeEntry.slice("package:".length).trim();
+      if (!packageName) {
+        throw new Error(`docker/targets/${target}/include.txt: "package:" needs a package name`);
+      }
+      externalPackages.add(packageName);
+      continue;
+    }
     const absoluteEntryPath = path.join(WEBAPP_ROOT, includeEntry);
     const stats = await fs.stat(absoluteEntryPath);
 

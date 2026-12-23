@@ -1,32 +1,26 @@
 # syntax=docker/dockerfile:1.4
-ARG NODE_VERSION=26
 ARG BUN_VERSION=1.5.0
 ARG TURBO_VERSION=2.11.13
 
-FROM oven/bun:${BUN_VERSION}-alpine AS bun
+FROM oven/bun:${BUN_VERSION}-slim AS marketing-base
 
-FROM node:${NODE_VERSION}-alpine AS base
+# Debian tini runs as PID 1. The image's node -> bun fallback is removed so nothing starts on "node".
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates tini && \
+    rm -rf /var/lib/apt/lists/* /usr/local/bun-node-fallback-bin
 
-RUN apk add --no-cache \
-    ca-certificates \
-    curl \
-    libc6-compat \
-    libstdc++ \
-    tini
-
-# Bun installs packages and runs scripts; Node 26 stays the runtime until Phase 2.
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
-
-ENV NODE_ENV=production \
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     TURBO_TELEMETRY_DISABLED=1 \
     PORT=3000 \
-    HOSTNAME=0.0.0.0
+    HOSTNAME=0.0.0.0 \
+    TZ=UTC \
+    PGOPTIONS="-c timezone=UTC"
 
 WORKDIR /app
 
-FROM base AS turbo-source
+FROM marketing-base AS turbo-source
 
 COPY package.json bun.lock bunfig.toml turbo.json ./
 COPY patches ./patches
@@ -38,7 +32,7 @@ ARG TURBO_VERSION
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
     bunx turbo@${TURBO_VERSION} prune marketing --docker
 
-FROM base AS marketing-deps
+FROM marketing-base AS marketing-deps
 COPY --from=marketing-pruner /app/out/json/ ./
 COPY --from=marketing-pruner /app/out/bun.lock ./
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
@@ -51,49 +45,43 @@ COPY --from=marketing-pruner /app/out/full/ ./
 FROM marketing-workspace AS marketing-builder
 RUN mkdir -p /app/apps/marketing/public
 RUN --mount=type=cache,id=next-cache-marketing,target=/app/apps/marketing/.next/cache \
-    cd apps/marketing && bunx --no-install next build
+    cd apps/marketing && bun --bun next build
 
-FROM base AS marketing-runtime-deps
+FROM marketing-base AS marketing-runtime-deps
 COPY --from=marketing-pruner /app/out/json/ ./
 COPY --from=marketing-pruner /app/out/bun.lock ./
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --production
 
-FROM node:${NODE_VERSION}-alpine AS marketing-base
-
-RUN apk add --no-cache ca-certificates curl libc6-compat libstdc++ tini
-
-ENV NODE_ENV=production \
-    NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3000 \
-    HOSTNAME=0.0.0.0
-
-WORKDIR /app
-
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 marketing
-
 FROM marketing-base AS marketing
 
-COPY --from=marketing-runtime-deps --chown=marketing:nodejs /app/node_modules ./node_modules
-COPY --from=marketing-runtime-deps --chown=marketing:nodejs /app/apps/marketing/node_modules ./apps/marketing/node_modules
+# Application files stay root-owned and world-readable; the runtime writes only to /tmp.
+COPY --from=marketing-runtime-deps /app/node_modules ./node_modules
+COPY --from=marketing-runtime-deps /app/apps/marketing/node_modules ./apps/marketing/node_modules
 
-COPY --from=marketing-builder --chown=marketing:nodejs /app/apps/marketing/.next ./apps/marketing/.next
-COPY --from=marketing-builder --chown=marketing:nodejs /app/apps/marketing/public ./apps/marketing/public
-COPY --from=marketing-workspace --chown=marketing:nodejs /app/apps/marketing/next.config.ts ./apps/marketing/
-COPY --from=marketing-workspace --chown=marketing:nodejs /app/apps/marketing/package.json ./apps/marketing/
+COPY --from=marketing-builder /app/apps/marketing/.next ./apps/marketing/.next
+COPY --from=marketing-builder /app/apps/marketing/public ./apps/marketing/public
+COPY --from=marketing-workspace /app/apps/marketing/next.config.ts ./apps/marketing/
+COPY --from=marketing-workspace /app/apps/marketing/package.json ./apps/marketing/
 
-COPY --from=marketing-workspace --chown=marketing:nodejs /app/package.json ./
-COPY --from=marketing-workspace --chown=marketing:nodejs /app/bunfig.toml ./
+COPY --from=marketing-workspace /app/package.json ./
+COPY --from=marketing-workspace /app/bunfig.toml ./
+
+ENV HOME=/tmp \
+    TMPDIR=/tmp
 
 WORKDIR /app/apps/marketing
 
-USER marketing
+USER 1000:1000
+# Fail the build unless the runtime meets the Bun image contract, transitive packages included.
+# It runs as the runtime user, so it also proves UID 1000 can read the whole application tree.
+RUN --mount=type=bind,source=docker/scripts/verify-runtime-image.mjs,target=/tmp/verify-runtime-image.mjs \
+    bun /tmp/verify-runtime-image.mjs /app
 
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:3000 || exit 1
+    CMD ["bun", "--no-env-file", "-e", "fetch('http://127.0.0.1:3000', { signal: AbortSignal.timeout(4000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 
-ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "node_modules/next/dist/bin/next", "start", "-p", "3000"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["bun", "--bun", "node_modules/next/dist/bin/next", "start", "-p", "3000"]

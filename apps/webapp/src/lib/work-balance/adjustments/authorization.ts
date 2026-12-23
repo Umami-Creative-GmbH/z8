@@ -13,6 +13,7 @@ import {
 import { isUuid } from "@/lib/validations/uuid";
 import type { WorkBalanceDbClient } from "@/lib/work-balance/db-client";
 import { BalanceAdjustmentRefusal } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 /** Why the actor may record and cancel the employee's balance adjustments. */
 export type BalanceAdjustmentAuthority =
@@ -204,6 +205,6 @@ export async function balanceAdjustmentViewerAccess(
 			)
 		LIMIT 1
 	`);
-	if (related.rows.length === 0) throw notPermittedToView();
+	if (sqlRows(related).length === 0) throw notPermittedToView();
 	return { canManage: false };
 }

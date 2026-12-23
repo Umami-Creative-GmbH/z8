@@ -73,6 +73,7 @@ import type {
 	WeeklyHoursMismatchWarning,
 	WorkModel,
 } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 export interface ScheduleContractDefaultInput {
 	readonly organizationId: string;
@@ -272,7 +273,7 @@ async function verifyTeamAndPolicyInTx(
 				LIMIT 1
 				FOR SHARE
 			`);
-			const raw = policyRes.rows[0];
+			const raw = sqlRows(policyRes)[0];
 			if (raw) {
 				policyRow = { id: raw.id, isActive: Boolean(raw.is_active) };
 			}

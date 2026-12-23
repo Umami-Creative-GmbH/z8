@@ -40,6 +40,7 @@ import {
 	type ReturnSettlement,
 } from "./settlement";
 import { type EquipmentTransaction, lockEquipmentOrganization } from "./setup";
+import { sqlRows } from "@/db/sql-rows";
 
 /** Keep the whole anniversary day. Calendar months clamp month ends; DST follows the org zone. */
 function expiry(
@@ -263,7 +264,7 @@ export async function cleanupEquipmentHistory(
 			recorded_at: Date;
 		}>(sql`SELECT r.id, r.recorded_at FROM equipment_item_readiness_event r
  WHERE r.organization_id=${organizationId} AND NOT EXISTS (SELECT 1 FROM equipment_assignment a WHERE a.organization_id=r.organization_id AND a.item_id=r.item_id AND a.case_held)`);
-		for (const event of events.rows) {
+		for (const event of sqlRows(events)) {
 			const end = expiry(new Date(event.recorded_at), config.months, timezone);
 			if (end && Temporal.Instant.compare(now, end) >= 0)
 				await tx.execute(
@@ -370,7 +371,7 @@ export async function cleanupEquipmentHistory(
 			captured_at: Date;
 		}>(sql`SELECT f.id, f.captured_at FROM equipment_former_team_scope f WHERE f.organization_id=${organizationId}
  AND NOT EXISTS (SELECT 1 FROM equipment_assignment a WHERE a.organization_id=f.organization_id AND a.employee_id=f.employee_id AND coalesce(a.deactivation_id,a.departure_id,a.employment_period_id) IS NOT DISTINCT FROM f.ending_id)`);
-		for (const scope of formerScopes.rows) {
+		for (const scope of sqlRows(formerScopes)) {
 			const end = expiry(new Date(scope.captured_at), config.months, timezone);
 			if (end && Temporal.Instant.compare(now, end) >= 0)
 				await tx.execute(

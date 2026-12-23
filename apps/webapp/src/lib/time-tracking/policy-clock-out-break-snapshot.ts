@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { readSqlRows } from "@/db/sql-rows";
 import {
 	dateFromInstant,
 	type Instant,
@@ -666,15 +667,11 @@ export async function resolvePolicyClockOutBreakSnapshotInTransaction(input: {
 				assignment."assignmentIsActive" desc nulls last,
 				assignment."assignmentId"
 		`);
-		if (
-			typeof candidateResult !== "object" ||
-			candidateResult === null ||
-			!("rows" in candidateResult) ||
-			!Array.isArray(candidateResult.rows)
-		) {
+		const candidateRows = readSqlRows(candidateResult);
+		if (!candidateRows) {
 			throw new Error();
 		}
-		const selection = selectAssignmentCandidate(candidateResult.rows, input.organizationId);
+		const selection = selectAssignmentCandidate(candidateRows, input.organizationId);
 		const assignment = selection.assignment;
 		if (assignment === null) {
 			return parsePolicyClockOutBreakSnapshot(
@@ -751,16 +748,11 @@ export async function resolvePolicyClockOutBreakSnapshotInTransaction(input: {
 			left join version_evidence version on true
 			left join regulation_evidence regulation on true
 		`);
-		if (
-			typeof result !== "object" ||
-			result === null ||
-			!("rows" in result) ||
-			!Array.isArray(result.rows) ||
-			result.rows.length !== 1
-		) {
+		const resultRows = readSqlRows(result);
+		if (!resultRows || resultRows.length !== 1) {
 			throw new Error();
 		}
-		const row = result.rows[0] as Record<string, unknown>;
+		const row = resultRows[0] as Record<string, unknown>;
 		const policyEligible = (() => {
 			if (row.policyIsActive === true) return true;
 			if (row.policyIsActive !== false) return false;

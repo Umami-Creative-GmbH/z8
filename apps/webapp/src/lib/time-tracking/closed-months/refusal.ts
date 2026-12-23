@@ -1,3 +1,4 @@
+import { extractPostgresErrorDetails } from "@/db/postgres-error";
 import { MonthClosedError } from "@/lib/effect/errors";
 import { formatClosedMonthLabel } from "./month-label";
 import { type ClosedMonthKey, parseClosedMonth } from "./rules";
@@ -26,13 +27,14 @@ export function monthClosedError(month: ClosedMonthKey): MonthClosedError {
 	});
 }
 
-function databaseRefusalMonth(value: object): ClosedMonthKey | null {
-	if (!("code" in value) || value.code !== MONTH_CLOSED_SQLSTATE) {
+/** The month of the database's month-closed refusal along `error`'s cause chain. */
+function databaseRefusalMonth(error: unknown): ClosedMonthKey | null {
+	const details = extractPostgresErrorDetails(error);
+	if (details?.sqlState !== MONTH_CLOSED_SQLSTATE) {
 		return null;
 	}
-	const detail = "detail" in value && typeof value.detail === "string" ? value.detail : "";
 	try {
-		return parseClosedMonth(detail);
+		return parseClosedMonth(details.detail ?? "");
 	} catch {
 		return null;
 	}
@@ -52,11 +54,8 @@ export function monthClosedRefusalOf(error: unknown): MonthClosedError | null {
 		if ("_tag" in current && current._tag === "MonthClosedError" && "month" in current) {
 			return monthClosedError(String(current.month));
 		}
-		const month = databaseRefusalMonth(current);
-		if (month) {
-			return monthClosedError(month);
-		}
 		current = "cause" in current ? current.cause : undefined;
 	}
-	return null;
+	const month = databaseRefusalMonth(error);
+	return month ? monthClosedError(month) : null;
 }

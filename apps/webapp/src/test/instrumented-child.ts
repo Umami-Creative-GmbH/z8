@@ -1,13 +1,14 @@
 /**
  * Runs the real server instrumentation in a child process and captures what leaves it: the console
- * output and the requests to an OTLP collector. The child runs on Node because OpenTelemetry
- * patches modules through Node's module loader, which Vitest's module runner bypasses.
+ * output and the requests to an OTLP collector. The child runs on Bun, as the production web server
+ * does. It is a separate process because OpenTelemetry patches modules through the runtime's module
+ * loader, which Vitest's module runner bypasses.
  */
 import { spawn } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo, Server as TcpServer } from "node:net";
 import path from "node:path";
-import { installedCli, nodeExecutable } from "@/test/installed-cli";
+import { bunExecutable } from "@/test/installed-cli";
 
 type OtlpSpan = {
 	name: string;
@@ -78,7 +79,7 @@ export async function runInstrumentedChild(
 		onOutput?: (output: string) => void;
 	} = {},
 ): Promise<{ exitCode: unknown; output: string }> {
-	const child = spawn(nodeExecutable(), [installedCli("tsx"), path.join(__dirname, script)], {
+	const child = spawn(bunExecutable(), ["--no-env-file", path.join(__dirname, script)], {
 		cwd: path.resolve(__dirname, "../.."),
 		env: {
 			...process.env,

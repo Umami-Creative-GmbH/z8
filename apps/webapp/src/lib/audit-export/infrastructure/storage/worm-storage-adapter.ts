@@ -8,12 +8,12 @@ import {
 	HeadObjectCommand,
 	PutObjectCommand,
 	PutObjectRetentionCommand,
-	S3Client,
 } from "@aws-sdk/client-s3";
 import { eq } from "drizzle-orm";
 import { auditExportConfig, db } from "@/db";
 import { createLogger } from "@/lib/logger";
 import { getStorageConfig } from "@/lib/storage/export-s3-client";
+import { withS3Client } from "@/lib/storage/with-s3-client";
 
 const logger = createLogger("WORMStorageAdapter");
 
@@ -70,37 +70,6 @@ export interface IWORMStorageAdapter {
 }
 
 // ============================================
-// S3 CONFIG HELPER
-// ============================================
-
-interface S3Config {
-	bucket: string;
-	region: string;
-	endpoint?: string;
-	accessKeyId: string;
-	secretAccessKey: string;
-	forcePathStyle?: boolean;
-}
-
-async function getS3Config(organizationId: string): Promise<S3Config | null> {
-	const config = await getStorageConfig(organizationId);
-
-	return config ? { ...config, endpoint: config.endpoint ?? undefined } : null;
-}
-
-function createS3Client(config: S3Config): S3Client {
-	return new S3Client({
-		endpoint: config.endpoint || undefined,
-		region: config.region,
-		credentials: {
-			accessKeyId: config.accessKeyId,
-			secretAccessKey: config.secretAccessKey,
-		},
-		forcePathStyle: config.forcePathStyle ?? !!config.endpoint,
-	});
-}
-
-// ============================================
 // IMPLEMENTATION
 // ============================================
 
@@ -110,20 +79,18 @@ export class S3WORMStorageAdapter implements IWORMStorageAdapter {
 	 * Caches result in auditExportConfig
 	 */
 	async checkObjectLockSupport(organizationId: string): Promise<boolean> {
-		const config = await getS3Config(organizationId);
+		const config = await getStorageConfig(organizationId);
 		if (!config) {
 			logger.warn({ organizationId }, "S3 not configured");
 			return false;
 		}
 
 		try {
-			const client = createS3Client(config);
-
 			const command = new GetObjectLockConfigurationCommand({
 				Bucket: config.bucket,
 			});
 
-			const response = await client.send(command);
+			const response = await withS3Client(config, (client) => client.send(command));
 			const supported = response.ObjectLockConfiguration?.ObjectLockEnabled === "Enabled";
 
 			// Update cached result in database
@@ -170,12 +137,10 @@ export class S3WORMStorageAdapter implements IWORMStorageAdapter {
 		retentionUntil: Date;
 		lockMode: "GOVERNANCE" | "COMPLIANCE" | null;
 	}> {
-		const config = await getS3Config(organizationId);
+		const config = await getStorageConfig(organizationId);
 		if (!config) {
 			throw new Error("S3 storage not configured for this organization");
 		}
-
-		const client = createS3Client(config);
 
 		// Calculate retention date
 		const retentionUntil = new Date();
@@ -220,44 +185,46 @@ export class S3WORMStorageAdapter implements IWORMStorageAdapter {
 			Metadata: fullMetadata,
 		});
 
-		await client.send(putCommand);
+		return withS3Client(config, async (client) => {
+			await client.send(putCommand);
 
-		// Apply Object Lock if supported
-		if (objectLockSupported) {
-			try {
-				const retentionCommand = new PutObjectRetentionCommand({
-					Bucket: config.bucket,
-					Key: key,
-					Retention: {
-						Mode: lockMode,
-						RetainUntilDate: retentionUntil,
-					},
-				});
+			// Apply Object Lock if supported
+			if (objectLockSupported) {
+				try {
+					const retentionCommand = new PutObjectRetentionCommand({
+						Bucket: config.bucket,
+						Key: key,
+						Retention: {
+							Mode: lockMode,
+							RetainUntilDate: retentionUntil,
+						},
+					});
 
-				await client.send(retentionCommand);
+					await client.send(retentionCommand);
 
-				logger.info(
-					{ organizationId, key, lockMode, retentionUntil: retentionUntil.toISOString() },
-					"Applied Object Lock retention",
-				);
+					logger.info(
+						{ organizationId, key, lockMode, retentionUntil: retentionUntil.toISOString() },
+						"Applied Object Lock retention",
+					);
 
-				return {
-					objectLockEnabled: true,
-					retentionUntil,
-					lockMode,
-				};
-			} catch (error) {
-				const message = error instanceof Error ? error.message : String(error);
-				logger.error({ organizationId, key, error: message }, "Failed to apply Object Lock");
-				// Continue without lock - object was still uploaded
+					return {
+						objectLockEnabled: true,
+						retentionUntil,
+						lockMode,
+					};
+				} catch (error) {
+					const message = error instanceof Error ? error.message : String(error);
+					logger.error({ organizationId, key, error: message }, "Failed to apply Object Lock");
+					// Continue without lock - object was still uploaded
+				}
 			}
-		}
 
-		return {
-			objectLockEnabled: false,
-			retentionUntil,
-			lockMode: null,
-		};
+			return {
+				objectLockEnabled: false,
+				retentionUntil,
+				lockMode: null,
+			};
+		});
 	}
 
 	/**
@@ -271,12 +238,10 @@ export class S3WORMStorageAdapter implements IWORMStorageAdapter {
 		retainUntil: Date | null;
 		mode: "GOVERNANCE" | "COMPLIANCE" | null;
 	}> {
-		const config = await getS3Config(organizationId);
+		const config = await getStorageConfig(organizationId);
 		if (!config) {
 			return { locked: false, retainUntil: null, mode: null };
 		}
-
-		const client = createS3Client(config);
 
 		try {
 			const command = new GetObjectRetentionCommand({
@@ -284,7 +249,7 @@ export class S3WORMStorageAdapter implements IWORMStorageAdapter {
 				Key: key,
 			});
 
-			const response = await client.send(command);
+			const response = await withS3Client(config, (client) => client.send(command));
 
 			const mode = response.Retention?.Mode as "GOVERNANCE" | "COMPLIANCE" | undefined;
 			const retainUntil = response.Retention?.RetainUntilDate;
@@ -319,12 +284,10 @@ export class S3WORMStorageAdapter implements IWORMStorageAdapter {
 		lastModified?: Date;
 		metadata?: Record<string, string>;
 	}> {
-		const config = await getS3Config(organizationId);
+		const config = await getStorageConfig(organizationId);
 		if (!config) {
 			return { exists: false };
 		}
-
-		const client = createS3Client(config);
 
 		try {
 			const command = new HeadObjectCommand({
@@ -332,7 +295,7 @@ export class S3WORMStorageAdapter implements IWORMStorageAdapter {
 				Key: key,
 			});
 
-			const response = await client.send(command);
+			const response = await withS3Client(config, (client) => client.send(command));
 
 			return {
 				exists: true,

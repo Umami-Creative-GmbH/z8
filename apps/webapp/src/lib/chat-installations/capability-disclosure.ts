@@ -10,6 +10,7 @@ import {
 	teamsTenantConfig,
 	telegramBotConfig,
 } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import { parseApprovalLifecycleMode, resolveApprovalAuthority } from "@/lib/approvals/authority";
 import {
 	getApprovalPilotAdmission,
@@ -161,8 +162,7 @@ export function buildProviderCapabilityDisclosure(input: {
 }
 
 function rows(result: unknown): Array<Record<string, unknown>> {
-	if (!result || typeof result !== "object" || !("rows" in result)) return [];
-	return Array.isArray(result.rows) ? (result.rows as Array<Record<string, unknown>>) : [];
+	return (readSqlRows(result) ?? []) as Array<Record<string, unknown>>;
 }
 
 async function loadEffectiveSettings(

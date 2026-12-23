@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { db as rootDatabase } from "@/db";
 import type { DepartureTaskKind } from "@/db/schema/employee-lifecycle";
 import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
+import { sqlRows } from "@/db/sql-rows";
 
 const CLAIM_LIMIT = 50;
 const LEASE_MINUTES = 5;
@@ -86,7 +87,7 @@ export function createDepartureTaskOutbox(database: OutboxDatabase) {
 				RETURNING task.id, task.organization_id, task.employee_id, task.employment_period_id,
 					task.departure_id, task.deactivation_id, task.kind, task.payload, task.claim_token, task.attempt_count
 			`);
-			return result.rows.map((row) => ({
+			return sqlRows(result).map((row) => ({
 				id: row.id,
 				organizationId: row.organization_id,
 				employeeId: row.employee_id,
@@ -114,7 +115,7 @@ export function createDepartureTaskOutbox(database: OutboxDatabase) {
 					AND status = 'processing' AND claim_token = ${claim.claimToken}::uuid
 				RETURNING id
 			`);
-			if (result.rows.length !== 1) throw new DepartureTaskLeaseNotOwnedError();
+			if (sqlRows(result).length !== 1) throw new DepartureTaskLeaseNotOwnedError();
 		},
 
 		async recordProgress(
@@ -129,7 +130,7 @@ export function createDepartureTaskOutbox(database: OutboxDatabase) {
 					AND status = 'processing' AND claim_token = ${claim.claimToken}::uuid
 				RETURNING id
 			`);
-			if (result.rows.length !== 1) throw new DepartureTaskLeaseNotOwnedError();
+			if (sqlRows(result).length !== 1) throw new DepartureTaskLeaseNotOwnedError();
 			Object.assign(claim.payload, patch);
 		},
 
@@ -155,7 +156,7 @@ export function createDepartureTaskOutbox(database: OutboxDatabase) {
 					AND status = 'processing' AND claim_token = ${claim.claimToken}::uuid
 				RETURNING id
 			`);
-			if (result.rows.length !== 1) throw new DepartureTaskLeaseNotOwnedError();
+			if (sqlRows(result).length !== 1) throw new DepartureTaskLeaseNotOwnedError();
 			return failed ? "failed" : "deferred";
 		},
 	};

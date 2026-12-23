@@ -7,6 +7,7 @@ import {
 	approvalChainStageInstance,
 	approvalRequest,
 } from "@/db/schema";
+import { readSqlRows } from "@/db/sql-rows";
 import { instantToDB } from "@/lib/datetime/drizzle-adapter";
 import {
 	normalizeTimeCorrectionOriginalWorkMetadata,
@@ -1550,8 +1551,7 @@ export function createLegacyApprovalRowWriter(
 }
 
 function resultRows(result: unknown): unknown[] {
-	if (!result || typeof result !== "object" || !("rows" in result)) return [];
-	return Array.isArray(result.rows) ? result.rows : [];
+	return readSqlRows(result) ?? [];
 }
 
 function parseStageRows(result: unknown): LegacyStageIdRow[] {

@@ -14,6 +14,7 @@ import {
 	settingsAccessOf,
 } from "@/lib/organization-action/settings-access";
 import { isUuid } from "@/lib/validations/uuid";
+import { sqlRows } from "@/db/sql-rows";
 
 /**
  * A viewer's right to one employee's personal details in one organization:
@@ -221,7 +222,7 @@ export async function decidesAnyPersonalDetails(
 			)
 		) as candidate`,
 	);
-	if (candidate.rows[0]?.candidate !== true) return false;
+	if (sqlRows(candidate)[0]?.candidate !== true) return false;
 	const result = await db.execute<{ decides: boolean }>(
 		sql`select exists (
 			select 1 from employee pd_any
@@ -233,5 +234,5 @@ export async function decidesAnyPersonalDetails(
 				})}
 		) as decides`,
 	);
-	return result.rows[0]?.decides === true;
+	return sqlRows(result)[0]?.decides === true;
 }

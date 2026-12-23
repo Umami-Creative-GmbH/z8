@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { db as applicationDatabase } from "@/db";
+import { isPostgresError } from "@/db/postgres-error";
 import { AuditAction } from "@/lib/audit-logger";
 import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { type Clock, parsePlainDate, plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
@@ -387,7 +388,7 @@ async function inWriteTransaction<T>(
 		);
 	} catch (error) {
 		if (error instanceof SevereDisabilityRefusal) throw error;
-		if (sqlStateOf(error) === "23P01") {
+		if (isPostgresError(error, "23P01")) {
 			throw new SevereDisabilityRefusal(
 				"overlap",
 				"The period overlaps another severe disability period of the employee",
@@ -395,19 +396,6 @@ async function inWriteTransaction<T>(
 		}
 		throw error;
 	}
-}
-
-/** The PostgreSQL error code along `error`'s cause chain. */
-function sqlStateOf(error: unknown): string | undefined {
-	const seen = new Set<unknown>();
-	let current = error;
-	while (current !== null && typeof current === "object" && !seen.has(current)) {
-		seen.add(current);
-		const code = (current as { code?: unknown }).code;
-		if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
-		current = (current as { cause?: unknown }).cause;
-	}
-	return undefined;
 }
 
 /**

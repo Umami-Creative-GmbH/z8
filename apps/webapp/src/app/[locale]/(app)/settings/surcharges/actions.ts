@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { user } from "@/db/auth-schema";
+import { isPostgresError } from "@/db/postgres-error";
 import {
 	employee,
 	locationEmployee,
@@ -767,10 +768,8 @@ export const createSurchargeAssignment = organizationAction(
 );
 
 function isUniqueViolation(error: unknown): boolean {
-	const cause = (error as { cause?: { code?: string } } | null)?.cause;
 	return (
-		cause?.code === "23505" ||
-		(error as { code?: string } | null)?.code === "23505" ||
+		isPostgresError(error, "23505") ||
 		Boolean((error as Error | null)?.message?.includes("unique"))
 	);
 }

@@ -10,6 +10,7 @@ import {
 } from "@/lib/effect/services/analytics.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import type { AnalyticsEmployeeScope, DateRange, OvertimeBurnDownParams } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 export type RecentAnalyticsRequest =
 	| { kind: "work-hours"; dateRange: DateRange; employeeId?: string }
@@ -153,7 +154,7 @@ select md5(coalesce(string_agg(f||':'||id||':'||r,'|' order by f,id),'')) revisi
 from revisions
 `),
 	);
-	const revision = versions.rows[0];
+	const revision = sqlRows(versions)[0];
 	if (!revision) throw new Error("Analytics dependency revisions are missing");
 	return {
 		identity: {

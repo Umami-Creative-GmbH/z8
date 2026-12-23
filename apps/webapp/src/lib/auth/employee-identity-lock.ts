@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { db as appDb } from "@/db";
+import { extractPostgresErrorDetails } from "@/db/postgres-error";
 
 type EmployeeIdentityLockClient = Pick<typeof appDb, "execute">;
 const employeeIdentityConflictMessage =
@@ -7,30 +8,12 @@ const employeeIdentityConflictMessage =
 const employeeIdentityUniqueIndex = "employee_organizationId_userId_unique_idx";
 
 export function isEmployeeIdentityConflict(error: unknown): boolean {
-	let candidate: unknown = error;
-
-	for (
-		let depth = 0;
-		depth < 4 && candidate && typeof candidate === "object";
-		depth += 1
-	) {
-		const current = candidate as {
-			code?: unknown;
-			constraint?: unknown;
-			message?: unknown;
-			cause?: unknown;
-		};
-		if (
-			current.code === "23505" &&
-			(current.message === employeeIdentityConflictMessage ||
-				current.constraint === employeeIdentityUniqueIndex)
-		) {
-			return true;
-		}
-		candidate = current.cause;
-	}
-
-	return false;
+	const details = extractPostgresErrorDetails(error);
+	return (
+		details?.sqlState === "23505" &&
+		(details.message === employeeIdentityConflictMessage ||
+			details.constraint === employeeIdentityUniqueIndex)
+	);
 }
 
 export async function acquireEmployeeIdentityLock(

@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { member, organization, user } from "@/db/auth-schema";
+import { isPostgresError } from "@/db/postgres-error";
 import {
 	closedMonthEmployee,
 	employee,
@@ -472,10 +473,7 @@ export async function commitReviewedTrackingChange<
 			{ isolationLevel: "serializable" },
 		));
 	} catch (error) {
-		const code =
-			(error as { code?: string; cause?: { code?: string } })?.code ??
-			(error as { cause?: { code?: string } })?.cause?.code;
-		if (code === "40001" || code === "40P01")
+		if (isPostgresError(error, ["40001", "40P01"]))
 			throw new TrackingDateRefusal(
 				"stale_preview",
 				"The reviewed inputs changed concurrently. Generate a new preview.",

@@ -105,15 +105,60 @@ export function parseDrainGateConfig(env = process.env) {
 	};
 }
 
-export function extractPostgresErrorCode(error) {
-	if (!error || typeof error !== "object") return null;
-	if (typeof error.code === "string" && error.code.length > 0) {
-		return error.code;
-	}
-	if (error.cause && typeof error.cause === "object") {
-		return extractPostgresErrorCode(error.cause);
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+const MAX_CAUSE_DEPTH = 16;
+const POSTGRES_ERROR_DETAIL_FIELDS = [
+	"message",
+	"constraint",
+	"detail",
+	"table",
+	"column",
+	"schema",
+];
+
+/**
+ * The first error along `error`'s cause chain that carries a SQLSTATE, with its fields; null
+ * when there is none. Each error is read `.errno` first (Bun.SQL's `PostgresError`), then
+ * `.code` (`pg`). Mirrors `src/db/postgres-error.ts`; `postgres-error.test.ts` tests both.
+ */
+export function extractPostgresErrorDetails(error) {
+	const seen = new Set();
+	let current = error;
+	for (
+		let depth = 0;
+		depth < MAX_CAUSE_DEPTH &&
+		current !== null &&
+		typeof current === "object" &&
+		!seen.has(current);
+		depth += 1
+	) {
+		seen.add(current);
+		const sqlState =
+			typeof current.errno === "string" && SQLSTATE.test(current.errno)
+				? current.errno
+				: typeof current.code === "string" && SQLSTATE.test(current.code)
+					? current.code
+					: null;
+		if (sqlState !== null) {
+			const details = { sqlState };
+			for (const field of POSTGRES_ERROR_DETAIL_FIELDS) {
+				if (typeof current[field] === "string") details[field] = current[field];
+			}
+			return details;
+		}
+		current = current.cause;
 	}
 	return null;
+}
+
+/** The SQLSTATE along `error`'s cause chain, `.errno` before `.code`; null when there is none. */
+export function extractPostgresSqlState(error) {
+	return extractPostgresErrorDetails(error)?.sqlState ?? null;
+}
+
+/** The SQLSTATE along `error`'s cause chain; kept for existing callers. */
+export function extractPostgresErrorCode(error) {
+	return extractPostgresSqlState(error);
 }
 
 export function isRetryableLockOrTimeoutError(error) {

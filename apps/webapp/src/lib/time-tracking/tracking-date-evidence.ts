@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { loadContractTrackingReviewEvidence } from "@/lib/contracts/evidence-queries";
 import type { WorkBalanceDbClient } from "@/lib/work-balance/db-client";
+import { sqlRows } from "@/db/sql-rows";
 
 /** Stable serialization for reviewed source evidence, never returned to the browser. */
 function canonical(value: unknown): unknown {
@@ -34,7 +35,7 @@ export async function loadTrackingReviewEvidence(
 	const evidence: Record<string, unknown> = {};
 	const read = async (name: string, query: ReturnType<typeof sql>) => {
 		const result = await client.execute<{ data: unknown }>(query);
-		evidence[name] = result.rows
+		evidence[name] = sqlRows(result)
 			.map((row) => canonical(row.data))
 			.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 	};

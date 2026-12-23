@@ -94,7 +94,7 @@ describe("Redis span privacy (#2347)", () => {
 	it("prints a NOSCRIPT span to the console without the rate-limited client IP", async () => {
 		const output = await runInstrumentedRequest();
 
-		expect(output).toContain("name: 'evalsha'");
+		expect(output).toContain('name: "evalsha"');
 		expect(output).toContain("NOSCRIPT No matching script");
 		expectNoRedisArguments(output);
 	}, 60_000);

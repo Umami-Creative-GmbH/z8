@@ -74,11 +74,11 @@ describe("HTTP span privacy (#2353)", () => {
 	it("prints a failed request to the console without the client's address or user agent", async () => {
 		const output = await runFailingRequests();
 
-		for (const { path } of REQUESTS) expect(output).toContain(`'url.path': '${path}'`);
-		expect(output).toContain("'http.request.method': 'GET'");
-		expect(output).toContain("'http.response.status_code': 500");
-		expect(output).toContain("'error.type': '500'");
-		expect(output).toContain("'exception.message': 'handler failed'");
+		for (const { path } of REQUESTS) expect(output).toContain(`"url.path": "${path}"`);
+		expect(output).toContain('"http.request.method": "GET"');
+		expect(output).toContain('"http.response.status_code": 500');
+		expect(output).toContain('"error.type": "500"');
+		expect(output).toContain('"exception.message": "handler failed"');
 		expectNoClientData(output);
 	}, 60_000);
 

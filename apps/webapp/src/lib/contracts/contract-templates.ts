@@ -31,6 +31,7 @@ import {
 } from "./contract-validation";
 import { resolveEffectiveContractOnDay } from "./resolve-contract";
 import { type CustomWorkDay, storedBalanceMode, type WorkModel } from "./types";
+import { sqlRows } from "@/db/sql-rows";
 
 export interface ContractTemplateVersionFields {
 	readonly workPolicyId?: string | null;
@@ -390,7 +391,7 @@ export async function publishContractTemplateVersionInTx(
 		FOR UPDATE
 	`);
 
-	const templateRow = locked.rows[0];
+	const templateRow = sqlRows(locked)[0];
 	if (!templateRow) {
 		throw new NotFoundError({
 			message: "Contract template not found",

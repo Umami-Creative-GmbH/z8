@@ -1,4 +1,5 @@
 import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { extractPostgresSqlState } from "@/db/postgres-error";
 import {
 	approvalRequest,
 	employee,
@@ -57,17 +58,8 @@ function getEligibleManagerIds(input: {
 }
 
 function hasPgErrorCode(error: unknown, codes: Set<string>): boolean {
-	if (typeof error !== "object" || error === null) {
-		return false;
-	}
-
-	const code = "code" in error ? error.code : undefined;
-	if (typeof code === "string" && codes.has(code)) {
-		return true;
-	}
-
-	const cause = "cause" in error ? error.cause : undefined;
-	return hasPgErrorCode(cause, codes);
+	const sqlState = extractPostgresSqlState(error);
+	return sqlState !== undefined && codes.has(sqlState);
 }
 
 const MISSING_TEAM_ELIGIBILITY_SCHEMA_CODES = new Set(["42P01", "42703"]);
