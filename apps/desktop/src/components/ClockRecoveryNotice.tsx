@@ -110,7 +110,7 @@ function SavedCommand({
 		archived: "Archived evidence stays on this device.",
 		stalled: "Retry checks the original action before sending it again.",
 		rejected:
-			"The server refused this action. Review it in Z8; the evidence stays here.",
+			"The server refused this action. Review it in offdot.time; the evidence stays here.",
 	};
 	const label = labels[command.kind];
 	const refusal = attributionRefusal(command.failure);

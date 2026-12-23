@@ -189,7 +189,7 @@
         "date": "Date",
         "employee": "Employé",
         "employeesTable": "Employés",
-        "footer": "Généré par Z8",
+        "footer": "Généré par offdot.time",
         "generatedAt": "Généré le",
         "hours": "Heures",
         "invoicedHours": "Heures facturées",
@@ -463,7 +463,7 @@
       },
       "error": "Erreur",
       "export": {
-        "footer": "Généré par Z8",
+        "footer": "Généré par offdot.time",
         "generatedAt": "Généré le",
         "note": "Kilomètres entiers de travail effectué, comptabilisés dans le mois où le travail a débuté (heure locale de l'enregistrement).",
         "period": "Période",

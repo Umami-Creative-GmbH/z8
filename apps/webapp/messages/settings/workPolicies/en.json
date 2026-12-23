@@ -651,7 +651,7 @@
           "afterEnd": "After the engagement ends on {date}, the person stays on the roster as a contractor. Their shifts and work after that day are not judged under youth protection either.",
           "beforeStart": "Before the engagement starts on {date}, the person is on the roster as a contractor. Their shifts and work before that day are not judged under youth protection either.",
           "confirm": "Record assessment",
-          "description": "Z8 does not judge External Contractors by the youth protection limits. JArbSchG still covers minors whose services resemble an employee's work (§ 1 Abs. 1 Nr. 3 JArbSchG). Check each engagement and record your assessment. It opens again when the person's engagements or the birthday change, or once the person is on the roster as a contractor after the engagement ends.",
+          "description": "offdot.time does not judge External Contractors by the youth protection limits. JArbSchG still covers minors whose services resemble an employee's work (§ 1 Abs. 1 Nr. 3 JArbSchG). Check each engagement and record your assessment. It opens again when the person's engagements or the birthday change, or once the person is on the roster as a contractor after the engagement ends.",
           "documented": "Assessment recorded",
           "empty": "No contractor under 18 needs a review.",
           "hint": "If the work resembles an employee's (bound by instructions, integrated into your organization, no own clients or business risk), youth protection applies: switch on “Apply youth protection (JArbSchG) to minor contractors” in the statutory limits, or employ the minor instead.",
@@ -820,7 +820,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Working-day limit ({limit} days): fewer than 5 working days a week on average, an irregular pattern, or such work together with 5-day weeks or prior working days. Every stint counts with its working days; prior employers are included.",
-        "breakdown": "Z8 work and planned shifts: {own}; prior employers: {prior}.",
+        "breakdown": "offdot.time work and planned shifts: {own}; prior employers: {prior}.",
         "calendarDays": "{count, plural, one {# calendar day} other {# calendar days}}",
         "declaration": {
           "edit": "Edit declaration from {date} · {number} · Employment from {start}",
@@ -907,7 +907,7 @@
         "teamDefault": "Primary Team Default"
       },
       "statutory": {
-        "baselinesDescription": "Z8 maintains these limits and their effective dates. Each day is judged against the values in force on that day; organizations cannot change them.",
+        "baselinesDescription": "offdot.time maintains these limits and their effective dates. Each day is judged against the values in force on that day; organizations cannot change them.",
         "baselinesTitle": "German statutory baselines",
         "column": {
           "area": "Area",

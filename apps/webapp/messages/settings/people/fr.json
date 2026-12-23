@@ -199,7 +199,7 @@
         "revoke": "Révoquer le badge",
         "revoked": "Badge de borne révoqué",
         "revokedOn": "Aucun badge de borne actif. Le dernier a été révoqué le {date}.",
-        "saveNow": "Enregistrez le PDF dès maintenant : Z8 ne pourra plus afficher ce badge. Vous pourrez réimprimer une copie enregistrée. Si le fichier ou le badge est perdu, remplacez le badge."
+        "saveNow": "Enregistrez le PDF dès maintenant : offdot.time ne pourra plus afficher ce badge. Vous pourrez réimprimer une copie enregistrée. Si le fichier ou le badge est perdu, remplacez le badge."
       },
       "kioskFob": {
         "confirmRemoveText": "Le porte-clés cesse immédiatement de fonctionner sur les bornes et peut être réenregistré. Le code PIN de borne et le badge de borne de l'employé continuent de fonctionner.",

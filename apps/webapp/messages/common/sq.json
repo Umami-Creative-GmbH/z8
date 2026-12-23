@@ -207,7 +207,7 @@
     "add": "Shto",
     "adding": "Po shtohet...",
     "all": "Të gjitha",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Cakto",
     "back": "Kthehu",
     "backToDashboard": "Kthehu te paneli",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Ringarkoni faqen për të vazhduar. Veprimi juaj i fundit nuk u ruajt.",
-        "title": "Z8 u përditësua"
+        "title": "offdot.time u përditësua"
       }
     },
     "description": "Përshkrimi",
@@ -376,7 +376,7 @@
       "agreementStale": "Ndërrimi ka ndryshuar që nga marrëveshja",
       "agreementStaleFrame": "Ndërrimi ose korniza kohore ka ndryshuar që nga marrëveshja",
       "finding": {
-        "frameUnrecorded": "Z8 nuk ka asnjë kornizë kohore (ditë dhe orë referimi) të regjistruar për këto kushte gatishmërie, kështu që nuk mund t'i kontrollojë thirrjet me të. Regjistroni kornizën që ka caktuar punëdhënësi.",
+        "frameUnrecorded": "offdot.time nuk ka asnjë kornizë kohore (ditë dhe orë referimi) të regjistruar për këto kushte gatishmërie, kështu që nuk mund t'i kontrollojë thirrjet me të. Regjistroni kornizën që ka caktuar punëdhënësi.",
         "nearBand": "Java kërkoi {used}, duke iu afruar kufirit të fashës së thirrjes prej {limit}",
         "other": "Rregulli i punës me thirrje në rrezik",
         "outsideFrame": "{duration} e kësaj thirrjeje është jashtë kornizës kohore të gatishmërisë. Punonjësi mund ta refuzojë atë; punimi i saj kërkon marrëveshjen e tij vullnetare.",
@@ -388,9 +388,9 @@
         "underBand": "Java kërkoi {used}, nën fashën e thirrjes prej {limit}"
       },
       "findingsTitle": "Kontrollet e katër javëve të fundit dhe të ardhshme",
-      "frameNotChecked": "Asnjë kornizë kohore (ditët dhe orët e referencës) nuk është regjistruar në Z8 për të gjithë ose një pjesë të kësaj periudhe, kështu që Z8 nuk mund t'i kontrollojë thirrjet me të atje.",
+      "frameNotChecked": "Asnjë kornizë kohore (ditët dhe orët e referencës) nuk është regjistruar në offdot.time për të gjithë ose një pjesë të kësaj periudhe, kështu që offdot.time nuk mund t'i kontrollojë thirrjet me të atje.",
       "frame": {
-        "notRecorded": "Nuk është regjistruar në Z8",
+        "notRecorded": "Nuk është regjistruar në offdot.time",
         "timezone": "Orët në {timezone}",
         "title": "Korniza kohore për thirrjet (ditët dhe orët e referencës)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "Turni nuk është publikuar ende. Publikojeni atë përpara se të dokumentoni marrëveshjen e punonjësit.",
         "reason": "Marrëveshja vullnetare e punonjësit (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Përshkruani se si punonjësi ra dakord me njoftimin e shkurtër.",
-        "scope": "Thirrjet me njoftim të shkurtër, thirrjet jashtë kornizës kohore të gatishmërisë, thirrjet nën minimumin, javët jashtë brezit të thirrjes dhe kushtet e gatishmërisë pa kornizë kohore të regjistruar në Z8, në katër javët e fundit dhe në tetë javët e ardhshme. Regjistrimi i orarit nuk bllokohet kurrë.",
+        "scope": "Thirrjet me njoftim të shkurtër, thirrjet jashtë kornizës kohore të gatishmërisë, thirrjet nën minimumin, javët jashtë brezit të thirrjes dhe kushtet e gatishmërisë pa kornizë kohore të regjistruar në offdot.time, në katër javët e fundit dhe në tetë javët e ardhshme. Regjistrimi i orarit nuk bllokohet kurrë.",
         "stale": "Turni ndryshoi pasi u dokumentua marrëveshja. Dokumentojeni përsëri nëse ajo mbetet ende e vlefshme.",
         "termsFrom": "Kushtet nga {from}",
         "termsPeriod": "Kushtet {period}",
@@ -522,7 +522,7 @@
       "version": "Njoftim për vendndodhjen, versioni {version}",
       "viewers": "Mund të shihni vendndodhjet tuaja. Pronarët dhe administratorët e organizatës, si dhe personat me leje të dhënë shprehimisht, mund t'i shohin ato për një periudhë të vetme pune, dhe çdo shikim i tillë regjistrohet që ju ta shihni. Të qenit menaxheri juaj nuk jep qasje. Këshilli i punës nuk i sheh kurrë vendndodhjet individuale.",
       "viewersTitle": "Kush mund t'i shohë vendndodhjet",
-      "what": "Kur regjistroni hyrjen, daljen, filloni ose përfundoni një pushim në aplikacionin e uebit Z8 në pajisjen tuaj, vendndodhja e pajisjes suaj regjistrohet me atë ngjarje të orës: gjerësia gjeografike, gjatësia gjeografike, sa e saktë është vendndodhja dhe kur e ka përcaktuar pajisja atë. Nuk regjistrohet asnjë adresë, lartësi ose shpejtësi dhe asgjë nuk regjistrohet midis ngjarjeve të orës.",
+      "what": "Kur regjistroni hyrjen, daljen, filloni ose përfundoni një pushim në aplikacionin e uebit offdot.time në pajisjen tuaj, vendndodhja e pajisjes suaj regjistrohet me atë ngjarje të orës: gjerësia gjeografike, gjatësia gjeografike, sa e saktë është vendndodhja dhe kur e ka përcaktuar pajisja atë. Nuk regjistrohet asnjë adresë, lartësi ose shpejtësi dhe asgjë nuk regjistrohet midis ngjarjeve të orës.",
       "whatTitle": "Çfarë regjistrohet",
       "withdraw": "Vendndodhjet regjistrohen vetëm për sa kohë ju jeni dakord. Mund ta tërhiqni pëlqimin në çdo kohë te Cilësimet, Shenjat e vendndodhjes. Tërheqja ndalon regjistrimin dhe fshin menjëherë të gjitha vendndodhjet tuaja të regjistruara. Nëse jeni dakord apo jo, kjo nuk ka asnjë ndikim në ngjarjet tuaja të orës.",
       "withdrawTitle": "Zgjedhja juaj"
@@ -802,7 +802,7 @@
     "generated": "Gjeneruar (UTC)",
     "noProject": "Pa projekt",
     "noRate": "Nuk zbatohet asnjë tarifë",
-    "notice": "Vetëm pasqyrë verifikimi. Nuk është faturë apo notë krediti vetëfaturimi (Gutschrift): Z8 nuk lëshon kurrë fatura. Ajo liston punën e regjistruar në Z8 dhe vlerësimin e saj sipas tarifave të rëna dakord të kontraktorit, në mënyrë që fatura të mund të kontrollohet me të.",
+    "notice": "Vetëm pasqyrë verifikimi. Nuk është faturë apo notë krediti vetëfaturimi (Gutschrift): offdot.time nuk lëshon kurrë fatura. Ajo liston punën e regjistruar në offdot.time dhe vlerësimin e saj sipas tarifave të rëna dakord të kontraktorit, në mënyrë që fatura të mund të kontrollohet me të.",
     "organization": "Organizata",
     "page": "Faqja",
     "period": "Periudha",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Raporti nuk mund të ruhej. Provoni përsëri ose kontaktoni menjëherë verifikuesin tuaj përgjegjës.",
       "reportHelp": "Raportoni një paaftësi aktuale për të drejtuar mjetin. Të gjitha autorizimet e kategorive do të pezullohen menjëherë. Nuk keni nevojë të jepni arsye personale.",
       "reporting": "Po ruhet raporti…",
-      "resolutionConfirmation": "Kam konstatuar se të gjitha pengesat në nivel personi, dokumenti dhe të raportuara janë zgjidhur, kam shqyrtuar provat mbështetëse të nevojshme jashtë Z8 dhe autorizoj shprehimisht përsëri kategoritë e zgjedhura.",
+      "resolutionConfirmation": "Kam konstatuar se të gjitha pengesat në nivel personi, dokumenti dhe të raportuara janë zgjidhur, kam shqyrtuar provat mbështetëse të nevojshme jashtë offdot.time dhe autorizoj shprehimisht përsëri kategoritë e zgjedhura.",
       "selectClasses": "Kategoritë për t'u rikthyer nga kontrolli origjinal më i fundit",
       "title": "Nuk jeni në gjendje të drejtoni mjetin?",
       "unresolvedReport": "Një pengesë në nivel personi e raportuar nga punonjësi kërkon ende zgjidhje."
@@ -1495,7 +1495,7 @@
       "savedOff": "Kërkesa për MFA lokale u çaktivizua",
       "savedOn": "Kërkesa për MFA lokale u ruajt",
       "saving": "Po ruhet…",
-      "sso": "Identifikimi i verifikuar përmes ofruesit aktual SSO të kësaj organizate është jashtë bazës lokale MFA. Organizata zbaton MFA-në te ofruesi i saj i identitetit; Z8 nuk verifikon sigurinë e MFA-së së IdP-së. Kërkesa për SSO mbetet e veçantë dhe nuk ka alternativë lokale rikthimi.",
+      "sso": "Identifikimi i verifikuar përmes ofruesit aktual SSO të kësaj organizate është jashtë bazës lokale MFA. Organizata zbaton MFA-në te ofruesi i saj i identitetit; offdot.time nuk verifikon sigurinë e MFA-së së IdP-së. Kërkesa për SSO mbetet e veçantë dhe nuk ka alternativë lokale rikthimi.",
       "ssoLink": "Menaxhoni ofruesit e SSO",
       "ssoTitle": "Anëtarët që hyjnë me SSO",
       "stateOff": "Nuk kërkohet",
@@ -1619,7 +1619,7 @@
       "viewAll": "Shiko të gjitha njoftimet"
     },
     "channels": {
-      "viewInZ8": "Shiko në Z8"
+      "viewInZ8": "Shiko në offdot.time"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "Tarifa e një Kontraktuesi të Jashtëm kërkon rishikim"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "Një {action, select, clock_in {hyrje} clock_out {dalje} start_break {fillim pushimi} resume_break {kthim nga pushimi} other {regjistrim orari}} nga {employeeName} në orën {time} në kioskën {kioskName} nuk u regjistrua: {reason, select, wrong_pin {PIN-i ishte i pasaktë} pin_locked {PIN-i i kioskës u bllokua pas shumë tentativave të pasakta} no_pin {nuk kishte PIN kioske me të cilin të krahasohej} pin_unchecked {PIN-i nuk mund të kontrollohej} kiosk_retired {kioska u shfuqizua ose u çiftua përsëri para se të rilidhej} contact_unverifiable {Z8 nuk mundi të konfirmonte lidhjen e fundit të kioskës} outside_window {ora e saj ishte jashtë dritares kohore që pranon Z8} clock_untrusted {ora e kioskës nuk mund të konsiderohej e besueshme për këtë} not_assigned {punonjësi nuk është caktuar në vendndodhjen e kioskës} not_adopted {organizata nuk pranon regjistrime orari jashtë linje nga kioska} month_closed {muaji është i mbyllur} holiday {dita është festë pa regjistrim orari} conflict {bie në konflikt me orë të tjera të regjistruara} other {Z8 nuk mundi ta pranonte}}. Regjistroni orarin për ta ose kontrollojeni me ta.",
-        "message": "{action, select, clock_in {Hyrja juaj} clock_out {Dalja juaj} start_break {Fillimi juaj i pushimit} resume_break {Kthimi juaj nga pushimi} other {Regjistrimi juaj i orarit}} në orën {time} në kioskën {kioskName} nuk u regjistrua: {reason, select, wrong_pin {PIN-i ishte i pasaktë} pin_locked {PIN-i i kioskës u bllokua pas shumë tentativave të pasakta} no_pin {nuk kishte PIN kioske me të cilin të krahasohej} pin_unchecked {PIN-i nuk mund të kontrollohej} kiosk_retired {kioska u shfuqizua ose u çiftua përsëri para se të rilidhej} contact_unverifiable {Z8 nuk mundi të konfirmonte lidhjen e fundit të kioskës} outside_window {ora e saj ishte jashtë dritares kohore që pranon Z8} clock_untrusted {ora e kioskës nuk mund të konsiderohej e besueshme për këtë} not_assigned {punonjësi nuk është caktuar në vendndodhjen e kioskës} not_adopted {organizata nuk pranon regjistrime orari jashtë linje nga kioska} month_closed {muaji është i mbyllur} holiday {dita është festë pa regjistrim orari} conflict {bie në konflikt me orë të tjera të regjistruara} other {Z8 nuk mundi ta pranonte}}. Regjistroni orarin tuaj përsëri ose kërkojini menaxherit tuaj ta korrigjojë atë.",
+        "forwardedMessage": "Një {action, select, clock_in {hyrje} clock_out {dalje} start_break {fillim pushimi} resume_break {kthim nga pushimi} other {regjistrim orari}} nga {employeeName} në orën {time} në kioskën {kioskName} nuk u regjistrua: {reason, select, wrong_pin {PIN-i ishte i pasaktë} pin_locked {PIN-i i kioskës u bllokua pas shumë tentativave të pasakta} no_pin {nuk kishte PIN kioske me të cilin të krahasohej} pin_unchecked {PIN-i nuk mund të kontrollohej} kiosk_retired {kioska u shfuqizua ose u çiftua përsëri para se të rilidhej} contact_unverifiable {offdot.time nuk mundi të konfirmonte lidhjen e fundit të kioskës} outside_window {ora e saj ishte jashtë dritares kohore që pranon offdot.time} clock_untrusted {ora e kioskës nuk mund të konsiderohej e besueshme për këtë} not_assigned {punonjësi nuk është caktuar në vendndodhjen e kioskës} not_adopted {organizata nuk pranon regjistrime orari jashtë linje nga kioska} month_closed {muaji është i mbyllur} holiday {dita është festë pa regjistrim orari} conflict {bie në konflikt me orë të tjera të regjistruara} other {offdot.time nuk mundi ta pranonte}}. Regjistroni orarin për ta ose kontrollojeni me ta.",
+        "message": "{action, select, clock_in {Hyrja juaj} clock_out {Dalja juaj} start_break {Fillimi juaj i pushimit} resume_break {Kthimi juaj nga pushimi} other {Regjistrimi juaj i orarit}} në orën {time} në kioskën {kioskName} nuk u regjistrua: {reason, select, wrong_pin {PIN-i ishte i pasaktë} pin_locked {PIN-i i kioskës u bllokua pas shumë tentativave të pasakta} no_pin {nuk kishte PIN kioske me të cilin të krahasohej} pin_unchecked {PIN-i nuk mund të kontrollohej} kiosk_retired {kioska u shfuqizua ose u çiftua përsëri para se të rilidhej} contact_unverifiable {offdot.time nuk mundi të konfirmonte lidhjen e fundit të kioskës} outside_window {ora e saj ishte jashtë dritares kohore që pranon offdot.time} clock_untrusted {ora e kioskës nuk mund të konsiderohej e besueshme për këtë} not_assigned {punonjësi nuk është caktuar në vendndodhjen e kioskës} not_adopted {organizata nuk pranon regjistrime orari jashtë linje nga kioska} month_closed {muaji është i mbyllur} holiday {dita është festë pa regjistrim orari} conflict {bie në konflikt me orë të tjera të regjistruara} other {offdot.time nuk mundi ta pranonte}}. Regjistroni orarin tuaj përsëri ose kërkojini menaxherit tuaj ta korrigjojë atë.",
         "title": "Regjistrimi i orarit në kioskë nuk u regjistrua"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "Diçka kërkon vëmendjen tuaj"
       },
-      "body": "Hapni Z8 për të parë detajet.",
+      "body": "Hapni offdot.time për të parë detajet.",
       "document": {
         "title": "Të reja rreth dokumenteve tuaja"
       },
@@ -2335,7 +2335,7 @@
         "title": "Të reja rreth një projekti"
       },
       "reminder": {
-        "title": "Kujtesë nga Z8"
+        "title": "Kujtesë nga offdot.time"
       },
       "requestUpdate": {
         "title": "Kërkesa juaj u përditësua"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Zyrtarët e shpenzimeve (raportet tuaja të miratuara të shpenzimeve të udhëtimit dhe faturat e tyre):",
       "accessExpenseRead": "të lexojnë raportet e miratuara",
       "accessExpenseReimburse": "të regjistrojnë rimbursimet",
-      "accessIntro": "Përveç jush, këta persona në {organization} mund të kenë qasje në të dhënat tuaja në Z8, në momentin kur u krijua ky eksportim:",
+      "accessIntro": "Përveç jush, këta persona në {organization} mund të kenë qasje në të dhënat tuaja në offdot.time, në momentin kur u krijua ky eksportim:",
       "accessManagerDirect": "{name} (menaxheri juaj)",
       "accessManagers": "Menaxherët (koha juaj, mungesat, oraret dhe kërkesat, sipas rolit të tyre):",
       "accessManagerTeam": "{name} (lejet e ekipit për ekipin tuaj)",
@@ -2615,7 +2615,7 @@
             "derivedDays": "Ditët e pushimit shtesë që jep statusi i regjistruar për atë vit.",
             "differenceDays": "Ditët për të cilat Burimet Njerëzore morën vendim.",
             "earningYear": "Viti i mbyllur i pushimeve të cilit i përket pushimi shtesë.",
-            "reasonCode": "Pse nuk u rikthyen ditë: granted_outside_z8 (tashmë e dhënë ose e kompensuar jashtë Z8), status_not_confirmed (statusi nuk është konfirmuar për këtë periudhë) ose earlier_entry_corrected (korrigjim i një regjistrimi të mëparshëm); bosh në rast rikthimi.",
+            "reasonCode": "Pse nuk u rikthyen ditë: granted_outside_z8 (tashmë e dhënë ose e kompensuar jashtë offdot.time), status_not_confirmed (statusi nuk është konfirmuar për këtë periudhë) ose earlier_entry_corrected (korrigjim i një regjistrimi të mëparshëm); bosh në rast rikthimi.",
             "restoredDays": "Ditët e rikthyera; 0 kur nuk u rikthye asnjë.",
             "restoredIntoYear": "Viti i pushimeve në të cilin mund të merren ditët e rikthyera; bosh kur nuk u rikthye asnjë.",
             "summary": "Vendimet e Burimeve Njerëzore mbi pushimin shtesë (§ 208 SGB IX) të një viti pushimesh që ishte mbyllur tashmë kur u regjistrua statusi juaj për të: nëse ditët shtesë u rikthyen në atë vit pushimesh."
@@ -3389,7 +3389,7 @@
             "endedAt": "Kur përfundoi sepse u larguat nga organizata; bosh nëse jo.",
             "liftedAt": "Kur një administrator ju riktheu te kontrollet; bosh nëse jo.",
             "reason": "Arsyeja që dha një administrator për lënien tuaj jashtë.",
-            "summary": "Herët kur organizata ju la jashtë kontrolleve të saj të vënies në punë gjatë konfigurimit të Z8, dhe pse. Ato nuk ndikojnë në asgjë tjetër."
+            "summary": "Herët kur organizata ju la jashtë kontrolleve të saj të vënies në punë gjatë konfigurimit të offdot.time, dhe pse. Ato nuk ndikojnë në asgjë tjetër."
           },
           "groups": {
             "addedAt": "Kur u shtuat në grup.",
@@ -4280,7 +4280,7 @@
     "description": "Merrni kujtesa dhe njoftime miratimi në aplikacion.",
     "dismiss": "Hiq sugjerimin e aplikacionit",
     "getApp": "Merrni aplikacionin",
-    "title": "Z8 për telefonin tuaj"
+    "title": "offdot.time për telefonin tuaj"
   },
   "table": {
     "clearFilters": "Pastro filtrat",

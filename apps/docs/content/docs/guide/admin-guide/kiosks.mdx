@@ -17,14 +17,14 @@ Organization owners and admins manage kiosks in **Settings -> Kiosks**. Create a
 1. Choose **Add kiosk**.
 2. Enter a **Name** (for example "Staff entrance"), choose the **Location**, and check the **Time zone**. Clock events recorded at the kiosk use this zone.
 3. Optionally switch on the **Who-is-in board**, which shows on the kiosk who is in or on a break, by first name and last initial.
-4. Choose **Create kiosk**. Z8 shows a pairing code and a QR code.
+4. Choose **Create kiosk**. offdot.time shows a pairing code and a QR code.
 5. On the kiosk device, scan the QR code, or open the kiosk page and enter the code. The code works once and expires after 10 minutes.
 
 The device stays paired until you pair it again or revoke the kiosk. Changes to a kiosk apply at its next request.
 
 | Action | Effect |
 |--------|--------|
-| **Pair again** | Issues a new pairing code. If a device is paired, its token is rotated: that device stops working at once and must be paired again with the new code. For a kiosk with offline mode on, Z8 warns you first: clockings it saved offline and has not sent yet are refused when it reconnects. |
+| **Pair again** | Issues a new pairing code. If a device is paired, its token is rotated: that device stops working at once and must be paired again with the new code. For a kiosk with offline mode on, offdot.time warns you first: clockings it saved offline and has not sent yet are refused when it reconnects. |
 | **Revoke** | The kiosk stops working at its next request and cannot be paired again. Create a new kiosk to replace it. |
 
 ---
@@ -45,7 +45,7 @@ After five wrong PINs in a row the employee's PIN is locked for 15 minutes. A ki
 
 ## Kiosk Badges
 
-A kiosk badge is a printed QR code that identifies an employee at a kiosk instead of their PIN. It never signs anyone in to Z8, and the employee's kiosk PIN keeps working alongside it. A kiosk reads badges only when its badge scanner or its badge camera is switched on (see [Clocking with a Badge](#clocking-with-a-badge)).
+A kiosk badge is a printed QR code that identifies an employee at a kiosk instead of their PIN. It never signs anyone in to offdot.time, and the employee's kiosk PIN keeps working alongside it. A kiosk reads badges only when its badge scanner or its badge camera is switched on (see [Clocking with a Badge](#clocking-with-a-badge)).
 
 Owners, admins and the employee's direct manager manage badges in the **Kiosk access** card on the employee's page in **Settings -> Employees**, one employee at a time. Only active employees, including kiosk-only employees, can receive a badge.
 
@@ -56,24 +56,24 @@ Owners, admins and the employee's direct manager manage badges in the **Kiosk ac
 | **Revoke badge** | Every copy of the badge stops working for good. The employee's kiosk PIN is not changed. |
 
 <Callout type="warn" title="Save the PDF when you issue the badge">
-Z8 keeps only a fingerprint of the badge, never the badge itself, so it cannot show or download the same badge again. Save the PDF (**Download PDF**) or print it (**Open to print**) before you choose **Done** or leave the page. You can reprint a saved PDF as often as you need. If the file or a printed badge is lost, replace the badge.
+offdot.time keeps only a fingerprint of the badge, never the badge itself, so it cannot show or download the same badge again. Save the PDF (**Download PDF**) or print it (**Open to print**) before you choose **Done** or leave the page. You can reprint a saved PDF as often as you need. If the file or a printed badge is lost, replace the badge.
 </Callout>
 
 Whoever holds a copy of a badge can use it, so treat it like a key. Cut it out along the dashed line; it fits a standard card sleeve.
 
 ### Badges and Departures
 
-A badge ends with the employee's departure. It keeps working until the departure's cutoff, the start of the day after the last working day in the organization's timezone, and stops working at that moment, even if Z8 has not finished processing the departure yet. Scheduling a departure does not end the badge early; if you move or cancel the departure before its cutoff, the badge follows the current date. The card then shows that the last badge ended with the departure.
+A badge ends with the employee's departure. It keeps working until the departure's cutoff, the start of the day after the last working day in the organization's timezone, and stops working at that moment, even if offdot.time has not finished processing the departure yet. Scheduling a departure does not end the badge early; if you move or cancel the departure before its cutoff, the badge follows the current date. The card then shows that the last badge ended with the departure.
 
-A rehire never brings an old badge back: every copy of it stays invalid. To let a rehired employee use a badge again, issue a new one. Until the rehire, Z8 offers no new badge. The employee's kiosk PIN is not changed by a departure or a rehire.
+A rehire never brings an old badge back: every copy of it stays invalid. To let a rehired employee use a badge again, issue a new one. Until the rehire, offdot.time offers no new badge. The employee's kiosk PIN is not changed by a departure or a rehire.
 
 ---
 
 ## Kiosk Fobs
 
-A kiosk fob is an NFC card or key fob that an employee taps on a reader attached to the kiosk. The fob only **selects** the employee, in place of tapping their name. The employee still enters their kiosk PIN, which proves who they are. A fob never signs anyone in to Z8, and it never clocks anyone without the PIN.
+A kiosk fob is an NFC card or key fob that an employee taps on a reader attached to the kiosk. The fob only **selects** the employee, in place of tapping their name. The employee still enters their kiosk PIN, which proves who they are. A fob never signs anyone in to offdot.time, and it never clocks anyone without the PIN.
 
-Z8 uses only the chip's serial number, the number every 13.56 MHz card has. Nothing is written to the card, so any such card works, including an access card employees already carry. A serial number is no secret, which is why the PIN is still needed.
+offdot.time uses only the chip's serial number, the number every 13.56 MHz card has. Nothing is written to the card, so any such card works, including an access card employees already carry. A serial number is no secret, which is why the PIN is still needed.
 
 A kiosk reads fobs only when its **NFC fob reader** switch is on (see [Setting Up the Fob Reader](#setting-up-the-fob-reader)).
 
@@ -101,7 +101,7 @@ Owners, admins and the employee's direct manager see the employee's fob in the *
 
 ### Fobs and Departures
 
-A fob ends with the employee's departure. It keeps working until the departure's cutoff, the start of the day after the last working day in the organization's timezone, and stops working at that moment, even if Z8 has not finished processing the departure yet. Scheduling a departure does not end the fob early; if you move or cancel the departure before its cutoff, the fob follows the current date. The card then shows that the last fob ended with the departure.
+A fob ends with the employee's departure. It keeps working until the departure's cutoff, the start of the day after the last working day in the organization's timezone, and stops working at that moment, even if offdot.time has not finished processing the departure yet. Scheduling a departure does not end the fob early; if you move or cancel the departure before its cutoff, the fob follows the current date. The card then shows that the last fob ended with the departure.
 
 Deactivating an employee ends their fob as well, and reactivating them doesn't bring it back.
 
@@ -126,7 +126,7 @@ When an employee clocks out while connected, the kiosk shows the project and wor
 
 - The kiosk offers the same choices as the web clock: projects the employee may book (assigned to them or their team, in a bookable status, while projects are on for the organization), and the active work categories of their category set. Kiosk-only employees get their own choices.
 - Nothing is required. An employee with nothing to choose clocks out at once, and keeping a project or category that is no longer offered still works.
-- Z8 checks the choice again when the work ends. If the project or category can no longer be booked, nothing is recorded; the kiosk says so and keeps the choice, so the employee can choose again or keep the current one.
+- offdot.time checks the choice again when the work ends. If the project or category can no longer be booked, nothing is recorded; the kiosk says so and keeps the choice, so the employee can choose again or keep the current one.
 - The kiosk asks for no task and no billability. Changing the project follows the usual rules: the task is cleared and the project's billable default applies. A project that requires a task is booked without one, and the work is marked as missing a task.
 - Clocking in, breaks, **End day** on a break and offline clocking ask nothing and keep the work's project and category.
 
@@ -150,19 +150,19 @@ Things to know:
 - **Refused badges name nobody.** An unknown, replaced, revoked or foreign badge, or one of an employee who cannot clock at this kiosk, shows the same message. A code that is not a kiosk badge (a link, a product barcode) is never opened.
 - **Badge clocking needs a connection.** Offline, the kiosk says so and records and saves nothing for the badge. The employee can tap their name and use their PIN; with offline mode on, that PIN clocking is saved on the kiosk as usual.
 - **PIN and badge are independent.** Wrong badges never count toward an employee's PIN lockout. A kiosk accepts at most 60 badge requests per minute (a scan and its action are two).
-- **A lost answer is checked, never repeated.** If the connection drops after the employee chose an action, the kiosk shows "Checking whether your action was recorded" and keeps checking in the background, also after a reload. Only that employee waits: **Back** (or 30 seconds without a touch) returns the kiosk to everyone else, and offline PIN clocking keeps working for them. Until Z8 answers, the waiting employee gets no PIN pad and no actions when they tap their name or scan their badge, only the same "Checking" screen. If the action was recorded, the kiosk shows its original time once, when they come back. If Z8 confirms nothing was recorded, the kiosk tells them so and lets them choose the action again; it never sends the old action on its own.
+- **A lost answer is checked, never repeated.** If the connection drops after the employee chose an action, the kiosk shows "Checking whether your action was recorded" and keeps checking in the background, also after a reload. Only that employee waits: **Back** (or 30 seconds without a touch) returns the kiosk to everyone else, and offline PIN clocking keeps working for them. Until offdot.time answers, the waiting employee gets no PIN pad and no actions when they tap their name or scan their badge, only the same "Checking" screen. If the action was recorded, the kiosk shows its original time once, when they come back. If offdot.time confirms nothing was recorded, the kiosk tells them so and lets them choose the action again; it never sends the old action on its own.
 
 ### Scanning with the Kiosk's Camera
 
 With **Badge camera** on, the kiosk's home screen shows **Scan badge**. The camera turns on only when an employee taps it:
 
-1. The kiosk asks the browser for the camera. The first time, the browser asks whether the page may use it: allow it once on the kiosk device. Z8 lets only the kiosk page use the camera; the microphone stays blocked.
+1. The kiosk asks the browser for the camera. The first time, the browser asks whether the page may use it: allow it once on the kiosk device. offdot.time lets only the kiosk page use the camera; the microphone stays blocked.
 2. The kiosk shows the camera picture. The employee holds their badge's QR code inside the frame. The front camera, which faces the person at a tablet on a stand, is used when there is one.
 3. As soon as the kiosk reads the badge, the camera turns off and the employee's turn starts as with the scanner.
 
 The camera turns off when it has read a badge, when the employee taps **Cancel scanning**, after 30 seconds without a touch, when the kiosk page is hidden or closed, and when you switch **Badge camera** off. It stays off during the employee's turn, on the confirmation and while the kiosk checks an action. Holding up the badge again, or another badge, during a turn changes nothing.
 
-The QR code is read on the kiosk device. No picture is uploaded, stored or attached to any work: Z8 receives only the badge's code, as from the scanner. There is no photo capture and no face recognition.
+The QR code is read on the kiosk device. No picture is uploaded, stored or attached to any work: offdot.time receives only the badge's code, as from the scanner. There is no photo capture and no face recognition.
 
 When the camera cannot scan, the kiosk says why on the home screen, and the employee taps their name and uses their PIN instead:
 
@@ -200,19 +200,19 @@ Things to know:
 
 Owners and admins switch on **NFC fob reader** per kiosk in the kiosk's **Edit** dialog. It is off for every kiosk until you switch it on, and it's independent of the badge scanner and badge camera. The kiosks list shows "NFC fob reader on" for the kiosks that use it. Switching it off stops fob taps and registrations at that kiosk at once. Registered fobs are kept and work again when you switch it back on.
 
-The reader must work like a keyboard. It types the serial number when a card is tapped, the way a badge scanner types a badge. Z8 accepts the serial number only in **hexadecimal** (digits 0–9 and letters A–F), 8, 14 or 20 characters long (4-, 7- or 10-byte chips). Upper or lower case, separators (`:`, `-`, spaces) and a final Enter are all fine. Don't use decimal output: most decimal serial numbers are ignored, and the rest wouldn't match the fob's registration.
+The reader must work like a keyboard. It types the serial number when a card is tapped, the way a badge scanner types a badge. offdot.time accepts the serial number only in **hexadecimal** (digits 0–9 and letters A–F), 8, 14 or 20 characters long (4-, 7- or 10-byte chips). Upper or lower case, separators (`:`, `-`, spaces) and a final Enter are all fine. Don't use decimal output: most decimal serial numbers are ignored, and the rest wouldn't match the fob's registration.
 
 **Reference reader: ACS ACR1552U.** Set it up once, with the configuration tool ACS provides for the reader:
 
 1. Switch the reader to **keyboard mode** (keyboard emulation), so it types each card's serial number.
-2. Set the output format to **hexadecimal**. Leave the byte order as the reader reads it: Z8 never swaps bytes, so a reversed serial number is a different fob.
+2. Set the output format to **hexadecimal**. Leave the byte order as the reader reads it: offdot.time never swaps bytes, so a reversed serial number is a different fob.
 3. Optionally end each read with **Enter**.
 4. Connect the reader to the kiosk device by USB. Open a text editor on the device and tap a card: a line like `04A1B2C3D4E5F6` should appear.
 
 Hexadecimal uses only digits and the letters A–F, so serial numbers read correctly whatever keyboard layout the device uses. If you change a reader's output format after employees have registered fobs, their fobs no longer match. Set every reader in the organization up the same way.
 
 <Callout type="info" title="Fob or badge?">
-Both start a turn at the home screen, and both can be on at the same kiosk. A badge stands in for the PIN. A fob only replaces tapping the name, so the PIN is still needed. A fob's serial number can be read or copied without the employee noticing, so Z8 never treats it as proof.
+Both start a turn at the home screen, and both can be on at the same kiosk. A badge stands in for the PIN. A fob only replaces tapping the name, so the PIN is still needed. A fob's serial number can be read or copied without the employee noticing, so offdot.time never treats it as proof.
 </Callout>
 
 ---
@@ -228,23 +228,23 @@ With offline mode, a kiosk keeps clocking when its connection drops, also after 
 ### What employees see offline
 
 - The kiosk shows a banner that it is offline and that clockings are saved on the kiosk.
-- After the employee taps their name and enters their PIN, the kiosk shows their state **as of** the time it last heard from Z8, together with what was already saved on this kiosk since. It never shows a day total offline.
+- After the employee taps their name and enters their PIN, the kiosk shows their state **as of** the time it last heard from offdot.time, together with what was already saved on this kiosk since. It never shows a day total offline.
 - All actions work as online, including ending the day while on a break and recording vehicle use.
 - The confirmation says the clocking is **saved on this kiosk and not yet confirmed**.
 
 ### How offline clockings are confirmed
 
-The kiosk cannot check a PIN offline, and it keeps nothing that could: it seals each entered PIN so that only Z8 can read it. When the connection is back, the kiosk sends its saved clockings in the order they happened. Z8 then checks each PIN against the employee's current kiosk PIN, applies the PIN lockout in the order the attempts happened, and records each clocking at the time it happened. Each clocking is recorded once, even when the kiosk has to send it again.
+The kiosk cannot check a PIN offline, and it keeps nothing that could: it seals each entered PIN so that only offdot.time can read it. When the connection is back, the kiosk sends its saved clockings in the order they happened. offdot.time then checks each PIN against the employee's current kiosk PIN, applies the PIN lockout in the order the attempts happened, and records each clocking at the time it happened. Each clocking is recorded once, even when the kiosk has to send it again.
 
-The kiosk applies its limit of 30 PIN attempts per minute itself while offline. If five saved PINs of the same employee turn out wrong within 15 minutes of arriving, Z8 checks that employee's further saved clockings only after those 15 minutes. The kiosk keeps them and sends them again, so nothing is lost.
+The kiosk applies its limit of 30 PIN attempts per minute itself while offline. If five saved PINs of the same employee turn out wrong within 15 minutes of arriving, offdot.time checks that employee's further saved clockings only after those 15 minutes. The kiosk keeps them and sends them again, so nothing is lost.
 
 ### Time of offline clockings
 
-The kiosk takes the time from Z8's clock at its last contact and counts on with a clock the device user cannot change. After a restart without a connection, or after the device was asleep, it uses the device clock instead, and the entry records which time source was used. Clockings are recorded in the time zone the kiosk had when the employee clocked. Z8 accepts offline clockings up to 7 days late.
+The kiosk takes the time from offdot.time's clock at its last contact and counts on with a clock the device user cannot change. After a restart without a connection, or after the device was asleep, it uses the device clock instead, and the entry records which time source was used. Clockings are recorded in the time zone the kiosk had when the employee clocked. offdot.time accepts offline clockings up to 7 days late.
 
 ### Refused offline clockings
 
-Z8 refuses a saved clocking it cannot accept, for example a wrong or locked PIN, an employee no longer assigned to the location, or a time outside the accepted window. If a kiosk is revoked or paired again while offline, Z8 refuses all of its saved clockings.
+offdot.time refuses a saved clocking it cannot accept, for example a wrong or locked PIN, an employee no longer assigned to the location, or a time outside the accepted window. If a kiosk is revoked or paired again while offline, offdot.time refuses all of its saved clockings.
 
 For each refused clocking:
 

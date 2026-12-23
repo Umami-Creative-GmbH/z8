@@ -1,5 +1,6 @@
 "use client";
 
+import { OffdotTimeLogo } from "@/components/brand/offdot-time-logo";
 import { useThemeTokens } from "@/components/theme/theme-context";
 import type { LandingCopy } from "@/i18n/landing-copy";
 
@@ -18,9 +19,7 @@ export function Footer({ copy }: FooterProps) {
 			<div className="mx-auto max-w-6xl">
 				<div className="mb-16 grid gap-12 md:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
 					<div>
-						<span className="mb-4 block text-[24px] font-black tracking-[-0.02em]">
-							{copy.brand}
-						</span>
+						<OffdotTimeLogo className="mb-4 block h-6 w-auto" variant="full" />
 						<p
 							className="mb-6 max-w-[220px] text-[14px] leading-relaxed"
 							style={{ color: t.textMuted }}

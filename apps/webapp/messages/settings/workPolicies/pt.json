@@ -650,7 +650,7 @@
           "afterEnd": "Após o término da contratação em {date}, a pessoa permanece na escala como prestador de serviços. Seus turnos e trabalho após essa data também não são avaliados de acordo com a proteção de jovens.",
           "beforeStart": "Antes do início da contratação em {date}, a pessoa consta na escala como prestador de serviços. Seus turnos e trabalho antes dessa data também não são avaliados de acordo com a proteção de jovens.",
           "confirm": "Registrar avaliação",
-          "description": "O Z8 não avalia Prestadores de Serviços Externos de acordo com os limites de proteção de jovens. A JArbSchG ainda abrange menores cujos serviços se assemelham ao trabalho de um funcionário (§ 1 Abs. 1 Nr. 3 JArbSchG). Verifique cada contratação e registre sua avaliação. Ela será reaberta se as contratações ou a data de nascimento da pessoa forem alteradas, ou assim que a pessoa constar na escala como prestador de serviços após o término da contratação.",
+          "description": "O offdot.time não avalia Prestadores de Serviços Externos de acordo com os limites de proteção de jovens. A JArbSchG ainda abrange menores cujos serviços se assemelham ao trabalho de um funcionário (§ 1 Abs. 1 Nr. 3 JArbSchG). Verifique cada contratação e registre sua avaliação. Ela será reaberta se as contratações ou a data de nascimento da pessoa forem alteradas, ou assim que a pessoa constar na escala como prestador de serviços após o término da contratação.",
           "documented": "Avaliação registrada",
           "empty": "Nenhum prestador de serviços menor de 18 anos precisa de revisão.",
           "hint": "Se o trabalho se assemelhar ao de um funcionário (vinculado a instruções, integrado à sua organização, sem clientes próprios ou risco do negócio), a proteção de jovens se aplica: ative “Aplicar proteção de jovens (JArbSchG) a prestadores de serviços menores” nos limites estatutários ou contrate o menor como funcionário.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Limite de dias úteis ({limit} dias): menos de 5 dias úteis por semana em média, padrão irregular ou esse trabalho combinado com semanas de 5 dias ou dias úteis anteriores. Cada período conta com seus dias úteis; empregadores anteriores estão incluídos.",
-        "breakdown": "Trabalho Z8 e turnos planejados: {own}; empregadores anteriores: {prior}.",
+        "breakdown": "Trabalho offdot.time e turnos planejados: {own}; empregadores anteriores: {prior}.",
         "calendarDays": "{count, plural, one {# dia civil} other {# dias civis}}",
         "declaration": {
           "edit": "Editar declaração de {date} · {number} · Emprego a partir de {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Padrão da equipe principal"
       },
       "statutory": {
-        "baselinesDescription": "O Z8 mantém estes limites e as respetivas datas de vigência. Cada dia é avaliado face aos valores em vigor nessa data; as organizações não os podem alterar.",
+        "baselinesDescription": "O offdot.time mantém estes limites e as respetivas datas de vigência. Cada dia é avaliado face aos valores em vigor nessa data; as organizações não os podem alterar.",
         "baselinesTitle": "Parâmetros legais alemães",
         "column": {
           "area": "Área",

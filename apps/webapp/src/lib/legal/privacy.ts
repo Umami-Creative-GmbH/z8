@@ -10,15 +10,15 @@ export const privacy: LegalDocument = {
 			{
 				heading: "1. Verantwortlicher",
 				body: [
-					"Umami Creative GmbH, Bismarckstraße 9, 91054 Erlangen, Deutschland",
-					"E-Mail: z8@umami-creative.de",
+					"offdot. GmbH, Bismarckstraße 9, 91054 Erlangen, Deutschland",
+					"E-Mail: hello@time.offdot.eu",
 					"Datenschutzbeauftragte Person: [Name und Kontakt, falls benannt]",
 				],
 			},
 			{
 				heading: "2. Unsere Rolle",
 				body: [
-					"Für Daten, die Ihre Organisation in Z8 verarbeitet, zum Beispiel Arbeitszeiten und Abwesenheiten, ist Ihre Organisation verantwortlich. Wir verarbeiten diese Daten in ihrem Auftrag nach Art. 28 DSGVO. Bitte wenden Sie sich dazu zuerst an Ihre Organisation.",
+					"Für Daten, die Ihre Organisation in offdot.time verarbeitet, zum Beispiel Arbeitszeiten und Abwesenheiten, ist Ihre Organisation verantwortlich. Wir verarbeiten diese Daten in ihrem Auftrag nach Art. 28 DSGVO. Bitte wenden Sie sich dazu zuerst an Ihre Organisation.",
 					"Selbst verantwortlich sind wir für den Betrieb und die Sicherheit des Dienstes, für die Vertragsabwicklung mit unseren Kunden und für die Produktanalyse. [Rollenverteilung rechtlich prüfen.]",
 				],
 			},
@@ -57,7 +57,7 @@ export const privacy: LegalDocument = {
 						list: [
 							"Scaleway SAS, Frankreich: Hosting, Infrastruktur und E-Mail-Versand in der EU",
 							"PostHog, Inc.: Produkt- und Fehleranalyse, sofern aktiviert",
-							"Google Ireland Limited (Firebase Cloud Messaging): Zustellung von Push-Benachrichtigungen an die Z8-App, sofern Push aktiviert ist",
+							"Google Ireland Limited (Firebase Cloud Messaging): Zustellung von Push-Benachrichtigungen an die offdot.time-App, sofern Push aktiviert ist",
 							"[Weitere Dienstleister prüfen, zum Beispiel für Zahlungen und Bot-Schutz]",
 						],
 					},
@@ -74,7 +74,7 @@ export const privacy: LegalDocument = {
 			{
 				heading: "7. Übermittlung in Drittländer",
 				body: [
-					"Wir hosten Z8 in der EU. Bei Dienstleistern mit Sitz oder Konzernmutter außerhalb der EU kann eine Übermittlung in ein Drittland stattfinden. [Grundlage je Dienstleister angeben, zum Beispiel Angemessenheitsbeschluss oder Standardvertragsklauseln.]",
+					"Wir hosten offdot.time in der EU. Bei Dienstleistern mit Sitz oder Konzernmutter außerhalb der EU kann eine Übermittlung in ein Drittland stattfinden. [Grundlage je Dienstleister angeben, zum Beispiel Angemessenheitsbeschluss oder Standardvertragsklauseln.]",
 				],
 			},
 			{
@@ -115,15 +115,15 @@ export const privacy: LegalDocument = {
 			{
 				heading: "1. Controller",
 				body: [
-					"Umami Creative GmbH, Bismarckstraße 9, 91054 Erlangen, Germany",
-					"Email: z8@umami-creative.de",
+					"offdot. GmbH, Bismarckstraße 9, 91054 Erlangen, Germany",
+					"Email: hello@time.offdot.eu",
 					"Data protection officer: [name and contact details, if appointed]",
 				],
 			},
 			{
 				heading: "2. Our role",
 				body: [
-					"Your organization is responsible for the data it processes in Z8, such as working hours and absences. We process this data on its behalf under Art. 28 GDPR. Please contact your organization first about this data.",
+					"Your organization is responsible for the data it processes in offdot.time, such as working hours and absences. We process this data on its behalf under Art. 28 GDPR. Please contact your organization first about this data.",
 					"We are responsible ourselves for operating and securing the service, for handling contracts with our customers and for product analytics. [Have this allocation of roles checked legally.]",
 				],
 			},
@@ -162,7 +162,7 @@ export const privacy: LegalDocument = {
 						list: [
 							"Scaleway SAS, France: hosting, infrastructure and email delivery in the EU",
 							"PostHog, Inc.: product and error analytics, if enabled",
-							"Google Ireland Limited (Firebase Cloud Messaging): delivery of push notifications to the Z8 app, if push is enabled",
+							"Google Ireland Limited (Firebase Cloud Messaging): delivery of push notifications to the offdot.time app, if push is enabled",
 							"[Check further providers, such as those for payments and bot protection]",
 						],
 					},
@@ -179,7 +179,7 @@ export const privacy: LegalDocument = {
 			{
 				heading: "7. Transfers to third countries",
 				body: [
-					"We host Z8 in the EU. Data may be transferred to a third country when a provider or its parent company is based outside the EU. [State the basis for each provider, such as an adequacy decision or standard contractual clauses.]",
+					"We host offdot.time in the EU. Data may be transferred to a third country when a provider or its parent company is based outside the EU. [State the basis for each provider, such as an adequacy decision or standard contractual clauses.]",
 				],
 			},
 			{

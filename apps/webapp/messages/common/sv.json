@@ -207,7 +207,7 @@
     "add": "Lägg till",
     "adding": "Lägger till...",
     "all": "Alla",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Tilldela",
     "back": "Tillbaka",
     "backToDashboard": "Tillbaka till översikten",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Ladda om sidan för att fortsätta. Din senaste åtgärd sparades inte.",
-        "title": "Z8 uppdaterades"
+        "title": "offdot.time uppdaterades"
       }
     },
     "description": "Beskrivning",
@@ -376,7 +376,7 @@
       "agreementStale": "Skiftet har ändrats sedan överenskommelsen",
       "agreementStaleFrame": "Passet eller tidsramen har ändrats sedan överenskommelsen",
       "finding": {
-        "frameUnrecorded": "Z8 har ingen tidsram (referensdagar och timmar) registrerad för dessa jourvillkor, så inkallningar kan inte kontrolleras mot den. Registrera ramen som arbetsgivaren har angett.",
+        "frameUnrecorded": "offdot.time har ingen tidsram (referensdagar och timmar) registrerad för dessa jourvillkor, så inkallningar kan inte kontrolleras mot den. Registrera ramen som arbetsgivaren har angett.",
         "nearBand": "Veckan avropade {used}, närmar sig avropsintervallets gräns på {limit}",
         "other": "Avropsregel i riskzonen",
         "outsideFrame": "{duration} av denna inkallning ligger utanför jourtidsramen. Den anställde kan avböja den; arbete under denna tid kräver frivilligt samtycke.",
@@ -388,9 +388,9 @@
         "underBand": "Veckan avropade {used}, under avropsintervallet på {limit}"
       },
       "findingsTitle": "Kontroller av de senaste och kommande fyra veckorna",
-      "frameNotChecked": "Ingen tidsram (referensdagar och timmar) har registrerats i Z8 för hela eller delar av denna period, så Z8 kan inte kontrollera inkallningar mot den.",
+      "frameNotChecked": "Ingen tidsram (referensdagar och timmar) har registrerats i offdot.time för hela eller delar av denna period, så offdot.time kan inte kontrollera inkallningar mot den.",
       "frame": {
-        "notRecorded": "Inte registrerat i Z8",
+        "notRecorded": "Inte registrerat i offdot.time",
         "timezone": "Tider i {timezone}",
         "title": "Tidsram för inkallningar (referensdagar och timmar)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "Skiftet är inte publicerat ännu. Publicera det innan du dokumenterar medarbetarens överenskommelse.",
         "reason": "Medarbetarens frivilliga överenskommelse (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beskriv hur medarbetaren godkände det korta varslet.",
-        "scope": "Inkallningar med kort varsel, inkallningar utanför jourtidsramen, inkallningar under miniminivån, veckor utanför avropsintervallet och jourvillkor utan registrerad tidsram i Z8, under de senaste fyra och de kommande åtta veckorna. Stämpling blockeras aldrig.",
+        "scope": "Inkallningar med kort varsel, inkallningar utanför jourtidsramen, inkallningar under miniminivån, veckor utanför avropsintervallet och jourvillkor utan registrerad tidsram i offdot.time, under de senaste fyra och de kommande åtta veckorna. Stämpling blockeras aldrig.",
         "stale": "Skiftet ändrades efter att överenskommelsen dokumenterades. Dokumentera den igen om den fortfarande gäller.",
         "termsFrom": "Villkor från {from}",
         "termsPeriod": "Villkor {period}",
@@ -522,7 +522,7 @@
       "version": "Positionsmeddelande, version {version}",
       "viewers": "Du kan se dina egna positioner. Organisationsägare och administratörer, samt personer med uttrycklig behörighet, kan se dem för en enskild arbetsperiod, och varje sådan visning loggas så att du kan se den. Att vara din chef ger inte åtkomst. Företagsrådet ser aldrig enskilda positioner.",
       "viewersTitle": "Vem som kan se positioner",
-      "what": "När du stämplar in, stämplar ut, påbörjar eller avslutar en paus i Z8-webbappen på din enhet registreras din enhets position vid den stämplingshändelsen: latitud, longitud, hur noggrann positionen är och när enheten fastställde den. Ingen adress, altitud eller hastighet registreras, och ingenting registreras mellan stämplingshändelser.",
+      "what": "När du stämplar in, stämplar ut, påbörjar eller avslutar en paus i offdot.time-webbappen på din enhet registreras din enhets position vid den stämplingshändelsen: latitud, longitud, hur noggrann positionen är och när enheten fastställde den. Ingen adress, altitud eller hastighet registreras, och ingenting registreras mellan stämplingshändelser.",
       "whatTitle": "Vad som registreras",
       "withdraw": "Positioner registreras endast så länge du samtycker. Du kan när som helst återkalla detta under Inställningar, Positionsstämplar. Om du återkallar samtycket stoppas registreringen och alla dina registrerade positioner raderas omedelbart. Huruvida du samtycker påverkar inte dina stämplingshändelser.",
       "withdrawTitle": "Ditt val"
@@ -802,7 +802,7 @@
     "generated": "Genererad (UTC)",
     "noProject": "Inget projekt",
     "noRate": "Ingen taxa tillämpas",
-    "notice": "Endast verifieringsunderlag. Inte en faktura eller självfakturerande kreditnota (Gutschrift): Z8 utfärdar aldrig fakturor. Det visar det arbete som har registrerats i Z8 och vad det prissätts till enligt uppdragstagarens avtalade taxor, så att en faktura kan kontrolleras mot det.",
+    "notice": "Endast verifieringsunderlag. Inte en faktura eller självfakturerande kreditnota (Gutschrift): offdot.time utfärdar aldrig fakturor. Det visar det arbete som har registrerats i offdot.time och vad det prissätts till enligt uppdragstagarens avtalade taxor, så att en faktura kan kontrolleras mot det.",
     "organization": "Organisation",
     "page": "Sida",
     "period": "Period",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Anmälan kunde inte sparas. Försök igen eller kontakta din ansvariga verifierare omedelbart.",
       "reportHelp": "Anmäl en nuvarande oförmåga att köra. Alla klassbehörigheter upphävs omedelbart. Du behöver inte ange personliga skäl.",
       "reporting": "Sparar anmälan…",
-      "resolutionConfirmation": "Jag har fastställt att alla personövergripande, dokumentövergripande och anmälda hinder har undanröjts, granskat nödvändiga underlag utanför Z8 och godkänner uttryckligen de valda klasserna på nytt.",
+      "resolutionConfirmation": "Jag har fastställt att alla personövergripande, dokumentövergripande och anmälda hinder har undanröjts, granskat nödvändiga underlag utanför offdot.time och godkänner uttryckligen de valda klasserna på nytt.",
       "selectClasses": "Klasser att återupprätta från den senaste ursprungliga kontrollen",
       "title": "Kan du inte köra?",
       "unresolvedReport": "Ett personövergripande hinder som anmälts av den anställde måste fortfarande undanröjas."
@@ -1495,7 +1495,7 @@
       "savedOff": "Lokalt MFA-krav har stängts av",
       "savedOn": "Lokalt MFA-krav har sparats",
       "saving": "Sparar…",
-      "sso": "Verifierad inloggning via organisationens nuvarande SSO-leverantör ligger utanför den lokala MFA-baslinjen. Organisationen tillämpar MFA hos sin identitetsleverantör; Z8 verifierar inte IdP-MFA-säkerhetsnivå. Kräv SSO förblir separat och har ingen lokal reservlösning.",
+      "sso": "Verifierad inloggning via organisationens nuvarande SSO-leverantör ligger utanför den lokala MFA-baslinjen. Organisationen tillämpar MFA hos sin identitetsleverantör; offdot.time verifierar inte IdP-MFA-säkerhetsnivå. Kräv SSO förblir separat och har ingen lokal reservlösning.",
       "ssoLink": "Hantera SSO-leverantörer",
       "ssoTitle": "Medlemmar som loggar in med SSO",
       "stateOff": "Krävs inte",
@@ -1619,7 +1619,7 @@
       "viewAll": "Visa alla aviseringar"
     },
     "channels": {
-      "viewInZ8": "Visa i Z8"
+      "viewInZ8": "Visa i offdot.time"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "En extern uppdragstagares arvode behöver granskas"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "En {action, select, clock_in {instämpling} clock_out {utstämpling} start_break {raststart} resume_break {återgång från rast} other {stämpling}} av {employeeName} kl. {time} på kiosken {kioskName} registrerades inte: {reason, select, wrong_pin {PIN-koden var felaktig} pin_locked {kioskens PIN-kod låstes efter för många felaktiga försök} no_pin {det fanns ingen kiosk-PIN att jämföra mot} pin_unchecked {PIN-koden kunde inte kontrolleras} kiosk_retired {kiosken återkallades eller kopplades på nytt innan den återanslöt} contact_unverifiable {Z8 kunde inte bekräfta kioskens senaste anslutning} outside_window {dess tid låg utanför intervallet som Z8 godkänner} clock_untrusted {det gick inte att lita på kioskens klocka för detta} not_assigned {medarbetaren är inte tilldelad kioskens plats} not_adopted {organisationen accepterar inte offline-stämplingar från kiosk} month_closed {månaden är stängd} holiday {dagen är en helgdag utan tidsregistrering} conflict {den står i konflikt med annan registrerad tid} other {Z8 kunde inte acceptera den}}. Registrera tiden åt personen eller stäm av med denne.",
-        "message": "Din {action, select, clock_in {instämpling} clock_out {utstämpling} start_break {raststart} resume_break {återgång från rast} other {stämpling}} kl. {time} på kiosken {kioskName} registrerades inte: {reason, select, wrong_pin {PIN-koden var felaktig} pin_locked {kioskens PIN-kod låstes efter för många felaktiga försök} no_pin {det fanns ingen kiosk-PIN att jämföra mot} pin_unchecked {PIN-koden kunde inte kontrolleras} kiosk_retired {kiosken återkallades eller kopplades på nytt innan den återanslöt} contact_unverifiable {Z8 kunde inte bekräfta kioskens senaste anslutning} outside_window {dess tid låg utanför intervallet som Z8 godkänner} clock_untrusted {det gick inte att lita på kioskens klocka för detta} not_assigned {medarbetaren är inte tilldelad kioskens plats} not_adopted {organisationen accepterar inte offline-stämplingar från kiosk} month_closed {månaden är stängd} holiday {dagen är en helgdag utan tidsregistrering} conflict {den står i konflikt med annan registrerad tid} other {Z8 kunde inte acceptera den}}. Registrera din tid igen eller be din chef att korrigera den.",
+        "forwardedMessage": "En {action, select, clock_in {instämpling} clock_out {utstämpling} start_break {raststart} resume_break {återgång från rast} other {stämpling}} av {employeeName} kl. {time} på kiosken {kioskName} registrerades inte: {reason, select, wrong_pin {PIN-koden var felaktig} pin_locked {kioskens PIN-kod låstes efter för många felaktiga försök} no_pin {det fanns ingen kiosk-PIN att jämföra mot} pin_unchecked {PIN-koden kunde inte kontrolleras} kiosk_retired {kiosken återkallades eller kopplades på nytt innan den återanslöt} contact_unverifiable {offdot.time kunde inte bekräfta kioskens senaste anslutning} outside_window {dess tid låg utanför intervallet som offdot.time godkänner} clock_untrusted {det gick inte att lita på kioskens klocka för detta} not_assigned {medarbetaren är inte tilldelad kioskens plats} not_adopted {organisationen accepterar inte offline-stämplingar från kiosk} month_closed {månaden är stängd} holiday {dagen är en helgdag utan tidsregistrering} conflict {den står i konflikt med annan registrerad tid} other {offdot.time kunde inte acceptera den}}. Registrera tiden åt personen eller stäm av med denne.",
+        "message": "Din {action, select, clock_in {instämpling} clock_out {utstämpling} start_break {raststart} resume_break {återgång från rast} other {stämpling}} kl. {time} på kiosken {kioskName} registrerades inte: {reason, select, wrong_pin {PIN-koden var felaktig} pin_locked {kioskens PIN-kod låstes efter för många felaktiga försök} no_pin {det fanns ingen kiosk-PIN att jämföra mot} pin_unchecked {PIN-koden kunde inte kontrolleras} kiosk_retired {kiosken återkallades eller kopplades på nytt innan den återanslöt} contact_unverifiable {offdot.time kunde inte bekräfta kioskens senaste anslutning} outside_window {dess tid låg utanför intervallet som offdot.time godkänner} clock_untrusted {det gick inte att lita på kioskens klocka för detta} not_assigned {medarbetaren är inte tilldelad kioskens plats} not_adopted {organisationen accepterar inte offline-stämplingar från kiosk} month_closed {månaden är stängd} holiday {dagen är en helgdag utan tidsregistrering} conflict {den står i konflikt med annan registrerad tid} other {offdot.time kunde inte acceptera den}}. Registrera din tid igen eller be din chef att korrigera den.",
         "title": "Kioskstämpling registrerades inte"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "Något kräver din uppmärksamhet"
       },
-      "body": "Öppna Z8 för att se detaljerna.",
+      "body": "Öppna offdot.time för att se detaljerna.",
       "document": {
         "title": "Nyheter om dina dokument"
       },
@@ -2335,7 +2335,7 @@
         "title": "Nyheter om ett projekt"
       },
       "reminder": {
-        "title": "Påminnelse från Z8"
+        "title": "Påminnelse från offdot.time"
       },
       "requestUpdate": {
         "title": "Din förfrågan uppdaterades"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Utläggsansvariga (dina godkända reseutläggsrapporter och deras kvitton):",
       "accessExpenseRead": "läsa godkända rapporter",
       "accessExpenseReimburse": "registrera ersättningar",
-      "accessIntro": "Förutom du har följande personer på {organization} tillgång till dina uppgifter i Z8, per den tidpunkt då denna export skapades:",
+      "accessIntro": "Förutom du har följande personer på {organization} tillgång till dina uppgifter i offdot.time, per den tidpunkt då denna export skapades:",
       "accessManagerDirect": "{name} (din chef)",
       "accessManagers": "Chefer (din tid, frånvaro, scheman och förfrågningar, i den mån deras roll tillåter):",
       "accessManagerTeam": "{name} (teambehörigheter för ditt team)",
@@ -2615,7 +2615,7 @@
             "derivedDays": "De extra semesterdagar som den registrerade statusen ger för det året.",
             "differenceDays": "De dagar HR beslutade om.",
             "earningYear": "Det stängda semesterår som den extra semestern tillhör.",
-            "reasonCode": "Varför inga dagar återställdes: granted_outside_z8 (redan beviljade eller kompenserade utanför Z8), status_not_confirmed (status inte bekräftad för denna period) eller earlier_entry_corrected (korrigering av en tidigare post); tomt vid en återställning.",
+            "reasonCode": "Varför inga dagar återställdes: granted_outside_z8 (redan beviljade eller kompenserade utanför offdot.time), status_not_confirmed (status inte bekräftad för denna period) eller earlier_entry_corrected (korrigering av en tidigare post); tomt vid en återställning.",
             "restoredDays": "De dagar som återställdes; 0 när inga återställdes.",
             "restoredIntoYear": "Det semesterår då de återställda dagarna kan tas ut; tomt när inga återställdes.",
             "summary": "HR:s beslut om extra semester (§ 208 SGB IX) för ett semesterår som redan var stängt när din status registrerades för det: huruvida de extra dagarna återställdes till det semesteråret."
@@ -3389,7 +3389,7 @@
             "endedAt": "När det upphörde på grund av att du lämnade organisationen; tomt om så inte var fallet.",
             "liftedAt": "När en administratör inkluderade dig i kontrollerna igen; tomt om så inte skedde.",
             "reason": "Anledningen som en administratör angav för att utesluta dig.",
-            "summary": "Tillfällen då organisationen uteslöt dig från sina driftsättningskontroller under konfigureringen av Z8, och varför. De påverkar ingenting annat."
+            "summary": "Tillfällen då organisationen uteslöt dig från sina driftsättningskontroller under konfigureringen av offdot.time, och varför. De påverkar ingenting annat."
           },
           "groups": {
             "addedAt": "När du lades till i gruppen.",
@@ -4280,7 +4280,7 @@
     "description": "Få påminnelser och aviseringar om godkännanden i appen.",
     "dismiss": "Avvisa appförslag",
     "getApp": "Hämta appen",
-    "title": "Z8 för din telefon"
+    "title": "offdot.time för din telefon"
   },
   "table": {
     "clearFilters": "Rensa filter",

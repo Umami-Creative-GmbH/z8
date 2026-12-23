@@ -135,7 +135,7 @@
     "billableTime": {
       "accounting": {
         "apiKey": "Clé API",
-        "apiKeyHelp": "Stockée dans le coffre-fort de secrets de votre organisation. Z8 ne l'affichera plus jamais.",
+        "apiKeyHelp": "Stockée dans le coffre-fort de secrets de votre organisation. offdot.time ne l'affichera plus jamais.",
         "apiKeyRequired": "Saisissez la clé API",
         "chooseTool": "Choisir un outil de comptabilité",
         "connect": "Connecter",
@@ -143,7 +143,7 @@
         "connectedOnBy": "{date} par {name}",
         "connectedToast": "Outil de comptabilité connecté",
         "connection": {
-          "description": "Z8 crée des brouillons de facture dans votre outil de comptabilité, où votre comptable les finalise. Z8 n'émet jamais de factures et n'y crée aucun contact.",
+          "description": "offdot.time crée des brouillons de facture dans votre outil de comptabilité, où votre comptable les finalise. offdot.time n'émet jamais de factures et n'y crée aucun contact.",
           "title": "Connexion comptable"
         },
         "contactPerson": {
@@ -158,7 +158,7 @@
           "link": "Lier",
           "linked": "Lié",
           "minLength": "Saisissez au moins {count} caractères",
-          "noResults": "Aucun contact correspondant. Créez d'abord le contact dans l'outil de comptabilité ; Z8 n'y crée jamais de contacts.",
+          "noResults": "Aucun contact correspondant. Créez d'abord le contact dans l'outil de comptabilité ; offdot.time n'y crée jamais de contacts.",
           "search": "Rechercher des contacts dans l'outil",
           "searching": "Recherche en cours…",
           "searchPlaceholder": "Nom ou numéro de client",
@@ -220,14 +220,14 @@
         "loading": "Chargement des paramètres de comptabilité",
         "netPrices": {
           "label": "Ce compte sevdesk saisit les prix des factures en prix nets",
-          "required": "Z8 transmet des prix nets. Confirmez que sevdesk saisit les prix en prix nets"
+          "required": "offdot.time transmet des prix nets. Confirmez que sevdesk saisit les prix en prix nets"
         },
         "noProviders": "Aucun outil de comptabilité ne peut encore être connecté dans cette installation.",
         "providerUnavailable": "Cet outil n'est pas disponible dans cette installation. Remplacez ou supprimez la connexion.",
         "remove": "Supprimer la connexion",
         "removeConfirm": "Supprimer la connexion",
         "removed": "Connexion comptable supprimée",
-        "removeDescription": "Z8 supprime la clé API et ne peut plus créer de brouillons de factures. Les brouillons déjà présents dans l'outil y restent. Les liaisons de contacts seront rétablies si vous reconnectez le même compte.",
+        "removeDescription": "offdot.time supprime la clé API et ne peut plus créer de brouillons de factures. Les brouillons déjà présents dans l'outil y restent. Les liaisons de contacts seront rétablies si vous reconnectez le même compte.",
         "removeTitle": "Supprimer la connexion comptable ?",
         "replace": "Remplacer la connexion",
         "replaced": "Connexion comptable remplacée",
@@ -499,7 +499,7 @@
         "release": {
           "action": "Libérer",
           "confirm": "Libérer",
-          "description": "Le travail correspondant redevient non facturé et peut être transféré à nouveau. Z8 ne modifie pas le brouillon dans l'outil de comptabilité : supprimez-le ou annulez-le vous-même dans celui-ci.",
+          "description": "Le travail correspondant redevient non facturé et peut être transféré à nouveau. offdot.time ne modifie pas le brouillon dans l'outil de comptabilité : supprimez-le ou annulez-le vous-même dans celui-ci.",
           "done": "{count, plural, one {Libéré. # période de travail redevient non facturée.} other {Libéré. # périodes de travail redeviennent non facturées.}}",
           "reason": "Motif (facultatif)",
           "title": "Libérer ce transfert ?"
@@ -532,7 +532,7 @@
           "date": "Date",
           "employee": "Employé",
           "end": "Fin",
-          "footer": "Généré par Z8",
+          "footer": "Généré par offdot.time",
           "generatedAt": "Généré le",
           "hours": "Heures",
           "note": "Les heures correspondent au fuseau horaire du lieu où le travail a été enregistré. Les heures sont arrondies à deux décimales par période de travail.",
@@ -641,7 +641,7 @@
       "approvalKindsHeading": "Prise en charge par type d'approbation",
       "delivery": {
         "active": "Distribution activée pour ce type d'approbation",
-        "inactive": "Traité dans la boîte de réception Z8 sauf si la distribution est activée"
+        "inactive": "Traité dans la boîte de réception offdot.time sauf si la distribution est activée"
       },
       "description": "La disponibilité des fonctionnalités et le comportement des cartes d'approbation sont affichés séparément de l'état de préparation de la connexion.",
       "escalationDeliveryOnlyNote": "Contrôle uniquement la distribution sur le canal ; le délai d'expiration est géré par la politique d'escalade.",
@@ -656,10 +656,10 @@
       "featuresHeading": "Fonctionnalités du canal",
       "mode": {
         "inChatDecision": "Décision dans le chat",
-        "reviewInZ8": "Examiner dans Z8",
+        "reviewInZ8": "Examiner dans offdot.time",
         "unverified": "Non vérifié"
       },
-      "slackReviewNote": "Les cartes d'approbation Slack renvoient à Z8 pour un examen authentifié et les prises de décision.",
+      "slackReviewNote": "Les cartes d'approbation Slack renvoient à offdot.time pour un examen authentifié et les prises de décision.",
       "state": {
         "disabled": "Désactivé",
         "enabled": "Activé"
@@ -1363,7 +1363,7 @@
         "timecorrections": "Corrections d'heures"
       },
       "defaultFallback": "Joker par défaut",
-      "defaultFallbackDescription": "Si ce modèle utilise la valeur par défaut du système, Z8 envoie la copie et l'objet du système :",
+      "defaultFallbackDescription": "Si ce modèle utilise la valeur par défaut du système, offdot.time envoie la copie et l'objet du système :",
       "definitions": {
         "absence-recorded-by-manager": {
           "description": "Avertit un employé qu'un responsable a enregistré une absence en son nom.",
@@ -1439,7 +1439,7 @@
         "fallbackDescription": "Utilisé pour la validation et comme solution de secours si l'éditeur visuel ne peut pas s'afficher.",
         "htmlFallback": "HTML de secours",
         "loading": "Chargement de l'éditeur d'e-mails…",
-        "singleLanguageNote": "Un modèle personnalisé est envoyé tel quel à chaque destinataire, quelle que soit sa langue. Sans modèle personnalisé, Z8 envoie son e-mail par défaut traduit.",
+        "singleLanguageNote": "Un modèle personnalisé est envoyé tel quel à chaque destinataire, quelle que soit sa langue. Sans modèle personnalisé, offdot.time envoie son e-mail par défaut traduit.",
         "subject": "Objet"
       },
       "emailTemplates": "Modèles d'e-mails",
@@ -2005,7 +2005,7 @@
         "conditionWorn": "Usé",
         "confirmation": "Je confirme avoir reçu l'équipement indiqué ci-dessus à la date de remise.",
         "contentHelp": "Le document répertorie ce qui a été remis, tel qu'enregistré, pour signature sur papier par l'employé et la personne ayant délivré le matériel.",
-        "corrected": "corrigé ultérieurement, voir Z8",
+        "corrected": "corrigé ultérieurement, voir offdot.time",
         "create": "Créer le PDF",
         "description": "Un récépissé de l'équipement remis (Übergabeprotokoll).",
         "done": "Terminé",
@@ -2031,7 +2031,7 @@
         "print": "Imprimer le PDF de remise",
         "quantity": "Qté",
         "ready": "Le PDF de remise est prêt à être imprimé et signé.",
-        "recordedAt": "Enregistré dans Z8",
+        "recordedAt": "Enregistré dans offdot.time",
         "reference": "Référence du document",
         "returnDeadline": "Date limite de retour",
         "returnRequired": "Retour requis",
@@ -2768,25 +2768,25 @@
         "approvalRules": {
           "confirmationLabel": "Confirmer l'accord sur notre processus d'approbation",
           "confirmedLabel": "Confirmé : accord sur notre processus d'approbation",
-          "goLiveGroupHelperText": "Z8 vérifie que chaque type de demande peut faire l'objet d'une décision pour tous les membres du groupe de lancement. Les corrections d'heures nécessitent toujours un approbateur, car les demandes de suppression et les modifications de date sont soumises à approbation. La confirmation de l'accord sur votre processus d'approbation est facultative."
+          "goLiveGroupHelperText": "offdot.time vérifie que chaque type de demande peut faire l'objet d'une décision pour tous les membres du groupe de lancement. Les corrections d'heures nécessitent toujours un approbateur, car les demandes de suppression et les modifications de date sont soumises à approbation. La confirmation de l'accord sur votre processus d'approbation est facultative."
         },
         "firstWorkflows": {
           "actionLabel": "Ouvrir le suivi du temps",
           "description": "Vérifiez que votre organisation a réellement commencé à utiliser Z8.",
-          "helperText": "Z8 détecte le premier pointage, la première demande traitée et le premier export de paie réussi issus de l'activité réelle. Cela n'affecte en rien l'état de préparation au lancement.",
+          "helperText": "offdot.time détecte le premier pointage, la première demande traitée et le premier export de paie réussi issus de l'activité réelle. Cela n'affecte en rien l'état de préparation au lancement.",
           "title": "Premiers flux de travail"
         },
         "organizationStructure": {
           "goLiveDescription": "Confirmez les membres, les équipes et les limites de responsabilité avant la mise en service.",
-          "goLiveHelperText": "Examen manuel : Z8 ne peut pas savoir si la structure de votre organisation est définitive. L'ajout ou le retrait de personnes, d'équipes ou de responsables rend la confirmation obsolète."
+          "goLiveHelperText": "Examen manuel : offdot.time ne peut pas savoir si la structure de votre organisation est définitive. L'ajout ou le retrait de personnes, d'équipes ou de responsables rend la confirmation obsolète."
         },
         "payrollReadiness": {
           "confirmationLabel": "Confirmer l'accord sur la configuration de notre export de paie",
           "confirmedLabel": "Confirmé : accord sur la configuration de notre export de paie",
-          "goLiveGroupHelperText": "Z8 vérifie la configuration de paie de chaque membre du groupe de lancement : cible d'exportation, correspondances des types de salaire, conditions d'emploi confirmées et identifiants du personnel. Sans cible active, l'exportation de la paie est une intégration facultative et n'est pas prise en compte dans la liste de contrôle."
+          "goLiveGroupHelperText": "offdot.time vérifie la configuration de paie de chaque membre du groupe de lancement : cible d'exportation, correspondances des types de salaire, conditions d'emploi confirmées et identifiants du personnel. Sans cible active, l'exportation de la paie est une intégration facultative et n'est pas prise en compte dans la liste de contrôle."
         },
         "workPolicies": {
-          "goLiveGroupHelperText": "Z8 vérifie que chaque membre du groupe de lancement dispose d'une politique de travail effective aujourd'hui. Pour les personnes invitées, la vérification s'effectue en fonction de l'équipe indiquée dans leur invitation."
+          "goLiveGroupHelperText": "offdot.time vérifie que chaque membre du groupe de lancement dispose d'une politique de travail effective aujourd'hui. Pour les personnes invitées, la vérification s'effectue en fonction de l'équipe indiquée dans leur invitation."
         }
       },
       "progress": {
@@ -2832,7 +2832,7 @@
           "viaPolicy": "Politique d'approbation {policy}"
         },
         "choosePerson": "Choisir une personne",
-        "description": "Découvrez ce que Z8 ferait pour une personne du groupe de lancement : sa politique de travail, qui statue sur ses demandes et ses prérequis de paie. Rien n'est enregistré ni envoyé.",
+        "description": "Découvrez ce que offdot.time ferait pour une personne du groupe de lancement : sa politique de travail, qui statue sur ses demandes et ses prérequis de paie. Rien n'est enregistré ni envoyé.",
         "errors": {
           "memberNotChecked": "Cette personne ne fait plus partie du groupe de lancement, il n'y a donc rien à simuler. Rechargez la page pour voir le groupe actuel.",
           "unavailable": "La simulation n'a pas pu aboutir."
@@ -2860,7 +2860,7 @@
         "runFor": "Répéter le lancement pour {name}",
         "running": "Calcul en cours…",
         "searchPerson": "Rechercher dans le groupe de lancement",
-        "sheetDescription": "Ce que Z8 ferait pour {name} aujourd'hui. Rien n'est enregistré ni envoyé.",
+        "sheetDescription": "Ce que offdot.time ferait pour {name} aujourd'hui. Rien n'est enregistré ni envoyé.",
         "stage": {
           "departedNobody": "{name} a quitté l'entreprise et personne ne le remplace.",
           "labelled": "Étape {sequence} : {label}",
@@ -2984,7 +2984,7 @@
           "alreadyBilled": "Déjà facturé dans Clockodo. Importé comme travail facturable, non comme travail facturé.",
           "billable": "Facturable",
           "noBillableValue": "Préparé sans valeur facturable ; enregistré comme travail non facturable.",
-          "noCustomer": "Facturable dans Clockodo, mais le projet Z8 n'a aucun client.",
+          "noCustomer": "Facturable dans Clockodo, mais le projet offdot.time n'a aucun client.",
           "nonBillable": "Non facturable",
           "noProject": "Facturable dans Clockodo, mais la saisie n'a aucun projet.",
           "unmappedProject": "Facturable dans Clockodo, mais le projet Clockodo n'est pas associé à un projet Z8."
@@ -3026,7 +3026,7 @@
             "invalidRow": "Le contact n'a pas de nom utilisable.",
             "linkTargetMissing": "Le client sélectionné n'existe plus."
           },
-          "match": "Correspondance dans Z8",
+          "match": "Correspondance dans offdot.time",
           "nameTaken": "{name} a le même nom et est déjà associé à un autre contact",
           "noMatch": "Aucune correspondance",
           "paging": {
@@ -3415,16 +3415,16 @@
       },
       "form": {
         "endsOn": "Dernier jour",
-        "guidance": "Saisissez uniquement les dates effectives ; Z8 ne calcule aucune période et n'enregistre pas le cas applicable. Recommandations légales : 8 semaines après l'accouchement, ou 12 semaines après un accouchement prématuré ou multiple ou, à la demande de l'employée, lorsqu'un handicap de l'enfant est médicalement établi dans les 8 semaines, plus les jours de la période de protection prénatale écourtée par un accouchement prématuré. Une interdiction totale par certificat médical couvre les dates mentionnées. Pour corriger une date, annulez la période et enregistrez-en une nouvelle.",
+        "guidance": "Saisissez uniquement les dates effectives ; offdot.time ne calcule aucune période et n'enregistre pas le cas applicable. Recommandations légales : 8 semaines après l'accouchement, ou 12 semaines après un accouchement prématuré ou multiple ou, à la demande de l'employée, lorsqu'un handicap de l'enfant est médicalement établi dans les 8 semaines, plus les jours de la période de protection prénatale écourtée par un accouchement prématuré. Une interdiction totale par certificat médical couvre les dates mentionnées. Pour corriger une date, annulez la période et enregistrez-en une nouvelle.",
         "kind": "Type de période",
         "limits": "Limites du temps de travail : le travail peut être planifié dans les limites légales",
-        "limitsGuidance": "Saisissez uniquement les dates effectives, toutes deux obligatoires ; Z8 n'enregistre pas le cas applicable. Les limites légales s'appliquent ces jours-ci : au maximum 8,5 heures par jour et 90 heures par tranche de 14 jours consécutifs (moins de 18 ans : 8 et 80), au moins 11 heures de repos ininterrompu, aucun travail entre 20h00 et 06h00, et aucun travail le dimanche et les jours fériés (les exceptions jusqu'à 22h00 ainsi que pour les dimanches et jours fériés sont prises en compte dans Vérifications et conflits ; les heures supplémentaires et le travail de nuit nécessitent une autorisation enregistrée ci-dessous). Les jours fériés sont ceux attribués à l'employée dans les paramètres des jours fériés ; à défaut, seuls les dimanches sont pris en compte. La publication d'un créneau qui enfreint une règle est refusée. Pour corriger une date, annulez la période et enregistrez-en une nouvelle.",
+        "limitsGuidance": "Saisissez uniquement les dates effectives, toutes deux obligatoires ; offdot.time n'enregistre pas le cas applicable. Les limites légales s'appliquent ces jours-ci : au maximum 8,5 heures par jour et 90 heures par tranche de 14 jours consécutifs (moins de 18 ans : 8 et 80), au moins 11 heures de repos ininterrompu, aucun travail entre 20h00 et 06h00, et aucun travail le dimanche et les jours fériés (les exceptions jusqu'à 22h00 ainsi que pour les dimanches et jours fériés sont prises en compte dans Vérifications et conflits ; les heures supplémentaires et le travail de nuit nécessitent une autorisation enregistrée ci-dessous). Les jours fériés sont ceux attribués à l'employée dans les paramètres des jours fériés ; à défaut, seuls les dimanches sont pris en compte. La publication d'un créneau qui enfreint une règle est refusée. Pour corriger une date, annulez la période et enregistrez-en une nouvelle.",
         "mandatory": "Obligatoire : aucun travail ne peut être planifié",
         "periodTitle": "Enregistrer une période de protection",
         "startsOn": "Premier jour",
         "submit": "Enregistrer la période",
         "waivable": "Dérogable : le travail peut être planifié tant que l'employée est consentante",
-        "waivableGuidance": "Saisissez uniquement les dates effectives ; Z8 ne calcule aucune période et n'enregistre pas le cas applicable. Recommandations légales : 6 semaines avant la date présumée de l'accouchement, jusqu'au jour de l'accouchement ; après une perte de grossesse, 2, 6 ou 8 semaines à partir de la 13e, 17e ou 20e semaine. Aucun travail ne peut être planifié tant que l'employée n'a pas déclaré y consentir ; elle peut révoquer son consentement à tout moment. Pour corriger une date, annulez la période et enregistrez-en une nouvelle, ce qui nécessitera une nouvelle déclaration."
+        "waivableGuidance": "Saisissez uniquement les dates effectives ; offdot.time ne calcule aucune période et n'enregistre pas le cas applicable. Recommandations légales : 6 semaines avant la date présumée de l'accouchement, jusqu'au jour de l'accouchement ; après une perte de grossesse, 2, 6 ou 8 semaines à partir de la 13e, 17e ou 20e semaine. Aucun travail ne peut être planifié tant que l'employée n'a pas déclaré y consentir ; elle peut révoquer son consentement à tout moment. Pour corriger une date, annulez la période et enregistrez-en une nouvelle, ce qui nécessitera une nouvelle déclaration."
       },
       "kind": {
         "limitsPeriod": "Limites du temps de travail",
@@ -3451,7 +3451,7 @@
         "confirmDeclare": "Confirmer la déclaration",
         "declare": "Déclarer son accord",
         "declaredAttested": "Déclaration attestée par un administrateur de l'organisation",
-        "declaredSelf": "Déclaré dans Z8",
+        "declaredSelf": "Déclaré dans offdot.time",
         "declaredToast": "Accord déclaré",
         "declareExplanation": "Vous déclarez accepter de travailler pendant cette période, dès maintenant. C'est votre libre choix, et vous pouvez le révoquer ici à tout moment, avec effet immédiat.",
         "effectiveFrom": "Prend effet à compter de ({timezone})",
@@ -3465,7 +3465,7 @@
         },
         "revoke": "Révoquer la disponibilité",
         "revokedAttested": "Révocation attestée par un administrateur de l'organisation",
-        "revokedSelf": "Révoqué dans Z8",
+        "revokedSelf": "Révoqué dans offdot.time",
         "revokedToast": "Disponibilité révoquée",
         "scheduled": "Pas encore disposé à travailler, disposé à partir du {effective}",
         "willing": "Disposé à travailler",
@@ -3569,7 +3569,7 @@
         "copyCommand": "Copier",
         "copyFailed": "Impossible de copier la commande d'association",
         "description": "Gérez la façon dont votre compte est associé aux canaux de discussion de votre organisation.",
-        "discordInstructions": "Exécutez cette commande slash à usage unique avec le bot Discord (Z8 vérifiera ensuite la remise des messages privés) :",
+        "discordInstructions": "Exécutez cette commande slash à usage unique avec le bot Discord (offdot.time vérifiera ensuite la remise des messages privés) :",
         "dmRecheckFailed": "Impossible de vérifier les messages privés Discord.",
         "dmVerified": "La remise des messages privés Discord est vérifiée.",
         "errors": {
@@ -3586,10 +3586,10 @@
         "hints": {
           "discordEnableDms": "Les paramètres de confidentialité de Discord ont bloqué les messages privés de ce bot (erreur 50007). Ouvrez les paramètres de confidentialité de votre serveur Discord, activez les messages privés, assurez-vous que le bot n'est pas bloqué et cliquez sur Vérifier la remise des MP.",
           "discordLinkRequired": "Générez un code d'association temporaire et exécutez `/link` avec le bot Discord de votre organisation.",
-          "discordShareServer": "Z8 n'a pas pu ouvrir de MP Discord car vous ne partagez aucun serveur avec ce bot. Rejoignez un serveur partagé avec le bot, activez les messages privés pour ce serveur et cliquez sur Vérifier la remise des MP.",
+          "discordShareServer": "offdot.time n'a pas pu ouvrir de MP Discord car vous ne partagez aucun serveur avec ce bot. Rejoignez un serveur partagé avec le bot, activez les messages privés pour ce serveur et cliquez sur Vérifier la remise des MP.",
           "remediation": "La connexion de votre organisation nécessite l'intervention d'un administrateur avant que le statut puisse être vérifié.",
           "slackLinkRequired": "Générez un code d'association temporaire et exécutez-le dans Slack pour connecter votre compte.",
-          "startPrivateChat": "Ouvrez un message privé avec le bot afin que Z8 puisse vous transmettre des notifications privées.",
+          "startPrivateChat": "Ouvrez un message privé avec le bot afin que offdot.time puisse vous transmettre des notifications privées.",
           "teamsLinkRequired": "Générez un code d'association temporaire et envoyez-le dans une conversation individuelle avec l'application Teams de votre organisation.",
           "telegramLinkRequired": "Générez un code d'association temporaire et envoyez-le au bot Telegram de votre organisation.",
           "verificationError": "Le statut de la connexion n'a pas pu être vérifié. Réessayez de vérifier."
@@ -3600,7 +3600,7 @@
         "replacementChannelEnrolledHint": "Vous êtes inscrit pour la connexion de remplacement. Votre lien actif actuel reste opérationnel jusqu'à ce que votre administrateur effectue la transition.",
         "replacementChannelHint": "Associez le remplacement préparé avant la transition. Vos notifications actuelles ne seront pas interrompues jusqu'à ce que votre administrateur bascule la configuration.",
         "replacementChannelTitle": "Connexion {provider} de remplacement préparée",
-        "replacementDiscordInstructions": "Exécutez cette commande slash à usage unique avec le bot Discord de remplacement de votre organisation (Z8 vérifiera ensuite la remise des MP) :",
+        "replacementDiscordInstructions": "Exécutez cette commande slash à usage unique avec le bot Discord de remplacement de votre organisation (offdot.time vérifiera ensuite la remise des MP) :",
         "replacementEnrolled": "Inscrit",
         "replacementSlackInstructions": "Envoyez ce message à usage unique dans un message direct à l'application Slack de remplacement de votre organisation :",
         "replacementTeamsInstructions": "Envoyez ce message à usage unique dans une conversation individuelle avec l'application Teams de remplacement de votre organisation :",
@@ -3611,7 +3611,7 @@
           "connected": "Connecté",
           "couldNotVerify": "Impossible de vérifier"
         },
-        "teamsInstructions": "Envoyez ce message à usage unique dans une conversation individuelle avec l'application Z8 dans Microsoft Teams :",
+        "teamsInstructions": "Envoyez ce message à usage unique dans une conversation individuelle avec l'application offdot.time dans Microsoft Teams :",
         "telegramInstructions": "Envoyez cette commande à usage unique dans une discussion privée avec le bot Telegram de votre organisation :",
         "title": "Connexions de messagerie",
         "unlink": "Dissocier",
@@ -3925,7 +3925,7 @@
       "enabledDescription": "Désactiver cette option interrompt la capture pour tout le monde. Les positions enregistrées sont conservées jusqu'à leur date de suppression.",
       "loadFailed": "Les paramètres de capture de position n'ont pas pu être chargés",
       "noNotice": "Aucune notice n'est encore publiée. L'enregistrement d'une déclaration de finalité publie la version 1.",
-      "noticeDescription": "Ce que les employés acceptent : le texte prédéfini de Z8 et votre déclaration de finalité. Modifier la finalité ou conserver les positions plus longtemps publie une nouvelle version ; raccourcir la durée de conservation ne le fait pas.",
+      "noticeDescription": "Ce que les employés acceptent : le texte prédéfini de offdot.time et votre déclaration de finalité. Modifier la finalité ou conserver les positions plus longtemps publie une nouvelle version ; raccourcir la durée de conservation ne le fait pas.",
       "noticeTitle": "Notice relative à la position",
       "previousVersions": "Versions antérieures",
       "publishesVersion": "L'enregistrement publie la version {version} de la notice. Tous les consentements existants expirent jusqu'à ce que les employés acceptent à nouveau.",
@@ -4004,7 +4004,7 @@
         "other": "Autre"
       },
       "helpImproveProduct": "Aidez-nous à améliorer cette application",
-      "helpImproveProductDescription": "Partagez des statistiques d'utilisation afin que nous puissions rendre Z8 plus fiable et utile.",
+      "helpImproveProductDescription": "Partagez des statistiques d'utilisation afin que nous puissions rendre offdot.time plus fiable et utile.",
       "information": "Informations du profil",
       "informationDescription": "Mettez à jour vos informations personnelles et votre photo de profil",
       "lastName": "Nom",
@@ -4627,7 +4627,7 @@
         "inFlightNotifications": "Notifications en cours",
         "inFlightNotificationsHint": "Liées à leur installation d'origine sans réexpéditions en double",
         "outstandingApprovals": "Cartes d'approbation en attente",
-        "outstandingApprovalsHint": "{refresh} tâches d'actualisation en attente ; les anciennes cartes conservent leurs liens d'examen Z8",
+        "outstandingApprovalsHint": "{refresh} tâches d'actualisation en attente ; les anciennes cartes conservent leurs liens d'examen offdot.time",
         "unknownReachability": "Accessibilité inconnue",
         "unknownReachabilityHint": "Identité associée dont le message direct de remplacement n'a pas encore été vérifié",
         "verifiedReachable": "Accessibilité vérifiée",
@@ -4798,7 +4798,7 @@
           "title": "Identifiants mono-locataire et propriété du locataire"
         },
         "inboundProof": {
-          "description": "Ouvrez une conversation personnelle 1:1 avec votre bot Teams candidat et envoyez un message (par exemple, « verify ») pour que Z8 confirme votre jeton Bot Framework, votre ID d'application, votre ID de locataire et la joignabilité de la conversation personnelle.",
+          "description": "Ouvrez une conversation personnelle 1:1 avec votre bot Teams candidat et envoyez un message (par exemple, « verify ») pour que offdot.time confirme votre jeton Bot Framework, votre ID d'application, votre ID de locataire et la joignabilité de la conversation personnelle.",
           "retry": "Revérifier l'activité entrante",
           "title": "Activité entrante authentifiée (application et locataire correspondants)"
         },
@@ -4847,7 +4847,7 @@
         "invalidCredentials": "Vérifiez votre ID d'application Microsoft, votre ID de locataire Entra et votre secret client, puis réessayez.",
         "invalidReplacementSettings": "Vérifiez les paramètres Teams de remplacement (heure, fuseau horaire et délai avant escalade), puis réessayez.",
         "migrationBlocked": "Résolvez les blocages de la migration Microsoft Teams avant de basculer.",
-        "missingPrivateReachability": "Envoyez d'abord un message personnel direct à ce bot Teams afin que Z8 puisse enregistrer la joignabilité avant d'effectuer le test.",
+        "missingPrivateReachability": "Envoyez d'abord un message personnel direct à ce bot Teams afin que offdot.time puisse enregistrer la joignabilité avant d'effectuer le test.",
         "prepareRestoreFailed": "Impossible de démarrer la restauration de cette installation de Microsoft Teams.",
         "refreshFailed": "Impossible d'actualiser l'aperçu de la bascule Microsoft Teams.",
         "revokeFailed": "Impossible de révoquer l'installation de Microsoft Teams.",
@@ -4906,10 +4906,10 @@
         "previousTenant": "Ancien locataire Teams",
         "title": "Mise hors service des locataires Microsoft Teams"
       },
-      "revokedAnnouncement": "L'installation Microsoft Teams sélectionnée a été immédiatement révoquée. Les autres locataires et les approbations de la boîte de réception Z8 ne sont pas affectés.",
+      "revokedAnnouncement": "L'installation Microsoft Teams sélectionnée a été immédiatement révoquée. Les autres locataires et les approbations de la boîte de réception offdot.time ne sont pas affectés.",
       "revokeDialog": {
         "confirm": "Confirmer la révocation immédiate",
-        "description": "La révocation de {label} met fin immédiatement à l'autorisation locale pour cette installation uniquement. Les locataires associés en cours de retrait, votre application Teams active, les identifiants de déploiement partagés et les approbations en attente dans la boîte de réception Z8 restent inchangés.",
+        "description": "La révocation de {label} met fin immédiatement à l'autorisation locale pour cette installation uniquement. Les locataires associés en cours de retrait, votre application Teams active, les identifiants de déploiement partagés et les approbations en attente dans la boîte de réception offdot.time restent inchangés.",
         "title": "Révoquer l'installation Microsoft Teams ?"
       },
       "revokeTenantButton": "Révoquer le locataire",
@@ -5005,8 +5005,8 @@
         "pending": "En attente"
       },
       "steps": {
-        "commandsHint": "Enregistre les 11 commandes slash Z8 de manière indépendante afin de pouvoir réessayer en cas d'échec sans modifier les identifiants.",
-        "commandsPassed": "Toutes les 11 commandes Z8 ont été enregistrées dans le menu du bot Telegram.",
+        "commandsHint": "Enregistre les 11 commandes slash offdot.time de manière indépendante afin de pouvoir réessayer en cas d'échec sans modifier les identifiants.",
+        "commandsPassed": "Toutes les 11 commandes offdot.time ont été enregistrées dans le menu du bot Telegram.",
         "commandsTitle": "3. Enregistrement des commandes",
         "identityHint": "Vérifie l'ID numérique du bot Telegram et revendique la propriété avant de modifier les paramètres du webhook.",
         "identityTitle": "1. Identité du bot",
@@ -5473,7 +5473,7 @@
       "listDescription": "Les véhicules archivés ne peuvent plus être sélectionnés, mais restent associés aux travaux sur lesquels ils ont été enregistrés.",
       "loadFailed": "Impossible de charger les véhicules.",
       "logbookNotice": {
-        "description": "Z8 enregistre le véhicule utilisé pendant le travail ainsi que les relevés du compteur kilométrique. Il ne s'agit pas d'un carnet de route conforme aux exigences fiscales (Fahrtenbuch) : les relevés peuvent être corrigés et aucun motif de déplacement ni partenaire commercial n'est consigné.",
+        "description": "offdot.time enregistre le véhicule utilisé pendant le travail ainsi que les relevés du compteur kilométrique. Il ne s'agit pas d'un carnet de route conforme aux exigences fiscales (Fahrtenbuch) : les relevés peuvent être corrigés et aucun motif de déplacement ni partenaire commercial n'est consigné.",
         "title": "Pas un carnet de bord fiscal"
       },
       "noActive": "Aucun véhicule actif. Ajoutez un véhicule ou restaurez un véhicule archivé.",

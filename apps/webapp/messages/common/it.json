@@ -207,7 +207,7 @@
     "add": "Aggiungi",
     "adding": "Aggiunta in corso...",
     "all": "Tutti",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Assegna",
     "back": "Indietro",
     "backToDashboard": "Torna alla dashboard",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Ricarica la pagina per continuare. L'ultima azione non è stata salvata.",
-        "title": "Z8 è stato aggiornato"
+        "title": "offdot.time è stato aggiornato"
       }
     },
     "description": "Descrizione",
@@ -376,7 +376,7 @@
       "agreementStale": "Turno modificato rispetto all'accordo",
       "agreementStaleFrame": "Turno o fascia oraria modificati rispetto all'accordo",
       "finding": {
-        "frameUnrecorded": "In Z8 non è registrata alcuna fascia oraria (giorni e orari di riferimento) per queste condizioni di reperibilità, pertanto non è possibile verificare le chiamate rispetto a essa. Registra la fascia stabilita dal datore di lavoro.",
+        "frameUnrecorded": "In offdot.time non è registrata alcuna fascia oraria (giorni e orari di riferimento) per queste condizioni di reperibilità, pertanto non è possibile verificare le chiamate rispetto a essa. Registra la fascia stabilita dal datore di lavoro.",
         "nearBand": "Settimana richiesta per {used}, vicina al limite di {limit} della fascia di chiamata",
         "other": "Regola sul lavoro su chiamata a rischio",
         "outsideFrame": "{duration} di questa chiamata ricade al di fuori della fascia oraria di reperibilità. Il dipendente può rifiutarla; per lavorarla è necessario il suo consenso volontario.",
@@ -388,9 +388,9 @@
         "underBand": "Settimana richiesta per {used}, al di sotto della fascia di chiamata di {limit}"
       },
       "findingsTitle": "Verifiche delle ultime quattro e delle prossime quattro settimane",
-      "frameNotChecked": "Nessuna fascia oraria (giorni e orari di riferimento) è registrata in Z8 per l'intero periodo o per parte di esso, pertanto Z8 non può verificare le chiamate.",
+      "frameNotChecked": "Nessuna fascia oraria (giorni e orari di riferimento) è registrata in offdot.time per l'intero periodo o per parte di esso, pertanto offdot.time non può verificare le chiamate.",
       "frame": {
-        "notRecorded": "Non registrato in Z8",
+        "notRecorded": "Non registrato in offdot.time",
         "timezone": "Orari in {timezone}",
         "title": "Fascia oraria per le chiamate (giorni e orari di riferimento)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "Il turno non è ancora pubblicato. Pubblicalo prima di documentare l'accordo del dipendente.",
         "reason": "Accordo volontario del dipendente (§ 12, comma 3 TzBfG)",
         "reasonRequired": "Descrivi in che modo il dipendente ha accettato il breve preavviso.",
-        "scope": "Chiamate con breve preavviso, chiamate al di fuori della fascia oraria di reperibilità, chiamate inferiori al minimo, settimane al di fuori della fascia di chiamata e condizioni di reperibilità senza fascia oraria registrata in Z8, nelle ultime quattro e nelle prossime otto settimane. La timbratura non viene mai bloccata.",
+        "scope": "Chiamate con breve preavviso, chiamate al di fuori della fascia oraria di reperibilità, chiamate inferiori al minimo, settimane al di fuori della fascia di chiamata e condizioni di reperibilità senza fascia oraria registrata in offdot.time, nelle ultime quattro e nelle prossime otto settimane. La timbratura non viene mai bloccata.",
         "stale": "Il turno è cambiato dopo la registrazione dell'accordo. Documentalo di nuovo se è ancora valido.",
         "termsFrom": "Condizioni dal {from}",
         "termsPeriod": "Condizioni {period}",
@@ -522,7 +522,7 @@
       "version": "Informativa sulla posizione, versione {version}",
       "viewers": "Puoi vedere le tue posizioni. I proprietari e gli amministratori dell'organizzazione, e le persone a cui è stata concessa un'autorizzazione esplicita, possono vederle per un singolo periodo di lavoro, e ogni visualizzazione di questo tipo viene registrata affinché tu possa vederla. Essere il tuo responsabile non dà accesso. Il comitato aziendale non vede mai le singole posizioni.",
       "viewersTitle": "Chi può vedere le posizioni",
-      "what": "Quando timbri l'entrata, l'uscita, inizi o finisci una pausa nell'app web Z8 sul tuo dispositivo, la posizione del dispositivo viene registrata con tale timbratura: latitudine, longitudine, precisione della posizione e momento in cui il dispositivo l'ha determinata. Non vengono registrati indirizzo, altitudine o velocità, né viene registrato alcunché tra una timbratura e l'altra.",
+      "what": "Quando timbri l'entrata, l'uscita, inizi o finisci una pausa nell'app web offdot.time sul tuo dispositivo, la posizione del dispositivo viene registrata con tale timbratura: latitudine, longitudine, precisione della posizione e momento in cui il dispositivo l'ha determinata. Non vengono registrati indirizzo, altitudine o velocità, né viene registrato alcunché tra una timbratura e l'altra.",
       "whatTitle": "Cosa viene registrato",
       "withdraw": "Le posizioni vengono registrate solo se acconsenti. Puoi revocare il consenso in qualsiasi momento in Impostazioni, Rilevamenti di posizione. La revoca interrompe la registrazione ed elimina immediatamente tutte le posizioni registrate. Il tuo consenso non ha alcun effetto sulle timbrature.",
       "withdrawTitle": "La tua scelta"
@@ -802,7 +802,7 @@
     "generated": "Generato (UTC)",
     "noProject": "Nessun progetto",
     "noRate": "Nessuna tariffa applicabile",
-    "notice": "Solo prospetto di verifica. Non è una fattura né una nota di accredito autofatturata (Gutschrift): Z8 non emette mai fatture. Elenca il lavoro registrato in Z8 e la relativa valorizzazione in base alle tariffe concordate del collaboratore, in modo da poter verificare la fattura rispetto ad esso.",
+    "notice": "Solo prospetto di verifica. Non è una fattura né una nota di accredito autofatturata (Gutschrift): offdot.time non emette mai fatture. Elenca il lavoro registrato in offdot.time e la relativa valorizzazione in base alle tariffe concordate del collaboratore, in modo da poter verificare la fattura rispetto ad esso.",
     "organization": "Organizzazione",
     "page": "Pagina",
     "period": "Periodo",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Impossibile salvare la segnalazione. Riprova o contatta immediatamente il verificatore responsabile.",
       "reportHelp": "Segnala l'attuale impossibilità di guidare. Tutte le autorizzazioni per le categorie saranno sospese immediatamente. Non è necessario fornire motivazioni personali.",
       "reporting": "Salvataggio della segnalazione in corso…",
-      "resolutionConfirmation": "Dichiaro di aver accertato che tutti gli impedimenti a livello di persona, di documento e segnalati sono stati risolti, di aver esaminato le prove a supporto necessarie al di fuori di Z8 e di autorizzare nuovamente in modo esplicito le categorie selezionate.",
+      "resolutionConfirmation": "Dichiaro di aver accertato che tutti gli impedimenti a livello di persona, di documento e segnalati sono stati risolti, di aver esaminato le prove a supporto necessarie al di fuori di offdot.time e di autorizzare nuovamente in modo esplicito le categorie selezionate.",
       "selectClasses": "Categorie da ripristinare dall'ultimo controllo originale",
       "title": "Impossibilitato a guidare?",
       "unresolvedReport": "Un impedimento a livello di persona segnalato dal dipendente richiede ancora una risoluzione."
@@ -1495,7 +1495,7 @@
       "savedOff": "Requisito MFA locale disattivato",
       "savedOn": "Requisito MFA locale salvato",
       "saving": "Salvataggio in corso…",
-      "sso": "L'accesso verificato tramite l'attuale provider SSO di questa organizzazione non rientra nella baseline MFA locale. L'organizzazione applica l'MFA presso il proprio provider di identità; Z8 non verifica la garanzia MFA dell'IdP. L'impostazione Richiedi SSO rimane separata e non prevede un fallback locale.",
+      "sso": "L'accesso verificato tramite l'attuale provider SSO di questa organizzazione non rientra nella baseline MFA locale. L'organizzazione applica l'MFA presso il proprio provider di identità; offdot.time non verifica la garanzia MFA dell'IdP. L'impostazione Richiedi SSO rimane separata e non prevede un fallback locale.",
       "ssoLink": "Gestisci provider SSO",
       "ssoTitle": "Membri che accedono con SSO",
       "stateOff": "Non richiesto",
@@ -1619,7 +1619,7 @@
       "viewAll": "Visualizza tutte le notifiche"
     },
     "channels": {
-      "viewInZ8": "Visualizza in Z8"
+      "viewInZ8": "Visualizza in offdot.time"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "La tariffa di un Collaboratore esterno richiede una revisione"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "Una {action, select, clock_in {timbratura di ingresso} clock_out {timbratura di uscita} start_break {timbratura di inizio pausa} resume_break {timbratura di fine pausa} other {timbratura}} di {employeeName} alle {time} sul chiosco {kioskName} non è stata registrata: {reason, select, wrong_pin {il PIN era errato} pin_locked {il PIN del chiosco è stato bloccato dopo troppi tentativi errati} no_pin {non era presente alcun PIN del chiosco con cui confrontarlo} pin_unchecked {impossibile verificare il PIN} kiosk_retired {il chiosco è stato revocato o nuovamente associato prima di riconnettersi} contact_unverifiable {Z8 non ha potuto confermare l'ultima connessione del chiosco} outside_window {l'orario era al di fuori dell'intervallo accettato da Z8} clock_untrusted {l'orologio del chiosco non è risultato attendibile} not_assigned {il dipendente non è assegnato alla sede del chiosco} not_adopted {l'organizzazione non accetta timbrature offline da chiosco} month_closed {il mese è chiuso} holiday {il giorno è festivo senza registrazione dell'orario} conflict {è in conflitto con un altro orario registrato} other {Z8 non ha potuto accettarla}}. Registra l'orario per il dipendente o verificalo insieme a lui.",
-        "message": "La tua {action, select, clock_in {timbratura di ingresso} clock_out {timbratura di uscita} start_break {timbratura di inizio pausa} resume_break {timbratura di fine pausa} other {timbratura}} alle {time} sul chiosco {kioskName} non è stata registrata: {reason, select, wrong_pin {il PIN era errato} pin_locked {il PIN del chiosco è stato bloccato dopo troppi tentativi errati} no_pin {non era presente alcun PIN del chiosco con cui confrontarlo} pin_unchecked {impossibile verificare il PIN} kiosk_retired {il chiosco è stato revocato o nuovamente associato prima di riconnettersi} contact_unverifiable {Z8 non ha potuto confermare l'ultima connessione del chiosco} outside_window {l'orario era al di fuori dell'intervallo accettato da Z8} clock_untrusted {l'orologio del chiosco non è risultato attendibile} not_assigned {il dipendente non è assegnato alla sede del chiosco} not_adopted {l'organizzazione non accetta timbrature offline da chiosco} month_closed {il mese è chiuso} holiday {il giorno è festivo senza registrazione dell'orario} conflict {è in conflitto con un altro orario registrato} other {Z8 non ha potuto accettarla}}. Registra nuovamente l'orario o chiedi al tuo responsabile di correggerlo.",
+        "forwardedMessage": "Una {action, select, clock_in {timbratura di ingresso} clock_out {timbratura di uscita} start_break {timbratura di inizio pausa} resume_break {timbratura di fine pausa} other {timbratura}} di {employeeName} alle {time} sul chiosco {kioskName} non è stata registrata: {reason, select, wrong_pin {il PIN era errato} pin_locked {il PIN del chiosco è stato bloccato dopo troppi tentativi errati} no_pin {non era presente alcun PIN del chiosco con cui confrontarlo} pin_unchecked {impossibile verificare il PIN} kiosk_retired {il chiosco è stato revocato o nuovamente associato prima di riconnettersi} contact_unverifiable {offdot.time non ha potuto confermare l'ultima connessione del chiosco} outside_window {l'orario era al di fuori dell'intervallo accettato da offdot.time} clock_untrusted {l'orologio del chiosco non è risultato attendibile} not_assigned {il dipendente non è assegnato alla sede del chiosco} not_adopted {l'organizzazione non accetta timbrature offline da chiosco} month_closed {il mese è chiuso} holiday {il giorno è festivo senza registrazione dell'orario} conflict {è in conflitto con un altro orario registrato} other {offdot.time non ha potuto accettarla}}. Registra l'orario per il dipendente o verificalo insieme a lui.",
+        "message": "La tua {action, select, clock_in {timbratura di ingresso} clock_out {timbratura di uscita} start_break {timbratura di inizio pausa} resume_break {timbratura di fine pausa} other {timbratura}} alle {time} sul chiosco {kioskName} non è stata registrata: {reason, select, wrong_pin {il PIN era errato} pin_locked {il PIN del chiosco è stato bloccato dopo troppi tentativi errati} no_pin {non era presente alcun PIN del chiosco con cui confrontarlo} pin_unchecked {impossibile verificare il PIN} kiosk_retired {il chiosco è stato revocato o nuovamente associato prima di riconnettersi} contact_unverifiable {offdot.time non ha potuto confermare l'ultima connessione del chiosco} outside_window {l'orario era al di fuori dell'intervallo accettato da offdot.time} clock_untrusted {l'orologio del chiosco non è risultato attendibile} not_assigned {il dipendente non è assegnato alla sede del chiosco} not_adopted {l'organizzazione non accetta timbrature offline da chiosco} month_closed {il mese è chiuso} holiday {il giorno è festivo senza registrazione dell'orario} conflict {è in conflitto con un altro orario registrato} other {offdot.time non ha potuto accettarla}}. Registra nuovamente l'orario o chiedi al tuo responsabile di correggerlo.",
         "title": "Timbratura da chiosco non registrata"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "È richiesta la tua attenzione"
       },
-      "body": "Apri Z8 per visualizzare i dettagli.",
+      "body": "Apri offdot.time per visualizzare i dettagli.",
       "document": {
         "title": "Novità sui tuoi documenti"
       },
@@ -2335,7 +2335,7 @@
         "title": "Novità su un progetto"
       },
       "reminder": {
-        "title": "Promemoria da Z8"
+        "title": "Promemoria da offdot.time"
       },
       "requestUpdate": {
         "title": "La tua richiesta è stata aggiornata"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Addetti alle note spese (le tue note spese approvate e le relative ricevute):",
       "accessExpenseRead": "leggere i report approvati",
       "accessExpenseReimburse": "registrare i rimborsi",
-      "accessIntro": "Oltre a te, queste persone in {organization} possono accedere ai tuoi dati in Z8 al momento della creazione di questa esportazione:",
+      "accessIntro": "Oltre a te, queste persone in {organization} possono accedere ai tuoi dati in offdot.time al momento della creazione di questa esportazione:",
       "accessManagerDirect": "{name} (il tuo responsabile)",
       "accessManagers": "Responsabili (orari, assenze, pianificazioni e richieste, secondo quanto consentito dal loro ruolo):",
       "accessManagerTeam": "{name} (autorizzazioni per il tuo team)",
@@ -2615,7 +2615,7 @@
             "derivedDays": "I giorni di ferie supplementari previsti dallo stato registrato per quell'anno.",
             "differenceDays": "I giorni decisi dalle risorse umane.",
             "earningYear": "L'anno di ferie chiuso a cui appartengono le ferie supplementari.",
-            "reasonCode": "Motivo per cui non è stato ripristinato alcun giorno: granted_outside_z8 (già concesso o compensato all'esterno di Z8), status_not_confirmed (stato non confermato per questo periodo) o earlier_entry_corrected (correzione di una voce precedente); vuoto in caso di ripristino.",
+            "reasonCode": "Motivo per cui non è stato ripristinato alcun giorno: granted_outside_z8 (già concesso o compensato all'esterno di offdot.time), status_not_confirmed (stato non confermato per questo periodo) o earlier_entry_corrected (correzione di una voce precedente); vuoto in caso di ripristino.",
             "restoredDays": "I giorni ripristinati; 0 se nessuno.",
             "restoredIntoYear": "L'anno di ferie in cui è possibile fruire dei giorni ripristinati; vuoto quando non ne è stato ripristinato alcuno.",
             "summary": "Decisioni delle risorse umane sulle ferie supplementari (§ 208 SGB IX) per un anno di ferie già chiuso quando è stato registrato lo stato corrispondente: indica se i giorni extra sono stati ripristinati per tale anno di ferie."
@@ -3389,7 +3389,7 @@
             "endedAt": "Quando è terminato perché hai lasciato l'organizzazione; vuoto in caso contrario.",
             "liftedAt": "Quando un amministratore ti ha reinserito nei controlli; vuoto in caso contrario.",
             "reason": "Il motivo fornito da un amministratore per la tua esclusione.",
-            "summary": "Le volte in cui l'organizzazione ti ha escluso dai controlli di go-live durante la configurazione di Z8, e il relativo motivo. Non influiscono su null'altro."
+            "summary": "Le volte in cui l'organizzazione ti ha escluso dai controlli di go-live durante la configurazione di offdot.time, e il relativo motivo. Non influiscono su null'altro."
           },
           "groups": {
             "addedAt": "Quando sei stato aggiunto al gruppo.",
@@ -4280,7 +4280,7 @@
     "description": "Ricevi promemoria e notifiche di approvazione nell'app.",
     "dismiss": "Ignora suggerimento per l'app",
     "getApp": "Scarica l'app",
-    "title": "Z8 per il tuo telefono"
+    "title": "offdot.time per il tuo telefono"
   },
   "table": {
     "clearFilters": "Cancella filtri",

@@ -6,7 +6,7 @@ icon: Key
 
 ## Configuration
 
-Z8 uses Better Auth as the system authentication layer. System secrets, base URLs, and default social-provider credentials are environment-backed. Organization-specific identity settings are configured inside the product for each organization instead of through tenant-specific environment variables.
+offdot.time uses Better Auth as the system authentication layer. System secrets, base URLs, and default social-provider credentials are environment-backed. Organization-specific identity settings are configured inside the product for each organization instead of through tenant-specific environment variables.
 
 Typical auth maintenance commands from the repo root use `bun`:
 
@@ -25,7 +25,7 @@ In practice this means:
 
 ## Session And Cookie Behavior
 
-Better Auth is the source of truth for sessions, with database-backed session records and cookie-based web sessions. Z8 also uses secondary storage to speed up session lookups and auth rate limiting without moving revocation authority out of the database.
+Better Auth is the source of truth for sessions, with database-backed session records and cookie-based web sessions. offdot.time also uses secondary storage to speed up session lookups and auth rate limiting without moving revocation authority out of the database.
 
 Key behaviors:
 
@@ -45,7 +45,7 @@ Invitation acceptance and onboarding are part of the auth system, not separate a
 The current flow is:
 
 1. An org admin sends an invitation for a specific organization.
-2. Z8 sends the invitation email using the organization's resolved app URL.
+2. offdot.time sends the invitation email using the organization's resolved app URL.
 3. The invited user signs up or verifies their email.
 4. Pending invitation state is preserved so the user returns to the correct `accept-invitation` flow after verification.
 5. Better Auth accepts the invitation, adds the member to the organization, and records that org relationship on the user session.
@@ -122,12 +122,12 @@ The desktop client and the store app use a browser-based login handoff with a on
 Flow summary:
 1. The native app opens `/api/auth/app-login` in the browser.
 2. If the user is not signed in, the route redirects to `/sign-in` with a `callbackUrl` back to the app-login request.
-3. After sign-in, the route redirects back to the native deep link with a one-time code (a page with an "Open Z8" button when the browser asks for HTML).
+3. After sign-in, the route redirects back to the native deep link with a one-time code (a page with an "Open offdot.time" button when the browser asks for HTML).
 4. The client exchanges the code and its verifier through `/api/auth/app-exchange`. Desktop receives a bearer session token.
 
 The store app runs these steps from its web view:
 
-1. Signed out, `/sign-in` shows an email screen in the shell. `POST /api/auth/app-sign-in` returns the app-login URL. It is on the organization's verified custom sign-in domain when the email's domain belongs to exactly one organization (a verified custom domain under it, or a verified SSO provider domain), otherwise on the app origin. Only the domain decides, so the answer does not reveal whether an account exists. It does reveal, for an email domain, that the organization is a Z8 customer and which custom sign-in domain it uses. This was accepted because that domain is public anyway, through DNS and its branded sign-in page.
+1. Signed out, `/sign-in` shows an email screen in the shell. `POST /api/auth/app-sign-in` returns the app-login URL. It is on the organization's verified custom sign-in domain when the email's domain belongs to exactly one organization (a verified custom domain under it, or a verified SSO provider domain), otherwise on the app origin. Only the domain decides, so the answer does not reveal whether an account exists. It does reveal, for an email domain, that the organization is a offdot.time customer and which custom sign-in domain it uses. This was accepted because that domain is public anyway, through DNS and its branded sign-in page.
 2. The system browser (`ASWebAuthenticationSession` on iOS, Custom Tabs on Android) signs in on that domain with its own methods.
 3. The web view exchanges the code with `X-Z8-App-Type: mobile` at its own origin. The request must carry that origin in `Origin`. The response sets the Better Auth session cookie for the same session row and never returns the token, so the active organization, SSO provenance and revocation stay server-side.
 

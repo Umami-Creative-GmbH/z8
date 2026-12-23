@@ -1,4 +1,4 @@
-# Z8 Webapp
+# offdot.time Webapp
 
 Employee time tracking and workforce management SaaS.
 
@@ -17,7 +17,7 @@ Employee time tracking and workforce management SaaS.
 
 ## Timekeeping Rule
 
-Z8 stores canonical instants in UTC and stores the event-local UTC offset on each `time_entry`. Do not derive business meaning from the viewer's timezone. Read [Timekeeping Reference](docs/refs/timekeeping.md) before changing time tracking, calendars, reports, payroll, approvals, imports, exports, or migrations involving time data.
+offdot.time stores canonical instants in UTC and stores the event-local UTC offset on each `time_entry`. Do not derive business meaning from the viewer's timezone. Read [Timekeeping Reference](docs/refs/timekeeping.md) before changing time tracking, calendars, reports, payroll, approvals, imports, exports, or migrations involving time data.
 
 ## Commands
 
@@ -61,7 +61,7 @@ These references keep this file concise; open them when deeper implementation de
 
 ### Issue tracker
 
-Track issues and specs in GitHub Issues for `Umami-Creative-GmbH/z8`.
+Track issues and specs in GitHub Issues for `Umami-Creative-GmbH/offdot.time`.
 Before tracker operations, read `docs/agents/issue-tracker.md`.
 
 ### Triage labels

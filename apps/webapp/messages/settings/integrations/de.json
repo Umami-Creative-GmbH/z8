@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Passen Sie an, wie Abwesenheitsereignisse in externen Kalendern angezeigt werden.",
-        "descriptionPlaceholder": "Abwesenheit in Z8 erfasst",
+        "descriptionPlaceholder": "Abwesenheit in offdot.time erfasst",
         "descriptionTemplate": "Ereignisbeschreibung (optional)",
         "title": "Ereignisanpassung",
         "titleHelp": "Verfügbare Variablen: {categoryName}, {employeeName}, {status}",
@@ -59,7 +59,7 @@
         "token": "Bearer-Token"
       },
       "mapping": {
-        "description": "Clockin-Mitarbeiter mit bestehenden Z8-Mitarbeitern abgleichen. Automatische E-Mail-Übereinstimmungen sind vorausgewählt.",
+        "description": "Clockin-Mitarbeiter mit bestehenden offdot.time-Mitarbeitern abgleichen. Automatische E-Mail-Übereinstimmungen sind vorausgewählt.",
         "mapEmployee": "Zuordnen",
         "noEmail": "Keine E-Mail in Clockin",
         "skipEmployee": "Diesen Mitarbeiter überspringen",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Datentyp",
-        "description": "Hier ist eine Zusammenfassung der in Ihrem Clockodo-Konto gefundenen Daten. Bestehende Z8-Daten werden zum Vergleich angezeigt.",
+        "description": "Hier ist eine Zusammenfassung der in Ihrem Clockodo-Konto gefundenen Daten. Bestehende offdot.time-Daten werden zum Vergleich angezeigt.",
         "inClockodo": "In Clockodo",
-        "inZ8": "Bereits in Z8",
+        "inZ8": "Bereits in offdot.time",
         "next": "Benutzer zuordnen",
         "title": "Datenvorschau"
       },
@@ -154,14 +154,14 @@
         "clockodoCustomer": "Clockodo-Kunde",
         "clockodoProject": "Clockodo-Projekt",
         "continue": "Weiter",
-        "description": "Weisen Sie Clockodo-Projekte bestehenden Z8-Projekten zu. Importierte Zeiteinträge behalten ihr Projekt und den Abrechenbarkeitswert von Clockodo bei. Einträge zu nicht zugewiesenen Projekten oder zu Projekten ohne Kunden werden als nicht abrechenbar importiert. Es werden keine Projekte erstellt.",
+        "description": "Weisen Sie Clockodo-Projekte bestehenden offdot.time-Projekten zu. Importierte Zeiteinträge behalten ihr Projekt und den Abrechenbarkeitswert von Clockodo bei. Einträge zu nicht zugewiesenen Projekten oder zu Projekten ohne Kunden werden als nicht abrechenbar importiert. Es werden keine Projekte erstellt.",
         "mappedCount": "{mapped} von {total} Projekten zugewiesen",
         "noCustomer": "Dieses Projekt hat keinen Kunden, daher ist die importierte Zeit nicht abrechenbar.",
         "noZ8Projects": "Diese Organisation hat noch keine Projekte. Erstellen Sie zuerst Projekte, um Clockodo-Zeiten mit ihrem Projekt und Abrechenbarkeitswert zu importieren.",
         "title": "Projekte zuweisen",
         "unmapped": "Nicht zugewiesen (kein Projekt)",
-        "z8Project": "Z8-Projekt",
-        "z8ProjectFor": "Z8-Projekt für {project}"
+        "z8Project": "offdot.time-Projekt",
+        "z8ProjectFor": "offdot.time-Projekt für {project}"
       },
       "review": {
         "startedToast": "Import-Prüfscan gestartet. Eine Überprüfung ist erforderlich, bevor Datensätze übernommen werden."
@@ -193,7 +193,7 @@
         "autoMatched": "{count} automatisch zugeordnet",
         "clockodoUser": "Clockodo-Benutzer",
         "continue": "Weiter",
-        "description": "Ordnen Sie Clockodo-Benutzer bestehenden Z8-Mitarbeitern zu oder erstellen Sie neue Konten. Benutzer, die über ihre E-Mail-Adresse übereinstimmen, werden automatisch zugeordnet.",
+        "description": "Ordnen Sie Clockodo-Benutzer bestehenden offdot.time-Mitarbeitern zu oder erstellen Sie neue Konten. Benutzer, die über ihre E-Mail-Adresse übereinstimmen, werden automatisch zugeordnet.",
         "email": "E-Mail",
         "mappedTo": "Zugeordnet zu",
         "newEmployees": "{count} neu",
@@ -264,7 +264,7 @@
         "description": "Erstellen und verifizieren Sie die organisationseigene Slack-App, ohne die laufende Slack-Zustellung zu unterbrechen. Der Wechsel erfolgt separat nach erfolgreicher Verifizierung.",
         "emptyPrompt": "Generieren Sie ein dediziertes Slack-App-Manifest mit organisationsbezogenen Verifizierungs-URLs. Ihre aktuelle Slack-Verbindung liefert während der gesamten Einrichtung weiterhin Zustellungen aus.",
         "errors": {
-          "appClaimed": "Diese Slack-App wird bereits von einer anderen Z8-Organisation beansprucht.",
+          "appClaimed": "Diese Slack-App wird bereits von einer anderen offdot.time-Organisation beansprucht.",
           "candidateNotFound": "Kandidaten-Slack-Setup wurde nicht gefunden. Laden Sie neu und bereiten Sie die App erneut vor.",
           "credentialsMissing": "Gespeicherte Anmeldedaten konnten nicht gefunden werden. Geben Sie Ihr Bot-Token und Signing Secret erneut ein und verifizieren Sie sie.",
           "credentialsNotConfigured": "Speichern und verifizieren Sie Ihre Slack-Anmeldedaten vor dem Senden einer Testnachricht.",
@@ -278,7 +278,7 @@
           "privateTestFailed": "Die synthetische private Testnachricht konnte nicht gesendet werden.",
           "refreshFailed": "Slack-Verifizierungsstatus konnte nicht aktualisiert werden.",
           "saveCredentialsFailed": "Slack-Anmeldedaten konnten nicht verifiziert und gespeichert werden.",
-          "workspaceClaimed": "Dieser Slack-Workspace ist bereits mit einer anderen Z8-Organisation verbunden."
+          "workspaceClaimed": "Dieser Slack-Workspace ist bereits mit einer anderen offdot.time-Organisation verbunden."
         },
         "manifestDownloaded": "Slack-App-Manifest heruntergeladen.",
         "prepareButton": "Slack-App-Manifest generieren",

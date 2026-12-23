@@ -760,7 +760,7 @@ self.addEventListener("push", (event) => {
 	}
 
 	const {
-		title = "z8 Notification",
+		title = "offdot.time Notification",
 		body = "",
 		icon = "/android-chrome-192x192.png",
 		badge = "/favicon-32x32.png",

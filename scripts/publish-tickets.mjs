@@ -8,7 +8,7 @@
 // Manifest (body paths are relative to the manifest file):
 // {
 //   "spec": 805,
-//   "repo": "Umami-Creative-GmbH/z8",            // optional
+//   "repo": "Umami-Creative-GmbH/offdot.time",            // optional
 //   "labels": ["enhancement", "ready-for-agent"],
 //   "tickets": [
 //     { "title": "...", "body": "01.md", "blockedBy": [] },
@@ -35,7 +35,7 @@ if (!manifestPath) {
 
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const baseDir = dirname(resolve(manifestPath));
-const repo = manifest.repo ?? "Umami-Creative-GmbH/z8";
+const repo = manifest.repo ?? "Umami-Creative-GmbH/offdot.time";
 const labels = manifest.labels ?? ["ready-for-agent"];
 const { spec, tickets } = manifest;
 

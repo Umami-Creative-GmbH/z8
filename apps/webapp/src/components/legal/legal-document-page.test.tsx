@@ -30,7 +30,7 @@ describe("LegalDocumentPage", () => {
 		expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Imprint");
 		expect(screen.getByRole("article").getAttribute("lang")).toBe("de");
 		expect(screen.getByRole("alert").textContent).toContain("Entwurf");
-		expect(screen.getByText("Umami Creative GmbH")).toBeTruthy();
+		expect(screen.getByText("offdot. GmbH")).toBeTruthy();
 		expect(screen.getByText("[HRB-Nummer]").tagName).toBe("MARK");
 	});
 

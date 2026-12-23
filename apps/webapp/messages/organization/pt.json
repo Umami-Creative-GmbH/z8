@@ -399,7 +399,7 @@
       "stateOrRegion": "Estado ou região (opcional)",
       "title": "Perfil da organização",
       "tooLong": "Este valor é muito longo. Encurte-o e tente novamente.",
-      "vatHint": "Apenas verificação básica de formato. O Z8 não verifica o registro de IVA com um serviço externo.",
+      "vatHint": "Apenas verificação básica de formato. O offdot.time não verifica o registro de IVA com um serviço externo.",
       "vatId": "Número de IVA (opcional)"
     },
     "recover": {

@@ -6,7 +6,7 @@
       "approving": "Έγκριση σε εξέλιξη...",
       "reject": "Απόρριψη",
       "rejecting": "Απόρριψη σε εξέλιξη...",
-      "viewInZ8": "Προβολή στο Z8"
+      "viewInZ8": "Προβολή στο offdot.time"
     },
     "durationDays": "{count, plural, one {# ημέρα} other {# ημέρες}}",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Όλοι είναι διαθέσιμοι σήμερα",
     "noOneClockedIn": "Κανείς δεν έχει καταγράψει παρουσία ακόμα",
     "noPendingApprovals": "Δεν υπάρχουν εκκρεμείς εγκρίσεις",
-    "openDashboard": "Άνοιγμα πίνακα ελέγχου Z8",
+    "openDashboard": "Άνοιγμα πίνακα ελέγχου offdot.time",
     "openShifts": "Ανοιχτές βάρδιες",
     "pendingApprovals": "Εκκρεμείς εγκρίσεις",
     "pendingExceptionRequests": "{count, plural, one {# εκκρεμές αίτημα εξαίρεσης προς εξέταση} other {# εκκρεμή αιτήματα εξαίρεσης προς εξέταση}}",

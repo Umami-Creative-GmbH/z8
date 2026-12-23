@@ -6,36 +6,36 @@
         "amountLabel": "Sumă datorată",
         "body": "Factura {invoiceNumber} pentru {organizationName} este pregătită.",
         "dueDateLabel": "Data scadenței",
-        "subject": "Factura dvs. Z8 {invoiceNumber} este gata",
+        "subject": "Factura dvs. offdot.time {invoiceNumber} este gata",
         "title": "Factura dvs. este gata"
       },
       "paymentFailed": {
         "action": "Actualizați metoda de plată",
         "body": "Nu am putut încasa {invoiceAmount} pentru {organizationName}.",
         "retry": "Vă rugăm să vă actualizați metoda de plată înainte de următoarea reîncercare din {paymentRetryDate} pentru a evita întreruperea serviciului.",
-        "subject": "Acțiune necesară: Plata pentru Z8 a eșuat",
+        "subject": "Acțiune necesară: Plata pentru offdot.time a eșuat",
         "title": "Plata dumneavoastră a eșuat"
       },
       "subscriptionPaused": {
         "action": "Gestionați facturarea",
         "body": "Abonamentul {planName} pentru {organizationName} este suspendat.",
         "limits": "Datele de pontaj rămân disponibile, dar funcționalitățile planului cu plată pot fi limitate până la reluarea facturării.",
-        "subject": "Abonamentul dumneavoastră Z8 este suspendat",
+        "subject": "Abonamentul dumneavoastră offdot.time este suspendat",
         "title": "Abonamentul dumneavoastră este suspendat"
       },
       "subscriptionResumed": {
         "action": "Vizualizați detaliile de facturare",
-        "active": "Funcționalitățile Z8 cu plată sunt din nou active.",
+        "active": "Funcționalitățile offdot.time cu plată sunt din nou active.",
         "body": "Abonamentul {planName} pentru {organizationName} a fost reluat la data de {resumeDate}.",
-        "subject": "Abonamentul dumneavoastră Z8 a fost reluat",
+        "subject": "Abonamentul dumneavoastră offdot.time a fost reluat",
         "title": "Abonamentul dumneavoastră a fost reluat"
       },
       "trialEnding": {
         "action": "Verificați setările de facturare",
         "body": "Perioada dumneavoastră de probă {planName} pentru {organizationName} se încheie la {trialEndsAt}.",
-        "paymentMethod": "Pentru a continua să utilizați Z8 fără întreruperi, adăugați o metodă de plată în setările de facturare.",
-        "subject": "{daysRemaining, plural, one {Perioada dumneavoastră de probă Z8 se încheie în # zi} other {Perioada dumneavoastră de probă Z8 se încheie în # zile}}",
-        "subjectSoon": "Perioada dumneavoastră de probă Z8 se încheie în curând",
+        "paymentMethod": "Pentru a continua să utilizați offdot.time fără întreruperi, adăugați o metodă de plată în setările de facturare.",
+        "subject": "{daysRemaining, plural, one {Perioada dumneavoastră de probă offdot.time se încheie în # zi} other {Perioada dumneavoastră de probă offdot.time se încheie în # zile}}",
+        "subjectSoon": "Perioada dumneavoastră de probă offdot.time se încheie în curând",
         "title": "Perioada dumneavoastră de probă se încheie"
       },
       "values": {
@@ -94,7 +94,7 @@
       "categories": "Date incluse",
       "expiresAt": "Disponibil până la",
       "fileSize": "Dimensiunea fișierului",
-      "note": "Conectați-vă la Z8 ca administrator al organizației pentru a descărca fișierul. Fiecare descărcare începe cu un link nou și securizat. După data de mai sus, fișierul de export este șters automat.",
+      "note": "Conectați-vă la offdot.time ca administrator al organizației pentru a descărca fișierul. Fiecare descărcare începe cu un link nou și securizat. După data de mai sus, fișierul de export este șters automat.",
       "title": "Exportul dvs. de date este gata"
     },
     "invitation": {
@@ -129,7 +129,7 @@
       "suspended": "Cerința este suspendată în prezent. Reactivarea acesteia restabilește termenul alocat."
     },
     "notification": {
-      "openAction": "Deschideți Z8"
+      "openAction": "Deschideți offdot.time"
     },
     "organizationDeletion": {
       "action": "Recuperați organizația",
@@ -180,7 +180,7 @@
       "ipAddress": "Adresă IP",
       "notYou": "Dacă nu ați efectuat această modificare, securizați-vă contul acum: schimbați parola și verificați setările de securitate.",
       "passwordChanged": {
-        "description": "Parola contului dumneavoastră Z8 a fost modificată.",
+        "description": "Parola contului dumneavoastră offdot.time a fost modificată.",
         "title": "Parolă modificată"
       },
       "time": "Oră",
@@ -215,7 +215,7 @@
       "verifyEmail": "Verificați-vă adresa de e-mail"
     },
     "vacationLeaveNotice": {
-      "action": "Solicitați concediu în Z8",
+      "action": "Solicitați concediu în offdot.time",
       "contact": "Dacă vă împiedică ceva să efectuați aceste zile la timp, vă rugăm să discutați cu {organization} înainte de termenul-limită.",
       "correction": "Această notificare corectează o notificare anterioară care indica {previousDeadline} drept termen-limită. Acea dată a fost incorectă; termenul-limită este {deadline}.",
       "daysValue": "{days, plural, one {# zi} other {# zile}}",
@@ -234,7 +234,7 @@
     },
     "verification": {
       "action": "Verificați adresa de e-mail",
-      "body": "Bun venit la Z8! Vă rugăm să vă verificați adresa de e-mail folosind butonul de mai jos pentru a finaliza înregistrarea.",
+      "body": "Bun venit la offdot.time! Vă rugăm să vă verificați adresa de e-mail folosind butonul de mai jos pentru a finaliza înregistrarea.",
       "note": "Dacă nu ați creat un cont, puteți ignora acest e-mail. Linkul expiră într-o oră.",
       "title": "Verificați-vă adresa de e-mail"
     }

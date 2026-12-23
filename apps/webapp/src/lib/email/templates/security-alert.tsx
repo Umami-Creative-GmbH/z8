@@ -39,7 +39,7 @@ const SECURITY_EVENT_COPY: Readonly<
 		title: { key: "emails.securityAlert.passwordChanged.title", fallback: "Password changed" },
 		description: {
 			key: "emails.securityAlert.passwordChanged.description",
-			fallback: "The password of your Z8 account was changed.",
+			fallback: "The password of your offdot.time account was changed.",
 		},
 	},
 	two_factor_enabled: {
@@ -53,7 +53,7 @@ const SECURITY_EVENT_COPY: Readonly<
 		},
 		description: {
 			key: "emails.securityAlert.twoFactorEnabled.description",
-			fallback: "Two-factor authentication was turned on for your Z8 account.",
+			fallback: "Two-factor authentication was turned on for your offdot.time account.",
 		},
 	},
 	two_factor_disabled: {
@@ -67,7 +67,7 @@ const SECURITY_EVENT_COPY: Readonly<
 		},
 		description: {
 			key: "emails.securityAlert.twoFactorDisabled.description",
-			fallback: "Two-factor authentication was turned off for your Z8 account.",
+			fallback: "Two-factor authentication was turned off for your offdot.time account.",
 		},
 	},
 };

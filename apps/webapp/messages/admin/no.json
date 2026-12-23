@@ -398,7 +398,7 @@
         "sendTest": "Send test"
       },
       "defaultFallback": "Standardreserve",
-      "defaultFallbackDescription": "Hvis denne malen bruker systemstandarden, sender Z8 plattformens tekst og emne:",
+      "defaultFallbackDescription": "Hvis denne malen bruker systemstandarden, sender offdot.time plattformens tekst og emne:",
       "description": "Administrer plattformeide fakturerings- og system-e-poster. Disse malene sendes kun med systemets e-posttransport og er ikke knyttet til en organisasjon.",
       "editBodyBeforeSaving": "Rediger e-postteksten før du lagrer en første tilpasset mal.",
       "empty": "Ingen maler for system-e-post på plattformen er tilgjengelige.",

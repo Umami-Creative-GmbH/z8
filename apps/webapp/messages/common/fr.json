@@ -207,7 +207,7 @@
     "add": "Ajouter",
     "adding": "Ajout en cours...",
     "all": "Tout",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Attribuer",
     "back": "Retour",
     "backToDashboard": "Retour au tableau de bord",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Rechargez la page pour continuer. Votre dernière action n'a pas été enregistrée.",
-        "title": "Z8 a été mis à jour"
+        "title": "offdot.time a été mis à jour"
       }
     },
     "description": "Description",
@@ -376,7 +376,7 @@
       "agreementStale": "Quart modifié depuis l'accord",
       "agreementStaleFrame": "Quart de travail ou plage horaire modifié(e) depuis l'accord",
       "finding": {
-        "frameUnrecorded": "Z8 n'a aucune plage horaire (jours et heures de référence) enregistrée pour ces conditions d'astreinte et ne peut donc pas vérifier les interventions. Enregistrez la plage horaire définie par l'employeur.",
+        "frameUnrecorded": "offdot.time n'a aucune plage horaire (jours et heures de référence) enregistrée pour ces conditions d'astreinte et ne peut donc pas vérifier les interventions. Enregistrez la plage horaire définie par l'employeur.",
         "nearBand": "Semaine appelée pour {used}, proche de la limite de la plage d'appel de {limit}",
         "other": "Règle de travail sur appel menacée",
         "outsideFrame": "{duration} de cette intervention se situe en dehors de la plage horaire d'astreinte. L'employé peut la refuser ; l'effectuer nécessite son accord volontaire.",
@@ -388,9 +388,9 @@
         "underBand": "Semaine appelée pour {used}, inférieure à la plage d'appel de {limit}"
       },
       "findingsTitle": "Vérifications des quatre dernières et quatre prochaines semaines",
-      "frameNotChecked": "Aucune plage horaire (jours et heures de référence) n'est enregistrée dans Z8 pour tout ou partie de cette période ; Z8 ne peut donc pas y vérifier les interventions.",
+      "frameNotChecked": "Aucune plage horaire (jours et heures de référence) n'est enregistrée dans offdot.time pour tout ou partie de cette période ; offdot.time ne peut donc pas y vérifier les interventions.",
       "frame": {
-        "notRecorded": "Non enregistré dans Z8",
+        "notRecorded": "Non enregistré dans offdot.time",
         "timezone": "Heures en {timezone}",
         "title": "Plage horaire pour les interventions (jours et heures de référence)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "Le créneau n'est pas encore publié. Publiez-le avant de documenter l'accord du salarié.",
         "reason": "Accord volontaire du salarié (§ 12 al. 3 TzBfG)",
         "reasonRequired": "Décrivez comment le salarié a accepté le délai de prévenance court.",
-        "scope": "Interventions de dernière minute, interventions hors plage horaire d'astreinte, interventions inférieures au minimum, semaines hors plage d'appel et conditions d'astreinte sans plage horaire enregistrée dans Z8, au cours des quatre dernières et des huit prochaines semaines. Le pointage n'est jamais bloqué.",
+        "scope": "Interventions de dernière minute, interventions hors plage horaire d'astreinte, interventions inférieures au minimum, semaines hors plage d'appel et conditions d'astreinte sans plage horaire enregistrée dans offdot.time, au cours des quatre dernières et des huit prochaines semaines. Le pointage n'est jamais bloqué.",
         "stale": "Le créneau a été modifié après la documentation de l'accord. Documentez-le à nouveau s'il est toujours valable.",
         "termsFrom": "Conditions à compter du {from}",
         "termsPeriod": "Conditions {period}",
@@ -522,7 +522,7 @@
       "version": "Notice sur les positions, version {version}",
       "viewers": "Vous pouvez voir vos propres positions. Les propriétaires et administrateurs de l'organisation, ainsi que les personnes ayant reçu une autorisation explicite, peuvent les consulter pour une période de travail donnée, et chaque consultation est consignée afin que vous puissiez la voir. Le fait d'être votre responsable ne donne pas accès. Le comité d'entreprise n'a jamais accès aux positions individuelles.",
       "viewersTitle": "Qui peut voir les positions",
-      "what": "Lorsque vous pointez à l'arrivée, au départ, au début ou à la fin d'une pause dans l'application web Z8 sur votre appareil, la position de votre appareil est enregistrée avec ce pointage : latitude, longitude, précision de la position et heure à laquelle l'appareil l'a déterminée. Aucune adresse, altitude ou vitesse n'est enregistrée, et rien n'est enregistré entre les pointages.",
+      "what": "Lorsque vous pointez à l'arrivée, au départ, au début ou à la fin d'une pause dans l'application web offdot.time sur votre appareil, la position de votre appareil est enregistrée avec ce pointage : latitude, longitude, précision de la position et heure à laquelle l'appareil l'a déterminée. Aucune adresse, altitude ou vitesse n'est enregistrée, et rien n'est enregistré entre les pointages.",
       "whatTitle": "Ce qui est enregistré",
       "withdraw": "Les positions ne sont enregistrées que tant que vous y consentez. Vous pouvez retirer votre consentement à tout moment dans Paramètres, Relevés de position. Le retrait interrompt l'enregistrement et supprime immédiatement toutes vos positions enregistrées. Votre accord ou refus n'a aucune incidence sur vos pointages.",
       "withdrawTitle": "Votre choix"
@@ -802,7 +802,7 @@
     "generated": "Généré (UTC)",
     "noProject": "Aucun projet",
     "noRate": "Aucun tarif applicable",
-    "notice": "Relevé de vérification uniquement. Il ne s'agit pas d'une facture ni d'une note d'autofacturation (Gutschrift) : Z8 n'émet jamais de factures. Il récapitule le travail enregistré dans Z8 et sa valorisation selon les tarifs convenus avec le prestataire, afin de permettre la vérification d'une facture.",
+    "notice": "Relevé de vérification uniquement. Il ne s'agit pas d'une facture ni d'une note d'autofacturation (Gutschrift) : offdot.time n'émet jamais de factures. Il récapitule le travail enregistré dans offdot.time et sa valorisation selon les tarifs convenus avec le prestataire, afin de permettre la vérification d'une facture.",
     "organization": "Organisation",
     "page": "Page",
     "period": "Période",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Impossible d'enregistrer le signalement. Réessayez ou contactez immédiatement votre vérificateur responsable.",
       "reportHelp": "Signalez une incapacité actuelle à conduire. Toutes les autorisations de catégories seront immédiatement suspendues. Vous n'avez pas besoin de fournir de motifs personnels.",
       "reporting": "Enregistrement du signalement…",
-      "resolutionConfirmation": "J'ai établi que tous les empêchements liés à la personne, au document et signalés sont résolus, j'ai examiné les justificatifs nécessaires hors de Z8, et j'autorise à nouveau explicitement les catégories sélectionnées.",
+      "resolutionConfirmation": "J'ai établi que tous les empêchements liés à la personne, au document et signalés sont résolus, j'ai examiné les justificatifs nécessaires hors de offdot.time, et j'autorise à nouveau explicitement les catégories sélectionnées.",
       "selectClasses": "Catégories à rétablir d'après la dernière vérification originale",
       "title": "Dans l'incapacité de conduire ?",
       "unresolvedReport": "Un empêchement lié à la personne signalé par un employé nécessite encore une résolution."
@@ -1495,7 +1495,7 @@
       "savedOff": "Exigence MFA locale désactivée",
       "savedOn": "Exigence MFA locale enregistrée",
       "saving": "Enregistrement…",
-      "sso": "La connexion vérifiée via le fournisseur SSO actuel de cette organisation n'entre pas dans le cadre du référentiel MFA local. L'organisation applique le MFA auprès de son fournisseur d'identité ; Z8 ne vérifie pas le niveau de garantie MFA de l'IdP. L'obligation du SSO reste distincte et ne propose pas de solution de secours locale.",
+      "sso": "La connexion vérifiée via le fournisseur SSO actuel de cette organisation n'entre pas dans le cadre du référentiel MFA local. L'organisation applique le MFA auprès de son fournisseur d'identité ; offdot.time ne vérifie pas le niveau de garantie MFA de l'IdP. L'obligation du SSO reste distincte et ne propose pas de solution de secours locale.",
       "ssoLink": "Gérer les fournisseurs SSO",
       "ssoTitle": "Membres se connectant avec le SSO",
       "stateOff": "Non requis",
@@ -1619,7 +1619,7 @@
       "viewAll": "Voir toutes les notifications"
     },
     "channels": {
-      "viewInZ8": "Afficher dans Z8"
+      "viewInZ8": "Afficher dans offdot.time"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "Le tarif d'un prestataire externe doit être vérifié"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "{action, select, clock_in {Un pointage d'arrivée} clock_out {Un pointage de départ} start_break {Un début de pause} resume_break {Un retour de pause} other {Un pointage}} effectué par {employeeName} à {time} sur la borne {kioskName} n'a pas été enregistré : {reason, select, wrong_pin {le code PIN était incorrect} pin_locked {le code PIN de la borne a été verrouillé après un nombre excessif de tentatives incorrectes} no_pin {il n'y avait aucun code PIN sur la borne pour effectuer la vérification} pin_unchecked {le code PIN n'a pas pu être vérifié} kiosk_retired {la borne a été révoquée ou jumelée de nouveau avant de se reconnecter} contact_unverifiable {Z8 n'a pas pu confirmer la dernière connexion de la borne} outside_window {l'heure était en dehors du créneau accepté par Z8} clock_untrusted {l'horloge de la borne ne pouvait pas être considérée comme fiable} not_assigned {l'employé n'est pas affecté au site de la borne} not_adopted {l'organisation n'accepte pas les pointages hors ligne sur borne} month_closed {le mois est clôturé} holiday {ce jour est un jour férié sans enregistrement du temps} conflict {il entre en conflit avec d'autres heures enregistrées} other {Z8 n'a pas pu l'accepter}}. Enregistrez le temps pour cet employé ou vérifiez-le avec lui.",
-        "message": "Votre {action, select, clock_in {pointage d'arrivée} clock_out {pointage de départ} start_break {début de pause} resume_break {retour de pause} other {pointage}} à {time} sur la borne {kioskName} n'a pas été enregistré : {reason, select, wrong_pin {le code PIN était incorrect} pin_locked {le code PIN de la borne a été verrouillé après un nombre excessif de tentatives incorrectes} no_pin {il n'y avait aucun code PIN sur la borne pour effectuer la vérification} pin_unchecked {le code PIN n'a pas pu être vérifié} kiosk_retired {la borne a été révoquée ou jumelée de nouveau avant de se reconnecter} contact_unverifiable {Z8 n'a pas pu confirmer la dernière connexion de la borne} outside_window {l'heure était en dehors du créneau accepté par Z8} clock_untrusted {l'horloge de la borne ne pouvait pas être considérée comme fiable} not_assigned {l'employé n'est pas affecté au site de la borne} not_adopted {l'organisation n'accepte pas les pointages hors ligne sur borne} month_closed {le mois est clôturé} holiday {ce jour est un jour férié sans enregistrement du temps} conflict {il entre en conflit avec d'autres heures enregistrées} other {Z8 n'a pas pu l'accepter}}. Enregistrez à nouveau votre temps ou demandez à votre responsable de le corriger.",
+        "forwardedMessage": "{action, select, clock_in {Un pointage d'arrivée} clock_out {Un pointage de départ} start_break {Un début de pause} resume_break {Un retour de pause} other {Un pointage}} effectué par {employeeName} à {time} sur la borne {kioskName} n'a pas été enregistré : {reason, select, wrong_pin {le code PIN était incorrect} pin_locked {le code PIN de la borne a été verrouillé après un nombre excessif de tentatives incorrectes} no_pin {il n'y avait aucun code PIN sur la borne pour effectuer la vérification} pin_unchecked {le code PIN n'a pas pu être vérifié} kiosk_retired {la borne a été révoquée ou jumelée de nouveau avant de se reconnecter} contact_unverifiable {offdot.time n'a pas pu confirmer la dernière connexion de la borne} outside_window {l'heure était en dehors du créneau accepté par offdot.time} clock_untrusted {l'horloge de la borne ne pouvait pas être considérée comme fiable} not_assigned {l'employé n'est pas affecté au site de la borne} not_adopted {l'organisation n'accepte pas les pointages hors ligne sur borne} month_closed {le mois est clôturé} holiday {ce jour est un jour férié sans enregistrement du temps} conflict {il entre en conflit avec d'autres heures enregistrées} other {offdot.time n'a pas pu l'accepter}}. Enregistrez le temps pour cet employé ou vérifiez-le avec lui.",
+        "message": "Votre {action, select, clock_in {pointage d'arrivée} clock_out {pointage de départ} start_break {début de pause} resume_break {retour de pause} other {pointage}} à {time} sur la borne {kioskName} n'a pas été enregistré : {reason, select, wrong_pin {le code PIN était incorrect} pin_locked {le code PIN de la borne a été verrouillé après un nombre excessif de tentatives incorrectes} no_pin {il n'y avait aucun code PIN sur la borne pour effectuer la vérification} pin_unchecked {le code PIN n'a pas pu être vérifié} kiosk_retired {la borne a été révoquée ou jumelée de nouveau avant de se reconnecter} contact_unverifiable {offdot.time n'a pas pu confirmer la dernière connexion de la borne} outside_window {l'heure était en dehors du créneau accepté par offdot.time} clock_untrusted {l'horloge de la borne ne pouvait pas être considérée comme fiable} not_assigned {l'employé n'est pas affecté au site de la borne} not_adopted {l'organisation n'accepte pas les pointages hors ligne sur borne} month_closed {le mois est clôturé} holiday {ce jour est un jour férié sans enregistrement du temps} conflict {il entre en conflit avec d'autres heures enregistrées} other {offdot.time n'a pas pu l'accepter}}. Enregistrez à nouveau votre temps ou demandez à votre responsable de le corriger.",
         "title": "Pointage sur la borne non enregistré"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "Un élément requiert votre attention"
       },
-      "body": "Ouvrez Z8 pour voir les détails.",
+      "body": "Ouvrez offdot.time pour voir les détails.",
       "document": {
         "title": "Du nouveau concernant vos documents"
       },
@@ -2335,7 +2335,7 @@
         "title": "Du nouveau concernant un projet"
       },
       "reminder": {
-        "title": "Rappel de Z8"
+        "title": "Rappel de offdot.time"
       },
       "requestUpdate": {
         "title": "Votre demande a été mise à jour"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Gestionnaires des notes de frais (vos notes de frais de déplacement approuvées et leurs justificatifs) :",
       "accessExpenseRead": "consulter les notes approuvées",
       "accessExpenseReimburse": "enregistrer les remboursements",
-      "accessIntro": "En plus de vous, ces personnes chez {organization} peuvent accéder à vos données dans Z8, à la date de création de cet export :",
+      "accessIntro": "En plus de vous, ces personnes chez {organization} peuvent accéder à vos données dans offdot.time, à la date de création de cet export :",
       "accessManagerDirect": "{name} (votre responsable)",
       "accessManagers": "Responsables (vos temps de travail, absences, plannings et demandes, selon ce que leur rôle autorise) :",
       "accessManagerTeam": "{name} (autorisations d'équipe pour votre équipe)",
@@ -2615,7 +2615,7 @@
             "derivedDays": "Les jours de congé supplémentaire accordés pour cette année-là par le statut enregistré.",
             "differenceDays": "Les jours décidés par les RH.",
             "earningYear": "L'année de congé clôturée à laquelle se rattache le congé supplémentaire.",
-            "reasonCode": "Raison pour laquelle aucun jour n'a été rétabli : granted_outside_z8 (déjà accordé ou indemnisé hors Z8), status_not_confirmed (statut non confirmé pour cette période) ou earlier_entry_corrected (correction d'une entrée antérieure) ; vide en cas de rétablissement.",
+            "reasonCode": "Raison pour laquelle aucun jour n'a été rétabli : granted_outside_z8 (déjà accordé ou indemnisé hors offdot.time), status_not_confirmed (statut non confirmé pour cette période) ou earlier_entry_corrected (correction d'une entrée antérieure) ; vide en cas de rétablissement.",
             "restoredDays": "Les jours rétablis ; 0 si aucun ne l'a été.",
             "restoredIntoYear": "L'année de congé au cours de laquelle les jours rétablis peuvent être pris ; vide si aucun n'a été rétabli.",
             "summary": "Décisions des RH concernant les congés supplémentaires (§ 208 SGB IX) d'une année de congé déjà clôturée lors de l'enregistrement de votre statut : indique si les jours supplémentaires ont été rétablis pour cette année de congé."
@@ -3389,7 +3389,7 @@
             "endedAt": "Date et heure de fin suite à votre départ de l'organisation ; vide dans le cas contraire.",
             "liftedAt": "Date et heure de votre réintégration dans les vérifications par un administrateur ; vide dans le cas contraire.",
             "reason": "Motif fourni par un administrateur pour votre exclusion.",
-            "summary": "Occurrences où l'organisation vous a exclu de ses vérifications de mise en service lors de la configuration de Z8, et la raison. Elles n'affectent rien d'autre."
+            "summary": "Occurrences où l'organisation vous a exclu de ses vérifications de mise en service lors de la configuration de offdot.time, et la raison. Elles n'affectent rien d'autre."
           },
           "groups": {
             "addedAt": "Date à laquelle vous avez été ajouté au groupe.",
@@ -4280,7 +4280,7 @@
     "description": "Recevez des rappels et des notifications d'approbation dans l'application.",
     "dismiss": "Ignorer la suggestion d'application",
     "getApp": "Télécharger l'application",
-    "title": "Z8 pour votre téléphone"
+    "title": "offdot.time pour votre téléphone"
   },
   "table": {
     "clearFilters": "Effacer les filtres",

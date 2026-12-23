@@ -188,7 +188,7 @@ To customize vacation allowance for an individual employee:
 2. Find the employee
 3. Click **"Edit"** next to their name
 4. Configure custom allowance for the current year:
-   - **Custom Annual Days**: Replaces the policy's annual days (leave blank to use the policy). A custom allowance is final: Z8 never prorates it, so enter the days the employee should get for that year
+   - **Custom Annual Days**: Replaces the policy's annual days (leave blank to use the policy). A custom allowance is final: offdot.time never prorates it, so enter the days the employee should get for that year
    - **Carryover Days**: Days brought forward from previous year
    - **Adjustment Days**: Add or subtract days (can be positive or negative)
    - **Adjustment Reason**: Required explanation for adjustments
@@ -214,7 +214,7 @@ The **"Employees"** tab shows the same parts for every employee: **Allowance**, 
 
 ### Prorated Allowances
 
-In a year an employee joins or leaves, Z8 prorates their vacation allowance. They get 1/12 of the policy's Default Annual Days for each full employment month they work in that year. Z8 works this out from the employee's start date and departure whenever it shows a balance, so you don't need an adjustment.
+In a year an employee joins or leaves, offdot.time prorates their vacation allowance. They get 1/12 of the policy's Default Annual Days for each full employment month they work in that year. offdot.time works this out from the employee's start date and departure whenever it shows a balance, so you don't need an adjustment.
 
 - **Employment month**: A month counted from the start date, not from the 1st. A start on 15 October gives 15 October to 14 November and 15 November to 14 December: 2 employment months. Days left over before the end of the year or the last working day don't count
 - **Rounding**: A fraction of ½ day or more rounds up to a whole day, as the German Federal Vacation Act (BUrlG §5(2)) requires. Smaller fractions stay: 25 days and 5 employment months give 10.42 days
@@ -235,11 +235,11 @@ On a 30-day policy with a statutory minimum of 20 days (the leavers joined in an
 | Last working day 31 March | 3 | 7.5, rounded to 8 | **8**, leaves by 30 June |
 | Last working day 31 July | 7 | 17.5, rounded to 18 | **20**, the statutory minimum |
 
-#### When Z8 Keeps the Full Allowance
+#### When offdot.time Keeps the Full Allowance
 
 Each policy has the switch **Prorate in start and exit year**. It's on by default, for new policies and for policies that existed before proration. Those existing policies also got a statutory minimum of 20 days, or their annual days if lower.
 
-Z8 keeps the full allowance when:
+offdot.time keeps the full allowance when:
 - The policy's **Prorate in start and exit year** switch is off.
 - The employee has **Custom Annual Days** for the year. A custom allowance is final and is never prorated.
 - The policy accrues monthly or biweekly. Accrual already covers part years (see [Accrual Policies](#accrual-policies)).
@@ -248,26 +248,26 @@ Z8 keeps the full allowance when:
 
 #### Employees Who Leave
 
-Z8 prorates a leaver's allowance as soon as you record their departure, even when the last working day is still in the future. It counts employment months from 1 January, or from the start date if they joined that year, up to the last working day. With **Offboard now**, the last working day is the day the offboarding takes effect. A canceled departure doesn't count.
+offdot.time prorates a leaver's allowance as soon as you record their departure, even when the last working day is still in the future. It counts employment months from 1 January, or from the start date if they joined that year, up to the last working day. With **Offboard now**, the last working day is the day the offboarding takes effect. A canceled departure doesn't count.
 
-If an employee has already taken more approved vacation than their total for the year, the extra days show as **overdrawn**, for example "2 days overdrawn". Admins and managers see it on **Settings** → **Vacation** → **"Employees"**, on the employee's allowance page and on **Team Absences**. The employee's own Absences page shows 0 days remaining. Z8 never reclaims overdrawn days or deducts them automatically.
+If an employee has already taken more approved vacation than their total for the year, the extra days show as **overdrawn**, for example "2 days overdrawn". Admins and managers see it on **Settings** → **Vacation** → **"Employees"**, on the employee's allowance page and on **Team Absences**. The employee's own Absences page shows 0 days remaining. offdot.time never reclaims overdrawn days or deducts them automatically.
 
-Z8 doesn't calculate a payout for unused vacation when someone leaves.
+offdot.time doesn't calculate a payout for unused vacation when someone leaves.
 
 #### Rehired Employees
 
-If an employee leaves and is rehired in the same year, Z8 prorates each employment on its own. Each one has its own waiting period and statutory minimum check. Z8 adds the results together, up to the policy's full allowance.
+If an employee leaves and is rehired in the same year, offdot.time prorates each employment on its own. Each one has its own waiting period and statutory minimum check. offdot.time adds the results together, up to the policy's full allowance.
 
 #### Where the Explanation Appears
 
-Wherever Z8 shows a prorated allowance, a line explains it, for example "8 of 30 days, prorated: started 1 Oct 2026, 3 full employment months". If the statutory minimum raised the allowance, the line ends with "statutory minimum applies". It appears on:
+Wherever offdot.time shows a prorated allowance, a line explains it, for example "8 of 30 days, prorated: started 1 Oct 2026, 3 full employment months". If the statutory minimum raised the allowance, the line ends with "statutory minimum applies". It appears on:
 - The employee's **Absences** page
 - **Settings** → **Vacation** → **"Employees"**, and the employee's allowance page
 - **Team Absences**, for managers
 
 #### One-Time List of Prorated 2026 Allowances
 
-Z8 prorates allowances from 2026 on. Owners and admins see a one-time list titled **2026 vacation allowances are now prorated** on **Settings** → **Vacation** and on the **"Employees"** tab. It shows every employee whose 2026 allowance is now below the full allowance, including employees who have left, with their full allowance, prorated allowance and any overdrawn days. Employees with Custom Annual Days aren't listed. Click a name to open that employee's allowance page.
+offdot.time prorates allowances from 2026 on. Owners and admins see a one-time list titled **2026 vacation allowances are now prorated** on **Settings** → **Vacation** and on the **"Employees"** tab. It shows every employee whose 2026 allowance is now below the full allowance, including employees who have left, with their full allowance, prorated allowance and any overdrawn days. Employees with Custom Annual Days aren't listed. Click a name to open that employee's allowance page.
 
 Click **"Dismiss for everyone"** to hide the list for every owner and admin in your organization. It doesn't come back.
 
@@ -278,7 +278,7 @@ On a monthly or biweekly policy, the vacation balance starts each year at 0 and 
 - **Biweekly**: 2/26 of the annual days per month, the share of two biweekly periods
 - **Annual days**: The policy's Default Annual Days, or the employee's Custom Annual Days for the year
 
-Z8 adds each month's share on the first day of that month, in your organization's timezone, so the current month counts as soon as it starts. In the month an employee starts, they get the share for the days from their start date, and nothing accrues before that month. An employee who leaves accrues every month they were still employed: in the month of their last working day, the share for the days through that day, and nothing after. This also holds once they're no longer active, as long as their departure or end date is recorded. Each employee gets at most one accrual per month, and from 2026 on Z8 catches up any month of the current year it missed.
+offdot.time adds each month's share on the first day of that month, in your organization's timezone, so the current month counts as soon as it starts. In the month an employee starts, they get the share for the days from their start date, and nothing accrues before that month. An employee who leaves accrues every month they were still employed: in the month of their last working day, the share for the days through that day, and nothing after. This also holds once they're no longer active, as long as their departure or end date is recorded. Each employee gets at most one accrual per month, and from 2026 on offdot.time catches up any month of the current year it missed.
 
 On the employee's allowance page, **Accrued to Date** shows the accrual so far, out of the days per year, and the **"Employees"** tab shows it in the **Accrued** column. It's listed apart from **Adjustments**, and the **Adjustment History** lists manual adjustments only. Proration doesn't apply to accrual policies, because accrual already covers part years.
 
@@ -286,15 +286,15 @@ On the employee's allowance page, **Accrued to Date** shows the accrual so far, 
 
 **New Employee Mid-Year:**
 1. Create the employee profile with their **Start Date**
-2. On an annual policy, Z8 prorates their allowance for that year. On a monthly or biweekly policy, accrual starts from their start date
+2. On an annual policy, offdot.time prorates their allowance for that year. On a monthly or biweekly policy, accrual starts from their start date
 3. Check the explanation on their allowance page, for example "8 of 30 days, prorated: started 1 Oct 2026, 3 full employment months"
 
-Don't add a negative adjustment to prorate a new employee's allowance: Z8 has already prorated it.
+Don't add a negative adjustment to prorate a new employee's allowance: offdot.time has already prorated it.
 
 **Employee Leaving Mid-Year:**
 1. Record the departure with their last working day
-2. On an annual policy, Z8 prorates their allowance right away
-3. Check their allowance page for overdrawn days. Z8 doesn't reclaim them
+2. On an annual policy, offdot.time prorates their allowance right away
+3. Check their allowance page for overdrawn days. offdot.time doesn't reclaim them
 
 **Long-Service Bonus:**
 1. Go to employee's vacation settings

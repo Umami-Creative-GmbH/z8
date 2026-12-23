@@ -157,7 +157,7 @@ export type LandingCopy = {
 export const landingCopy: Record<Locale, LandingCopy> = {
 	de: {
 		header: {
-			brand: "Z8",
+			brand: "offdot.time",
 			navItems: [
 				{ ...navConfig.product, label: "Produkt" },
 				{ ...navConfig.features, label: "Funktionen" },
@@ -188,8 +188,8 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 				"Schichtplanung",
 			],
 			mockup: {
-				windowTitle: "Z8 \u2014 Dashboard",
-				company: "Umami GmbH",
+				windowTitle: "offdot.time \u2014 Dashboard",
+				company: "offdot. GmbH",
 				sidebarItems: [
 					"Dashboard",
 					"Stempeluhr",
@@ -278,7 +278,7 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 					id: "payroll-export",
 					tag: "Lohnexport",
 					title: "Kein Abtippen mehr.",
-					desc: "Exportieren Sie die monatlichen Lohndaten als Datei für DATEV Lohn & Gehalt, Lexware oder Sage. Mit Personio und SAP SuccessFactors überträgt Z8 die Daten per API-Anbindung. Kein Copy-Paste, keine Tippfehler.",
+					desc: "Exportieren Sie die monatlichen Lohndaten als Datei für DATEV Lohn & Gehalt, Lexware oder Sage. Mit Personio und SAP SuccessFactors überträgt offdot.time die Daten per API-Anbindung. Kein Copy-Paste, keine Tippfehler.",
 					image: detailedFeatureImages["payroll-export"],
 				},
 			],
@@ -289,13 +289,13 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 			imageAlt: "Team collaboration",
 			title: "Gebaut für Teams, die es ernst meinen.",
 			description:
-				"Von 3-Personen-Startups bis zu DAX-Konzernen \u2014 Z8 skaliert mit Ihren Anforderungen.",
+				"Von 3-Personen-Startups bis zu DAX-Konzernen \u2014 offdot.time skaliert mit Ihren Anforderungen.",
 		},
 		pricing: {
 			eyebrow: "Preise",
 			title: "Einfach. Transparent. Fair.",
 			description:
-				"Keine versteckten Kosten. Keine langen Verträge. Starten Sie kostenlos und wachsen Sie mit Z8.",
+				"Keine versteckten Kosten. Keine langen Verträge. Starten Sie kostenlos und wachsen Sie mit offdot.time.",
 			offer: {
 				trial: "14 Tage kostenlos - keine Kreditkarte erforderlich",
 				monthly: "4 € pro Nutzer / Monat",
@@ -307,9 +307,9 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 		},
 		comparisons: {
 			eyebrow: "Vergleich",
-			title: "Z8 vs. herkömmliche Tools.",
+			title: "offdot.time vs. herkömmliche Tools.",
 			featureColumn: "Funktion",
-			z8Column: "Z8",
+			z8Column: "offdot.time",
 			othersColumn: "Andere",
 			items: [
 				{
@@ -357,7 +357,7 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 		integrations: {
 			eyebrow: "Integrationen",
 			title: "Verbindet sich mit Ihrem Stack.",
-			description: "Z8 integriert sich nahtlos in die Tools, die Ihr Unternehmen bereits nutzt.",
+			description: "offdot.time integriert sich nahtlos in die Tools, die Ihr Unternehmen bereits nutzt.",
 			items: [
 				{ id: "datev", name: "DATEV", category: "Lohn" },
 				{ id: "lexware", name: "Lexware", category: "Lohn" },
@@ -400,23 +400,23 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 			items: [
 				{
 					id: "setup-speed",
-					q: "Wie schnell kann ich Z8 einrichten?",
+					q: "Wie schnell kann ich offdot.time einrichten?",
 					a: "Die meisten Teams sind in unter 5 Minuten startklar. Erstellen Sie ein Konto, laden Sie Mitarbeiter per E-Mail ein \u2014 fertig. Für Enterprise-Kunden mit SSO-Integration rechnen wir mit 1\u20132 Werktagen.",
 				},
 				{
 					id: "gobd-compliance",
-					q: "Ist Z8 wirklich GoBD-konform?",
+					q: "Ist offdot.time wirklich GoBD-konform?",
 					a: "Ja. Alle Zeiteinträge werden revisionssicher gespeichert. Nachträgliche Änderungen werden dokumentiert und sind jederzeit nachvollziehbar.",
 				},
 				{
 					id: "payroll-integration",
-					q: "Kann ich Z8 mit meiner bestehenden Lohnsoftware verbinden?",
-					a: "Ja. Für DATEV Lohn & Gehalt, Lexware und Sage erstellt Z8 Exportdateien, die Sie in Ihre Lohnsoftware importieren. Mit Personio und SAP SuccessFactors verbindet sich Z8 per API-Anbindung.",
+					q: "Kann ich offdot.time mit meiner bestehenden Lohnsoftware verbinden?",
+					a: "Ja. Für DATEV Lohn & Gehalt, Lexware und Sage erstellt offdot.time Exportdateien, die Sie in Ihre Lohnsoftware importieren. Mit Personio und SAP SuccessFactors verbindet sich offdot.time per API-Anbindung.",
 				},
 				{
 					id: "offline-mode",
 					q: "Was passiert, wenn das Internet ausfällt?",
-					a: "Das Z8-Desktop-Widget für Windows funktioniert offline. Stempelungen werden lokal gespeichert und automatisch synchronisiert, sobald die Verbindung wiederhergestellt ist.",
+					a: "Das offdot.time-Desktop-Widget für Windows funktioniert offline. Stempelungen werden lokal gespeichert und automatisch synchronisiert, sobald die Verbindung wiederhergestellt ist.",
 				},
 				{
 					id: "contract-term",
@@ -443,7 +443,7 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 			note: "Dauerhaft kostenlos für bis zu 10 Mitarbeiter · Keine Kreditkarte · DSGVO-konform",
 		},
 		footer: {
-			brand: "Z8",
+			brand: "offdot.time",
 			description:
 				"Workforce Management für moderne Unternehmen. Zeiterfassung, Lohnexport und Analyse in einem.",
 			socialLinks: ["Li", "X", "GH"],
@@ -459,14 +459,14 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 					"Auftragsverarbeitung",
 				],
 			},
-			copyright: "© 2025 Z8 GmbH",
+			copyright: "© 2026 offdot. GmbH",
 			legalLinks: ["Datenschutz", "AGB", "Impressum"],
 			status: "Alle Systeme operativ",
 		},
 	},
 	en: {
 		header: {
-			brand: "Z8",
+			brand: "offdot.time",
 			navItems: [
 				{ ...navConfig.product, label: "Product" },
 				{ ...navConfig.features, label: "Features" },
@@ -497,8 +497,8 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 				"Shift planning",
 			],
 			mockup: {
-				windowTitle: "Z8 - Dashboard",
-				company: "Umami GmbH",
+				windowTitle: "offdot.time - Dashboard",
+				company: "offdot. GmbH",
 				sidebarItems: [
 					"Dashboard",
 					"Time clock",
@@ -587,7 +587,7 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 					id: "payroll-export",
 					tag: "Payroll export",
 					title: "No more retyping.",
-					desc: "Export monthly payroll data as a file for DATEV Lohn & Gehalt, Lexware, or Sage. For Personio and SAP SuccessFactors, Z8 sends the data through an API connector. No copy-paste, no typos.",
+					desc: "Export monthly payroll data as a file for DATEV Lohn & Gehalt, Lexware, or Sage. For Personio and SAP SuccessFactors, offdot.time sends the data through an API connector. No copy-paste, no typos.",
 					image: detailedFeatureImages["payroll-export"],
 				},
 			],
@@ -598,12 +598,12 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 			imageAlt: "Team collaboration",
 			title: "Built for teams that mean business.",
 			description:
-				"From 3-person startups to enterprise groups - Z8 scales with your requirements.",
+				"From 3-person startups to enterprise groups - offdot.time scales with your requirements.",
 		},
 		pricing: {
 			eyebrow: "Pricing",
 			title: "Simple. Transparent. Fair.",
-			description: "No hidden costs. No long contracts. Start for free and grow with Z8.",
+			description: "No hidden costs. No long contracts. Start for free and grow with offdot.time.",
 			offer: {
 				trial: "14 days free - no credit card required",
 				monthly: "4€ per user per month",
@@ -615,9 +615,9 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 		},
 		comparisons: {
 			eyebrow: "Comparison",
-			title: "Z8 vs. traditional tools.",
+			title: "offdot.time vs. traditional tools.",
 			featureColumn: "Feature",
-			z8Column: "Z8",
+			z8Column: "offdot.time",
 			othersColumn: "Others",
 			items: [
 				{
@@ -665,7 +665,7 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 		integrations: {
 			eyebrow: "Integrations",
 			title: "Connects with your stack.",
-			description: "Z8 integrates seamlessly with the tools your company already uses.",
+			description: "offdot.time integrates seamlessly with the tools your company already uses.",
 			items: [
 				{ id: "datev", name: "DATEV", category: "Payroll" },
 				{ id: "lexware", name: "Lexware", category: "Payroll" },
@@ -708,23 +708,23 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 			items: [
 				{
 					id: "setup-speed",
-					q: "How quickly can I set up Z8?",
+					q: "How quickly can I set up offdot.time?",
 					a: "Most teams are ready in under 5 minutes. Create an account, invite employees by email - done. For enterprise customers with SSO integration, expect 1-2 business days.",
 				},
 				{
 					id: "gobd-compliance",
-					q: "Is Z8 really GoBD-compliant?",
+					q: "Is offdot.time really GoBD-compliant?",
 					a: "Yes. All time entries are stored in an audit-proof way. Later changes are documented and traceable at any time.",
 				},
 				{
 					id: "payroll-integration",
-					q: "Can I connect Z8 to my existing payroll software?",
-					a: "Yes. For DATEV Lohn & Gehalt, Lexware, and Sage, Z8 creates export files that you import into your payroll software. Z8 connects to Personio and SAP SuccessFactors through an API connector.",
+					q: "Can I connect offdot.time to my existing payroll software?",
+					a: "Yes. For DATEV Lohn & Gehalt, Lexware, and Sage, offdot.time creates export files that you import into your payroll software. offdot.time connects to Personio and SAP SuccessFactors through an API connector.",
 				},
 				{
 					id: "offline-mode",
 					q: "What happens if the internet goes down?",
-					a: "The Z8 desktop widget for Windows works offline. Clock-ins are stored locally and synced automatically as soon as the connection is restored.",
+					a: "The offdot.time desktop widget for Windows works offline. Clock-ins are stored locally and synced automatically as soon as the connection is restored.",
 				},
 				{
 					id: "contract-term",
@@ -750,7 +750,7 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 			note: "Free forever for up to 10 employees · No credit card · GDPR-compliant",
 		},
 		footer: {
-			brand: "Z8",
+			brand: "offdot.time",
 			description:
 				"Workforce management for modern companies. Time tracking, payroll export, and analytics in one.",
 			socialLinks: ["Li", "X", "GH"],
@@ -760,7 +760,7 @@ export const landingCopy: Record<Locale, LandingCopy> = {
 				Resources: ["Help Center", "Documentation", "Status", "Webinars", "Tutorials"],
 				Legal: ["Privacy", "Terms", "Legal notice", "Cookie settings", "Data processing agreement"],
 			},
-			copyright: "© 2025 Z8 GmbH",
+			copyright: "© 2026 offdot. GmbH",
 			legalLinks: ["Privacy", "Terms", "Legal notice"],
 			status: "All systems operational",
 		},

@@ -650,7 +650,7 @@
           "afterEnd": "Etter at oppdraget avsluttes {date}, forblir personen på vaktplanen som oppdragstaker. Vaktene og arbeidet deres etter den dagen vurderes heller ikke etter ungdomsvern.",
           "beforeStart": "Før oppdraget starter {date}, står personen på vaktplanen som oppdragstaker. Vaktene og arbeidet deres før den dagen vurderes heller ikke etter ungdomsvern.",
           "confirm": "Registrer vurdering",
-          "description": "Z8 vurderer ikke eksterne oppdragstakere etter grensene for ungdomsvern. JArbSchG omfatter likevel mindreårige hvis tjenester ligner på en arbeidstakers arbeid (§ 1 Abs. 1 Nr. 3 JArbSchG). Sjekk hvert oppdrag og registrer vurderingen din. Den åpnes igjen hvis personens oppdrag eller fødselsdato endres, eller så snart personen står på vaktplanen som oppdragstaker etter at oppdraget er avsluttet.",
+          "description": "offdot.time vurderer ikke eksterne oppdragstakere etter grensene for ungdomsvern. JArbSchG omfatter likevel mindreårige hvis tjenester ligner på en arbeidstakers arbeid (§ 1 Abs. 1 Nr. 3 JArbSchG). Sjekk hvert oppdrag og registrer vurderingen din. Den åpnes igjen hvis personens oppdrag eller fødselsdato endres, eller så snart personen står på vaktplanen som oppdragstaker etter at oppdraget er avsluttet.",
           "documented": "Vurdering registrert",
           "empty": "Ingen oppdragstakere under 18 trenger gjennomgang.",
           "hint": "Hvis arbeidet ligner på en arbeidstakers (instruksjonsbundet, integrert i virksomheten, ingen egne kunder eller forretningsrisiko), gjelder ungdomsvern: Slå på «Bruk ungdomsvern (JArbSchG) for mindreårige oppdragstakere» under lovbestemte grenser, eller ansett den mindreårige i stedet.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Arbeidsdagsgrense ({limit} dager): færre enn 5 arbeidsdager i uken i gjennomsnitt, et uregelmessig mønster, eller slikt arbeid sammen med 5-dagersuker eller tidligere arbeidsdager. Hver periode teller med sine arbeidsdager; tidligere arbeidsgivere er inkludert.",
-        "breakdown": "Z8-arbeid og planlagte vakter: {own}; tidligere arbeidsgivere: {prior}.",
+        "breakdown": "offdot.time-arbeid og planlagte vakter: {own}; tidligere arbeidsgivere: {prior}.",
         "calendarDays": "{count, plural, one {# kalenderdag} other {# kalenderdager}}",
         "declaration": {
           "edit": "Rediger erklæring fra {date} · {number} · Ansettelse fra {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Standard for primærteam"
       },
       "statutory": {
-        "baselinesDescription": "Z8 opprettholder disse grensene og deres ikrafttredelsesdatoer. Hver dag vurderes mot verdiene som gjelder på den aktuelle dagen; organisasjoner kan ikke endre dem.",
+        "baselinesDescription": "offdot.time opprettholder disse grensene og deres ikrafttredelsesdatoer. Hver dag vurderes mot verdiene som gjelder på den aktuelle dagen; organisasjoner kan ikke endre dem.",
         "baselinesTitle": "Tyske lovfestede referanseverdier",
         "column": {
           "area": "Område",

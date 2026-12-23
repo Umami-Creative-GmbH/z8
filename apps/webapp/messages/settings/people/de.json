@@ -199,7 +199,7 @@
         "revoke": "Ausweis widerrufen",
         "revoked": "Kiosk-Ausweis widerrufen",
         "revokedOn": "Kein aktiver Kiosk-Ausweis. Der letzte wurde am {date} widerrufen.",
-        "saveNow": "Speichern Sie das PDF jetzt: Z8 kann diesen Ausweis nicht noch einmal anzeigen. Sie können eine gespeicherte Kopie erneut drucken. Wenn die Datei oder der Ausweis verloren geht, ersetzen Sie den Ausweis."
+        "saveNow": "Speichern Sie das PDF jetzt: offdot.time kann diesen Ausweis nicht noch einmal anzeigen. Sie können eine gespeicherte Kopie erneut drucken. Wenn die Datei oder der Ausweis verloren geht, ersetzen Sie den Ausweis."
       },
       "kioskFob": {
         "confirmRemoveText": "Der Transponder funktioniert an Kiosken sofort nicht mehr und kann erneut registriert werden. Die Kiosk-PIN und der Kiosk-Ausweis des Mitarbeitenden funktionieren weiterhin.",

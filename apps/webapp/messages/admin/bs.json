@@ -398,7 +398,7 @@
         "sendTest": "Pošalji test"
       },
       "defaultFallback": "Zadana rezerva",
-      "defaultFallbackDescription": "Ako ovaj šablon koristi sistemske zadane postavke, Z8 šalje tekst i predmet platforme:",
+      "defaultFallbackDescription": "Ako ovaj šablon koristi sistemske zadane postavke, offdot.time šalje tekst i predmet platforme:",
       "description": "Upravljajte sistemskim i e-porukama za naplatu platforme. Ovi šabloni se šalju isključivo putem sistemskog prijenosa e-pošte i nisu vezani za organizaciju.",
       "editBodyBeforeSaving": "Uredite tijelo e-poruke prije spremanja prvog prilagođenog šablona.",
       "empty": "Nema dostupnih sistemskih šablona e-pošte platforme.",

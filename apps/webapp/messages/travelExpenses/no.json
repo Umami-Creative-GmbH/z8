@@ -128,7 +128,7 @@
       "back": "Tilbake til utgiftsøkonomi",
       "bulk": {
         "action": "Merk som refundert",
-        "description": "Hver valgte utgift refunderes i sin helhet, i sin egen valuta, med denne betalingsdatoen og referansen. Z8 overfører ingen penger.",
+        "description": "Hver valgte utgift refunderes i sin helhet, i sin egen valuta, med denne betalingsdatoen og referansen. offdot.time overfører ingen penger.",
         "failed": "Kunne ikke merke utgiftene som refundert. Prøv på nytt.",
         "nothing": "Ingenting her venter på full refusjon. Ingen betaling er registrert.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Vis alle godkjente utgifter",
         "title": "{count, plural, one {# godkjent utgift venter på refusjon som ingen utgiftsansvarlig dekker} other {# godkjente utgifter venter på refusjon som ingen utgiftsansvarlig dekker}}"
       },
-      "description": "Godkjente utgifter og hva som fortsatt skyldes ansatte. Registrering av en refusjon dokumenterer en betaling foretatt utenfor Z8; ingen penger overføres.",
+      "description": "Godkjente utgifter og hva som fortsatt skyldes ansatte. Registrering av en refusjon dokumenterer en betaling foretatt utenfor offdot.time; ingen penger overføres.",
       "earlierClaim": "Tidligere {type}-krav",
       "employeePaid": "Betalt av ansatt {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Eksporthistorikk",
         "loading": "Laster inn eksporter…",
         "markReimbursed": "Marker som refundert",
-        "markReimbursedDescription": "Hver utgiftsrapport i denne eksporten refunderes i sin helhet, i sin egen valuta, med denne betalingsdatoen og referansen. Justeringer tilregnes rapporten de korrigerer. Z8 overfører ingen penger.",
+        "markReimbursedDescription": "Hver utgiftsrapport i denne eksporten refunderes i sin helhet, i sin egen valuta, med denne betalingsdatoen og referansen. Justeringer tilregnes rapporten de korrigerer. offdot.time overfører ingen penger.",
         "notPayment": "Ikke en betaling: eksportering markerer ikke noe som refundert.",
         "requested": "Forespurt {date} av {name}",
         "retry": "Prøv igjen",
@@ -1133,7 +1133,7 @@
         "date": "Betalingsdato",
         "label": "Registrer en refusjon",
         "note": "Notat (valgfritt)",
-        "notice": "Registrer penger som allerede er utbetalt til den ansatte. Z8 overfører ikke penger.",
+        "notice": "Registrer penger som allerede er utbetalt til den ansatte. offdot.time overfører ikke penger.",
         "reference": "Betalingsreferanse",
         "referenceHint": "For eksempel referansen for bankoverføringen eller lønnskjøringen.",
         "submit": "Registrer refusjon"
@@ -1141,14 +1141,14 @@
       "history": "Registrerte betalinger",
       "loading": "Laster inn refusjonssaldo…",
       "ownerAwaitingReimbursement": "Økonomi registrerer hver betaling her. Når alt du har til gode er utbetalt, vises denne utgiften som Refundert.",
-      "ownerOverpaid": "Det ble utbetalt mer enn det som nå er godkjent. Økonomi registrerer her når differansen er tilbakebetalt; Z8 flytter ikke penger.",
+      "ownerOverpaid": "Det ble utbetalt mer enn det som nå er godkjent. Økonomi registrerer her når differansen er tilbakebetalt; offdot.time flytter ikke penger.",
       "recorded": "Refusjon registrert.",
       "recordedAlready": "Denne betalingen er allerede registrert.",
       "recovered": "Tilbakebetalt",
       "recoveryForm": {
         "amount": "Tilbakebetalt beløp ({currency})",
         "date": "Tilbakebetalingsdato",
-        "explanation": "Den ansatte ble utbetalt mer enn det som nå er godkjent. Registrer penger de allerede har betalt tilbake for å dekke for mye utbetalt beløp; den opprinnelige refusjonen forblir som registrert, og ingenting motregnes mot andre rapporter. Z8 overfører ingen penger.",
+        "explanation": "Den ansatte ble utbetalt mer enn det som nå er godkjent. Registrer penger de allerede har betalt tilbake for å dekke for mye utbetalt beløp; den opprinnelige refusjonen forblir som registrert, og ingenting motregnes mot andre rapporter. offdot.time overfører ingen penger.",
         "label": "Registrer en tilbakebetaling",
         "submit": "Registrer tilbakebetaling"
       },

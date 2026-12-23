@@ -399,7 +399,7 @@
       "stateOrRegion": "Stat sau regiune (opțional)",
       "title": "Profilul organizației",
       "tooLong": "Această valoare este prea lungă. Scurtați-o și încercați din nou.",
-      "vatHint": "Doar verificare de bază a formatului. Z8 nu verifică înregistrarea în scopuri de TVA printr-un serviciu extern.",
+      "vatHint": "Doar verificare de bază a formatului. offdot.time nu verifică înregistrarea în scopuri de TVA printr-un serviciu extern.",
       "vatId": "Cod de TVA (opțional)"
     },
     "recover": {

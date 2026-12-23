@@ -128,7 +128,7 @@
       "back": "Înapoi la finanțe cheltuieli",
       "bulk": {
         "action": "Marchează ca rambursat",
-        "description": "Fiecare cheltuială selectată este rambursată integral, în propria monedă, cu această dată și referință de plată. Z8 nu transferă bani.",
+        "description": "Fiecare cheltuială selectată este rambursată integral, în propria monedă, cu această dată și referință de plată. offdot.time nu transferă bani.",
         "failed": "Cheltuielile nu au putut fi marcate ca rambursate. Vă rugăm să reîncercați.",
         "nothing": "Nimic de aici nu așteaptă rambursarea integrală. Nu este înregistrată nicio plată.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Afișează toate cheltuielile aprobate",
         "title": "{count, plural, one {# cheltuială aprobată așteaptă rambursarea și nu este acoperită de niciun responsabil de cheltuieli} few {# cheltuieli aprobate așteaptă rambursarea și nu sunt acoperite de niciun responsabil de cheltuieli} other {# de cheltuieli aprobate așteaptă rambursarea și nu sunt acoperite de niciun responsabil de cheltuieli}}"
       },
-      "description": "Cheltuieli aprobate și sumele datorate încă angajaților. Înregistrarea unei rambursări documentează o plată efectuată în afara Z8; nu se transferă bani.",
+      "description": "Cheltuieli aprobate și sumele datorate încă angajaților. Înregistrarea unei rambursări documentează o plată efectuată în afara offdot.time; nu se transferă bani.",
       "earlierClaim": "Decont anterior de tip {type}",
       "employeePaid": "Plătit de angajat {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Istoric exporturi",
         "loading": "Se încarcă exporturile…",
         "markReimbursed": "Marchează ca rambursat",
-        "markReimbursedDescription": "Fiecare decont de cheltuieli din acest export este rambursat integral, în propria monedă, cu această dată și referință de plată. Ajustările sunt atribuite decontului pe care îl corectează. Z8 nu transferă bani.",
+        "markReimbursedDescription": "Fiecare decont de cheltuieli din acest export este rambursat integral, în propria monedă, cu această dată și referință de plată. Ajustările sunt atribuite decontului pe care îl corectează. offdot.time nu transferă bani.",
         "notPayment": "Nu reprezintă o plată: exportul nu marchează nimic ca fiind rambursat.",
         "requested": "Solicitat la {date} de {name}",
         "retry": "Reîncearcă",
@@ -1133,7 +1133,7 @@
         "date": "Data plății",
         "label": "Înregistrați o rambursare",
         "note": "Notă (opțional)",
-        "notice": "Înregistrați banii deja plătiți angajatului. Z8 nu transferă bani.",
+        "notice": "Înregistrați banii deja plătiți angajatului. offdot.time nu transferă bani.",
         "reference": "Referință plată",
         "referenceHint": "De exemplu, referința transferului bancar sau a rulării de salarii.",
         "submit": "Înregistrați rambursarea"
@@ -1141,14 +1141,14 @@
       "history": "Plăți înregistrate",
       "loading": "Se încarcă soldul rambursării…",
       "ownerAwaitingReimbursement": "Departamentul financiar înregistrează fiecare plată aici. Odată ce tot ce vi se datorează este plătit, această cheltuială va apărea ca Rambursată.",
-      "ownerOverpaid": "S-a plătit mai mult decât este aprobat în prezent. Departamentul financiar înregistrează aici când a fost returnată diferența; Z8 nu transferă bani.",
+      "ownerOverpaid": "S-a plătit mai mult decât este aprobat în prezent. Departamentul financiar înregistrează aici când a fost returnată diferența; offdot.time nu transferă bani.",
       "recorded": "Rambursare înregistrată.",
       "recordedAlready": "Această plată a fost deja înregistrată.",
       "recovered": "Recuperat",
       "recoveryForm": {
         "amount": "Sumă recuperată ({currency})",
         "date": "Data recuperării",
-        "explanation": "Angajatului i s-a plătit mai mult decât este aprobat în prezent. Înregistrați banii pe care i-a returnat deja pentru a acoperi plata în exces; rambursarea inițială rămâne așa cum a fost înregistrată și nimic nu se compensează cu alte deconturi. Z8 nu transferă bani.",
+        "explanation": "Angajatului i s-a plătit mai mult decât este aprobat în prezent. Înregistrați banii pe care i-a returnat deja pentru a acoperi plata în exces; rambursarea inițială rămâne așa cum a fost înregistrată și nimic nu se compensează cu alte deconturi. offdot.time nu transferă bani.",
         "label": "Înregistrați o recuperare",
         "submit": "Înregistrați recuperarea"
       },

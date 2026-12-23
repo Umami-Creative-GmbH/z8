@@ -398,7 +398,7 @@
         "sendTest": "Pošalji test"
       },
       "defaultFallback": "Zadana zamjenska vrijednost",
-      "defaultFallbackDescription": "Ako ovaj predložak koristi zadane sistemske postavke, Z8 šalje tekst i predmet platforme:",
+      "defaultFallbackDescription": "Ako ovaj predložak koristi zadane sistemske postavke, offdot.time šalje tekst i predmet platforme:",
       "description": "Upravljajte e-poštom za naplatu i sistemskom e-poštom platforme. Ovi se predlošci šalju isključivo putem sistemskog prijenosa e-pošte i nisu vezani uz organizaciju.",
       "editBodyBeforeSaving": "Uredite sadržaj e-pošte prije spremanja prvog prilagođenog predloška.",
       "empty": "Nema dostupnih sistemskih predložaka e-pošte platforme.",

@@ -63,7 +63,7 @@ it("explains that an unavailable clock needs a connection", () => {
 		</LocaleProvider>,
 	);
 	expect(screen.getByText("Verbindung erforderlich")).toBeDefined();
-	expect(screen.getByText(/Verbinden Sie sich mit Z8/)).toBeDefined();
+	expect(screen.getByText(/Verbinden Sie sich mit offdot\.time/)).toBeDefined();
 	expect(screen.queryByText(/atomare Pausen/)).toBeNull();
 });
 it("shows no availability notice when the server supports desktop clocking", () => {

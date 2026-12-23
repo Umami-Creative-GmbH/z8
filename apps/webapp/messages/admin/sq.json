@@ -398,7 +398,7 @@
         "sendTest": "Dërgo provë"
       },
       "defaultFallback": "Alternativa e parazgjedhur",
-      "defaultFallbackDescription": "Nëse ky shabllon përdor parazgjedhjen e sistemit, Z8 dërgon tekstin dhe subjektin e platformës:",
+      "defaultFallbackDescription": "Nëse ky shabllon përdor parazgjedhjen e sistemit, offdot.time dërgon tekstin dhe subjektin e platformës:",
       "description": "Menaxhoni email-et e faturimit dhe të sistemit në pronësi të platformës. Këta shabllone dërgohen vetëm me transportin e email-it të sistemit dhe nuk janë të kufizuar për një organizatë.",
       "editBodyBeforeSaving": "Redaktoni trupin e email-it përpara se të ruani shabllonin e parë të personalizuar.",
       "empty": "Nuk ka shabllone të disponueshme të email-eve të sistemit të platformës.",

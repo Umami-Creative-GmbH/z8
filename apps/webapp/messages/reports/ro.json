@@ -189,7 +189,7 @@
         "date": "Dată",
         "employee": "Angajat",
         "employeesTable": "Angajați",
-        "footer": "Generat de Z8",
+        "footer": "Generat de offdot.time",
         "generatedAt": "Generat la",
         "hours": "Ore",
         "invoicedHours": "Ore facturate",
@@ -463,7 +463,7 @@
       },
       "error": "Eroare",
       "export": {
-        "footer": "Generat de Z8",
+        "footer": "Generat de offdot.time",
         "generatedAt": "Generat la",
         "note": "Kilometri întregi de muncă finalizată, contorizați în luna în care a început activitatea (ora locală a locului în care a fost înregistrată).",
         "period": "Perioadă",

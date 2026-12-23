@@ -17,7 +17,7 @@ export function useClockFeedback() {
 			)
 				toast.warning(t("Saved work needs review"), {
 					description: t(
-						"Check your time entries in Z8 before recording replacement work.",
+						"Check your time entries in offdot.time before recording replacement work.",
 					),
 				});
 			else {

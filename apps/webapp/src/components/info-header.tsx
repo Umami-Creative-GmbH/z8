@@ -2,6 +2,7 @@
 
 import { IconArrowLeft } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
+import { OffdotTimeLogo } from "@/components/brand/offdot-time-logo";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/navigation";
 
@@ -31,7 +32,7 @@ export function InfoHeader({
 				</Link>
 			</Button>
 			<div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center break-words">
-				<p className="text-sm font-semibold text-muted-foreground">z8</p>
+				<OffdotTimeLogo className="h-5 w-auto text-foreground" variant="full" />
 				<h1 className="text-balance text-2xl font-semibold tracking-tight">
 					{t(titleKey, titleDefault)}
 				</h1>

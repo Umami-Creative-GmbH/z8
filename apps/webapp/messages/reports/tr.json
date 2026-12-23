@@ -189,7 +189,7 @@
         "date": "Tarih",
         "employee": "Çalışan",
         "employeesTable": "Çalışanlar",
-        "footer": "Z8 tarafından oluşturuldu",
+        "footer": "offdot.time tarafından oluşturuldu",
         "generatedAt": "Oluşturulma tarihi",
         "hours": "Saat",
         "invoicedHours": "Faturalanan saatler",
@@ -394,7 +394,7 @@
       },
       "page": {
         "expiresAt": "Bağlantının süresi {date} tarihinde doluyor",
-        "footer": "Z8'den paylaşılan salt okunur bir anlık görüntü. Arka plandaki çalışmada daha sonra yapılan değişiklikler gösterilmez.",
+        "footer": "offdot.time'den paylaşılan salt okunur bir anlık görüntü. Arka plandaki çalışmada daha sonra yapılan değişiklikler gösterilmez.",
         "loading": "Paylaşılan rapor yükleniyor",
         "sharedBy": "{name} tarafından paylaşıldı",
         "takenAt": "Anlık görüntü {date} tarihinde alındı",
@@ -463,7 +463,7 @@
       },
       "error": "Hata",
       "export": {
-        "footer": "Z8 tarafından oluşturuldu",
+        "footer": "offdot.time tarafından oluşturuldu",
         "generatedAt": "Oluşturulma tarihi",
         "note": "Tamamlanan işin tam kilometreleri, işin başladığı aya göre sayılır (kaydedildiği yerel saat).",
         "period": "Dönem",

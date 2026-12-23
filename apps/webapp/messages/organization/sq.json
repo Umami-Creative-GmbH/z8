@@ -399,7 +399,7 @@
       "stateOrRegion": "Shteti ose rajoni (opsionale)",
       "title": "Profili i organizatës",
       "tooLong": "Kjo vlerë është shumë e gjatë. Shkurtojeni dhe provoni përsëri.",
-      "vatHint": "Vetëm kontroll bazë i formatit. Z8 nuk verifikon regjistrimin e TVSH-së me një shërbim të jashtëm.",
+      "vatHint": "Vetëm kontroll bazë i formatit. offdot.time nuk verifikon regjistrimin e TVSH-së me një shërbim të jashtëm.",
       "vatId": "Numri i TVSH-së (opsionale)"
     },
     "recover": {

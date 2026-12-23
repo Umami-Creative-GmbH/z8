@@ -355,8 +355,8 @@
         "back": "Prapa",
         "conflict": "Ky veprim nuk mund të kontrollohej në këtë kioskë. Kontrolloni statusin tuaj me menaxherin tuaj përpara se të regjistroni përsëri orarin.",
         "title": "Po kontrollohet nëse veprimi juaj u regjistrua",
-        "unavailable": "Z8 nuk mund të arrihet tani. Kioska po vazhdon të kontrollojë.",
-        "wait": "Mos e regjistroni përsëri orarin. Kioska vazhdon të kontrollojë dhe do t'ju shfaqë rezultatin sapo Z8 të përgjigjet, edhe nëse ktheheni më vonë."
+        "unavailable": "offdot.time nuk mund të arrihet tani. Kioska po vazhdon të kontrollojë.",
+        "wait": "Mos e regjistroni përsëri orarin. Kioska vazhdon të kontrollojë dhe do t'ju shfaqë rezultatin sapo offdot.time të përgjigjet, edhe nëse ktheheni më vonë."
       },
       "unreachableDescription": "Kiosku nuk mund të lidhet me serverin. Kontrolloni lidhjen me rrjetin; regjistrimi i orarit funksionon vetëm kur jeni në linjë.",
       "unreachableTitle": "Kiosku jashtë linje",

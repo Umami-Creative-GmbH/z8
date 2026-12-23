@@ -6,7 +6,7 @@
       "approving": "Am genehmige...",
       "reject": "Ablehne",
       "rejecting": "Am ablehne...",
-      "viewInZ8": "In Z8 aaluege"
+      "viewInZ8": "In offdot.time aaluege"
     },
     "durationDays": "{count, plural, one {# Tag} other {# Täg}}",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "All sind hüt verfüegbar",
     "noOneClockedIn": "Es isch no niemert iigstempelt",
     "noPendingApprovals": "Kei offeni Gnehmigunge",
-    "openDashboard": "Z8-Dashboard ufmache",
+    "openDashboard": "offdot.time-Dashboard ufmache",
     "openShifts": "Offeni Schichte",
     "pendingApprovals": "Offeni Gnehmigunge",
     "pendingExceptionRequests": "{count, plural, one {# offeni Uusnahmeaafraag wartet uf Prüefig} other {# offeni Uusnahmeaafraage wartet uf Prüefig}}",

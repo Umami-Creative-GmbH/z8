@@ -1,12 +1,12 @@
 # Issue tracker: GitHub
 
-Issues and specs live in GitHub Issues for `Umami-Creative-GmbH/z8`.
+Issues and specs live in GitHub Issues for `Umami-Creative-GmbH/offdot.time`.
 Use the `gh` CLI for all tracker operations.
 
 ## Conventions
 
 Run commands inside this clone so `gh` resolves the repository from
-the Git remote. Outside the clone, pass `--repo Umami-Creative-GmbH/z8`.
+the Git remote. Outside the clone, pass `--repo Umami-Creative-GmbH/offdot.time`.
 
 - Create: `gh issue create --title "..." --body "..."`
 - Read: `gh issue view <number> --comments`
@@ -41,12 +41,12 @@ the manifest and ticket bodies in the scratchpad, not the repo.
 
 To link by hand instead, after creating each ticket get its numeric
 database ID with
-`gh api repos/Umami-Creative-GmbH/z8/issues/<ticket-number> --jq .id`,
+`gh api repos/Umami-Creative-GmbH/offdot.time/issues/<ticket-number> --jq .id`,
 then attach it to the spec:
 
 ```bash
 gh api --method POST \
-  repos/Umami-Creative-GmbH/z8/issues/<spec-number>/sub_issues \
+  repos/Umami-Creative-GmbH/offdot.time/issues/<spec-number>/sub_issues \
   -F sub_issue_id=<ticket-db-id>
 ```
 
@@ -55,14 +55,14 @@ database ID:
 
 ```bash
 gh api --method POST \
-  repos/Umami-Creative-GmbH/z8/issues/<ticket-number>/dependencies/blocked_by \
+  repos/Umami-Creative-GmbH/offdot.time/issues/<ticket-number>/dependencies/blocked_by \
   -F issue_id=<blocker-db-id>
 ```
 
 Use the spec's repository for the parent endpoint and the ticket's
 repository when looking up its database ID for cross-repository tickets.
 Verify the relationship by listing the spec's sub-issues with
-`gh api --paginate repos/Umami-Creative-GmbH/z8/issues/<spec-number>/sub_issues`.
+`gh api --paginate repos/Umami-Creative-GmbH/offdot.time/issues/<spec-number>/sub_issues`.
 Ticket creation is complete only after this relationship is verified.
 A body reference or task-list entry alone does not satisfy this rule.
 If linking fails, report the blocker and keep the setup incomplete.
@@ -88,12 +88,12 @@ try `gh pr view <number>`, then fall back to `gh issue view <number>`.
   Label children `wayfinder:<type>` where type is research,
   prototype, grilling, or task.
 - Blocking: use native issue dependencies. Get the blocker's database
-  ID with `gh api repos/Umami-Creative-GmbH/z8/issues/<n> --jq .id`,
+  ID with `gh api repos/Umami-Creative-GmbH/offdot.time/issues/<n> --jq .id`,
   then add the edge:
 
   ```bash
   gh api --method POST \
-    repos/Umami-Creative-GmbH/z8/issues/<child>/dependencies/blocked_by \
+    repos/Umami-Creative-GmbH/offdot.time/issues/<child>/dependencies/blocked_by \
     -F issue_id=<blocker-db-id>
   ```
 

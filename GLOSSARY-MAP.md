@@ -2,7 +2,7 @@
 
 ## Contexts
 
-- [Delivery](./.github/GLOSSARY.md): verifies proposed Z8 changes, provides desktop installers for review, and prepares releases for publication
+- [Delivery](./.github/GLOSSARY.md): verifies proposed offdot.time changes, provides desktop installers for review, and prepares releases for publication
 
 - [Absences](./apps/webapp/src/lib/absences/CONTEXT.md): counts the working days employees take off, draws vacation from their allowance, and records who covers for them while they are away
 - [Approvals](./apps/webapp/src/lib/approvals/CONTEXT.md): decides approval requests and delivers their cards while each approval kind moves from legacy requests to canonical workflows
@@ -27,7 +27,7 @@
 - **Approvals → Time Tracking**: approval decisions, corrections and cancellations that change work records run inside a Time Tracking **work transaction**, taking their approval write gate at the rank the acquisition protocol reserves for it
 - **Travel Expenses → Approvals**: a submitted expense report is an approval kind; Approvals decides it and Travel Expenses reimburses what was approved
 - **Time Tracking → Billable Time**: whether completed work is billable is part of its attribution, recorded and amended by Time Tracking like its project; Billable Time prices and reports it
-- **"Billing" ≠ Billable Time**: Time Tracking's billing entitlement is the organization's Z8 subscription; Billable Time is about the organization charging its own customers
+- **"Billing" ≠ Billable Time**: Time Tracking's billing entitlement is the organization's offdot.time subscription; Billable Time is about the organization charging its own customers
 - **Projects → Billable Time**: a project's customer and billable default decide whether its work can be billable work; Billable Time sets rates on projects but Projects owns the project
 - **Organization → Billable Time**: customers belong to Organization; Billable Time adds their rates, tax treatment and contact link
 - **Time Tracking → Projects**: work is booked to a project, and optionally to one of its tasks; project eligibility is part of Time Tracking's organization configuration
@@ -49,7 +49,7 @@
 - **Vehicle reservations (confirmed design, #2283)** — Organization holds a vehicle and employee while Approvals reviews the request. Time Tracking can offer a confirmed reservation at clock-in. The employee chooses what to record.
 - **Time Tracking → Travel Expenses**: distance driven in an own vehicle can pre-fill a mileage item; only the mileage item is reimbursed, after its own submission and approval
 - **Every context → Notifications**: a context decides who must hear about one of its events and supplies the text as translation keys with English defaults; Notifications picks the recipient language and delivers over each channel
-- **Scheduled Exports → Notifications**: an approved external recipient has no Z8 user, so their emails use the organization's default language
+- **Scheduled Exports → Notifications**: an approved external recipient has no offdot.time user, so their emails use the organization's default language
 - **Personnel File → Scheduling**: a skill certificate names the employee skill it proves; Scheduling knows only that one is on file, and personnel file access decides who opens it; accepting a document request that renews a skill certificate links its replacement to the same employee skill
 - **Organization → Approvals, Payroll Exports**: a go-live check reads each go-live group member's effective work policy, asks Approvals for an approval route preview of who would decide their requests, and reuses payroll readiness's setup checks; going live never writes work records, requests or deliveries
 - **Scheduling → Time Tracking**: a shift is planned work and a work period is recorded work; a staffing suggestion reads a candidate's work periods to judge compliance and never writes them

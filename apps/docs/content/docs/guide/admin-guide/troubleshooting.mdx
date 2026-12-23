@@ -94,15 +94,15 @@ import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
     4. Check if custom allowance overrides org default
     5. In a year the employee joins or leaves, read the line under their allowance. It explains the [prorated allowance](/docs/guide/admin-guide/holidays-and-vacation#prorated-allowances), for example "8 of 30 days, prorated: started 1 Oct 2026, 3 full employment months"
     6. On a monthly or biweekly policy, the balance starts at 0 and grows each month. Compare **Accrued to Date** with the months so far
-    7. For part-time employees, absence days count only the days they're scheduled to work, so their allowance is lower than a full-time one. Z8 doesn't reduce it from the work schedule: set it with a policy or Custom Annual Days. A reduced part-time allowance isn't a prorated one
-    8. If the employee shows 0 days remaining, check for overdrawn days. Z8 shows them to admins and managers but never reclaims them
+    7. For part-time employees, absence days count only the days they're scheduled to work, so their allowance is lower than a full-time one. offdot.time doesn't reduce it from the work schedule: set it with a policy or Custom Annual Days. A reduced part-time allowance isn't a prorated one
+    8. If the employee shows 0 days remaining, check for overdrawn days. offdot.time shows them to admins and managers but never reclaims them
   </Accordion>
 
   <Accordion title="Clockin import preview or results look incomplete">
     **Problem**: The Clockin import preview shows fewer employees, workdays, or absences than expected, or the import stops with a provider response error.
 
     **Solution**:
-    1. Re-run the preview after confirming you are using a current Z8 version. Current versions read all paginated Clockin employee, workday, and absence responses instead of stopping at the first page.
+    1. Re-run the preview after confirming you are using a current offdot.time version. Current versions read all paginated Clockin employee, workday, and absence responses instead of stopping at the first page.
     2. Verify the selected date range and employee mappings. The preview only counts data inside the chosen range, and unmapped employees are skipped during import.
     3. Remember that duplicate workdays and absences are skipped rather than updated, so repeated imports may show high skipped counts.
     4. If you see an error like `Clockin API error ... invalid JSON response`, retry the preview or import first. That usually means Clockin returned a malformed success payload instead of valid JSON.

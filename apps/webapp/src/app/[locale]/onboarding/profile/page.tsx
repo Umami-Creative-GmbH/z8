@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import ProfilePageClient from "./page-client";
 
 export const metadata: Metadata = {
-	title: "Profile setup | Z8",
-	description: "Complete your personal profile details for your Z8 workspace.",
+	title: "Profile setup | offdot.time",
+	description: "Complete your personal profile details for your offdot.time workspace.",
 };
 
 export default function ProfilePage() {

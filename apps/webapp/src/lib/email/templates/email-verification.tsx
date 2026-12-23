@@ -44,7 +44,7 @@ export function EmailVerification({
 			<EmailText>
 				{t(
 					"emails.verification.body",
-					"Welcome to Z8! Please verify your email address with the button below to finish your registration.",
+					"Welcome to offdot.time! Please verify your email address with the button below to finish your registration.",
 				)}
 			</EmailText>
 		</EmailLayout>

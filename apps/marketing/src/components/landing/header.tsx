@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import { OffdotTimeLogo } from "@/components/brand/offdot-time-logo";
 import { useThemeTokens } from "@/components/theme/theme-context";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -19,7 +20,7 @@ export function Header({ copy }: HeaderProps) {
 			style={{ transition: "background-color 0.4s ease" }}
 		>
 			<div className="flex items-center gap-8">
-				<span className="text-[22px] font-black tracking-[-0.02em]">{copy.brand}</span>
+				<OffdotTimeLogo className="h-6 w-auto" variant="full" />
 				<nav
 					className="hidden items-center gap-6 text-[14px] md:flex"
 					style={{ color: t.textSecondary }}

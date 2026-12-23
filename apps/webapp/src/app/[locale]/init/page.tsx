@@ -3,9 +3,9 @@ import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 import InitPageClient from "./page-client";
 
 export const metadata: Metadata = {
-	title: "Initializing workspace | Z8",
+	title: "Initializing workspace | offdot.time",
 	description:
-		"Prepare your active Z8 organization before entering the workspace.",
+		"Prepare your active offdot.time organization before entering the workspace.",
 };
 
 export default function InitPage({

@@ -120,7 +120,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 				"Verification URL",
 				"Secure link used to verify the email address.",
 			),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			userName: "Alex Morgan",
@@ -180,7 +180,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 			variable("absenceType", "Absence type", "Type of absence requested."),
 			variable("days", "Days", "Total number of requested absence days."),
 			variable("managerName", "Manager name", "Name of the responsible manager."),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			employeeName: "Alex Morgan",
@@ -234,7 +234,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 			variable("endDate", "End date", "Last day of the approved absence."),
 			variable("absenceType", "Absence type", "Type of approved absence."),
 			variable("days", "Days", "Total number of approved absence days."),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			employeeName: "Alex Morgan",
@@ -260,7 +260,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 			variable("endDate", "End date", "Last day of the recorded absence."),
 			variable("absenceType", "Absence type", "Type of recorded absence."),
 			variable("days", "Days", "Total number of recorded absence days."),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			employeeName: "Alex Morgan",
@@ -287,7 +287,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 			variable("absenceType", "Absence type", "Type of rejected absence."),
 			variable("days", "Days", "Total number of requested absence days."),
 			variable("rejectionReason", "Rejection reason", "Reason the absence request was rejected."),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			employeeName: "Alex Morgan",
@@ -343,7 +343,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 			variable("date", "Date", "Date of the corrected time entry."),
 			variable("correctedClockIn", "Corrected clock-in", "Approved corrected clock-in time."),
 			variable("correctedClockOut", "Corrected clock-out", "Approved corrected clock-out time."),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			employeeName: "Alex Morgan",
@@ -368,7 +368,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 			variable("correctedClockIn", "Corrected clock-in", "Requested corrected clock-in time."),
 			variable("correctedClockOut", "Corrected clock-out", "Requested corrected clock-out time."),
 			variable("rejectionReason", "Rejection reason", "Reason the correction was rejected."),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			employeeName: "Alex Morgan",
@@ -392,7 +392,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 			variable("teamName", "Team name", "Name of the team."),
 			variable("addedByName", "Added by", "Name of the person who added the member."),
 			variable("teamUrl", "Team URL", "Link to open the team."),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			memberName: "Alex Morgan",
@@ -413,7 +413,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 			variable("memberName", "Member name", "Name of the team member."),
 			variable("teamName", "Team name", "Name of the team."),
 			variable("removedByName", "Removed by", "Name of the person who removed the member."),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			memberName: "Alex Morgan",
@@ -440,7 +440,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 				"Security settings URL",
 				"Link to review account security settings.",
 			),
-			variable("appUrl", "App URL", "Base URL for the Z8 app."),
+			variable("appUrl", "App URL", "Base URL for the offdot.time app."),
 		],
 		previewData: {
 			userName: "Alex Morgan",
@@ -467,7 +467,7 @@ export const EMAIL_TEMPLATE_REGISTRY = [
 			variable(
 				"downloadUrl",
 				"Download URL",
-				"Link to the export history in Z8, where admins download the file.",
+				"Link to the export history in offdot.time, where admins download the file.",
 			),
 			variable("expiresAt", "Expires at", "Time when the export file is deleted."),
 		],

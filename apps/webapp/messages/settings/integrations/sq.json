@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Përshtatni mënyrën se si shfaqen ngjarjet e mungesave në kalendarët e jashtëm.",
-        "descriptionPlaceholder": "Mungesa e regjistruar në Z8",
+        "descriptionPlaceholder": "Mungesa e regjistruar në offdot.time",
         "descriptionTemplate": "Përshkrimi i ngjarjes (opsionale)",
         "title": "Përshtatja e ngjarjes",
         "titleHelp": "Variablat e disponueshëm: {categoryName}, {employeeName}, {status}",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Lloji i të dhënave",
-        "description": "Këtu është një përmbledhje e të dhënave të gjetura në llogarinë tuaj të Clockodo. Të dhënat ekzistuese në Z8 shfaqen për krahasim.",
+        "description": "Këtu është një përmbledhje e të dhënave të gjetura në llogarinë tuaj të Clockodo. Të dhënat ekzistuese në offdot.time shfaqen për krahasim.",
         "inClockodo": "Në Clockodo",
-        "inZ8": "Tashmë në Z8",
+        "inZ8": "Tashmë në offdot.time",
         "next": "Përputh përdoruesit",
         "title": "Pamja paraprake e të dhënave"
       },
@@ -160,8 +160,8 @@
         "noZ8Projects": "Kjo organizatë nuk ka ende projekte. Krijoni fillimisht projekte për të importuar kohën e Clockodo bashkë me projektin dhe vlerën e faturueshme të saj.",
         "title": "Përputh projektet",
         "unmapped": "I papërputhur (pa projekt)",
-        "z8Project": "Projekt i Z8",
-        "z8ProjectFor": "Projekt i Z8 për {project}"
+        "z8Project": "Projekt i offdot.time",
+        "z8ProjectFor": "Projekt i offdot.time për {project}"
       },
       "review": {
         "startedToast": "Skanimi i rishikimit të importit filloi. Kërkohet rishikim para se të dhënat të regjistrohen përfundimisht."
@@ -193,7 +193,7 @@
         "autoMatched": "{count} të përputhur automatikisht",
         "clockodoUser": "Përdoruesi i Clockodo",
         "continue": "Vazhdo",
-        "description": "Lidhni përdoruesit e Clockodo me punonjësit ekzistues të Z8 ose zgjidhni të krijoni llogari të reja. Përdoruesit e përputhur me email lidhen automatikisht.",
+        "description": "Lidhni përdoruesit e Clockodo me punonjësit ekzistues të offdot.time ose zgjidhni të krijoni llogari të reja. Përdoruesit e përputhur me email lidhen automatikisht.",
         "email": "Email",
         "mappedTo": "Lidhur me",
         "newEmployees": "{count} të rinj",

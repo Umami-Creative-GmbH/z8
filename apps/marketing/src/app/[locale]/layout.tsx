@@ -1,13 +1,35 @@
 import type { Metadata } from "next";
+import { DM_Mono, DM_Sans } from "next/font/google";
 import { notFound } from "next/navigation";
 import Script from "next/script";
 import { themes } from "@/components/theme/tokens";
 import { isLocale, locales } from "@/i18n/locales";
 import "../globals.css";
 
+const dmSans = DM_Sans({
+	subsets: ["latin"],
+	weight: ["400", "500", "600", "700"],
+	variable: "--font-dm-sans",
+	display: "swap",
+});
+
+const dmMono = DM_Mono({
+	subsets: ["latin"],
+	weight: ["400", "500"],
+	variable: "--font-dm-mono",
+	display: "swap",
+});
+
 export const metadata: Metadata = {
-	title: "Z8",
-	description: "Workforce management and time tracking",
+	title: "offdot.time",
+	description: "offdot.time — Workforce management and time tracking",
+	icons: {
+		icon: [
+			{ url: "/favicon.svg", type: "image/svg+xml" },
+			{ url: "/favicon.ico", sizes: "any" },
+		],
+		apple: "/apple-touch-icon.png",
+	},
 };
 
 /**
@@ -34,7 +56,11 @@ export default async function LocaleLayout({
 	}
 
 	return (
-		<html lang={locale} suppressHydrationWarning>
+		<html
+			className={`${dmSans.variable} ${dmMono.variable}`}
+			lang={locale}
+			suppressHydrationWarning
+		>
 			<head>
 				<Script id="theme-init" strategy="beforeInteractive">
 					{themeScript}

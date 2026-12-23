@@ -355,8 +355,8 @@
         "back": "Tilbake",
         "conflict": "Denne handlingen kunne ikke sjekkes på denne kiosken. Sjekk statusen din med lederen din før du stempler igjen.",
         "title": "Sjekker om handlingen din ble registrert",
-        "unavailable": "Får ikke kontakt med Z8 akkurat nå. Kiosken fortsetter å sjekke.",
-        "wait": "Ikke stemple igjen. Kiosken fortsetter å sjekke og viser deg resultatet så snart Z8 svarer, også hvis du kommer tilbake senere."
+        "unavailable": "Får ikke kontakt med offdot.time akkurat nå. Kiosken fortsetter å sjekke.",
+        "wait": "Ikke stemple igjen. Kiosken fortsetter å sjekke og viser deg resultatet så snart offdot.time svarer, også hvis du kommer tilbake senere."
       },
       "unreachableDescription": "Kiosken får ikke kontakt med serveren. Sjekk nettverkstilkoblingen; stempling fungerer bare på nett.",
       "unreachableTitle": "Kiosk frakoblet",

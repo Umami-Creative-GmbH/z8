@@ -128,7 +128,7 @@
       "back": "Torna a gestione finanziaria spese",
       "bulk": {
         "action": "Contrassegna come rimborsato",
-        "description": "Ciascuna spesa selezionata viene rimborsata per intero, nella propria valuta, con questa data di pagamento e questo riferimento. Z8 non trasferisce denaro.",
+        "description": "Ciascuna spesa selezionata viene rimborsata per intero, nella propria valuta, con questa data di pagamento e questo riferimento. offdot.time non trasferisce denaro.",
         "failed": "Impossibile contrassegnare le spese come rimborsate. Riprova.",
         "nothing": "Nessun elemento in attesa di rimborso integrale. Nessun pagamento registrato.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Mostra tutte le spese approvate",
         "title": "{count, plural, one {# spesa approvata è in attesa di rimborso e non è coperta da alcun responsabile delle note spese} other {# spese approvate sono in attesa di rimborso e non sono coperte da alcun responsabile delle note spese}}"
       },
-      "description": "Spese approvate e importi ancora dovuti ai dipendenti. La registrazione di un rimborso documenta un pagamento effettuato all'esterno di Z8; non viene trasferito denaro.",
+      "description": "Spese approvate e importi ancora dovuti ai dipendenti. La registrazione di un rimborso documenta un pagamento effettuato all'esterno di offdot.time; non viene trasferito denaro.",
       "earlierClaim": "Richiesta {type} precedente",
       "employeePaid": "Pagato dal dipendente {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Cronologia esportazioni",
         "loading": "Caricamento esportazioni…",
         "markReimbursed": "Contrassegna come rimborsato",
-        "markReimbursedDescription": "Ogni nota spese in questa esportazione viene rimborsata per intero, nella rispettiva valuta, con questa data di pagamento e questo riferimento. Le rettifiche vengono applicate alla nota spese che correggono. Z8 non effettua alcun trasferimento di denaro.",
+        "markReimbursedDescription": "Ogni nota spese in questa esportazione viene rimborsata per intero, nella rispettiva valuta, con questa data di pagamento e questo riferimento. Le rettifiche vengono applicate alla nota spese che correggono. offdot.time non effettua alcun trasferimento di denaro.",
         "notPayment": "Non è un pagamento: l'esportazione non contrassegna nulla come rimborsato.",
         "requested": "Richiesto il {date} da {name}",
         "retry": "Riprova",
@@ -1133,7 +1133,7 @@
         "date": "Data del pagamento",
         "label": "Registra un rimborso",
         "note": "Nota (facoltativa)",
-        "notice": "Registra il denaro già corrisposto al dipendente. Z8 non trasferisce denaro.",
+        "notice": "Registra il denaro già corrisposto al dipendente. offdot.time non trasferisce denaro.",
         "reference": "Riferimento del pagamento",
         "referenceHint": "Ad esempio, il riferimento del bonifico bancario o dell'elaborazione buste paga.",
         "submit": "Registra rimborso"
@@ -1141,14 +1141,14 @@
       "history": "Pagamenti registrati",
       "loading": "Caricamento saldo del rimborso in corso…",
       "ownerAwaitingReimbursement": "L'ufficio finanziario registra qui ogni pagamento. Una volta saldato tutto l'importo dovuto, questa spesa apparirà come Rimborsata.",
-      "ownerOverpaid": "L'importo pagato è superiore a quello attualmente approvato. L'ufficio amministrativo registra qui la restituzione della differenza; Z8 non trasferisce denaro.",
+      "ownerOverpaid": "L'importo pagato è superiore a quello attualmente approvato. L'ufficio amministrativo registra qui la restituzione della differenza; offdot.time non trasferisce denaro.",
       "recorded": "Rimborso registrato.",
       "recordedAlready": "Questo pagamento è già stato registrato.",
       "recovered": "Recuperato",
       "recoveryForm": {
         "amount": "Importo recuperato ({currency})",
         "date": "Data del recupero",
-        "explanation": "Al dipendente è stato corrisposto un importo superiore a quello attualmente approvato. Registra il denaro già restituito per coprire il pagamento in eccesso; il rimborso originale rimane registrato e non viene compensato con altre note spese. Z8 non trasferisce denaro.",
+        "explanation": "Al dipendente è stato corrisposto un importo superiore a quello attualmente approvato. Registra il denaro già restituito per coprire il pagamento in eccesso; il rimborso originale rimane registrato e non viene compensato con altre note spese. offdot.time non trasferisce denaro.",
         "label": "Registra un recupero",
         "submit": "Registra recupero"
       },

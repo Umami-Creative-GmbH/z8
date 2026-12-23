@@ -159,9 +159,9 @@
         "browser": "Pagina de conectare nu a putut fi deschisă. Vă rugăm să încercați din nou.",
         "expired": "Conectarea nu s-a finalizat sau a expirat. Vă rugăm să încercați din nou.",
         "rateLimited": "Prea multe încercări de conectare. Vă rugăm să așteptați un moment și să încercați din nou.",
-        "unavailable": "Z8 nu a putut fi accesat. Verificați conexiunea și încercați din nou."
+        "unavailable": "offdot.time nu a putut fi accesat. Verificați conexiunea și încercați din nou."
       },
-      "title": "Conectare la Z8",
+      "title": "Conectare la offdot.time",
       "waiting": "Se așteaptă conectarea…"
     },
     "terms": {

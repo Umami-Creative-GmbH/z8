@@ -128,7 +128,7 @@
       "back": "Kthehu te financat e shpenzimeve",
       "bulk": {
         "action": "Shëno si të rimbursuar",
-        "description": "Çdo shpenzim i përzgjedhur rimbursohet plotësisht, në monedhën e vet, me këtë datë pagese dhe referencë. Z8 nuk transferon para.",
+        "description": "Çdo shpenzim i përzgjedhur rimbursohet plotësisht, në monedhën e vet, me këtë datë pagese dhe referencë. offdot.time nuk transferon para.",
         "failed": "Shpenzimet nuk mund të shënoheshin si të rimbursuara. Ju lutemi provoni përsëri.",
         "nothing": "Asgjë këtu nuk pret rimbursim të plotë. Asnjë pagesë nuk është regjistruar.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Shfaq të gjitha shpenzimet e miratuara",
         "title": "{count, plural, one {# shpenzim i miratuar pret rimbursim që nuk mbulohet nga asnjë zyrtar shpenzimes} other {# shpenzime të miratuara presin rimbursim që nuk mbulohen nga asnjë zyrtar shpenzimes}}"
       },
-      "description": "Shpenzimet e miratuara dhe shumat që ende u detyrohen punonjësve. Regjistrimi i një rimbursimi dokumenton një pagesë të kryer jashtë Z8; nuk transferohen para.",
+      "description": "Shpenzimet e miratuara dhe shumat që ende u detyrohen punonjësve. Regjistrimi i një rimbursimi dokumenton një pagesë të kryer jashtë offdot.time; nuk transferohen para.",
       "earlierClaim": "Kërkesë e mëparshme për {type}",
       "employeePaid": "Paguar nga punonjësi {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Historiku i eksporteve",
         "loading": "Po ngarkohen eksportet…",
         "markReimbursed": "Shëno si të rimbursuar",
-        "markReimbursedDescription": "Çdo raport shpenzimesh në këtë eksport rimbursohet plotësisht, në monedhën e vet, me këtë datë pagese dhe referencë. Rregullimet llogariten për raportin që ato korrigjojnë. Z8 nuk transferon para.",
+        "markReimbursedDescription": "Çdo raport shpenzimesh në këtë eksport rimbursohet plotësisht, në monedhën e vet, me këtë datë pagese dhe referencë. Rregullimet llogariten për raportin që ato korrigjojnë. offdot.time nuk transferon para.",
         "notPayment": "Nuk është pagesë: eksportimi nuk shënon asgjë si të rimbursuar.",
         "requested": "Kërkuar më {date} nga {name}",
         "retry": "Riprovo",
@@ -1133,7 +1133,7 @@
         "date": "Data e pagesës",
         "label": "Regjistroni një rimbursim",
         "note": "Shënim (opsionale)",
-        "notice": "Regjistroni paratë e paguara tashmë punonjësit. Z8 nuk transferon para.",
+        "notice": "Regjistroni paratë e paguara tashmë punonjësit. offdot.time nuk transferon para.",
         "reference": "Referenca e pagesës",
         "referenceHint": "Për shembull referenca e transferimit bankar ose e listëpagesës.",
         "submit": "Regjistro rimbursimin"
@@ -1141,14 +1141,14 @@
       "history": "Pagesat e regjistruara",
       "loading": "Po ngarkohet bilanci i rimbursimit…",
       "ownerAwaitingReimbursement": "Financa regjistron çdo pagesë këtu. Pasi të shlyhet gjithçka që ju detyrohet, kjo shpenzim shfaqet si i Rimbursuar.",
-      "ownerOverpaid": "Është paguar më shumë nga sa është miratuar tani. Departamenti i financës e regjistron këtu kur diferenca të jetë kthyer; Z8 nuk transferon para.",
+      "ownerOverpaid": "Është paguar më shumë nga sa është miratuar tani. Departamenti i financës e regjistron këtu kur diferenca të jetë kthyer; offdot.time nuk transferon para.",
       "recorded": "Rimbursimi u regjistrua.",
       "recordedAlready": "Kjo pagesë tashmë është regjistruar.",
       "recovered": "Rikuperuar",
       "recoveryForm": {
         "amount": "Shuma e rikuperuar ({currency})",
         "date": "Data e rikuperimit",
-        "explanation": "Punonjësi është paguar më shumë sesa është miratuar tani. Regjistroni paratë që ata tashmë kanë kthyer për të mbuluar mbipagesën; rimbursimi fillestar mbetet siç është regjistruar dhe asgjë nuk kompensohet me raporte të tjera. Z8 nuk transferon para.",
+        "explanation": "Punonjësi është paguar më shumë sesa është miratuar tani. Regjistroni paratë që ata tashmë kanë kthyer për të mbuluar mbipagesën; rimbursimi fillestar mbetet siç është regjistruar dhe asgjë nuk kompensohet me raporte të tjera. offdot.time nuk transferon para.",
         "label": "Regjistroni një rikuperim",
         "submit": "Regjistro rikuperimin"
       },

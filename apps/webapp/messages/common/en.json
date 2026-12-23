@@ -207,7 +207,7 @@
     "add": "Add",
     "adding": "Adding...",
     "all": "All",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Assign",
     "back": "Back",
     "backToDashboard": "Back to dashboard",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Reload the page to continue. Your last action was not saved.",
-        "title": "Z8 was updated"
+        "title": "offdot.time was updated"
       }
     },
     "description": "Description",
@@ -376,7 +376,7 @@
       "agreementStale": "Shift changed since the agreement",
       "agreementStaleFrame": "Shift or time frame changed since the agreement",
       "finding": {
-        "frameUnrecorded": "Z8 has no time frame (reference days and hours) recorded for these on-call terms, so it cannot check calls against it. Record the frame the employer has set.",
+        "frameUnrecorded": "offdot.time has no time frame (reference days and hours) recorded for these on-call terms, so it cannot check calls against it. Record the frame the employer has set.",
         "nearBand": "Week called for {used}, approaching the call-off band's limit of {limit}",
         "other": "On-call rule at risk",
         "outsideFrame": "{duration} of this call is outside the on-call time frame. The employee may decline it; working it requires their voluntary agreement.",
@@ -388,9 +388,9 @@
         "underBand": "Week called for {used}, below the call-off band of {limit}"
       },
       "findingsTitle": "Checks of the last and next four weeks",
-      "frameNotChecked": "No time frame (reference days and hours) is recorded in Z8 for all or part of this period, so Z8 cannot check calls against it there.",
+      "frameNotChecked": "No time frame (reference days and hours) is recorded in offdot.time for all or part of this period, so offdot.time cannot check calls against it there.",
       "frame": {
-        "notRecorded": "Not recorded in Z8",
+        "notRecorded": "Not recorded in offdot.time",
         "timezone": "Times in {timezone}",
         "title": "Time frame for calls (reference days and hours)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "The shift is not published yet. Publish it before documenting the employee's agreement.",
         "reason": "Employee's voluntary agreement (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Describe how the employee agreed to the short notice.",
-        "scope": "Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last four and the next eight weeks. Clocking is never blocked.",
+        "scope": "Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in offdot.time, in the last four and the next eight weeks. Clocking is never blocked.",
         "stale": "The shift changed after the agreement was documented. Document it again if it still holds.",
         "termsFrom": "Terms from {from}",
         "termsPeriod": "Terms {period}",
@@ -522,7 +522,7 @@
       "version": "Position notice, version {version}",
       "viewers": "You can see your own positions. Organization owners and admins, and people explicitly given permission, can see them for a single work period, and every such view is logged for you to see. Being your manager does not give access. The works council never sees individual positions.",
       "viewersTitle": "Who can see positions",
-      "what": "When you clock in, clock out, start or end a break in the Z8 web app on your device, your device's position is recorded with that clock event: latitude, longitude, how accurate the position is and when the device determined it. No address, altitude or speed is recorded, and nothing is recorded between clock events.",
+      "what": "When you clock in, clock out, start or end a break in the offdot.time web app on your device, your device's position is recorded with that clock event: latitude, longitude, how accurate the position is and when the device determined it. No address, altitude or speed is recorded, and nothing is recorded between clock events.",
       "whatTitle": "What is recorded",
       "withdraw": "Positions are recorded only while you agree. You can withdraw at any time under Settings, Position stamps. Withdrawing stops recording and immediately deletes all your recorded positions. Whether you agree has no effect on your clock events.",
       "withdrawTitle": "Your choice"
@@ -802,7 +802,7 @@
     "generated": "Generated (UTC)",
     "noProject": "No project",
     "noRate": "No rate applies",
-    "notice": "Verification statement only. Not an invoice or self-billing credit note (Gutschrift): Z8 never issues invoices. It lists the work recorded in Z8 and what the contractor's agreed rates price it at, so an invoice can be checked against it.",
+    "notice": "Verification statement only. Not an invoice or self-billing credit note (Gutschrift): offdot.time never issues invoices. It lists the work recorded in offdot.time and what the contractor's agreed rates price it at, so an invoice can be checked against it.",
     "organization": "Organization",
     "page": "Page",
     "period": "Period",
@@ -1080,7 +1080,7 @@
       "reportFailed": "The report could not be saved. Retry or contact your responsible verifier immediately.",
       "reportHelp": "Report a current inability to drive. All class authorizations will be suspended immediately. You do not need to provide personal reasons.",
       "reporting": "Saving report…",
-      "resolutionConfirmation": "I have established that all person-wide, document-wide and reported impediments are resolved, examined necessary supporting evidence outside Z8, and explicitly authorize the selected classes again.",
+      "resolutionConfirmation": "I have established that all person-wide, document-wide and reported impediments are resolved, examined necessary supporting evidence outside offdot.time, and explicitly authorize the selected classes again.",
       "selectClasses": "Classes to reinstate from the latest original check",
       "title": "Unable to drive?",
       "unresolvedReport": "An employee-reported person-wide impediment still requires resolution."
@@ -1495,7 +1495,7 @@
       "savedOff": "Local MFA requirement turned off",
       "savedOn": "Local MFA requirement saved",
       "saving": "Saving…",
-      "sso": "Verified sign-in through this organization's current SSO provider is outside the local MFA baseline. The organization enforces MFA at its identity provider; Z8 does not verify IdP MFA assurance. Require SSO remains separate and has no local fallback.",
+      "sso": "Verified sign-in through this organization's current SSO provider is outside the local MFA baseline. The organization enforces MFA at its identity provider; offdot.time does not verify IdP MFA assurance. Require SSO remains separate and has no local fallback.",
       "ssoLink": "Manage SSO providers",
       "ssoTitle": "Members who sign in with SSO",
       "stateOff": "Not required",
@@ -1619,7 +1619,7 @@
       "viewAll": "View all notifications"
     },
     "channels": {
-      "viewInZ8": "View in Z8"
+      "viewInZ8": "View in offdot.time"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "An External Contractor's rate needs review"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "A {action, select, clock_in {clock-in} clock_out {clock-out} start_break {break start} resume_break {return from break} other {clocking}} by {employeeName} at {time} on the kiosk {kioskName} was not recorded: {reason, select, wrong_pin {the PIN was wrong} pin_locked {the kiosk PIN was locked after too many wrong attempts} no_pin {there was no kiosk PIN to check it against} pin_unchecked {the PIN could not be checked} kiosk_retired {the kiosk was revoked or paired again before it reconnected} contact_unverifiable {Z8 could not confirm the kiosk's last connection} outside_window {its time was outside the window Z8 accepts} clock_untrusted {the kiosk's clock could not be trusted for it} not_assigned {the employee is not assigned to the kiosk's location} not_adopted {the organization does not accept offline kiosk clockings} month_closed {the month is closed} holiday {the day is a holiday without time recording} conflict {it conflicts with other recorded time} other {Z8 could not accept it}}. Record the time for them or check it with them.",
-        "message": "Your {action, select, clock_in {clock-in} clock_out {clock-out} start_break {break start} resume_break {return from break} other {clocking}} at {time} on the kiosk {kioskName} was not recorded: {reason, select, wrong_pin {the PIN was wrong} pin_locked {the kiosk PIN was locked after too many wrong attempts} no_pin {there was no kiosk PIN to check it against} pin_unchecked {the PIN could not be checked} kiosk_retired {the kiosk was revoked or paired again before it reconnected} contact_unverifiable {Z8 could not confirm the kiosk's last connection} outside_window {its time was outside the window Z8 accepts} clock_untrusted {the kiosk's clock could not be trusted for it} not_assigned {the employee is not assigned to the kiosk's location} not_adopted {the organization does not accept offline kiosk clockings} month_closed {the month is closed} holiday {the day is a holiday without time recording} conflict {it conflicts with other recorded time} other {Z8 could not accept it}}. Record your time again or ask your manager to correct it.",
+        "forwardedMessage": "A {action, select, clock_in {clock-in} clock_out {clock-out} start_break {break start} resume_break {return from break} other {clocking}} by {employeeName} at {time} on the kiosk {kioskName} was not recorded: {reason, select, wrong_pin {the PIN was wrong} pin_locked {the kiosk PIN was locked after too many wrong attempts} no_pin {there was no kiosk PIN to check it against} pin_unchecked {the PIN could not be checked} kiosk_retired {the kiosk was revoked or paired again before it reconnected} contact_unverifiable {offdot.time could not confirm the kiosk's last connection} outside_window {its time was outside the window offdot.time accepts} clock_untrusted {the kiosk's clock could not be trusted for it} not_assigned {the employee is not assigned to the kiosk's location} not_adopted {the organization does not accept offline kiosk clockings} month_closed {the month is closed} holiday {the day is a holiday without time recording} conflict {it conflicts with other recorded time} other {offdot.time could not accept it}}. Record the time for them or check it with them.",
+        "message": "Your {action, select, clock_in {clock-in} clock_out {clock-out} start_break {break start} resume_break {return from break} other {clocking}} at {time} on the kiosk {kioskName} was not recorded: {reason, select, wrong_pin {the PIN was wrong} pin_locked {the kiosk PIN was locked after too many wrong attempts} no_pin {there was no kiosk PIN to check it against} pin_unchecked {the PIN could not be checked} kiosk_retired {the kiosk was revoked or paired again before it reconnected} contact_unverifiable {offdot.time could not confirm the kiosk's last connection} outside_window {its time was outside the window offdot.time accepts} clock_untrusted {the kiosk's clock could not be trusted for it} not_assigned {the employee is not assigned to the kiosk's location} not_adopted {the organization does not accept offline kiosk clockings} month_closed {the month is closed} holiday {the day is a holiday without time recording} conflict {it conflicts with other recorded time} other {offdot.time could not accept it}}. Record your time again or ask your manager to correct it.",
         "title": "Kiosk clocking not recorded"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "Something needs your attention"
       },
-      "body": "Open Z8 to see the details.",
+      "body": "Open offdot.time to see the details.",
       "document": {
         "title": "News about your documents"
       },
@@ -2335,7 +2335,7 @@
         "title": "News about a project"
       },
       "reminder": {
-        "title": "Reminder from Z8"
+        "title": "Reminder from offdot.time"
       },
       "requestUpdate": {
         "title": "Your request was updated"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Expense officers (your approved travel expense reports and their receipts):",
       "accessExpenseRead": "read approved reports",
       "accessExpenseReimburse": "record reimbursements",
-      "accessIntro": "Besides you, these people at {organization} can access your data in Z8, as of when this export was created:",
+      "accessIntro": "Besides you, these people at {organization} can access your data in offdot.time, as of when this export was created:",
       "accessManagerDirect": "{name} (your manager)",
       "accessManagers": "Managers (your time, absences, schedules and requests, as their role allows):",
       "accessManagerTeam": "{name} (team permissions for your team)",
@@ -2615,7 +2615,7 @@
             "derivedDays": "The additional leave days the recorded status gives for that year.",
             "differenceDays": "The days HR decided on.",
             "earningYear": "The closed leave year the additional leave belongs to.",
-            "reasonCode": "Why no days were restored: granted_outside_z8 (already granted or compensated outside Z8), status_not_confirmed (status not confirmed for this period) or earlier_entry_corrected (correction of an earlier entry); empty on a restoration.",
+            "reasonCode": "Why no days were restored: granted_outside_z8 (already granted or compensated outside offdot.time), status_not_confirmed (status not confirmed for this period) or earlier_entry_corrected (correction of an earlier entry); empty on a restoration.",
             "restoredDays": "The days restored; 0 when none were.",
             "restoredIntoYear": "The vacation year in which the restored days can be taken; empty when none were restored.",
             "summary": "HR's decisions on additional leave (§ 208 SGB IX) of a leave year that was already closed when your status was recorded for it: whether the extra days were restored to that leave year."
@@ -3389,7 +3389,7 @@
             "endedAt": "When it ended because you left the organization; empty if it didn't.",
             "liftedAt": "When an administrator brought you back into the checks; empty if they didn't.",
             "reason": "The reason an administrator gave for leaving you out.",
-            "summary": "Times the organization left you out of its go-live checks while setting up Z8, and why. They affect nothing else."
+            "summary": "Times the organization left you out of its go-live checks while setting up offdot.time, and why. They affect nothing else."
           },
           "groups": {
             "addedAt": "When you were added to the group.",
@@ -4280,7 +4280,7 @@
     "description": "Get reminders and approval notifications in the app.",
     "dismiss": "Dismiss app suggestion",
     "getApp": "Get the app",
-    "title": "Z8 for your phone"
+    "title": "offdot.time for your phone"
   },
   "table": {
     "clearFilters": "Clear filters",

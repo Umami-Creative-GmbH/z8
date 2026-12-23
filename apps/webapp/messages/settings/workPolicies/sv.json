@@ -650,7 +650,7 @@
           "afterEnd": "Efter att uppdraget avslutas den {date} står personen kvar på schemat som uppdragstagare. Personens pass och arbete efter den dagen bedöms inte heller enligt ungdomsskyddet.",
           "beforeStart": "Innan uppdraget påbörjas den {date} står personen på schemat som uppdragstagare. Personens pass och arbete före den dagen bedöms inte heller enligt ungdomsskyddet.",
           "confirm": "Registrera bedömning",
-          "description": "Z8 bedömer inte externa uppdragstagare enligt ungdomsskyddsgränserna. JArbSchG omfattar dock fortfarande minderåriga vars tjänster liknar en anställds arbete (§ 1 Abs. 1 Nr. 3 JArbSchG). Kontrollera varje uppdrag och registrera din bedömning. Den öppnas igen om personens uppdrag eller födelsedag ändras, eller när personen står på schemat som uppdragstagare efter att uppdraget har avslutats.",
+          "description": "offdot.time bedömer inte externa uppdragstagare enligt ungdomsskyddsgränserna. JArbSchG omfattar dock fortfarande minderåriga vars tjänster liknar en anställds arbete (§ 1 Abs. 1 Nr. 3 JArbSchG). Kontrollera varje uppdrag och registrera din bedömning. Den öppnas igen om personens uppdrag eller födelsedag ändras, eller när personen står på schemat som uppdragstagare efter att uppdraget har avslutats.",
           "documented": "Bedömning registrerad",
           "empty": "Ingen uppdragstagare under 18 år behöver granskas.",
           "hint": "Om arbetet liknar en anställds (instruktionsbundet, integrerat i er organisation, inga egna kunder eller affärsrisk) gäller ungdomsskyddet: aktivera ”Tillämpa ungdomsskydd (JArbSchG) för minderåriga uppdragstagare” i de lagstadgade gränserna, eller anställ den minderårige i stället.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Arbetsdagsgräns ({limit} dagar): färre än 5 arbetsdagar i veckan i genomsnitt, ett oregelbundet mönster eller sådant arbete tillsammans med 5-dagarsveckor eller tidigare arbetsdagar. Varje period räknas med sina arbetsdagar; tidigare arbetsgivare inkluderas.",
-        "breakdown": "Z8-arbete och planerade pass: {own}; tidigare arbetsgivare: {prior}.",
+        "breakdown": "offdot.time-arbete och planerade pass: {own}; tidigare arbetsgivare: {prior}.",
         "calendarDays": "{count, plural, one {# kalenderdag} other {# kalenderdagar}}",
         "declaration": {
           "edit": "Redigera försäkran från {date} · {number} · Anställning från {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Standard för primärt team"
       },
       "statutory": {
-        "baselinesDescription": "Z8 underhåller dessa gränser och deras giltighetsdatum. Varje dag bedöms mot de värden som gäller den dagen; organisationer kan inte ändra dem.",
+        "baselinesDescription": "offdot.time underhåller dessa gränser och deras giltighetsdatum. Varje dag bedöms mot de värden som gäller den dagen; organisationer kan inte ändra dem.",
         "baselinesTitle": "Tyska lagstadgade referensvärden",
         "column": {
           "area": "Område",

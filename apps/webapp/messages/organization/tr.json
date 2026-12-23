@@ -399,7 +399,7 @@
       "stateOrRegion": "Eyalet veya bölge (isteğe bağlı)",
       "title": "Kuruluş profili",
       "tooLong": "Bu değer çok uzun. Kısaltıp tekrar deneyin.",
-      "vatHint": "Yalnızca temel biçim denetimi yapılır. Z8, KDV kaydını harici bir servisle doğrulamaz.",
+      "vatHint": "Yalnızca temel biçim denetimi yapılır. offdot.time, KDV kaydını harici bir servisle doğrulamaz.",
       "vatId": "KDV numarası (isteğe bağlı)"
     },
     "recover": {

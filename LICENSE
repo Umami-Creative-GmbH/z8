@@ -1,4 +1,4 @@
-Copyright (c) 2026 Umami Creative GmbH
+Copyright (c) 2026 offdot. GmbH
 All rights reserved.
 
 **Note**: This project is subject to additional use restrictions, including a Fair Usage Policy and restrictions on competing SaaS offerings and billing functionality. See [FairUsagePolicy.md](FairUsagePolicy.md) for details. The Fair Usage Policy complements this license.
@@ -19,7 +19,7 @@ modification, are permitted provided that the following conditions are met:
 
 4. Notwithstanding any other provision of this License, and as a material
    condition of the rights granted herein, licensees are strictly prohibited
-   from altering, removing, obscuring, or replacing any "Z8" branding,
+   from altering, removing, obscuring, or replacing any "offdot.time" or "offdot" branding,
    including but not limited to the name, logo, or any visual, textual, or
    symbolic identifiers that distinguish the software and its interfaces, in
    any deployment or distribution. This restriction applies to all deployments
@@ -32,15 +32,15 @@ modification, are permitted provided that the following conditions are met:
 5. Competing SaaS Prohibition.
    (a) You are strictly prohibited from offering the software (or any
       substantial portion of it) to third parties as a hosted or managed
-      service in a manner that competes with Umami Creative GmbH's Z8 hosted
+      service in a manner that competes with offdot. GmbH's offdot.time hosted
       offering (a "Competing SaaS Offering"), unless you have a duly executed
       enterprise license from the copyright holder that expressly permits
       such use.
    (b) A "Competing SaaS Offering" includes, without limitation, making the
       software available as (i) a generally available hosted service for
       multiple unaffiliated organizations, or (ii) a hosted service that is
-      marketed, positioned, or used as a substitute for Umami Creative GmbH's
-      Z8 SaaS offering.
+      marketed, positioned, or used as a substitute for offdot. GmbH's
+      offdot.time SaaS offering.
    (c) For avoidance of doubt, self-hosting and use of the software by an
       organization for its own internal workforce (including commercial
       organizations) is permitted, subject to the Fair Usage Policy and the
@@ -58,7 +58,7 @@ modification, are permitted provided that the following conditions are met:
       facilitate paid subscriptions, plan gating, metering, invoicing,
       payment processing, or similar monetization functionality, including
       but not limited to any Stripe integration.
-   (b) Billing Features are restricted to use by Umami Creative GmbH. You are
+   (b) Billing Features are restricted to use by offdot. GmbH. You are
       strictly prohibited from enabling, operating, or using Billing Features
       in any deployment or distribution, except where expressly permitted by
       a duly executed enterprise license from the copyright holder.

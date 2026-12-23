@@ -355,8 +355,8 @@
         "back": "Retour",
         "conflict": "Cette action n'a pas pu être vérifiée sur cette borne. Vérifiez votre statut auprès de votre responsable avant de pointer à nouveau.",
         "title": "Vérification de l'enregistrement de votre action",
-        "unavailable": "Z8 est inaccessible pour le moment. La borne continue de vérifier.",
-        "wait": "Ne pointez pas à nouveau. La borne continue de vérifier et affichera le résultat dès que Z8 répondra, même si vous revenez plus tard."
+        "unavailable": "offdot.time est inaccessible pour le moment. La borne continue de vérifier.",
+        "wait": "Ne pointez pas à nouveau. La borne continue de vérifier et affichera le résultat dès que offdot.time répondra, même si vous revenez plus tard."
       },
       "unreachableDescription": "La borne ne parvient pas à joindre le serveur. Vérifiez la connexion réseau ; le pointage fonctionne uniquement en ligne.",
       "unreachableTitle": "Borne hors ligne",

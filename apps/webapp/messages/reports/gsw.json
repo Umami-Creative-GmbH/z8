@@ -189,7 +189,7 @@
         "date": "Datum",
         "employee": "Mitarbeiter",
         "employeesTable": "Mitarbeiter",
-        "footer": "Erstellt von Z8",
+        "footer": "Erstellt von offdot.time",
         "generatedAt": "Erstellt am",
         "hours": "Stunden",
         "invoicedHours": "Verrechnete Stunden",
@@ -463,7 +463,7 @@
       },
       "error": "Fähler",
       "export": {
-        "footer": "Generiert vo Z8",
+        "footer": "Generiert vo offdot.time",
         "generatedAt": "Generiert am",
         "note": "Ganzzahligi Kilometer vo abgschlossnener Arbet, zellt im Monet, wo d Arbet aagfange het (Lokalzit am Ufzeichnugsort).",
         "period": "Zitruum",

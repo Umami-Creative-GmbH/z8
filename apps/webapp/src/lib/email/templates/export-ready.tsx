@@ -52,7 +52,7 @@ export function ExportReady({
 			action={{ label: t("emails.exportReady.action", "Open export history"), href: downloadUrl }}
 			note={t(
 				"emails.exportReady.note",
-				"Sign in to Z8 as an organization admin to download the file. Each download starts with a fresh, secure link. After the date above, the export file is deleted automatically.",
+				"Sign in to offdot.time as an organization admin to download the file. Each download starts with a fresh, secure link. After the date above, the export file is deleted automatically.",
 			)}
 		>
 			<EmailText>{t("emails.common.greeting", "Hi {name},", { name: recipientName })}</EmailText>

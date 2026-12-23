@@ -398,7 +398,7 @@
         "sendTest": "Test sende"
       },
       "defaultFallback": "Standard-Fallback",
-      "defaultFallbackDescription": "Wenn diese Vorlage den Systemstandard verwendet, sendet Z8 den Plattformtext und -betreff:",
+      "defaultFallbackDescription": "Wenn diese Vorlage den Systemstandard verwendet, sendet offdot.time den Plattformtext und -betreff:",
       "description": "Verwalte plattformweite Abrechnungs- und System-E-Mails. Diese Vorlagen werden nur über den System-E-Mail-Transport versendet und sind nicht an eine Organisation gebunden.",
       "editBodyBeforeSaving": "Bearbeite den E-Mail-Text, bevor du eine erste benutzerdefinierte Vorlage speicherst.",
       "empty": "Es sind keine Plattform-System-E-Mail-Vorlagen verfügbar.",

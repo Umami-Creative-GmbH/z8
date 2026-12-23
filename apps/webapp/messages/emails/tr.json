@@ -6,36 +6,36 @@
         "amountLabel": "Ödenecek tutar",
         "body": "{organizationName} için {invoiceNumber} numaralı fatura hazır.",
         "dueDateLabel": "Son ödeme tarihi",
-        "subject": "{invoiceNumber} numaralı Z8 faturanız hazır",
+        "subject": "{invoiceNumber} numaralı offdot.time faturanız hazır",
         "title": "Faturanız hazır"
       },
       "paymentFailed": {
         "action": "Ödeme yöntemini güncelle",
         "body": "{organizationName} için {invoiceAmount} tutarı tahsil edilemedi.",
         "retry": "Hizmet kesintisini önlemek için lütfen {paymentRetryDate} tarihindeki bir sonraki denemeden önce ödeme yönteminizi güncelleyin.",
-        "subject": "İşlem yapılması gerekiyor: Z8 ödemesi başarısız oldu",
+        "subject": "İşlem yapılması gerekiyor: offdot.time ödemesi başarısız oldu",
         "title": "Ödemeniz başarısız oldu"
       },
       "subscriptionPaused": {
         "action": "Faturalandırmayı yönet",
         "body": "{organizationName} için {planName} aboneliği duraklatıldı.",
         "limits": "Zaman takibi verileri erişilebilir kalmaya devam eder, ancak faturalandırma yeniden başlayana kadar ücretli plan özellikleri sınırlandırılabilir.",
-        "subject": "Z8 aboneliğiniz duraklatıldı",
+        "subject": "offdot.time aboneliğiniz duraklatıldı",
         "title": "Aboneliğiniz duraklatıldı"
       },
       "subscriptionResumed": {
         "action": "Faturalandırma ayrıntılarını görüntüle",
-        "active": "Ücretli Z8 özellikleriniz yeniden etkinleştirildi.",
+        "active": "Ücretli offdot.time özellikleriniz yeniden etkinleştirildi.",
         "body": "{organizationName} için {planName} aboneliği {resumeDate} tarihinde yeniden başlatıldı.",
-        "subject": "Z8 aboneliğiniz yeniden başlatıldı",
+        "subject": "offdot.time aboneliğiniz yeniden başlatıldı",
         "title": "Aboneliğiniz yeniden başlatıldı"
       },
       "trialEnding": {
         "action": "Faturalandırma ayarlarını incele",
         "body": "{organizationName} için {planName} deneme süreniz {trialEndsAt} tarihinde sona eriyor.",
-        "paymentMethod": "Z8'i kesintisiz kullanmaya devam etmek için faturalandırma ayarlarına bir ödeme yöntemi ekleyin.",
-        "subject": "{daysRemaining, plural, other {Z8 deneme süreniz # gün içinde sona eriyor} }",
-        "subjectSoon": "Z8 deneme süreniz yakında sona eriyor",
+        "paymentMethod": "offdot.time'i kesintisiz kullanmaya devam etmek için faturalandırma ayarlarına bir ödeme yöntemi ekleyin.",
+        "subject": "{daysRemaining, plural, other {offdot.time deneme süreniz # gün içinde sona eriyor} }",
+        "subjectSoon": "offdot.time deneme süreniz yakında sona eriyor",
         "title": "Deneme süreniz sona eriyor"
       },
       "values": {
@@ -90,11 +90,11 @@
     },
     "exportReady": {
       "action": "Dışa aktarma geçmişini aç",
-      "body": "{organizationName} için veri dışa aktarma işleminiz tamamlandı. Dosyayı Z8'deki dışa aktarma geçmişinden indirebilirsiniz.",
+      "body": "{organizationName} için veri dışa aktarma işleminiz tamamlandı. Dosyayı offdot.time'deki dışa aktarma geçmişinden indirebilirsiniz.",
       "categories": "Dahil edilen veriler",
       "expiresAt": "Geçerlilik süresi",
       "fileSize": "Dosya boyutu",
-      "note": "Dosyayı indirmek için Z8'e kuruluş yöneticisi olarak giriş yapın. Her indirme yeni ve güvenli bir bağlantıyla başlar. Yukarıdaki tarihten sonra dışa aktarma dosyası otomatik olarak silinir.",
+      "note": "Dosyayı indirmek için offdot.time'e kuruluş yöneticisi olarak giriş yapın. Her indirme yeni ve güvenli bir bağlantıyla başlar. Yukarıdaki tarihten sonra dışa aktarma dosyası otomatik olarak silinir.",
       "title": "Veri dışa aktarmanız hazır"
     },
     "invitation": {
@@ -115,7 +115,7 @@
     },
     "layout": {
       "actionFallback": "Düğme çalışmıyorsa bu bağlantıyı açın:",
-      "footer": "Bu e-posta Z8 tarafından gönderildi."
+      "footer": "Bu e-posta offdot.time tarafından gönderildi."
     },
     "mfa": {
       "codesChanged": "Kurtarma kodu kullanıldı veya değiştirildi",
@@ -129,7 +129,7 @@
       "suspended": "Gereksinim şu anda askıya alındı. Yeniden etkinleştirmek atanan son tarihi geri yükler."
     },
     "notification": {
-      "openAction": "Z8'i Aç"
+      "openAction": "offdot.time'i Aç"
     },
     "organizationDeletion": {
       "action": "Kuruluşu kurtar",
@@ -180,16 +180,16 @@
       "ipAddress": "IP adresi",
       "notYou": "Bu değişikliği siz yapmadıysanız hemen hesabınızı güvenceye alın: şifrenizi değiştirin ve güvenlik ayarlarınızı gözden geçirin.",
       "passwordChanged": {
-        "description": "Z8 hesabınızın şifresi değiştirildi.",
+        "description": "offdot.time hesabınızın şifresi değiştirildi.",
         "title": "Şifre değiştirildi"
       },
       "time": "Saat",
       "twoFactorDisabled": {
-        "description": "Z8 hesabınız için iki adımlı doğrulama kapatıldı.",
+        "description": "offdot.time hesabınız için iki adımlı doğrulama kapatıldı.",
         "title": "İki adımlı doğrulama devre dışı bırakıldı"
       },
       "twoFactorEnabled": {
-        "description": "Z8 hesabınız için iki adımlı doğrulama açıldı.",
+        "description": "offdot.time hesabınız için iki adımlı doğrulama açıldı.",
         "title": "İki adımlı doğrulama etkinleştirildi"
       }
     },
@@ -215,7 +215,7 @@
       "verifyEmail": "E-posta adresinizi doğrulayın"
     },
     "vacationLeaveNotice": {
-      "action": "Z8'de tatil talep edin",
+      "action": "offdot.time'de tatil talep edin",
       "contact": "Bu günleri zamanında kullanmanıza engel olan bir durum varsa lütfen son tarihten önce {organization} ile görüşün.",
       "correction": "Bu bildirim, son tarih olarak {previousDeadline} tarihini belirten önceki bildirimi düzeltmektedir. O tarih yanlıştı; son tarih: {deadline}.",
       "daysValue": "{days, plural, other {# gün} }",
@@ -234,7 +234,7 @@
     },
     "verification": {
       "action": "E-posta adresini doğrula",
-      "body": "Z8'e hoş geldiniz! Kaydınızı tamamlamak için lütfen aşağıdaki butondan e-posta adresinizi doğrulayın.",
+      "body": "offdot.time'e hoş geldiniz! Kaydınızı tamamlamak için lütfen aşağıdaki butondan e-posta adresinizi doğrulayın.",
       "note": "Bir hesap oluşturmadıysanız bu e-postayı dikkate almayabilirsiniz. Bağlantının süresi 1 saat içinde dolar.",
       "title": "E-posta adresinizi doğrulayın"
     }

@@ -316,7 +316,7 @@
           "pin": "Die PIN wurde nicht akzeptiert.",
           "time": "Die Uhrzeit konnte nicht akzeptiert werden."
         },
-        "recovery": "Der Kiosk prüft automatisch erneut, sobald er Z8 erreichen kann. Wiederholen Sie keine Aktion, deren Ergebnis unbekannt ist.",
+        "recovery": "Der Kiosk prüft automatisch erneut, sobald er offdot.time erreichen kann. Wiederholen Sie keine Aktion, deren Ergebnis unbekannt ist.",
         "refused": "{name}: {action} um {time}, offline gespeichert, wurde nicht akzeptiert. {reason}",
         "title": "Offline-Stempelungen nicht akzeptiert"
       },
@@ -355,8 +355,8 @@
         "back": "Zurück",
         "conflict": "Diese Aktion konnte auf diesem Kiosk nicht überprüft werden. Klären Sie Ihren Status mit Ihrer Führungskraft ab, bevor Sie erneut stempeln.",
         "title": "Überprüfen, ob Ihre Aktion erfasst wurde",
-        "unavailable": "Z8 ist derzeit nicht erreichbar. Der Kiosk prüft dies weiterhin.",
-        "wait": "Stempeln Sie nicht erneut. Der Kiosk prüft dies weiterhin und zeigt Ihnen das Ergebnis an, sobald Z8 antwortet – auch wenn Sie später wiederkommen."
+        "unavailable": "offdot.time ist derzeit nicht erreichbar. Der Kiosk prüft dies weiterhin.",
+        "wait": "Stempeln Sie nicht erneut. Der Kiosk prüft dies weiterhin und zeigt Ihnen das Ergebnis an, sobald offdot.time antwortet – auch wenn Sie später wiederkommen."
       },
       "unreachableDescription": "Der Kiosk kann den Server nicht erreichen. Überprüfen Sie die Netzwerkverbindung; Stempeln funktioniert nur im Online-Modus.",
       "unreachableTitle": "Kiosk offline",

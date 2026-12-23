@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { WelcomePageClient } from "./page-client";
 
 export const metadata: Metadata = {
-	title: "Welcome | Z8",
-	description: "Start onboarding and set up your Z8 workspace.",
+	title: "Welcome | offdot.time",
+	description: "Start onboarding and set up your offdot.time workspace.",
 };
 
 export default function WelcomePage() {

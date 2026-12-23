@@ -62,7 +62,7 @@ async function AvvPageContent() {
 								"settings.avv.contractDetails.descriptionPrefix",
 								"Dieser Vertrag regelt die Auftragsverarbeitung personenbezogener Daten zwischen Ihrer Organisation und ",
 							)}
-							Umami Creative GmbH.
+							offdot. GmbH.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="space-y-6">
@@ -104,7 +104,7 @@ async function AvvPageContent() {
 									)}
 								</h3>
 								<div className="text-sm">
-									<p className="font-medium">Umami Creative GmbH</p>
+									<p className="font-medium">offdot. GmbH</p>
 									<p>Bismarckstra&szlig;e 9</p>
 									<p>91054 Erlangen, Bayern</p>
 									<p>Deutschland</p>

@@ -6,36 +6,36 @@
         "amountLabel": "Montant dû",
         "body": "La facture {invoiceNumber} pour {organizationName} est prête.",
         "dueDateLabel": "Date d'échéance",
-        "subject": "Votre facture Z8 {invoiceNumber} est prête",
+        "subject": "Votre facture offdot.time {invoiceNumber} est prête",
         "title": "Votre facture est prête"
       },
       "paymentFailed": {
         "action": "Mettre à jour le moyen de paiement",
         "body": "Nous n'avons pas pu prélever {invoiceAmount} pour {organizationName}.",
         "retry": "Veuillez mettre à jour votre moyen de paiement avant la prochaine tentative le {paymentRetryDate} afin d'éviter toute interruption de service.",
-        "subject": "Action requise : échec du paiement Z8",
+        "subject": "Action requise : échec du paiement offdot.time",
         "title": "Votre paiement a échoué"
       },
       "subscriptionPaused": {
         "action": "Gérer la facturation",
         "body": "L'abonnement {planName} pour {organizationName} est suspendu.",
         "limits": "Les données de suivi du temps restent disponibles, mais les fonctionnalités du forfait payant peuvent être limitées jusqu'à la reprise de la facturation.",
-        "subject": "Votre abonnement Z8 est suspendu",
+        "subject": "Votre abonnement offdot.time est suspendu",
         "title": "Votre abonnement est suspendu"
       },
       "subscriptionResumed": {
         "action": "Afficher les détails de facturation",
-        "active": "Vos fonctionnalités payantes de Z8 sont de nouveau actives.",
+        "active": "Vos fonctionnalités payantes de offdot.time sont de nouveau actives.",
         "body": "L'abonnement {planName} pour {organizationName} a repris le {resumeDate}.",
-        "subject": "Votre abonnement Z8 a repris",
+        "subject": "Votre abonnement offdot.time a repris",
         "title": "Votre abonnement a repris"
       },
       "trialEnding": {
         "action": "Vérifier les paramètres de facturation",
         "body": "Votre période d'essai {planName} pour {organizationName} se termine le {trialEndsAt}.",
-        "paymentMethod": "Pour continuer à utiliser Z8 sans interruption, ajoutez un moyen de paiement dans les paramètres de facturation.",
-        "subject": "{daysRemaining, plural, one {Votre essai Z8 se termine dans # jour} other {Votre essai Z8 se termine dans # jours}}",
-        "subjectSoon": "Votre essai Z8 se termine bientôt",
+        "paymentMethod": "Pour continuer à utiliser offdot.time sans interruption, ajoutez un moyen de paiement dans les paramètres de facturation.",
+        "subject": "{daysRemaining, plural, one {Votre essai offdot.time se termine dans # jour} other {Votre essai offdot.time se termine dans # jours}}",
+        "subjectSoon": "Votre essai offdot.time se termine bientôt",
         "title": "Votre période d'essai se termine"
       },
       "values": {
@@ -94,7 +94,7 @@
       "categories": "Données incluses",
       "expiresAt": "Disponible jusqu'au",
       "fileSize": "Taille du fichier",
-      "note": "Connectez-vous à Z8 en tant qu'administrateur de l'organisation pour télécharger le fichier. Chaque téléchargement utilise un lien sécurisé unique. Passée la date indiquée ci-dessus, le fichier d'exportation sera automatiquement supprimé.",
+      "note": "Connectez-vous à offdot.time en tant qu'administrateur de l'organisation pour télécharger le fichier. Chaque téléchargement utilise un lien sécurisé unique. Passée la date indiquée ci-dessus, le fichier d'exportation sera automatiquement supprimé.",
       "title": "Votre exportation de données est prête"
     },
     "invitation": {
@@ -129,7 +129,7 @@
       "suspended": "L'exigence est actuellement suspendue. Sa réactivation rétablit l'échéance attribuée."
     },
     "notification": {
-      "openAction": "Ouvrir Z8"
+      "openAction": "Ouvrir offdot.time"
     },
     "organizationDeletion": {
       "action": "Récupérer l'organisation",
@@ -180,7 +180,7 @@
       "ipAddress": "Adresse IP",
       "notYou": "Si vous n'êtes pas à l'origine de cette modification, sécurisez votre compte dès maintenant : modifiez votre mot de passe et vérifiez vos paramètres de sécurité.",
       "passwordChanged": {
-        "description": "Le mot de passe de votre compte Z8 a été modifié.",
+        "description": "Le mot de passe de votre compte offdot.time a été modifié.",
         "title": "Mot de passe modifié"
       },
       "time": "Heure",
@@ -215,7 +215,7 @@
       "verifyEmail": "Vérifiez votre adresse e-mail"
     },
     "vacationLeaveNotice": {
-      "action": "Demander des congés dans Z8",
+      "action": "Demander des congés dans offdot.time",
       "contact": "Si un imprévu vous empêche de poser ces jours à temps, veuillez en informer {organization} avant la date limite.",
       "correction": "Cet avis corrige une notification antérieure qui indiquait le {previousDeadline} comme date limite. Cette date était erronée ; la date limite est le {deadline}.",
       "daysValue": "{days, plural, one {# jour} other {# jours}}",
@@ -234,7 +234,7 @@
     },
     "verification": {
       "action": "Vérifier l'adresse e-mail",
-      "body": "Bienvenue sur Z8 ! Veuillez vérifier votre adresse e-mail à l'aide du bouton ci-dessous pour finaliser votre inscription.",
+      "body": "Bienvenue sur offdot.time ! Veuillez vérifier votre adresse e-mail à l'aide du bouton ci-dessous pour finaliser votre inscription.",
       "note": "Si vous n'avez pas créé de compte, vous pouvez ignorer cet e-mail. Le lien expire dans 1 heure.",
       "title": "Vérifiez votre adresse e-mail"
     }

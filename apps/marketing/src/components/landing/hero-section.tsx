@@ -1,5 +1,6 @@
 "use client";
 
+import { OffdotTimeLogo } from "@/components/brand/offdot-time-logo";
 import { useThemeTokens } from "@/components/theme/theme-context";
 import type { LandingCopy } from "@/i18n/landing-copy";
 
@@ -125,11 +126,8 @@ export function HeroSection({ copy }: HeroSectionProps) {
 								}}
 							>
 								<div className="mb-4 flex items-center gap-2">
-									<div
-										className="size-7 rounded-lg text-center text-[9px] font-bold leading-7"
-										style={{ backgroundColor: t.surface, color: t.surfaceText }}
-									>
-										Z8
+									<div className="flex size-7 items-center justify-center rounded-lg bg-[#131416] text-white">
+										<OffdotTimeLogo className="h-3.5 w-auto" variant="short" />
 									</div>
 									<span className="text-[12px] font-semibold">{copy.mockup.company}</span>
 								</div>

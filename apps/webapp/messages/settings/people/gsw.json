@@ -199,7 +199,7 @@
         "revoke": "Badge widerrufen",
         "revoked": "Kiosk-Badge widerrufen",
         "revokedOn": "Kein aktiver Kiosk-Badge. Der letzte wurde am {date} widerrufen.",
-        "saveNow": "Speichern Sie das PDF jetzt: Z8 kann diesen Badge nicht mehr anzeigen. Sie können eine gespeicherte Kopie erneut ausdrucken. Wenn die Datei oder der Badge verloren geht, ersetzen Sie den Badge."
+        "saveNow": "Speichern Sie das PDF jetzt: offdot.time kann diesen Badge nicht mehr anzeigen. Sie können eine gespeicherte Kopie erneut ausdrucken. Wenn die Datei oder der Badge verloren geht, ersetzen Sie den Badge."
       },
       "kioskFob": {
         "confirmRemoveText": "De Fob funktioniert a Kiosks sofort nüme und cha neu registriert werde. De Kiosk-PIN und de Kiosk-Badge vo de Mitarbeiterin oder vom Mitarbeiter funktioniered wiiterhin.",

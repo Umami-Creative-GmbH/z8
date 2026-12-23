@@ -650,7 +650,7 @@
           "afterEnd": "Dopo la conclusione dell'incarico il {date}, la persona rimane nella pianificazione turni come collaboratore esterno. Nemmeno i suoi turni e il suo lavoro successivi a tale data sono soggetti alla tutela dei minori.",
           "beforeStart": "Prima dell'inizio dell'incarico il {date}, la persona è presente nella pianificazione turni come collaboratore esterno. Nemmeno i suoi turni e il suo lavoro precedenti a tale data sono soggetti alla tutela dei minori.",
           "confirm": "Registra valutazione",
-          "description": "Z8 non valuta i collaboratori esterni in base ai limiti della tutela dei minori. La JArbSchG si applica comunque ai minori le cui prestazioni lavorative sono assimilabili al lavoro dipendente (§ 1 c. 1 n. 3 JArbSchG). Verifica ogni incarico e registra la tua valutazione. Si riaprirà nel caso in cui cambino gli incarichi della persona o la data di nascita, o se la persona figura nella pianificazione turni come collaboratore esterno dopo il termine dell'incarico.",
+          "description": "offdot.time non valuta i collaboratori esterni in base ai limiti della tutela dei minori. La JArbSchG si applica comunque ai minori le cui prestazioni lavorative sono assimilabili al lavoro dipendente (§ 1 c. 1 n. 3 JArbSchG). Verifica ogni incarico e registra la tua valutazione. Si riaprirà nel caso in cui cambino gli incarichi della persona o la data di nascita, o se la persona figura nella pianificazione turni come collaboratore esterno dopo il termine dell'incarico.",
           "documented": "Valutazione registrata",
           "empty": "Nessun collaboratore esterno minorenne richiede una verifica.",
           "hint": "Se il lavoro è assimilabile a quello di un dipendente (vincolato a direttive, integrato nell'organizzazione, senza una clientela propria o rischio d'impresa), si applica la tutela dei minori: attiva “Applica la tutela dei minori (JArbSchG) ai collaboratori esterni minorenni” nei limiti di legge, oppure assumi il minore come dipendente.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Limite di giorni lavorativi ({limit} giorni): meno di 5 giorni lavorativi a settimana in media, andamento irregolare o tale lavoro combinato con settimane di 5 giorni o giorni lavorativi precedenti. Ciascun impiego conta con i propri giorni lavorativi; i datori di lavoro precedenti sono inclusi.",
-        "breakdown": "Lavoro Z8 e turni pianificati: {own}; datori di lavoro precedenti: {prior}.",
+        "breakdown": "Lavoro offdot.time e turni pianificati: {own}; datori di lavoro precedenti: {prior}.",
         "calendarDays": "{count, plural, one {# giorno di calendario} other {# giorni di calendario}}",
         "declaration": {
           "edit": "Modifica dichiarazione del {date} · {number} · Impiego dal {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Predefinito team principale"
       },
       "statutory": {
-        "baselinesDescription": "Z8 gestisce questi limiti e le relative date di decorrenza. Ciascun giorno viene valutato in base ai valori in vigore in tale data; le organizzazioni non possono modificarli.",
+        "baselinesDescription": "offdot.time gestisce questi limiti e le relative date di decorrenza. Ciascun giorno viene valutato in base ai valori in vigore in tale data; le organizzazioni non possono modificarli.",
         "baselinesTitle": "Parametri normativi tedeschi",
         "column": {
           "area": "Ambito",

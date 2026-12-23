@@ -199,7 +199,7 @@
         "revoke": "Opozovi značku",
         "revoked": "Značka za kiosk je opozvana",
         "revokedOn": "Nema aktivne značke za kiosk. Posljednja je opozvana dana {date}.",
-        "saveNow": "Spremite PDF sada: Z8 više ne može prikazati ovu značku. Možete ponovno ispisati spremljeni primjerak. Ako se datoteka ili značka izgubi, zamijenite značku."
+        "saveNow": "Spremite PDF sada: offdot.time više ne može prikazati ovu značku. Možete ponovno ispisati spremljeni primjerak. Ako se datoteka ili značka izgubi, zamijenite značku."
       },
       "kioskFob": {
         "confirmRemoveText": "Privjesak odmah prestaje raditi na kioscima i može se ponovno registrirati. PIN i značka zaposlenika za kiosk nastavljaju raditi.",

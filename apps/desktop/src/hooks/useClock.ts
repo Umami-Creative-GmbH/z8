@@ -64,7 +64,7 @@ function commandFailure(error: unknown): ClockCommandFailure {
 	}
 	// IPC failure may follow a remote commit: lack of a typed response is not absence.
 	return new ClockCommandFailure(
-		"Clock outcome is unconfirmed. Check your time entries in Z8 before trying again.",
+		"Clock outcome is unconfirmed. Check your time entries in offdot.time before trying again.",
 		"persistenceUncertain",
 	);
 }

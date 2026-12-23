@@ -399,7 +399,7 @@
       "stateOrRegion": "Savezna država ili regija (neobavezno)",
       "title": "Profil organizacije",
       "tooLong": "Ova je vrijednost preduga. Skratite je i pokušajte ponovno.",
-      "vatHint": "Samo osnovna provjera formata. Z8 ne provjerava registraciju PDV-a putem vanjske usluge.",
+      "vatHint": "Samo osnovna provjera formata. offdot.time ne provjerava registraciju PDV-a putem vanjske usluge.",
       "vatId": "PDV ID (neobavezno)"
     },
     "recover": {

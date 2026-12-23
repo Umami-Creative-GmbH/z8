@@ -399,7 +399,7 @@
       "stateOrRegion": "Kanton oder Region (optional)",
       "title": "Organisationsprofil",
       "tooLong": "Dä Wert isch z'lang. Chürz en und probier's nomol.",
-      "vatHint": "Nur e eifachi Formatprüefig. Z8 überprüeft d MWST-Registrierig nöd mit eme externe Dienst.",
+      "vatHint": "Nur e eifachi Formatprüefig. offdot.time überprüeft d MWST-Registrierig nöd mit eme externe Dienst.",
       "vatId": "MWST-Nummere (optional)"
     },
     "recover": {

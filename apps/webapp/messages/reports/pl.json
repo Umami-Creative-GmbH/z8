@@ -189,7 +189,7 @@
         "date": "Data",
         "employee": "Pracownik",
         "employeesTable": "Pracownicy",
-        "footer": "Wygenerowano przez Z8",
+        "footer": "Wygenerowano przez offdot.time",
         "generatedAt": "Wygenerowano dnia",
         "hours": "Godziny",
         "invoicedHours": "Zafakturowane godziny",
@@ -463,7 +463,7 @@
       },
       "error": "Błąd",
       "export": {
-        "footer": "Wygenerowano przez Z8",
+        "footer": "Wygenerowano przez offdot.time",
         "generatedAt": "Wygenerowano",
         "note": "Pełne kilometry wykonanej pracy, liczone w miesiącu jej rozpoczęcia (czas lokalny miejsca zarejestrowania).",
         "period": "Okres",

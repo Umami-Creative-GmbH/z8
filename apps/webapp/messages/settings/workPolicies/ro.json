@@ -650,7 +650,7 @@
           "afterEnd": "După ce contractul se încheie pe {date}, persoana rămâne în planificare ca prestator extern. Turele și munca acesteia după acea dată nu sunt evaluate conform normelor de protecție a tinerilor.",
           "beforeStart": "Înainte ca contractul să înceapă pe {date}, persoana figurează în planificare ca prestator extern. Turele și munca acesteia înainte de acea dată nu sunt evaluate conform normelor de protecție a tinerilor.",
           "confirm": "Înregistrează evaluarea",
-          "description": "Z8 nu evaluează prestatorii externi conform limitelor de protecție a tinerilor. JArbSchG se aplică totuși minorilor ale căror servicii seamănă cu munca unui angajat (§ 1 alin. 1 nr. 3 JArbSchG). Verificați fiecare contract și înregistrați evaluarea dvs. Aceasta se reactivează dacă se modifică contractele persoanei sau data nașterii, ori dacă persoana figurează în planificare ca prestator după încheierea contractului.",
+          "description": "offdot.time nu evaluează prestatorii externi conform limitelor de protecție a tinerilor. JArbSchG se aplică totuși minorilor ale căror servicii seamănă cu munca unui angajat (§ 1 alin. 1 nr. 3 JArbSchG). Verificați fiecare contract și înregistrați evaluarea dvs. Aceasta se reactivează dacă se modifică contractele persoanei sau data nașterii, ori dacă persoana figurează în planificare ca prestator după încheierea contractului.",
           "documented": "Evaluare înregistrată",
           "empty": "Niciun prestator sub 18 ani nu necesită revizuire.",
           "hint": "Dacă munca seamănă cu cea a unui angajat (supus instrucțiunilor, integrat în organizație, fără clienți proprii sau risc de afaceri), se aplică protecția tinerilor: activați „Aplică protecția tinerilor (JArbSchG) pentru prestatorii minori” în limitele legale sau angajați minorul ca salariat.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Limită de zile lucrătoare ({limit} zile): mai puțin de 5 zile lucrătoare pe săptămână în medie, un program neregulat sau o astfel de activitate cumulată cu săptămâni de 5 zile ori zile lucrătoare anterioare. Fiecare perioadă de activitate se ia în calcul cu zilele sale lucrătoare; angajatorii anteriori sunt incluși.",
-        "breakdown": "Muncă Z8 și ture planificate: {own}; angajatori anteriori: {prior}.",
+        "breakdown": "Muncă offdot.time și ture planificate: {own}; angajatori anteriori: {prior}.",
         "calendarDays": "{count, plural, one {# zi calendaristică} few {# zile calendaristice} other {# de zile calendaristice}}",
         "declaration": {
           "edit": "Editează declarația din {date} · {number} · Angajare din {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Valoare implicită echipă principală"
       },
       "statutory": {
-        "baselinesDescription": "Z8 menține aceste limite și datele lor de intrare în vigoare. Fiecare zi este evaluată în raport cu valorile în vigoare din acea zi; organizațiile nu le pot modifica.",
+        "baselinesDescription": "offdot.time menține aceste limite și datele lor de intrare în vigoare. Fiecare zi este evaluată în raport cu valorile în vigoare din acea zi; organizațiile nu le pot modifica.",
         "baselinesTitle": "Valori de referință legale germane",
         "column": {
           "area": "Domeniu",

@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Dostosuj sposób wyświetlania nieobecności w kalendarzach zewnętrznych.",
-        "descriptionPlaceholder": "Nieobecność zarejestrowana w Z8",
+        "descriptionPlaceholder": "Nieobecność zarejestrowana w offdot.time",
         "descriptionTemplate": "Opis wydarzenia (opcjonalnie)",
         "title": "Dostosowywanie wydarzeń",
         "titleHelp": "Dostępne zmienne: {categoryName}, {employeeName}, {status}",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Typ danych",
-        "description": "Oto podsumowanie danych znalezionych na Twoim koncie Clockodo. Istniejące dane Z8 są wyświetlane w celu porównania.",
+        "description": "Oto podsumowanie danych znalezionych na Twoim koncie Clockodo. Istniejące dane offdot.time są wyświetlane w celu porównania.",
         "inClockodo": "W Clockodo",
-        "inZ8": "Już w Z8",
+        "inZ8": "Już w offdot.time",
         "next": "Mapuj użytkowników",
         "title": "Podgląd danych"
       },
@@ -160,8 +160,8 @@
         "noZ8Projects": "Ta organizacja nie ma jeszcze żadnych projektów. Najpierw utwórz projekty, aby zaimportować czas z Clockodo wraz z projektem i statusem rozliczalności.",
         "title": "Przypisz projekty",
         "unmapped": "Nieprzypisany (brak projektu)",
-        "z8Project": "Projekt Z8",
-        "z8ProjectFor": "Projekt Z8 dla {project}"
+        "z8Project": "Projekt offdot.time",
+        "z8ProjectFor": "Projekt offdot.time dla {project}"
       },
       "review": {
         "startedToast": "Rozpoczęto skanowanie przeglądu importu. Wymagane jest sprawdzenie przed zatwierdzeniem rekordów."
@@ -193,7 +193,7 @@
         "autoMatched": "{count, plural, one {# automatycznie dopasowany} few {# automatycznie dopasowane} other {# automatycznie dopasowanych}}",
         "clockodoUser": "Użytkownik Clockodo",
         "continue": "Kontynuuj",
-        "description": "Mapuj użytkowników Clockodo do istniejących pracowników Z8 lub wybierz utworzenie nowych kont. Użytkownicy dopasowani przez adres e-mail są mapowani automatycznie.",
+        "description": "Mapuj użytkowników Clockodo do istniejących pracowników offdot.time lub wybierz utworzenie nowych kont. Użytkownicy dopasowani przez adres e-mail są mapowani automatycznie.",
         "email": "E-mail",
         "mappedTo": "Mapowane do",
         "newEmployees": "{count, plural, one {# nowy} few {# nowe} other {# nowych}}",

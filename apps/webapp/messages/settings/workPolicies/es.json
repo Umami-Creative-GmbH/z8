@@ -650,7 +650,7 @@
           "afterEnd": "Una vez finalizada la contratación el {date}, la persona permanece en la plantilla como contratista. Sus turnos y trabajo posteriores a ese día tampoco se evalúan bajo la protección de menores.",
           "beforeStart": "Antes de que comience la contratación el {date}, la persona figura en la plantilla como contratista. Sus turnos y trabajo anteriores a ese día tampoco se evalúan bajo la protección de menores.",
           "confirm": "Registrar evaluación",
-          "description": "Z8 no evalúa a los contratistas externos según los límites de protección de menores. La ley JArbSchG sigue cubriendo a los menores cuyos servicios se asemejan al trabajo de un empleado (§ 1 párr. 1 n.º 3 de la JArbSchG). Compruebe cada contratación y registre su evaluación. Se volverá a abrir si cambian las contrataciones o la fecha de nacimiento de la persona, o una vez que la persona figure en la plantilla como contratista tras finalizar la contratación.",
+          "description": "offdot.time no evalúa a los contratistas externos según los límites de protección de menores. La ley JArbSchG sigue cubriendo a los menores cuyos servicios se asemejan al trabajo de un empleado (§ 1 párr. 1 n.º 3 de la JArbSchG). Compruebe cada contratación y registre su evaluación. Se volverá a abrir si cambian las contrataciones o la fecha de nacimiento de la persona, o una vez que la persona figure en la plantilla como contratista tras finalizar la contratación.",
           "documented": "Evaluación registrada",
           "empty": "Ningún contratista menor de 18 años requiere revisión.",
           "hint": "Si el trabajo se asemeja al de un empleado (sujeto a instrucciones, integrado en su organización, sin clientes propios ni riesgo empresarial), se aplica la protección de menores: active «Aplicar protección de menores (JArbSchG) a contratistas menores» en los límites legales, o emplee al menor en su lugar.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Límite de días laborables ({limit} días): menos de 5 días laborables a la semana de media, un patrón irregular o dicho trabajo combinado con semanas de 5 días o días laborables anteriores. Cada periodo cuenta con sus días laborables; se incluyen los empleadores anteriores.",
-        "breakdown": "Trabajo y turnos planificados en Z8: {own}; empleadores anteriores: {prior}.",
+        "breakdown": "Trabajo y turnos planificados en offdot.time: {own}; empleadores anteriores: {prior}.",
         "calendarDays": "{count, plural, one {# día natural} other {# días naturales}}",
         "declaration": {
           "edit": "Editar declaración del {date} · {number} · Empleo desde el {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Predeterminado del equipo principal"
       },
       "statutory": {
-        "baselinesDescription": "Z8 gestiona estos límites y sus fechas de entrada en vigor. Cada día se evalúa con arreglo a los valores vigentes en esa fecha; las organizaciones no pueden modificarlos.",
+        "baselinesDescription": "offdot.time gestiona estos límites y sus fechas de entrada en vigor. Cada día se evalúa con arreglo a los valores vigentes en esa fecha; las organizaciones no pueden modificarlos.",
         "baselinesTitle": "Criterios legales alemanes de referencia",
         "column": {
           "area": "Ámbito",

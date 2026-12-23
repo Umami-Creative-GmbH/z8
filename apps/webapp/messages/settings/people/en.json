@@ -199,7 +199,7 @@
         "revoke": "Revoke badge",
         "revoked": "Kiosk badge revoked",
         "revokedOn": "No active kiosk badge. The last one was revoked on {date}.",
-        "saveNow": "Save the PDF now: Z8 cannot show this badge again. You can reprint a saved copy. If the file or the badge is lost, replace the badge."
+        "saveNow": "Save the PDF now: offdot.time cannot show this badge again. You can reprint a saved copy. If the file or the badge is lost, replace the badge."
       },
       "kioskFob": {
         "confirmRemoveText": "The fob stops working at kiosks at once and can be registered again. The employee's kiosk PIN and kiosk badge keep working.",

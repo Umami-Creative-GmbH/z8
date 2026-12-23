@@ -6,7 +6,7 @@
       "approving": "Genehmigung läuft...",
       "reject": "Ablehnen",
       "rejecting": "Ablehnung läuft...",
-      "viewInZ8": "In Z8 anzeigen"
+      "viewInZ8": "In offdot.time anzeigen"
     },
     "durationDays": "{count, plural, one {# Tag} other {# Tage}}",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Alle sind heute verfügbar",
     "noOneClockedIn": "Niemand ist bisher eingestempelt",
     "noPendingApprovals": "Keine ausstehenden Genehmigungen",
-    "openDashboard": "Z8-Dashboard öffnen",
+    "openDashboard": "offdot.time-Dashboard öffnen",
     "openShifts": "Offene Schichten",
     "pendingApprovals": "Ausstehende Genehmigungen",
     "pendingExceptionRequests": "{count, plural, one {# ausstehende Ausnahme-Anfrage wartet auf Überprüfung} other {# ausstehende Ausnahme-Anfragen warten auf Überprüfung}}",
