@@ -81,12 +81,12 @@ describe("Public API OpenAPI document", () => {
 
 	it("explains which installation developers should target in the contract and public reference", () => {
 		const document = buildOpenApiDocument(PUBLIC_API_ENDPOINTS);
-		expect(document.info.description).toContain("base URL of your own Z8 installation");
+		expect(document.info.description).toContain("base URL of your own offdot.time installation");
 		const reference = readFileSync(
 			join(import.meta.dirname, "../../../../docs/content/docs/api-reference/index.mdx"),
 			"utf8",
 		);
-		expect(reference).toContain("base URL of your own Z8 installation");
+		expect(reference).toContain("base URL of your own offdot.time installation");
 		expect(reference).toContain("/api/v1/openapi.json");
 		expect(reference).toContain("Download OpenAPI spec");
 	});

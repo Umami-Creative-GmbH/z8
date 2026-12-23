@@ -77,12 +77,12 @@ describe("on-call frame not recorded notice (#2133)", () => {
 		).toBe("common.onCall.finding.frameUnrecorded");
 	});
 
-	it("says in English and German that Z8 has no frame recorded, never that the employer set none", () => {
+	it("says in English and German that offdot.time has no frame recorded, never that the employer set none", () => {
 		expect(enCommon.common.onCall.finding.frameUnrecorded).toBe(
-			"Z8 has no time frame (reference days and hours) recorded for these on-call terms, so it cannot check calls against it. Record the frame the employer has set.",
+			"offdot.time has no time frame (reference days and hours) recorded for these on-call terms, so it cannot check calls against it. Record the frame the employer has set.",
 		);
 		expect(deCommon.common.onCall.finding.frameUnrecorded).toBe(
-			"In Z8 ist für diese Abrufarbeitsbedingungen kein Zeitrahmen (Referenztage und -stunden) hinterlegt, sodass Abrufe nicht abgeglichen werden können. Erfassen Sie den vom Arbeitgeber festgelegten Zeitrahmen.",
+			"In offdot.time ist für diese Abrufarbeitsbedingungen kein Zeitrahmen (Referenztage und -stunden) hinterlegt, sodass Abrufe nicht abgeglichen werden können. Erfassen Sie den vom Arbeitgeber festgelegten Zeitrahmen.",
 		);
 	});
 });

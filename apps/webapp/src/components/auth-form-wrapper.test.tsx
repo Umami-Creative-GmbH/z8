@@ -59,7 +59,7 @@ describe("AuthFormWrapper", () => {
 			</AuthFormWrapper>,
 		);
 
-		expect(screen.getByText("z8")).toBeTruthy();
+		expect(screen.getByRole("img", { name: "offdot.time" })).toBeTruthy();
 		expect(screen.getByText("Create your account")).toBeTruthy();
 		expect(screen.getByText("form body")).toBeTruthy();
 		expect(screen.queryByAltText(/background image/i)).toBeNull();

@@ -119,7 +119,7 @@ describe("sendBillingSystemEmail", () => {
 
 		expect(sendEmailMock).toHaveBeenCalledWith({
 			to: "billing@example.com",
-			subject: "Your Z8 invoice INV-2026-0042 is ready",
+			subject: "Your offdot.time invoice INV-2026-0042 is ready",
 			html: expect.stringContaining("Invoice INV-2026-0042 for Acme GmbH is ready."),
 		});
 		expect(sent()).not.toHaveProperty("organizationId");

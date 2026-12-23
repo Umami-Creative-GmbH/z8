@@ -60,6 +60,10 @@ const mockState = vi.hoisted(() => ({
 	setRequestLocale: vi.fn(),
 }));
 
+vi.mock("next/font/google", () => ({
+	DM_Mono: () => ({ variable: "dm-mono" }),
+	DM_Sans: () => ({ variable: "dm-sans" }),
+}));
 vi.mock("next-intl", () => ({
 	NextIntlClientProvider: ({
 		children,
