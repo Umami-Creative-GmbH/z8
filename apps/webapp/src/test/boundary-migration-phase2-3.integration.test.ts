@@ -536,6 +536,7 @@ describe("Phase 2A/2B constraints, O(1) policy metadata swap, and zero-DDL v1 se
 					});
 					expect(postResult.stoppedAtGate).toBeNull();
 					expect(postResult.appliedStages).toEqual(["post_0327"]);
+					expect(postResult.preCleanStats).toEqual([]);
 					const maxLedgerCreatedAt = Number(
 						(
 							await sibling.pool.query<{ max_created_at: string }>(
@@ -780,6 +781,7 @@ describe("Phase 2A/2B constraints, O(1) policy metadata swap, and zero-DDL v1 se
 							logger: silentLogger,
 						});
 						expect(res0322.appliedStages).toEqual(["phase2_0322"]);
+						expect(res0322.preCleanStats.length).toBeGreaterThan(0);
 						expect(await readMaxAppliedPrefix(sibling.pool)).toBe(322);
 					} finally {
 						clearTimeout(releaseTimer);

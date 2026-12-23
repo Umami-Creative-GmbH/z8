@@ -548,6 +548,7 @@ test("collectTarget lists traced migration runtime files and packages", async ()
   // Traced (not listed) files use platform separators.
   assert.ok(files.includes("scripts/drizzle-migrate-command.js"));
   assert.ok(files.includes("scripts/boundary-migration-engine.js"));
+  assert.ok(files.includes("scripts/migration-run-summary.js"));
   assert.ok(files.some((file) => file.startsWith("drizzle/") && file.endsWith(".sql")));
   // migrate-with-lock applies migrations with its own engine over drizzle-orm's migration
   // reader; drizzle-kit (which depends on tsx) is only a developer tool (#2326).

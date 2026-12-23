@@ -15,6 +15,7 @@ import {
 } from "@/lib/chat-installations/durable-dispatch";
 import type { ChatDispatchTargetHint } from "@/lib/chat-installations/runtime-target";
 import { publishEventAsync } from "@/lib/events";
+import { errorLogSummary } from "@/lib/error-log-summary";
 import { createLogger } from "@/lib/logger";
 import { isDiscordAvailable, sendDiscordNotification } from "./discord-channel";
 import type { sendEmailNotification as SendEmailNotification } from "./email-notifications";
@@ -24,7 +25,7 @@ import {
 	resolveNotificationRecipients,
 } from "./kiosk-only-recipients";
 import { isPushAvailable, type PushPayload, sendPushToUser } from "./push-service";
-import { withoutRecipientOnlyMetadata } from "./recipient-only-metadata";
+import { loggableParams, withoutRecipientOnlyMetadata } from "./recipient-only-metadata";
 import { isSlackAvailable, sendSlackNotification } from "./slack-channel";
 import { isTeamsAvailable, sendTeamsNotification } from "./teams-channel";
 import { isTelegramAvailable, sendTelegramNotification } from "./telegram-channel";
@@ -558,7 +559,11 @@ export async function createNotification(
 
 		return created;
 	} catch (error) {
-		logger.error({ error, params }, "Failed to create notification");
+		// A summary: a failed insert's error repeats the metadata it bound.
+		logger.error(
+			{ error: errorLogSummary(error), params: loggableParams(params) },
+			"Failed to create notification",
+		);
 		if (options.throwOnError) throw error;
 		return null;
 	}
