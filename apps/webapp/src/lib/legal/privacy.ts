@@ -83,7 +83,7 @@ export const privacy: LegalDocument = {
 				heading: "8. Speicherdauer",
 				body: [
 					"Wir speichern Daten nur so lange, wie es für die genannten Zwecke nötig ist oder gesetzliche Pflichten es verlangen. Für Beschäftigtendaten bestimmt Ihre Organisation die Dauer. [Fristen für Konten, Protokolle und Sicherungen angeben.]",
-					"Nutzungsberichte löschen wir nach 12 Monaten. Die aktuelle und die vorherige Domain sowie den öffentlichen Schlüssel einer Installation löschen wir 12 Monate nach ihrem letzten angenommenen Bericht. Von Installationen, die wir gesperrt haben oder deren Schlüssel wir widerrufen haben, behalten wir Kennung und öffentlichen Schlüssel.",
+					"Nutzungsberichte löschen wir nach 12 Monaten. Die aktuelle und die vorherige Domain sowie den öffentlichen Schlüssel einer Installation löschen wir 12 Monate nach ihrem letzten angenommenen Bericht. Von Installationen, die wir gesperrt haben oder deren Schlüssel wir widerrufen haben, behalten wir Kennung und öffentlichen Schlüssel. Protokolleinträge mit Kennung und Fingerabdruck des Schlüssels, aber ohne Domain, löschen wir nach 24 Monaten.",
 				],
 			},
 			{
@@ -191,7 +191,7 @@ export const privacy: LegalDocument = {
 				heading: "8. Retention",
 				body: [
 					"We keep data only as long as it is needed for the purposes above or required by law. Your organization decides how long employee data is kept. [State the periods for accounts, logs and backups.]",
-					"We delete usage reports after 12 months. We delete the current and previous domain and the public key of an installation 12 months after its last accepted report. For installations that we have blocked, or whose key we have revoked, we keep the ID and public key.",
+					"We delete usage reports after 12 months. We delete the current and previous domain and the public key of an installation 12 months after its last accepted report. For installations that we have blocked, or whose key we have revoked, we keep the ID and public key. We delete audit entries with the ID and a fingerprint of the key, but without the domain, after 24 months.",
 				],
 			},
 			{

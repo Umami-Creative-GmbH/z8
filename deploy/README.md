@@ -531,10 +531,10 @@ The worker container handles both one-off jobs and scheduled cron tasks using Bu
 installation; there is no manual step. A report contains:
 
 - a random installation ID and the public key that belongs to its signature
-- the domain: the host name of the main address, taken from `APP_URL`, else
-  `BETTER_AUTH_URL`, else `NEXT_PUBLIC_APP_URL`. It is `null` for an IP address or
-  when no address is set. Organization names, customer subdomains, and custom
-  domains are never sent
+- the domain: the host name of the main address, taken from `BETTER_AUTH_URL`, else
+  `NEXT_PUBLIC_APP_URL`. An `APP_URL` that you pass to the worker yourself takes
+  precedence. The domain is `null` for an IP address or when no address is set.
+  Organization names, customer subdomains, and custom domains are never sent
 - totals for the whole installation: active users and new sessions in the last 24
   hours, organizations, and active employees
 - the license type from `LICENSE_TYPE`

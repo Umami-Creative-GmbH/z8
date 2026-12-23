@@ -139,7 +139,7 @@ TELEMETRY_ENABLED=false
 
 offdot. GmbH will:
 - **Retain telemetry reports** for 12 months for analytics, billing, and audit purposes
-- **Retain the domain**, the previous domain after a change, and the public key while the deployment sends reports, and delete them 12 months after its last accepted report. For a deployment that we have blocked, or whose key we have revoked, we keep the `deployment_id` and public key so that it cannot register again
+- **Retain the domain**, the previous domain after a change, and the public key while the deployment sends reports, and delete them 12 months after its last accepted report. For a deployment that we have blocked, or whose key we have revoked, we keep the `deployment_id` and public key so that it cannot register again. Audit entries with the `deployment_id` and a fingerprint of the public key, but without the domain, are deleted after 24 months
 - **Never share data** with third parties (except as required by law)
 - **Only use aggregated, anonymized data** for statistics and planning
 - **Comply fully** with GDPR, CCPA, and other applicable privacy regulations
