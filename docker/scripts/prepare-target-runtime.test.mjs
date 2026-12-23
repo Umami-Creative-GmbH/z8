@@ -881,6 +881,27 @@ test("the self-hosted Compose stack runs the Bun images as UID 1000 on a read-on
 	assert.doesNotMatch(service("worker"), /^ {4}healthcheck:/m);
 });
 
+test("the worker gets the main address and license for the usage report (#2382)", async () => {
+	const [compose, worker] = (
+		await Promise.all([readRepoFile("deploy/compose/docker-compose.yml"), readRepoFile("deploy/k8s/worker.yaml")])
+	).map((manifest) => manifest.replace(/\r\n/g, "\n"));
+	const composeWorker = compose.split("\n  worker:\n")[1].split(/\n  [\w-]+:\n/)[0];
+
+	for (const [name, key] of [
+		["BETTER_AUTH_URL", "auth-url"],
+		["NEXT_PUBLIC_APP_URL", "app-url"],
+		["LICENSE_TYPE", "license-type"],
+		["TELEMETRY_ENABLED", "telemetry-enabled"],
+	]) {
+		assert.match(composeWorker, new RegExp(`^ {6}${name}: \\$\\{${name}:`, "m"), `Compose worker ${name}`);
+		assert.match(
+			worker,
+			new RegExp(`- name: ${name}\\n\\s+valueFrom:\\n\\s+configMapKeyRef:\\n\\s+name: z8-config\\n\\s+key: ${key}\\n`),
+			`Kubernetes worker ${name}`,
+		);
+	}
+});
+
 test("Kustomize never applies placeholder authentication secrets", async () => {
 	const [kustomization, secretTemplate] = await Promise.all([
 		fs.readFile(new URL("../../deploy/k8s/kustomization.yaml", import.meta.url), "utf8"),

@@ -73,7 +73,7 @@ offdot.time ist darauf ausgelegt, Organisationen in compliance-sensiblen Umgebun
 offdot.time ist für Deployments mit bis zu 25 gleichzeitig aktiven Nutzern kostenlos. Organisationen oberhalb dieses Grenzwerts benötigen eine Enterprise-Lizenz, um nachhaltige Weiterentwicklung und fortlaufende Innovation zu unterstützen. Die Nutzung unterliegt außerdem weiteren Einschränkungen in der [License](LICENSE), einschließlich Beschränkungen für konkurrierende SaaS-Angebote und Billing-Funktionalität. Details dazu findest du in der [Fair Usage Policy](FairUsagePolicy.md):
 
 - Voraussetzungen für die kostenlose Nutzung und die Zähllogik aktiver Nutzer
-- Anonyme Telemetrie und Datenschutzgarantien
+- Telemetrie, die übermittelten Daten und Datenschutz
 - Enterprise-Lizenzierungsoptionen
 - Open-Source-Verpflichtung und Codezugang
 

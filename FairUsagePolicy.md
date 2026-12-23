@@ -1,6 +1,6 @@
 # Fair Usage Policy for offdot.time
 
-**Last Updated**: January 13, 2026  
+**Last Updated**: December 23, 2026  
 **Effective Date**: February 1, 2026
 
 ## Overview
@@ -46,7 +46,7 @@ WHERE last_activity_at >= CURRENT_TIMESTAMP - INTERVAL '24 hours'
 AND is_active = true
 ```
 
-This count is performed **once daily** (UTC midnight) and is included in the anonymous telemetry report sent to offdot. GmbH's telemetry endpoint.
+This count is performed **once daily** (UTC midnight) and is included in the telemetry report sent to offdot. GmbH's telemetry endpoint.
 
 ---
 
@@ -74,7 +74,7 @@ This count is performed **once daily** (UTC midnight) and is included in the ano
 
 ## Telemetry & Reporting
 
-offdot.time includes a **non-intrusive, privacy-respecting telemetry system** that reports anonymous usage metrics once per day. This telemetry is essential to:
+offdot.time includes a **non-intrusive, privacy-respecting telemetry system** that reports usage metrics and the domain of the deployment once per day. This telemetry is essential to:
 
 1. Monitor compliance with the Fair Usage Policy
 2. Understand how offdot.time is being used at scale
@@ -83,13 +83,15 @@ offdot.time includes a **non-intrusive, privacy-respecting telemetry system** th
 
 ### What Data is Collected
 
-The daily telemetry payload includes **only** the following aggregated, anonymized information:
+The daily telemetry payload includes **only** the following information:
 
 ```json
 {
-  "version": "2.0",
+  "version": "2.1",
   "deployment_id": "unique-uuid-for-this-instance",
-  "timestamp": "2026-01-13T00:00:00Z",
+  "timestamp": "2026-12-23T00:00:00Z",
+  "public_key": "public-key-of-this-instance",
+  "domain": "time.example.com",
   "metrics": {
     "active_users_24h": 18,
     "total_organizations": 2,
@@ -100,13 +102,18 @@ The daily telemetry payload includes **only** the following aggregated, anonymiz
 }
 ```
 
+The metrics are totals for the whole deployment. Two fields describe the deployment itself:
+
+- `domain` is the host name of the deployment's main address, or `null` if none is configured or the address is an IP address. We use it to recognize which deployment a report belongs to when we monitor compliance with this policy. The name can reveal who operates the deployment, and for a sole trader it can be personal data
+- `public_key` is the public part of the deployment's signing key. We use it to verify that later reports come from the same deployment
+
 ### What Data is NOT Collected
 
-- **No personal data**: No names, emails, usernames, or identifiers
+- **No user data**: No names, emails, usernames, or user identifiers
 - **No transaction details**: No employee records, time entries, or project data
 - **No authentication info**: No passwords, tokens, or session keys
-- **No organizational context**: No company names or identifying business information
-- **No IP addresses or user agents**: Completely anonymous at the deployment level
+- **No organization data**: No organization names, customer subdomains, or custom domains. Only the domain of the main address is sent
+- **No IP addresses or user agents**: The report contains neither
 
 ### Transmission & Security
 
@@ -114,10 +121,10 @@ The daily telemetry payload includes **only** the following aggregated, anonymiz
 - Each payload is **encrypted in transit** using TLS 1.3+
 - Each request uses a fresh nonce and is signed with the deployment's Ed25519 signing key
 - On first use, the deployment generates an Ed25519 keypair. The private signing key remains on the deployment and is never transmitted
-- The structured log field `publicKeySpkiBase64` is the canonical base64 SPKI public key. Register it through the telemetry receiver administrator or offdot.time support registration process; reports fail authentication until it is registered
-- The `deployment_id` (a random UUID) is the only persistent identifier across reports
+- The first valid report registers the deployment with its `deployment_id`, public key, and domain. No manual registration is needed
+- The `deployment_id` (a random UUID), the public key, and the domain are the only persistent identifiers across reports
 - Data is sent **once per day** (UTC midnight) via a scheduled cron job
-- A transmission is attempted up to 3 times total. HTTP 429 responses honor a valid `Retry-After`; an absent or invalid value uses the fallback exponential delay. Other transient retries use exponential delay
+- A transmission is attempted up to 3 times total, with exponential delay, if the connection fails or the service has a temporary fault (HTTP 500 or 503). After any other refusal, including HTTP 429, the next attempt is the next daily report
 
 ### Opting Out of Telemetry
 
@@ -131,9 +138,10 @@ TELEMETRY_ENABLED=false
 ### Data Retention & Usage
 
 offdot. GmbH will:
-- **Retain telemetry data** for 12 months for analytics, billing, and audit purposes
+- **Retain telemetry reports** for 12 months for analytics, billing, and audit purposes
+- **Retain the domain**, the previous domain after a change, and the public key while the deployment sends reports, and delete them 12 months after its last accepted report. For a deployment that we have blocked, or whose key we have revoked, we keep the `deployment_id` and public key so that it cannot register again. Audit entries with the `deployment_id` and a fingerprint of the public key, but without the domain, are deleted after 24 months
 - **Never share data** with third parties (except as required by law)
-- **Only use aggregated, anonymized data** for statistics and planning
+- **Only use aggregated, anonymized data** for statistics and planning. The domain is used only to recognize a deployment and to monitor compliance with this policy
 - **Comply fully** with GDPR, CCPA, and other applicable privacy regulations
 - **Allow deletion** of historical data upon written request
 

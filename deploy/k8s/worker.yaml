@@ -121,6 +121,18 @@ spec:
                 secretKeyRef:
                   name: z8-secrets
                   key: scim-credential-hash-secret
+            # Main address of the installation, the same as for the webapp. The daily
+            # usage report contains its host name.
+            - name: BETTER_AUTH_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: z8-config
+                  key: auth-url
+            - name: NEXT_PUBLIC_APP_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: z8-config
+                  key: app-url
             # Worker config
             - name: WORKER_CONCURRENCY
               valueFrom:
@@ -137,6 +149,12 @@ spec:
                 configMapKeyRef:
                   name: z8-config
                   key: telemetry-enabled
+            - name: LICENSE_TYPE
+              valueFrom:
+                configMapKeyRef:
+                  name: z8-config
+                  key: license-type
+                  optional: true
             # Email (optional - for email jobs)
             - name: EMAIL_PROVIDER
               valueFrom:

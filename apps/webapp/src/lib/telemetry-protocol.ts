@@ -26,10 +26,14 @@ export interface TelemetryWireMetrics {
 	license_type: TelemetryLicenseType;
 }
 
-export interface TelemetryPayloadV2 {
-	version: "2.0";
+export interface TelemetryPayload {
+	version: "2.1";
 	deployment_id: string;
 	timestamp: string;
+	/** The installation's Ed25519 public key as base64 SPKI. */
+	public_key: string;
+	/** Host name of the installation's main address, or null when none is known. */
+	domain: string | null;
 	metrics: TelemetryWireMetrics;
 }
 
@@ -61,7 +65,19 @@ const LOWERCASE_SHA256 = /^[0-9a-f]{64}$/;
 const STANDARD_BASE64 =
 	/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const MAX_METRIC_VALUE = 2_147_483_647;
-const PAYLOAD_KEYS = ["version", "deployment_id", "timestamp", "metrics"];
+const PAYLOAD_KEYS = [
+	"version",
+	"deployment_id",
+	"timestamp",
+	"public_key",
+	"domain",
+	"metrics",
+];
+const PUBLIC_KEY_SPKI_BYTES = 44;
+const MAX_DOMAIN_LENGTH = 253;
+const DOMAIN_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+// URL parsers read a name with a numeric last label as an IPv4 address.
+const NUMERIC_LABEL = /^(?:\d+|0x[0-9a-f]*)$/;
 const REQUIRED_METRIC_KEYS = [
 	"active_users_24h",
 	"total_organizations",
@@ -78,6 +94,18 @@ const SIGNING_KEY_KEYS = [
 
 export function isLowercaseUuidV4(value: unknown): value is string {
 	return typeof value === "string" && LOWERCASE_UUID_V4.test(value);
+}
+
+/** A lowercase host name in ASCII form, as the receiver accepts it: no port, no IP address. */
+export function isTelemetryDomain(value: unknown): value is string {
+	if (typeof value !== "string" || value.length > MAX_DOMAIN_LENGTH) {
+		return false;
+	}
+	const labels = value.split(".");
+	return (
+		labels.every((label) => DOMAIN_LABEL.test(label)) &&
+		!NUMERIC_LABEL.test(labels.at(-1) ?? "")
+	);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -311,7 +339,7 @@ export function createTelemetryAuthHeaders({
 	};
 }
 
-function serializeTelemetryPayload(payload: TelemetryPayloadV2): Buffer {
+function serializeTelemetryPayload(payload: TelemetryPayload): Buffer {
 	let serialized: string;
 	try {
 		serialized = JSON.stringify(payload);
@@ -331,12 +359,19 @@ export function prepareTelemetryReport(
 	now: Instant,
 ): PreparedTelemetryReport {
 	if (!isRecord(payload) || !hasExactKeys(payload, PAYLOAD_KEYS)) {
-		protocolError("Telemetry payload must contain exactly the v2 wire fields");
+		protocolError("Telemetry payload must contain exactly the wire fields");
 	}
 
-	const { version, deployment_id: deploymentId, timestamp, metrics } = payload;
-	if (version !== "2.0") {
-		protocolError("Telemetry payload version must be 2.0");
+	const {
+		version,
+		deployment_id: deploymentId,
+		timestamp,
+		public_key: publicKey,
+		domain,
+		metrics,
+	} = payload;
+	if (version !== "2.1") {
+		protocolError("Telemetry payload version must be 2.1");
 	}
 	if (!isLowercaseUuidV4(deploymentId)) {
 		protocolError("Telemetry deployment_id must be a lowercase UUID v4");
@@ -361,10 +396,20 @@ export function prepareTelemetryReport(
 	}
 
 	if (
+		typeof publicKey !== "string" ||
+		decodeCanonicalBase64(publicKey).byteLength !== PUBLIC_KEY_SPKI_BYTES
+	) {
+		protocolError("Telemetry public_key must be an Ed25519 SPKI key");
+	}
+	if (domain !== null && !isTelemetryDomain(domain)) {
+		protocolError("Telemetry domain must be a lowercase host name or null");
+	}
+
+	if (
 		!isRecord(metrics) ||
 		!hasExactKeys(metrics, REQUIRED_METRIC_KEYS, OPTIONAL_METRIC_KEY)
 	) {
-		protocolError("Telemetry metrics must contain exactly the v2 wire fields");
+		protocolError("Telemetry metrics must contain exactly the wire fields");
 	}
 	const {
 		active_users_24h: activeUsers24h,
@@ -398,19 +443,21 @@ export function prepareTelemetryReport(
 		protocolError("Telemetry license_type is unsupported");
 	}
 
-	const normalizedPayload: TelemetryPayloadV2 = {
+	const normalizedPayload: TelemetryPayload = {
 		version,
 		deployment_id: deploymentId,
 		timestamp,
+		public_key: publicKey,
+		domain,
 		metrics: {
 			active_users_24h: validatedActiveUsers24h,
 			total_organizations: validatedTotalOrganizations,
 			total_employees: validatedTotalEmployees,
 			sessions_created_24h: validatedSessionsCreated24h,
+			license_type: licenseType,
 			...(hasApiRequests24h
 				? { api_requests_24h: validatedApiRequests24h }
 				: {}),
-			license_type: licenseType,
 		},
 	};
 	const body = serializeTelemetryPayload(normalizedPayload);
