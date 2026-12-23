@@ -4,8 +4,6 @@ run-name: >-
       || (github.event_name == 'workflow_dispatch' && !inputs.apply && 'CI storage dry run')
       || format('CI storage maintenance / {0}', github.event_name) }}
 on:
-  pull_request_target:
-    types: [closed]
   workflow_run:
     workflows: [Desktop Windows, Publish Docker Images]
     types: [completed]

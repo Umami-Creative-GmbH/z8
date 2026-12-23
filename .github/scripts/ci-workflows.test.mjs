@@ -26,7 +26,8 @@ test("the required summary receives scope selection and both test results", () =
   assert.match(summary, /needs: \[changes, unit-tests, integration-tests\]/);
 });
 test("privileged cleanup executes trusted default-branch code with no producer checkout", () => {
-  assert.match(maintenance, /pull_request_target:\s+types: \[closed\]/);
+  // GitHub blocks this event in public repositories (#2390); the other sweeps cover closed PRs.
+  assert.doesNotMatch(maintenance, /pull_request_target/);
   assert.match(maintenance, /schedule:/);
   assert.match(maintenance, /permissions: \{\}/);
   assert.match(maintenance, /ref: \$\{\{ github.event.repository.default_branch \}\}/);
@@ -79,7 +80,7 @@ test("successful core publishes and desktop completions select apply; only a man
     workflow: async () => { throw new Error("workflow lookup failed"); },
   }), /workflow lookup failed/);
   for (const [event_name, input, expectedApply] of [
-    ["schedule", false, true], ["pull_request_target", false, true],
+    ["schedule", false, true],
     ["workflow_dispatch", false, false], ["workflow_dispatch", true, true],
   ]) {
     const github = { event_name, event: {} };
