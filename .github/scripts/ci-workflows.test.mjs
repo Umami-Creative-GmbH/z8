@@ -87,21 +87,18 @@ test("successful core publishes and desktop completions select apply; only a man
     assert.equal(Boolean(dryRun(github, { apply: input })), !expectedApply);
   }
 });
-test("Windows installers build only for desktop changes on PRs into dev, or manually", () => {
+test("Windows installers build only when desktop changes reach main, or manually", () => {
   const triggers = desktop.split("\non:\n")[1].split("\npermissions:\n")[0].replace(/^\s*#.*\n/gm, "");
-  assert.equal(triggers, `  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    branches: [dev]
+  assert.equal(triggers, `  push:
+    branches: [main]
     paths:
       - 'apps/desktop/**'
-      - '!apps/desktop/**/*.md'
-      - '.github/workflows/desktop-windows.yml'
   workflow_dispatch:`);
 });
 test("installer uploads carry identity and 14-day expiry; signed release remains separate", () => {
   assert.match(desktop, /name: desktop-windows-unsigned-review-only\s+retention-days: 14/);
   assert.match(desktop, /review-build.json/);
-  assert.match(desktop, /REVIEW_HEAD_SHA: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/);
+  assert.match(desktop, /\$buildCommit = git rev-parse HEAD/);
   assert.doesNotMatch(workflow("desktop-release"), /desktop-windows-unsigned-review-only|ci-maintenance/);
 });
 test("base dependency warming cannot execute arbitrary PR refs or repeat an exact-hit install", () => {
@@ -138,7 +135,7 @@ test("Bun workflows pin Bun 1.5.0 beside Node 26 and cache the Bun install cache
   assert.match(tests, /- "apps\/mobile\/\*\*"/);
 });
 test("draft PRs skip every validation job, including setup and summary", () => {
-  const guardJobs = ["ci-workflow-contracts", "tests", "desktop-windows", "check-package-lock-sync", "react-doctor", "work-records-integration", "next-runtime", "typecheck"];
+  const guardJobs = ["ci-workflow-contracts", "tests", "check-package-lock-sync", "react-doctor", "work-records-integration", "next-runtime", "typecheck"];
   for (const name of guardJobs) {
     const source = workflow(name);
     assert.match(source, /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/);
