@@ -40,17 +40,20 @@ function redisCommandOf(error: unknown): RedisCommand | undefined {
 		: undefined;
 }
 
-/** Pino appends the message and stack of each cause but not its fields, so find the command here. */
-function redisCommandOfCause(error: unknown): RedisCommand | undefined {
+/**
+ * An error, then its causes. Pino appends the message and stack of each cause but not its fields,
+ * so what a log line should name of a cause is looked up here.
+ */
+function* withCauses(error: unknown): Generator<Record<string, unknown>> {
 	const seen = new Set<unknown>();
-	let cause = (error as Error).cause;
-	while (cause && !seen.has(cause)) {
-		const command = redisCommandOf(cause);
-		if (command) return command;
-		seen.add(cause);
-		cause = (cause as Error).cause;
+	for (
+		let current = error as Record<string, unknown> | null | undefined;
+		current && !seen.has(current);
+		current = current.cause as typeof current
+	) {
+		seen.add(current);
+		yield current;
 	}
-	return undefined;
 }
 
 /** Changes only pino's copies of the errors, never the errors themselves. */
@@ -68,7 +71,7 @@ function withoutRedisArguments(value: unknown): unknown {
 	}
 	if (command) value.command = command;
 	else if (value.command === undefined) {
-		const causeCommand = redisCommandOfCause(value.raw);
+		const causeCommand = [...withCauses(value.raw)].map(redisCommandOf).find(Boolean);
 		if (causeCommand) value.command = causeCommand;
 	}
 	return value;
@@ -77,18 +80,12 @@ function withoutRedisArguments(value: unknown): unknown {
 /** What PostgreSQL names of a failure. */
 const POSTGRES_IDENTIFIERS = ["code", "constraint", "schema", "table", "column"] as const;
 
-/** Add what PostgreSQL names when its error is a cause, whose fields pino does not log. */
+/** Add what PostgreSQL names when its error is a cause. */
 function withPostgresIdentifiers(value: unknown): unknown {
 	if (!isSerializedError(value)) return value;
-	const seen = new Set<unknown>();
-	let error = value.raw as Record<string, unknown> | null | undefined;
-	while (error && !seen.has(error)) {
-		if (isSqlState(error.code)) {
-			for (const key of POSTGRES_IDENTIFIERS) value[key] ??= error[key];
-			break;
-		}
-		seen.add(error);
-		error = error.cause as typeof error;
+	const postgresError = [...withCauses(value.raw)].find(({ code }) => isSqlState(code));
+	if (postgresError) {
+		for (const key of POSTGRES_IDENTIFIERS) value[key] ??= postgresError[key];
 	}
 	return value;
 }

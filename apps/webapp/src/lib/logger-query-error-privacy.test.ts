@@ -1,9 +1,9 @@
-import { Writable } from "node:stream";
 import { DrizzleQueryError } from "drizzle-orm/errors";
-import pino from "pino";
+import { Cause, Exit } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DatabaseError } from "@/lib/effect/errors";
-import { notNullFailure, postgresFailure } from "@/test/log-redaction";
+import { captureLogLines } from "@/test/log-redaction";
+import { notNullFailure, postgresFailure } from "@/test/postgres-failure";
 import { logger } from "./logger";
 
 const CLIENT_IP = "203.0.113.42";
@@ -25,22 +25,12 @@ function databaseError(cause: unknown): DatabaseError {
 
 describe("logger with a failed query (#2355)", () => {
 	let lines: string[];
-	let stream: unknown;
-	const internals = logger as unknown as Record<symbol, unknown>;
+	let restore: () => void;
 
 	beforeEach(() => {
-		lines = [];
-		stream = internals[pino.symbols.streamSym];
-		internals[pino.symbols.streamSym] = new Writable({
-			write(chunk, _encoding, done) {
-				lines.push(String(chunk));
-				done();
-			},
-		});
+		({ lines, restore } = captureLogLines(logger));
 	});
-	afterEach(() => {
-		internals[pino.symbols.streamSym] = stream;
-	});
+	afterEach(() => restore());
 
 	/** The one line that `log` wrote, checked for the bound values. */
 	function loggedLine(log: () => void): { text: string; line: Record<string, any> } {
@@ -141,6 +131,26 @@ describe("logger with a failed query (#2355)", () => {
 		expect(loggedLine(log).text).toContain("values ($1, $2)");
 	});
 
+	it.each([
+		["a failure", () => Cause.fail(databaseError(failedQuery()))],
+		["a defect", () => Cause.die(failedQuery())],
+		["an exit", () => Exit.fail(databaseError(failedQuery()))],
+	])("logs no bound value of %s that Effect carries", (_what, build) => {
+		loggedLine(() => logger.error({ cause: build(), error: build() }, "failed"));
+	});
+
+	it("still writes a line for an error that cannot be read", () => {
+		const unreadable = Object.defineProperty(new Error("x"), "message", {
+			get() {
+				throw new Error("unreadable");
+			},
+		});
+
+		const { line } = loggedLine(() => logger.error({ error: unreadable }, "failed"));
+
+		expect(line.msg).toBe("failed");
+	});
+
 	it("survives errors that name each other as cause", () => {
 		const outer = databaseError(undefined);
 		const query = failedQuery(outer as unknown as Error);
@@ -163,7 +173,7 @@ describe("logger with a failed query (#2355)", () => {
 
 	it("logs other errors as they are", () => {
 		const error = Object.assign(new Error('Unknown value "blue"'), {
-			code: "EINVAL",
+			code: "E2BIG",
 			detail: "not a colour",
 			params: ["blue"],
 		});
@@ -173,7 +183,7 @@ describe("logger with a failed query (#2355)", () => {
 			type: "Error",
 			message: 'Unknown value "blue"',
 			stack: error.stack,
-			code: "EINVAL",
+			code: "E2BIG",
 			detail: "not a colour",
 			params: ["blue"],
 		});

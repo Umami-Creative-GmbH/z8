@@ -16,29 +16,6 @@ export function drizzleQueryFailure(query: string, params: unknown[]): DrizzleQu
 	return new DrizzleQueryError(query, params, postgresError);
 }
 
-/** A failure as the pg driver reports it: named "error", with PostgreSQL's fields as properties. */
-export function postgresFailure(message: string, fields: Record<string, unknown>): Error {
-	const error = Object.assign(new Error(message), { severity: "ERROR", ...fields });
-	error.name = "error";
-	error.stack = `error: ${message}\n    at Parser.parseErrorMessage (/app/pg-protocol/dist/parser.js:285:98)`;
-	return error;
-}
-
-/** A NOT NULL violation, whose `detail` repeats the whole row. */
-export function notNullFailure(row: string[]): Error {
-	return postgresFailure(
-		'null value in column "token" of relation "session" violates not-null constraint',
-		{
-			code: "23502",
-			detail: `Failing row contains (${row.join(", ")}).`,
-			schema: "public",
-			table: "session",
-			column: "token",
-			routine: "ExecConstraints",
-		},
-	);
-}
-
 /** A failed `DatabaseService.query` whose cause is a drizzle query failure binding `params`. */
 export function databaseFailure(operation: string, params: unknown[]): DatabaseError {
 	return new DatabaseError({
@@ -63,4 +40,18 @@ export async function serializedLog(logged: unknown): Promise<string> {
 		serializers[key] ? serializers[key](value) : value,
 	]);
 	return JSON.stringify(Object.fromEntries(entries));
+}
+
+/** Collect the lines the app logger writes, until `restore`. */
+export function captureLogLines(logger: object): { lines: string[]; restore: () => void } {
+	const internals = logger as Record<symbol, unknown>;
+	const stream = internals[pino.symbols.streamSym];
+	const lines: string[] = [];
+	internals[pino.symbols.streamSym] = { write: (line: string) => lines.push(line) };
+	return {
+		lines,
+		restore: () => {
+			internals[pino.symbols.streamSym] = stream;
+		},
+	};
 }

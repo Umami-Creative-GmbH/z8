@@ -1,11 +1,10 @@
-import { Writable } from "node:stream";
 import { inspect } from "node:util";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { DrizzleQueryError } from "drizzle-orm/errors";
-import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { notNullFailure } from "@/test/log-redaction";
+import { captureLogLines } from "@/test/log-redaction";
+import { notNullFailure } from "@/test/postgres-failure";
 import { betterAuthLogger } from "./better-auth-logger";
 import { installConsoleQueryPrivacy } from "./console-query-privacy";
 import { logger } from "./logger";
@@ -39,22 +38,14 @@ function authWithFailingSessions(query: string) {
 }
 
 describe("Better Auth's log (#2355)", () => {
-	const internals = logger as unknown as Record<symbol, unknown>;
-	let stream: unknown;
 	let lines: string[];
+	let restore: () => void;
 
 	beforeEach(() => {
-		lines = [];
-		stream = internals[pino.symbols.streamSym];
-		internals[pino.symbols.streamSym] = new Writable({
-			write(chunk, _encoding, done) {
-				lines.push(String(chunk));
-				done();
-			},
-		});
+		({ lines, restore } = captureLogLines(logger));
 	});
 	afterEach(() => {
-		internals[pino.symbols.streamSym] = stream;
+		restore();
 		vi.unstubAllGlobals();
 	});
 

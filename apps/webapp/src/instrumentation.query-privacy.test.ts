@@ -57,6 +57,8 @@ describe("failed query privacy (#2355)", () => {
 		expect(spans.rejected).toContain("22P02");
 		expect(spans.violation).toContain("23502");
 		expect(spans["status-only"]).toContain("invalid input syntax for type inet");
+		expect(spans.instrumented).toContain("(code: 22007)");
+		expect(spans.instrumented).toContain('Retried \\"session.insert\\"');
 		expectNoBoundValues(collector.text());
 		expectNoBoundValues(output);
 	}, 60_000);

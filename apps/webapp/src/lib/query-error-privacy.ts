@@ -20,24 +20,22 @@ const DRIZZLE_PARAMS = "\nparams: ";
 /** The fields of a PostgreSQL error that hold values, or a statement with values written into it. */
 const POSTGRES_VALUE_FIELDS = new Set(["detail", "where", "internalQuery"]);
 
-/** PostgreSQL's wording before a quoted value, for a message that comes without its SQLSTATE. */
-const POSTGRES_QUOTES_VALUE =
-	/invalid input syntax for |invalid input value for enum |malformed (?:array|record|range|multirange) literal|(?:date\/time|interval) field value out of range|time zone displacement out of range|invalid cidr value|time zone "|value "/;
-/** The wordings above that also occur in other errors: PostgreSQL's end like this. */
-const POSTGRES_VALUE_SUFFIX = /" (?:not recognized|is out of range for type )/;
+/** PostgreSQL's wording around a quoted value, for a message that comes without its SQLSTATE. */
+const BEFORE_VALUE =
+	/invalid input syntax for |invalid input value for enum |malformed (?:array|record|range|multirange) literal|(?:date\/time field value|interval field value|time zone displacement|timestamp|date) out of range: "|invalid cidr value|time zone "(?=[\s\S]*" not recognized)/;
+const AFTER_VALUE = /" is out of range for type /;
 
-/** A five-character SQLSTATE. All that hold values have a digit; Node's `EPIPE` has none. */
+/** A SQLSTATE of PostgreSQL's classes or of our triggers (`Z8`), unlike Node's `EPIPE` or `E2BIG`. */
 export function isSqlState(code: unknown): code is string {
-	return typeof code === "string" && /^(?=.*\d)[\dA-Z]{5}$/.test(code);
+	return typeof code === "string" && /^(?:\d[\dA-Z]|F0|HV|P0|XX|Z8)[\dA-Z]{3}$/.test(code);
 }
 
 /** Where PostgreSQL's quoted value may start in a message, or -1. */
 function quotedValueStart(text: string, sqlState?: unknown): number {
 	if (isSqlState(sqlState) && sqlState.startsWith("22")) return text.indexOf('"');
-	const wording = POSTGRES_QUOTES_VALUE.exec(text);
-	if (!wording) return -1;
-	if (/^(?:time zone|value) "$/.test(wording[0]) && !POSTGRES_VALUE_SUFFIX.test(text)) return -1;
-	return text.indexOf('"', wording.index);
+	const before = BEFORE_VALUE.exec(text);
+	if (before) return text.indexOf('"', before.index);
+	return AFTER_VALUE.test(text) ? text.indexOf('"') : -1;
 }
 
 /** A message without the values a failed query bound. `sqlState` is its error's code, if known. */
@@ -79,12 +77,21 @@ function isPlainObject(value: object): boolean {
 	return prototype === null || prototype === Object.prototype;
 }
 
-/** Errors, lists and plain objects are searched; other objects (requests, clients) are not. */
+/** What carries an Effect failure. These are class instances, but hold ordinary fields only. */
+const EFFECT_CARRIERS = ["~effect/Cause", "~effect/Cause/Reason", "~effect/Exit"];
+
+/**
+ * Errors, Effect failures, lists and plain objects are searched. Other objects, such as requests
+ * and clients, are not: they may be large, and a copy would lose their private members.
+ */
 function isSearched(value: unknown): value is Fields {
 	return (
 		typeof value === "object" &&
 		value !== null &&
-		(value instanceof Error || Array.isArray(value) || isPlainObject(value))
+		(value instanceof Error ||
+			Array.isArray(value) ||
+			isPlainObject(value) ||
+			EFFECT_CARRIERS.some((marker) => marker in value))
 	);
 }
 
@@ -183,8 +190,12 @@ function copyWithoutBoundValues(value: unknown, copies: Map<unknown, unknown>): 
 /**
  * `value` without the bound values of a failed query in it or in anything it holds, such as a
  * nested cause. Returns a copy, so the error that is thrown stays whole, and `value` itself when
- * there is nothing to remove.
+ * there is nothing to remove. Never throws: a value that cannot be read is replaced as a whole.
  */
 export function withoutBoundValues<T>(value: T): T {
-	return holdsBoundValues(value) ? (copyWithoutBoundValues(value, new Map()) as T) : value;
+	try {
+		return holdsBoundValues(value) ? (copyWithoutBoundValues(value, new Map()) as T) : value;
+	} catch {
+		return new Error("Not logged: could not be checked for the values of a failed query") as T;
+	}
 }

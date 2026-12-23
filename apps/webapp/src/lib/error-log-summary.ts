@@ -3,10 +3,9 @@
  * code, operation, the database identifiers it hit and its stack frames, never a message,
  * cause or bound params.
  *
- * Log this instead of the raw error wherever a failed query bound free text (a reason, a note):
- * drizzle-orm's `DrizzleQueryError` writes every param into its message and an enumerable
- * `params` field, `DatabaseError` keeps it as `cause`, and pino's error serializer adds every
- * cause's message and stack to the logged line.
+ * Log this instead of the raw error wherever a message itself may hold user-written text. The
+ * values a failed query bound need no summary: the logger removes them from every error
+ * (`query-error-privacy.ts`).
  */
 export interface ErrorLogSummary {
 	name: string;

@@ -9,15 +9,18 @@ import { withSpanFields } from "./span-fields";
 
 type SpanEvent = ReadableSpan["events"][number];
 
-/** The SQLSTATE of a span's failure: an exception's type is its code when it has one. */
-function sqlStateOf(span: ReadableSpan): unknown {
-	return [
-		span.attributes["error.type"],
-		...span.events.map(({ attributes }) => attributes?.["exception.type"]),
-	].find(isSqlState);
+/**
+ * The SQLSTATE an exception event names: as its type, which is the error's code when it has one,
+ * or in the text that the pg instrumentation records instead of the error.
+ */
+function sqlStateOf({ attributes }: SpanEvent): string | undefined {
+	const message = attributes?.["exception.message"];
+	const named = typeof message === "string" ? /\(code: (\w+)\)$/.exec(message)?.[1] : undefined;
+	return [attributes?.["exception.type"], named].find(isSqlState);
 }
 
-function eventWithoutBoundValues(event: SpanEvent, sqlState: unknown): SpanEvent {
+function eventWithoutBoundValues(event: SpanEvent): SpanEvent {
+	const sqlState = sqlStateOf(event);
 	const message = event.attributes?.["exception.message"];
 	const attributes = Object.entries(event.attributes ?? {}).map(([name, value]) => {
 		if (typeof value !== "string") return [name, value];
@@ -47,10 +50,10 @@ export class QueryErrorPrivacySpanProcessor implements SpanProcessor {
 			this.delegate.onEnd(span);
 			return;
 		}
-		const sqlState = sqlStateOf(span);
+		const sqlState = events.map(sqlStateOf).find(isSqlState);
 		this.delegate.onEnd(
 			withSpanFields(span, {
-				events: events.map((event) => eventWithoutBoundValues(event, sqlState)),
+				events: events.map(eventWithoutBoundValues),
 				status: status.message
 					? { ...status, message: messageWithoutBoundValues(status.message, sqlState) }
 					: status,
