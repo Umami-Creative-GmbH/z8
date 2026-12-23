@@ -10,6 +10,7 @@ import {
 	runIngress,
 	verifiedCancelledRead,
 } from "./ingress-stream-probe.mjs";
+import { qualifiedNextVersion } from "./qualified-next-version.mjs";
 
 test("passive diagnostic refuses other navigation conditions before reading a fixture", async () => {
 	await assert.rejects(
@@ -184,7 +185,7 @@ async function fixtureTest(run) {
 				containers: [],
 				origin: "http://localhost:50754",
 				sourceBuild: source,
-				nextVersion: "16.4.3",
+				nextVersion: qualifiedNextVersion,
 				replicas: { a: { port: 50755 }, b: { port: 50756 } },
 				env: {
 					POSTGRES_HOST: "127.0.0.1",

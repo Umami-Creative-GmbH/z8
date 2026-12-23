@@ -6,7 +6,7 @@ import {
   matchingNextStreamCompletionPatch,
 } from "./next-stream-completion-patch.mjs";
 
-test("one canonical five-field Next condition rejects every missing, changed or extra field", () => {
+test("one canonical Next condition rejects every missing, changed or extra field", () => {
   assert.equal(isNextStreamCompletionPatch(nextStreamCompletionPatch), true);
   assert.equal(
     isNextStreamCompletionPatch(

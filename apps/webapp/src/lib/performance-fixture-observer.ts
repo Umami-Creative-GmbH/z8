@@ -11,13 +11,15 @@ import type { FixtureNativeCoverage } from "./performance-fixture-native-coverag
 import { withSpanFields } from "./span-fields";
 
 export const fixtureObserverVersion = 2;
+/** Requalify before changing: docs/performance/2340-next-16-4-6-requalification.md */
+const qualifiedNextVersion = "16.4.6";
 export const eventLoopProbeIntervalMs = 10;
 const retainedProbes = 30000;
 const observedHandlers = new WeakSet<CacheHandler>();
 
 /** Preserve the installed native handler object: custom registration changes Next's built-in reuse rules. */
 function observeNextDefaultCache(): boolean {
-	if (nextPackage.version !== "16.4.3") return false;
+	if (nextPackage.version !== qualifiedNextVersion) return false;
 	let handler: CacheHandler | undefined;
 	try {
 		handler = getCacheHandler("default");
