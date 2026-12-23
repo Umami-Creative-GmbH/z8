@@ -150,6 +150,8 @@ function LogoCard({ controller }: { controller: BrandingFormController }) {
 								alt={t("settings.branding.logo.preview", "Logo preview")}
 								fill
 								sizes="80px"
+								// The storage host is runtime configuration, unknown to the image optimizer.
+								unoptimized
 								className="object-contain"
 							/>
 						) : (
@@ -235,6 +237,7 @@ function BackgroundImageCard({
 								)}
 								fill
 								sizes="192px"
+								unoptimized
 								className="object-cover"
 							/>
 						) : (

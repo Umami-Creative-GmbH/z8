@@ -210,6 +210,14 @@ describe("AuthLayout", () => {
 		);
 	});
 
+	it("backs the footer so its text and link states stay readable on any image", async () => {
+		render(await AuthLayoutContent({ children: <div>Auth content</div> }));
+
+		const backing = screen.getByText("Info footer").parentElement;
+		expect(backing?.className).toContain("bg-slate-950/85");
+		expect(backing?.className).toContain("[&_*]:!text-white");
+	});
+
 	it("clears the notch and home indicator of the store app shell (#846)", async () => {
 		render(await AuthLayoutContent({ children: <div>Auth content</div> }));
 

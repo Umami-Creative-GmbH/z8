@@ -70,6 +70,8 @@ export function AuthFormWrapper({
 												fill
 												sizes="128px"
 												src={branding.logoUrl}
+												// The storage host is runtime configuration, unknown to the image optimizer.
+												unoptimized
 											/>
 										</div>
 									) : branding?.appName ? (

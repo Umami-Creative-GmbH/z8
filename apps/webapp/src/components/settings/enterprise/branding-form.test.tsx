@@ -58,6 +58,26 @@ describe("BrandingForm", () => {
 		);
 		expect(toast.success).not.toHaveBeenCalled();
 	});
+
+	it("previews saved images straight from storage", () => {
+		const logoUrl = "https://files.acme.test/logo.webp";
+		const backgroundImageUrl = "https://files.acme.test/background.webp";
+		render(
+			<BrandingForm
+				organizationId="org_1"
+				initialBranding={{
+					logoUrl,
+					backgroundImageUrl,
+					appName: null,
+					primaryColor: null,
+					accentColor: null,
+				}}
+			/>,
+		);
+		expect(screen.getByAltText("Logo preview").getAttribute("src")).toBe(logoUrl);
+		expect(screen.getByAltText("Background preview").getAttribute("src")).toBe(backgroundImageUrl);
+	});
+
 	it("updates pristine branding on refresh and retains edited branding", async () => {
 		const branding = {
 			logoUrl: null,
