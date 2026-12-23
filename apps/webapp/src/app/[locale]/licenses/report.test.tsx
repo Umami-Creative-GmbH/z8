@@ -136,10 +136,10 @@ describe("public licenses report", () => {
 			screen
 				.getByRole("link", { name: "Terms of Service" })
 				.getAttribute("href"),
-		).toBe("https://www.z8-time.app/terms-app");
+		).toBe("/de/legal/terms");
 		expect(
 			screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href"),
-		).toBe("https://www.z8-time.app/privacy-app");
+		).toBe("/de/legal/privacy");
 		expect(screen.getByRole("link", { name: "Trust Center" })).toBeTruthy();
 	});
 

@@ -34,6 +34,7 @@ const PUBLIC_ROUTES = [
 	"/verify-email-pending",
 	"/verify-2fa",
 	"/licenses",
+	"/legal",
 	"/join",
 	"/setup",
 	// Kiosk devices have no user session; they authenticate with a device token (#859).

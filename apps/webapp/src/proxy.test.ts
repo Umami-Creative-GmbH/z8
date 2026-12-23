@@ -87,7 +87,7 @@ describe("proxy matcher", () => {
 			},
 		);
 
-		it.each(["/en/sign-in", "/gsw/sign-in", "/en/licenses"])(
+		it.each(["/en/sign-in", "/gsw/sign-in", "/en/licenses", "/en/legal/imprint", "/de/legal/trust-center"])(
 			"keeps the camera blocked on the public page %s",
 			async (path) => {
 				expect(await policy(path)).toBe("camera=(), microphone=(), geolocation=(self)");

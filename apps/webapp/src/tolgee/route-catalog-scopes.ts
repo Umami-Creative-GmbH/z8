@@ -19,6 +19,7 @@ const EXTRA_SCOPES: Record<string, Namespace[]> = {
 	"/billing": ["common", "billing"],
 	"/join": ["common", "auth", "setup", "settings/people"],
 	"/licenses": ["common", "auth", "settings/generic"],
+	"/legal": ["common", "auth"],
 	"/settings/import": ["common", "settings/generic", "settings/integrations", "calendar"],
 	"/settings/organization": ["common", "settings/generic", "organization"],
 	"/settings/profile": ["common", "settings/generic", "setup"],
