@@ -88,6 +88,18 @@ function TranslatedMeta() {
 			<title>{DEFAULT_META.title}</title>
 			<meta content={DEFAULT_META.description} name="description" />
 			<meta content={DEFAULT_META.keywords} name="keywords" />
+			<meta content="website" property="og:type" />
+			<meta content="offdot.time" property="og:site_name" />
+			<meta content={DEFAULT_META.title} property="og:title" />
+			<meta content={DEFAULT_META.description} property="og:description" />
+			<meta content="/og-image.png?v=4" property="og:image" />
+			<meta content="1200" property="og:image:width" />
+			<meta content="630" property="og:image:height" />
+			<meta content="offdot.time — Employee time tracking and workforce management" property="og:image:alt" />
+			<meta content="summary_large_image" name="twitter:card" />
+			<meta content={DEFAULT_META.title} name="twitter:title" />
+			<meta content={DEFAULT_META.description} name="twitter:description" />
+			<meta content="/og-image.png?v=4" name="twitter:image" />
 		</>
 	);
 }
@@ -198,28 +210,44 @@ export default async function LocaleLayout({ children, params }: Props) {
 				<meta content="offdot. GmbH" name="author" />
 				<meta content="#131416" name="theme-color" />
 				<meta content="light dark" name="color-scheme" />
-				{/* `?v=3`: the service worker serves icons cache-first, so a new query string is what makes existing installs fetch the redesigned files. */}
-				<link href="/favicon.svg?v=3" rel="icon" type="image/svg+xml" />
-				<link href="/favicon.ico?v=3" rel="icon" sizes="any" type="image/x-icon" />
+				{/* `?v=4`: the service worker serves icons cache-first, so a new query string is what makes existing installs fetch the redesigned files. */}
+				<link href="/favicon.svg?v=4" rel="icon" type="image/svg+xml" />
+				<link href="/favicon.ico?v=4" rel="icon" sizes="any" type="image/x-icon" />
 				<link
-					href="/apple-touch-icon.png?v=3"
+					href="/apple-touch-icon.png?v=4"
 					rel="apple-touch-icon"
 					sizes="180x180"
 				/>
 				<link
-					href="/favicon-32x32.png?v=3"
+					href="/favicon-32x32.png?v=4"
+					media="(prefers-color-scheme: light)"
 					rel="icon"
 					sizes="32x32"
 					type="image/png"
 				/>
 				<link
-					href="/favicon-16x16.png?v=3"
+					href="/favicon-32x32-dark.png?v=4"
+					media="(prefers-color-scheme: dark)"
+					rel="icon"
+					sizes="32x32"
+					type="image/png"
+				/>
+				<link
+					href="/favicon-16x16.png?v=4"
+					media="(prefers-color-scheme: light)"
+					rel="icon"
+					sizes="16x16"
+					type="image/png"
+				/>
+				<link
+					href="/favicon-16x16-dark.png?v=4"
+					media="(prefers-color-scheme: dark)"
 					rel="icon"
 					sizes="16x16"
 					type="image/png"
 				/>
 				<link href="/site.webmanifest" rel="manifest" />
-				<link color="#7057FF" href="/safari-pinned-tab.svg?v=3" rel="mask-icon" />
+				<link color="#7057FF" href="/safari-pinned-tab.svg?v=4" rel="mask-icon" />
 				<meta content="#7057FF" name="msapplication-TileColor" />
 				<meta content="offdot.time" name="apple-mobile-web-app-title" />
 				<meta content="offdot.time" name="application-name" />

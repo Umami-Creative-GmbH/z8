@@ -17,6 +17,7 @@ const RESERVED_ORGANIZATION_SLUGS: ReadonlySet<string> = new Set([
 	"status",
 	"staging",
 	"telemetry",
+	"insights",
 	"compliance",
 	"cdn",
 	"assets",

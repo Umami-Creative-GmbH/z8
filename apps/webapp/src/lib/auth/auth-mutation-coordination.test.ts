@@ -396,6 +396,7 @@ describe("reserved organization slugs", () => {
 		"status",
 		"staging",
 		"telemetry",
+		"insights",
 		"compliance",
 		"cdn",
 		"assets",
