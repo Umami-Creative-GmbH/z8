@@ -3,10 +3,9 @@
  * code, operation, the database identifiers it hit and its stack frames, never a message,
  * cause or bound params.
  *
- * Log this instead of the raw error wherever a failed query bound free text (a reason, a note):
- * drizzle-orm's `DrizzleQueryError` writes every param into its message and an enumerable
- * `params` field, `DatabaseError` keeps it as `cause`, and pino's error serializer adds every
- * cause's message and stack to the logged line.
+ * Log this instead of the raw error wherever a message itself may hold user-written text. The
+ * values a failed query bound need no summary: the logger removes them from every error
+ * (`query-error-privacy.ts`).
  */
 export interface ErrorLogSummary {
 	name: string;
@@ -46,6 +45,11 @@ const V8_FRAME = new RegExp(
 	String.raw`^at (?:${CALLEE} \((?:${CALL_SITE})\)|(?:async )?${LOCATION})$`,
 );
 
+/** Whether a trimmed line of a stack is shaped like a V8 frame. */
+export function isStackFrame(line: string): boolean {
+	return V8_FRAME.test(line);
+}
+
 /**
  * The stack's real frames only. A frame-shaped line is kept only if it is shaped like a V8
  * frame and is not part of the current message, so neither a message changed after the stack
@@ -58,7 +62,7 @@ function stackFrames(error: Error): string[] | undefined {
 	const frames = stack
 		.split("\n")
 		.map((line) => line.trim())
-		.filter((line) => V8_FRAME.test(line) && !message.includes(line))
+		.filter((line) => isStackFrame(line) && !message.includes(line))
 		.slice(0, MAX_FRAMES);
 	return frames.length > 0 ? frames : undefined;
 }

@@ -10,6 +10,7 @@ import {
 } from "@opentelemetry/sdk-trace";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 import { ClientPrivacySpanProcessor } from "@/lib/client-privacy-telemetry";
+import { installConsoleQueryPrivacy } from "@/lib/console-query-privacy";
 import { isolateFixtureExporter } from "@/lib/performance-fixture-export-scope";
 import {
 	FixtureNativeCoverage,
@@ -22,6 +23,7 @@ import {
 	fixtureObserverVersion,
 	observeFixturePgResponse,
 } from "@/lib/performance-fixture-observer";
+import { QueryErrorPrivacySpanProcessor } from "@/lib/query-error-telemetry";
 import { SetupPrivacySpanProcessor } from "@/lib/setup/telemetry";
 
 // Node.js-only startup. `instrumentation.ts` imports this module only when
@@ -65,6 +67,7 @@ class ExceptionOnlySpanProcessor implements SpanProcessor {
 export async function registerNodeRuntime() {
 	// Standalone deployments do not execute next.config.ts at runtime.
 	process.env.TZ ||= "UTC";
+	installConsoleQueryPrivacy();
 
 	const isBuildTime =
 		process.env.NEXT_PHASE === "phase-production-build" ||
@@ -131,6 +134,7 @@ export async function registerNodeRuntime() {
 		resource,
 		spanProcessors: spanProcessors
 			.map((processor) => new ClientPrivacySpanProcessor(processor))
+			.map((processor) => new QueryErrorPrivacySpanProcessor(processor))
 			.map((processor) => new SetupPrivacySpanProcessor(processor))
 			.map((processor) =>
 				fixtureObserver

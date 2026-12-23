@@ -12,7 +12,7 @@ import {
 const loggerError = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/logger", () => ({
-	createLogger: vi.fn(() => ({ info: vi.fn(), error: loggerError })),
+	createLogger: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: loggerError })),
 }));
 
 vi.mock("@/env", () => ({

@@ -8,7 +8,7 @@ import type { CacheHandler } from "next/cache";
 import { getCacheHandler } from "next/dist/server/use-cache/handlers";
 import nextPackage from "next/package.json";
 import type { FixtureNativeCoverage } from "./performance-fixture-native-coverage";
-import { withSpanAttributes } from "./span-attributes";
+import { withSpanFields } from "./span-fields";
 
 export const fixtureObserverVersion = 2;
 export const eventLoopProbeIntervalMs = 10;
@@ -115,7 +115,7 @@ export class FixturePerformanceSpanProcessor implements SpanProcessor {
 			"z8.perf.event_loop.complete": this.sequence - start <= retainedProbes,
 			...(count > 0 ? { "z8.perf.event_loop.max_delay_ms": maximum } : {}),
 		};
-		this.delegate.onEnd(withSpanAttributes(span, attributes));
+		this.delegate.onEnd(withSpanFields(span, { attributes }));
 	}
 
 	forceFlush() {
