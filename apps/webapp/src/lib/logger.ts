@@ -1,6 +1,7 @@
 import { trace } from "@opentelemetry/api";
 import pino from "pino";
 import { env } from "@/env";
+import { isSqlState, withoutBoundValues } from "./query-error-privacy";
 
 const isDev = env.NODE_ENV === "development";
 const hasRemoteOtel = Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT);
@@ -73,8 +74,28 @@ function withoutRedisArguments(value: unknown): unknown {
 	return value;
 }
 
+/** What PostgreSQL names of a failure. */
+const POSTGRES_IDENTIFIERS = ["code", "constraint", "schema", "table", "column"] as const;
+
+/** Add what PostgreSQL names when its error is a cause, whose fields pino does not log. */
+function withPostgresIdentifiers(value: unknown): unknown {
+	if (!isSerializedError(value)) return value;
+	const seen = new Set<unknown>();
+	let error = value.raw as Record<string, unknown> | null | undefined;
+	while (error && !seen.has(error)) {
+		if (isSqlState(error.code)) {
+			for (const key of POSTGRES_IDENTIFIERS) value[key] ??= error[key];
+			break;
+		}
+		seen.add(error);
+		error = error.cause as typeof error;
+	}
+	return value;
+}
+
 function serializeError(error: Error): unknown {
-	return withoutRedisArguments(pino.stdSerializers.err(error));
+	const serialized = pino.stdSerializers.err(withoutBoundValues(error));
+	return withPostgresIdentifiers(withoutRedisArguments(serialized));
 }
 
 export const logger = pino({
@@ -82,8 +103,14 @@ export const logger = pino({
 	transport,
 	// Pino serializes errors only under `err`; this codebase logs them as `{ error }`,
 	// whose Error properties are not enumerable and would otherwise log as `{}`.
-	// `err` is replaced too, so that neither key logs the arguments of a failed Redis command.
+	// `err` is replaced too, so that neither key logs the arguments of a failed Redis command or query.
 	serializers: { err: serializeError, error: serializeError },
+	hooks: {
+		// Pino takes a missing message from the raw error, and other keys pass no serializer.
+		logMethod(args, method) {
+			method.apply(this, args.map(withoutBoundValues) as typeof args);
+		},
+	},
 	mixin() {
 		const span = trace.getActiveSpan();
 		if (!span) return {};

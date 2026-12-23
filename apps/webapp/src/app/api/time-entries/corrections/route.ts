@@ -582,7 +582,7 @@ export async function POST(request: NextRequest) {
 		if (domainError instanceof ValidationError) {
 			return NextResponse.json({ error: domainError.message }, { status: 400 });
 		}
-		console.error("Error creating correction entry:", error);
+		logger.error({ error }, "Error creating correction entry");
 
 		// Handle specific Effect errors
 		if (error instanceof Error) {
@@ -736,7 +736,7 @@ export async function GET(request: NextRequest) {
 		if (error instanceof ClockingAccessError) {
 			return NextResponse.json({ error: error.message }, { status: 403 });
 		}
-		console.error("Error fetching corrections:", error);
+		logger.error({ error }, "Error fetching corrections");
 		return NextResponse.json(
 			{ error: "Internal server error" },
 			{ status: 500 },

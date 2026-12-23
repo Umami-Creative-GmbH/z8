@@ -46,6 +46,11 @@ const V8_FRAME = new RegExp(
 	String.raw`^at (?:${CALLEE} \((?:${CALL_SITE})\)|(?:async )?${LOCATION})$`,
 );
 
+/** Whether a trimmed line of a stack is shaped like a V8 frame. */
+export function isStackFrame(line: string): boolean {
+	return V8_FRAME.test(line);
+}
+
 /**
  * The stack's real frames only. A frame-shaped line is kept only if it is shaped like a V8
  * frame and is not part of the current message, so neither a message changed after the stack
@@ -58,7 +63,7 @@ function stackFrames(error: Error): string[] | undefined {
 	const frames = stack
 		.split("\n")
 		.map((line) => line.trim())
-		.filter((line) => V8_FRAME.test(line) && !message.includes(line))
+		.filter((line) => isStackFrame(line) && !message.includes(line))
 		.slice(0, MAX_FRAMES);
 	return frames.length > 0 ? frames : undefined;
 }
