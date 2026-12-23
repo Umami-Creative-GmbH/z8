@@ -1,19 +1,12 @@
 /**
  * Child process of `instrumentation.redis-privacy.test.ts`: the real server instrumentation,
- * Redis client and rate limiter. It runs on Node because OpenTelemetry patches `ioredis`
- * through Node's module loader, which Vitest's module runner bypasses.
+ * Redis client and rate limiter.
  */
 import { trace } from "@opentelemetry/api";
+import { registerTelemetry } from "./register-telemetry";
 
 async function run() {
-	// The build phase starts telemetry but skips storage, health checks and setup.
-	process.env.NEXT_PHASE = "phase-production-build";
-	// Named in full because tsx reads "instrumentation.node" as a native addon.
-	const { registerNodeRuntime } = (await import(
-		new URL("../instrumentation.node.ts", import.meta.url).href
-	)) as typeof import("@/instrumentation.node");
-	await registerNodeRuntime();
-	delete process.env.NEXT_PHASE;
+	await registerTelemetry();
 
 	// Imported after registration so that the instrumentation can patch ioredis.
 	const { checkRateLimit } = await import("@/lib/rate-limit");
