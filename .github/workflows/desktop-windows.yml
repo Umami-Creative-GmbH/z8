@@ -2,13 +2,14 @@ name: Desktop Windows
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    branches: [dev, main]
+    # Not main: path filters see a release PR's whole diff, so one desktop change
+    # would rebuild the installer on every later push to dev.
+    branches: [dev]
+    # Only inputs of the desktop build. The root manifest and lockfile change mostly for
+    # other workspaces; run this workflow manually for a lockfile-only desktop update.
     paths:
       - 'apps/desktop/**'
-      - 'apps/webapp/src/app/api/desktop/**'
-      - 'package.json'
-      - 'bun.lock'
-      - 'bunfig.toml'
+      - '!apps/desktop/**/*.md'
       - '.github/workflows/desktop-windows.yml'
   workflow_dispatch:
 permissions:

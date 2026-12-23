@@ -87,6 +87,17 @@ test("successful core publishes and desktop completions select apply; only a man
     assert.equal(Boolean(dryRun(github, { apply: input })), !expectedApply);
   }
 });
+test("Windows installers build only for desktop changes on PRs into dev, or manually", () => {
+  const triggers = desktop.split("\non:\n")[1].split("\npermissions:\n")[0].replace(/^\s*#.*\n/gm, "");
+  assert.equal(triggers, `  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    branches: [dev]
+    paths:
+      - 'apps/desktop/**'
+      - '!apps/desktop/**/*.md'
+      - '.github/workflows/desktop-windows.yml'
+  workflow_dispatch:`);
+});
 test("installer uploads carry identity and 14-day expiry; signed release remains separate", () => {
   assert.match(desktop, /name: desktop-windows-unsigned-review-only\s+retention-days: 14/);
   assert.match(desktop, /review-build.json/);
