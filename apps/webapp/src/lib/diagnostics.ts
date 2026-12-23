@@ -22,7 +22,6 @@ export function getAuthRequestDiagnostics(headers: HeaderReader) {
 		referer: headers.get("referer"),
 		xForwardedHost: headers.get("x-forwarded-host"),
 		xForwardedProto: headers.get("x-forwarded-proto"),
-		xForwardedFor: headers.get("x-forwarded-for"),
 		hasCookieHeader: cookieHeader.length > 0,
 		sessionCookies: Object.fromEntries(
 			SESSION_COOKIE_NAMES.map((cookieName) => [

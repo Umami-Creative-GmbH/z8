@@ -47,4 +47,48 @@ describe("an abandoned audit write scan", () => {
 			updateSnapshot.mockRestore();
 		}
 	}, 15_000);
+
+	it("ends the tsgo process that it spawns after the abandon, while still connecting", async () => {
+		const { scanAuditWrites } = await import("./audit-write-scan");
+		const { NativeSourceAnalysisAbandonedError } = await import("@/lib/typescript/native-source-analysis");
+		// Test-only reach into the client. Constructing an API starts nothing: it connects on its first request.
+		type Client = { process?: ChildProcess; connect(): Promise<void> };
+		const unused = (new API() as unknown as { client: Client }).client;
+		const prototype = Object.getPrototypeOf(unused) as Client;
+		const originalConnect = prototype.connect;
+		let child: ChildProcess | undefined;
+		const connect = vi.spyOn(prototype, "connect").mockImplementation(async function watched(this: Client) {
+			await originalConnect.call(this);
+			child = this.process;
+		});
+		// Hold the scan open, so only the abandon can end tsgo, not the scan finishing and closing it.
+		const originalUpdateSnapshot = API.prototype.updateSnapshot;
+		const updateSnapshot = vi.spyOn(API.prototype, "updateSnapshot").mockImplementation(async function held(
+			this: API,
+			...args
+		) {
+			await originalUpdateSnapshot.apply(this, args);
+			return new Promise<never>(() => {});
+		});
+		try {
+			const scan = scanAuditWrites(webapp);
+			// Microtasks only, to abandon before the spawn; bounded, since they would starve Vitest's timeout.
+			for (let turn = 0; turn < 1000 && connect.mock.calls.length === 0; turn++) await Promise.resolve();
+			expect(connect).toHaveBeenCalled();
+			expect((connect.mock.contexts[0] as Client).process).toBeUndefined();
+
+			abandonLoadedNativeSourceAnalysis();
+			await expect(scan).rejects.toBeInstanceOf(NativeSourceAnalysisAbandonedError);
+			await connect.mock.results[0]?.value;
+			expect(child?.pid).toBeDefined();
+			for (let attempt = 0; attempt < 50 && child?.exitCode === null && child.signalCode === null; attempt++) {
+				await new Promise((resolve) => setTimeout(resolve, 100));
+			}
+			expect(child?.exitCode !== null || child?.signalCode !== null).toBe(true);
+		} finally {
+			connect.mockRestore();
+			updateSnapshot.mockRestore();
+			child?.kill("SIGKILL");
+		}
+	}, 15_000);
 });

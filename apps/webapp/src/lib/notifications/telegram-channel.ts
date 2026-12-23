@@ -20,6 +20,7 @@ import {
 import type { ChatDispatchTargetHint } from "@/lib/chat-installations/runtime-target";
 import { createLogger } from "@/lib/logger";
 import { localizeOutboundNotification } from "./outbound-localization";
+import { loggableParams } from "./recipient-only-metadata";
 import { resolveRecipientDisplayContext } from "./recipient-display-context";
 import type { NotificationType } from "./types";
 
@@ -220,7 +221,7 @@ export async function sendTelegramNotification(
 				{ classification: "provider_error", causeError: error },
 			);
 		}
-		logger.error({ error, params }, "Failed to send Telegram notification");
+		logger.error({ error, params: loggableParams(params) }, "Failed to send Telegram notification");
 		throw error;
 	}
 }
