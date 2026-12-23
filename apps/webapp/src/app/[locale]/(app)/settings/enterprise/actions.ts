@@ -33,6 +33,7 @@ import {
 	verifyDomainOwnership,
 	withUsableSsoProvider,
 } from "@/lib/domain";
+import { parseBrandColor } from "@/lib/domain/brand-colors";
 import { SSO_BUTTON_ICONS, SSO_BUTTON_LABEL_MAX_LENGTH } from "@/lib/domain/sso-button";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { selectVerifiedEnterpriseIdentityDomain } from "@/lib/enterprise-identity/enforcement";
@@ -977,6 +978,11 @@ export const getBrandingAction = organizationAction(
 );
 
 const brandingText = z.string().max(2048).nullable().optional();
+const brandingColor = z
+	.string()
+	.refine((value) => parseBrandColor(value) !== null, "Enter a hex color such as #3b82f6")
+	.nullable()
+	.optional();
 
 export const updateBrandingAction = organizationAction(
 	{
@@ -986,8 +992,8 @@ export const updateBrandingAction = organizationAction(
 			logoUrl: brandingText,
 			backgroundImageUrl: brandingText,
 			appName: z.string().max(255).nullable().optional(),
-			primaryColor: z.string().max(64).nullable().optional(),
-			accentColor: z.string().max(64).nullable().optional(),
+			primaryColor: brandingColor,
+			accentColor: brandingColor,
 		}),
 	},
 	({ organizationId, input }) =>

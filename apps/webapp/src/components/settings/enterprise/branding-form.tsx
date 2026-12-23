@@ -19,8 +19,17 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	TFormControl,
+	TFormDescription,
+	TFormItem,
+	TFormLabel,
+	TFormMessage,
+} from "@/components/ui/tanstack-form";
+import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { useImageUpload } from "@/hooks/use-image-upload";
 import type { OrganizationBranding } from "@/lib/domain";
+import { parseBrandColor } from "@/lib/domain/brand-colors";
 
 interface BrandingFormProps {
 	initialBranding: OrganizationBranding;
@@ -46,13 +55,7 @@ function useBrandingFormController({ initialBranding, organizationId }: Branding
 	const setBranding = (update: SetStateAction<OrganizationBranding>) => {
 		const previous = form.store.state.values;
 		const next = typeof update === "function" ? update(previous) : update;
-		for (const field of [
-			"logoUrl",
-			"backgroundImageUrl",
-			"appName",
-			"primaryColor",
-			"accentColor",
-		] as const) {
+		for (const field of ["logoUrl", "backgroundImageUrl", "appName"] as const) {
 			if (next[field] !== previous[field]) form.setFieldValue(field, next[field]);
 		}
 	};
@@ -111,6 +114,7 @@ function useBrandingFormController({ initialBranding, organizationId }: Branding
 	return {
 		backgroundUpload,
 		branding,
+		form,
 		handleBackgroundChange,
 		handleLogoChange,
 		handleSave,
@@ -319,12 +323,77 @@ function AppNameCard({ controller }: { controller: BrandingFormController }) {
 	);
 }
 
+function BrandColorField({
+	controller,
+	name,
+	label,
+	hint,
+	hexLabel,
+	pickerDefault,
+}: {
+	controller: BrandingFormController;
+	name: "primaryColor" | "accentColor";
+	label: string;
+	hint: string;
+	hexLabel: string;
+	pickerDefault: string;
+}) {
+	const { form, t } = controller;
+	const validate = ({ value }: { value: string | null }) =>
+		value === null || parseBrandColor(value)
+			? undefined
+			: t("settings.branding.colors.invalid", "Enter a hex color such as #3b82f6, or reset it.");
+
+	return (
+		// onMount: colors saved before hex validation existed show their error right away.
+		<form.Field name={name} validators={{ onMount: validate, onChange: validate }}>
+			{(field) => {
+				const hasError = fieldHasError(field);
+				return (
+					<TFormItem className="min-w-0">
+						<TFormLabel htmlFor={name} hasError={hasError}>
+							{label}
+						</TFormLabel>
+						<TFormDescription>{hint}</TFormDescription>
+						<div className="flex flex-wrap items-center gap-3">
+							<Input
+								id={name}
+								type="color"
+								// The native picker only accepts #rrggbb.
+								value={parseBrandColor(field.state.value) ?? pickerDefault}
+								onChange={(e) => field.handleChange(e.target.value)}
+								className="w-16 h-10 p-1 cursor-pointer"
+							/>
+							<TFormControl hasError={hasError}>
+								<Input
+									value={field.state.value ?? ""}
+									placeholder={pickerDefault}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(e.target.value || null)}
+									className="max-w-32"
+									aria-label={hexLabel}
+								/>
+							</TFormControl>
+							{field.state.value && (
+								<Button variant="ghost" size="sm" onClick={() => field.handleChange(null)}>
+									{t("common.reset", "Reset")}
+								</Button>
+							)}
+						</div>
+						<TFormMessage field={field} />
+					</TFormItem>
+				);
+			}}
+		</form.Field>
+	);
+}
+
 function ThemeColorsCard({
 	controller,
 }: {
 	controller: BrandingFormController;
 }) {
-	const { branding, setBranding, t } = controller;
+	const { t } = controller;
 
 	return (
 		<Card>
@@ -334,115 +403,41 @@ function ThemeColorsCard({
 				</CardTitle>
 				<CardDescription>
 					{t(
-						"settings.branding.colors.description",
-						"Customize the primary and accent colors for your login page.",
+						"settings.branding.colors.appDescription",
+						"Customize the primary and accent colors of the app and login page on your organization's domains.",
 					)}
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
 				<div className="grid gap-6 sm:grid-cols-2">
-					<div className="min-w-0">
-						<Label htmlFor="primaryColor">
-							{t("settings.branding.colors.primary", "Primary Color")}
-						</Label>
-						<p className="text-sm text-muted-foreground mb-2">
-							{t(
-								"settings.branding.colors.primaryHint",
-								"Used for buttons, links, and focus states",
-							)}
-						</p>
-						<div className="flex flex-wrap items-center gap-3">
-							<Input
-								id="primaryColor"
-								type="color"
-								value={branding.primaryColor || "#3b82f6"}
-								onChange={(e) =>
-									setBranding((prev) => ({
-										...prev,
-										primaryColor: e.target.value,
-									}))
-								}
-								className="w-16 h-10 p-1 cursor-pointer"
-							/>
-							<Input
-								value={branding.primaryColor || ""}
-								placeholder="#3b82f6"
-								onChange={(e) =>
-									setBranding((prev) => ({
-										...prev,
-										primaryColor: e.target.value || null,
-									}))
-								}
-								className="max-w-32"
-								aria-label={t(
-									"settings.branding.colors.primaryHex",
-									"Primary color hex value",
-								)}
-							/>
-							{branding.primaryColor && (
-								<Button
-									variant="ghost"
-									size="sm"
-									onClick={() =>
-										setBranding((prev) => ({ ...prev, primaryColor: null }))
-									}
-								>
-									{t("common.reset", "Reset")}
-								</Button>
-							)}
-						</div>
-					</div>
-					<div className="min-w-0">
-						<Label htmlFor="accentColor">
-							{t("settings.branding.colors.accent", "Accent Color (Optional)")}
-						</Label>
-						<p className="text-sm text-muted-foreground mb-2">
-							{t(
-								"settings.branding.colors.accentHint",
-								"Secondary color for highlights",
-							)}
-						</p>
-						<div className="flex flex-wrap items-center gap-3">
-							<Input
-								id="accentColor"
-								type="color"
-								value={branding.accentColor || "#10b981"}
-								onChange={(e) =>
-									setBranding((prev) => ({
-										...prev,
-										accentColor: e.target.value,
-									}))
-								}
-								className="w-16 h-10 p-1 cursor-pointer"
-							/>
-							<Input
-								value={branding.accentColor || ""}
-								placeholder="#10b981"
-								onChange={(e) =>
-									setBranding((prev) => ({
-										...prev,
-										accentColor: e.target.value || null,
-									}))
-								}
-								className="max-w-32"
-								aria-label={t(
-									"settings.branding.colors.accentHex",
-									"Accent color hex value",
-								)}
-							/>
-							{branding.accentColor && (
-								<Button
-									variant="ghost"
-									size="sm"
-									onClick={() =>
-										setBranding((prev) => ({ ...prev, accentColor: null }))
-									}
-								>
-									{t("common.reset", "Reset")}
-								</Button>
-							)}
-						</div>
-					</div>
+					<BrandColorField
+						controller={controller}
+						name="primaryColor"
+						label={t("settings.branding.colors.primary", "Primary Color")}
+						hint={t(
+							"settings.branding.colors.primaryHint",
+							"Used for buttons, links, and focus states",
+						)}
+						hexLabel={t(
+							"settings.branding.colors.primaryHex",
+							"Primary color hex value",
+						)}
+						pickerDefault="#3b82f6"
+					/>
+					<BrandColorField
+						controller={controller}
+						name="accentColor"
+						label={t("settings.branding.colors.accent", "Accent Color (Optional)")}
+						hint={t(
+							"settings.branding.colors.accentHint",
+							"Secondary color for highlights",
+						)}
+						hexLabel={t(
+							"settings.branding.colors.accentHex",
+							"Accent color hex value",
+						)}
+						pickerDefault="#10b981"
+					/>
 				</div>
 			</CardContent>
 		</Card>

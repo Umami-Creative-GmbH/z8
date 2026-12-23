@@ -96,7 +96,7 @@ export const organizationBranding = pgTable(
 		appName: text("app_name"), // Override "z8" branding
 
 		// Theme customization
-		primaryColor: text("primary_color"), // e.g., "#3b82f6" or "oklch(0.6 0.2 250)"
+		primaryColor: text("primary_color"), // "#rgb" or "#rrggbb"; pages ignore anything else
 		accentColor: text("accent_color"), // Optional secondary color
 
 		createdAt: timestamp("created_at").defaultNow().notNull(),

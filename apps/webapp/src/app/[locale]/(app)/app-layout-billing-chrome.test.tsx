@@ -132,6 +132,9 @@ vi.mock("@/components/billing/billing-recovery-header", () => ({
 		/>
 	),
 }));
+vi.mock("@/components/brand-colors/request-brand-colors", () => ({
+	RequestBrandColors: () => null,
+}));
 vi.mock("@/components/billing/trial-banner", () => ({ TrialBanner: () => null }));
 vi.mock("@/components/offline", () => ({ OfflineBanner: () => null }));
 vi.mock("@/components/organization/organization-deletion-banner", () => ({

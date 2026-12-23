@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 
 interface ShareLayoutProps {
@@ -10,6 +11,7 @@ interface ShareLayoutProps {
 export default function ShareLayout({ children, params }: ShareLayoutProps) {
 	return (
 		<RouteTranslationBoundary route="/share" params={params}>
+			<RequestBrandColors />
 			<div className="min-h-svh bg-background">{children}</div>
 		</RouteTranslationBoundary>
 	);

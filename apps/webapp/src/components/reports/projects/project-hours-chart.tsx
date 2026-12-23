@@ -47,11 +47,11 @@ export function ProjectHoursChart({ data }: ProjectHoursChartProps) {
 	const chartConfig = {
 		hours: {
 			label: t("reports.projects.chart.dailyHours", "Daily Hours"),
-			color: "hsl(var(--chart-1))",
+			color: "var(--chart-1)",
 		},
 		cumulativeHours: {
 			label: t("reports.projects.chart.cumulativeHours", "Cumulative Hours"),
-			color: "hsl(var(--chart-2))",
+			color: "var(--chart-2)",
 		},
 	} satisfies ChartConfig;
 

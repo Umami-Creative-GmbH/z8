@@ -255,6 +255,19 @@ describe("enterprise settings actions", () => {
 		expectNothingTouched();
 	});
 
+	it("saves brand colors only as hex values and passes a reset through", async () => {
+		for (const primaryColor of ["blue", "#12345", "#fff}body{display:none"]) {
+			await expect(actions.updateBrandingAction({ primaryColor })).resolves.toMatchObject({
+				success: false,
+			});
+		}
+		expect(mocks.domain.updateOrganizationBranding).not.toHaveBeenCalled();
+
+		const saved = { primaryColor: "#0F62FE", accentColor: null };
+		await expect(actions.updateBrandingAction(saved)).resolves.toMatchObject({ success: true });
+		expect(mocks.domain.updateOrganizationBranding).toHaveBeenCalledWith("org-1", saved);
+	});
+
 	it("registers SAML metadata in Better Auth 1.7's IdP metadata envelope for the session's organization", async () => {
 		const result = await actions.registerEnterpriseIdentitySSOProviderAction({
 			protocol: "saml",

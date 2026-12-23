@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { AuthBackground } from "@/components/auth-background";
 import { AuthShellControls } from "@/components/auth-shell-controls";
+import { BrandColors } from "@/components/brand-colors/brand-colors";
 import { InfoFooter } from "@/components/info-footer";
 import { AuthContentLoading } from "@/components/shells/auth-content-loading";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -167,6 +168,7 @@ export async function AuthLayoutContent({
 
 	return (
 		<DomainAuthProvider domainContext={domainContext}>
+			<BrandColors branding={domainContext?.branding} />
 			{/* Cookie consent script - injected on auth pages only */}
 			{cookieConsentScriptProps.src ? (
 				<Script

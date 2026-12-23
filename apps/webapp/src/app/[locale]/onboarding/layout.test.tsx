@@ -66,6 +66,10 @@ vi.mock("@/components/onboarding/onboarding-progress-provider", () => ({
 	},
 }));
 
+vi.mock("@/components/brand-colors/request-brand-colors", () => ({
+	RequestBrandColors: () => null,
+}));
+
 vi.mock("@/components/info-footer", () => ({
 	InfoFooter: () => <footer>Info footer</footer>,
 }));
