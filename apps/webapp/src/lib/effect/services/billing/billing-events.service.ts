@@ -15,6 +15,7 @@ import type { DatabaseError, StripeError } from "@/lib/effect/errors";
 import { withStripeSubscriptionMutation } from "@/lib/effect/services/billing/billing-configuration";
 import { findFullSeatItem, findKioskSeatItem } from "@/lib/effect/services/billing/seat-items";
 import { DatabaseService } from "@/lib/effect/services/database.service";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import {
 	notificationParam,
@@ -26,10 +27,9 @@ import { StripeService } from "./stripe.service";
 import { SubscriptionService } from "./subscription.service";
 
 const logger = createLogger("BillingEventsService");
-const DEFAULT_APP_URL = "https://app.z8-time.app";
 
 const getBillingUrl = () => {
-	const appUrl = env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || DEFAULT_APP_URL;
+	const appUrl = env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || HOSTED_APP_URL;
 	return `${appUrl}/settings/billing`;
 };
 

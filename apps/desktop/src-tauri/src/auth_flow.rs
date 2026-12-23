@@ -90,7 +90,7 @@ pub fn validate_server(server: &str) -> Result<String> {
         || url.fragment().is_some()
     {
         return Err(anyhow!(
-            "Enter a trusted HTTPS server origin, for example https://ui.z8-time.app."
+            "Enter a trusted HTTPS server origin, for example https://time.offdot.eu."
         ));
     }
     Ok(url.as_str().trim_end_matches('/').into())

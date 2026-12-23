@@ -5,6 +5,7 @@ import { useTranslate } from "@tolgee/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { HOSTED_DOCS_URL } from "@/lib/hosted-domain";
 
 export function ApiKeyDocumentation({ children }: { children?: ReactNode }) {
 	const { t } = useTranslate();
@@ -32,7 +33,7 @@ export function ApiKeyDocumentation({ children }: { children?: ReactNode }) {
 				<div className="flex flex-wrap gap-2">
 					<Button variant="outline" asChild>
 						<a
-							href="https://docs.z8-time.app/docs/api-reference"
+							href={`${HOSTED_DOCS_URL}/api-reference`}
 							target="_blank"
 							rel="noreferrer"
 						>

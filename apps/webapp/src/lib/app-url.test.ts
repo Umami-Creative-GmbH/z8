@@ -10,7 +10,7 @@ const mockState = vi.hoisted(() => ({
 		},
 	},
 	env: {
-		PLATFORM_DOMAIN: "ui.z8-time.app" as string | undefined,
+		PLATFORM_DOMAIN: "time.offdot.eu" as string | undefined,
 	},
 }));
 
@@ -30,7 +30,7 @@ const { getDefaultAppBaseUrl, getOrganizationBaseUrl } = await import(
 describe("getOrganizationBaseUrl", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		mockState.env.PLATFORM_DOMAIN = "ui.z8-time.app";
+		mockState.env.PLATFORM_DOMAIN = "time.offdot.eu";
 		vi.stubEnv("BETTER_AUTH_URL", undefined);
 		vi.stubEnv("NEXT_PUBLIC_APP_URL", undefined);
 	});
@@ -58,17 +58,17 @@ describe("getOrganizationBaseUrl", () => {
 		});
 
 		await expect(getOrganizationBaseUrl("org_123")).resolves.toBe(
-			"https://acme.ui.z8-time.app",
+			"https://acme.time.offdot.eu",
 		);
 	});
 
 	it("returns the default app URL when organization lookup fails", async () => {
-		vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://ui.z8-time.app");
+		vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://time.offdot.eu");
 		mockState.domainConfig.mockResolvedValueOnce(null);
 		mockState.db.query.organization.findFirst.mockResolvedValueOnce(null);
 
 		await expect(getOrganizationBaseUrl("org_123")).resolves.toBe(
-			"https://ui.z8-time.app",
+			"https://time.offdot.eu",
 		);
 	});
 

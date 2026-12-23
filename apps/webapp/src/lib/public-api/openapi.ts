@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { HOSTED_APP_URL } from "../hosted-domain";
 import type { PublicApiEndpoint } from "./endpoint";
 import { PROBLEM_CONTENT_TYPE, PROBLEM_TYPES } from "./problem";
 import { API_KEY_SCOPES } from "./scopes";
@@ -137,7 +138,7 @@ export function buildOpenApiDocument(endpoints: readonly PublicApiEndpoint[]) {
 				"Errors are `application/problem+json` (RFC 9457). Within `/api/v1`, changes only add fields or endpoints.",
 			].join("\n"),
 		},
-		servers: [{ url: "https://ui.z8-time.app", description: "Z8" }],
+		servers: [{ url: HOSTED_APP_URL, description: "Z8" }],
 		security: [{ apiKey: [] }],
 		tags: [...new Set(endpoints.map((endpoint) => endpoint.tag))].map((name) => ({ name })),
 		paths,

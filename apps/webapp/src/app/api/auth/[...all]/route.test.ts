@@ -42,26 +42,26 @@ describe("rejectUnsupportedPlatformHost", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockState.classifyDomainHost.mockImplementation((host: string | null) => {
-			if (host === "missing.ui.z8-time.app") {
+			if (host === "missing.time.offdot.eu") {
 				return {
 					type: "platformOrganization",
-					hostname: "missing.ui.z8-time.app",
+					hostname: "missing.time.offdot.eu",
 					label: "missing",
-					rootDomain: "ui.z8-time.app",
+					rootDomain: "time.offdot.eu",
 				};
 			}
 
-			if (host === "acme.ui.z8-time.app") {
+			if (host === "acme.time.offdot.eu") {
 				return {
 					type: "platformOrganization",
-					hostname: "acme.ui.z8-time.app",
+					hostname: "acme.time.offdot.eu",
 					label: "acme",
-					rootDomain: "ui.z8-time.app",
+					rootDomain: "time.offdot.eu",
 				};
 			}
 
-			if (host === "ui.z8-time.app") {
-				return { type: "main", hostname: "ui.z8-time.app" };
+			if (host === "time.offdot.eu") {
+				return { type: "main", hostname: "time.offdot.eu" };
 			}
 
 			return null;
@@ -72,10 +72,10 @@ describe("rejectUnsupportedPlatformHost", () => {
 		mockState.resolvePlatformOrganization.mockResolvedValue(null);
 
 		const response = await rejectUnsupportedPlatformHost(
-			new Request("https://ui.z8-time.app/api/auth/session", {
+			new Request("https://time.offdot.eu/api/auth/session", {
 				headers: {
-					host: "ui.z8-time.app",
-					"x-forwarded-host": "missing.ui.z8-time.app",
+					host: "time.offdot.eu",
+					"x-forwarded-host": "missing.time.offdot.eu",
 				},
 			}),
 		);
@@ -92,8 +92,8 @@ describe("rejectUnsupportedPlatformHost", () => {
 		mockState.resolvePlatformOrganization.mockResolvedValue({ id: "org_123" });
 
 		const response = await rejectUnsupportedPlatformHost(
-			new Request("https://acme.ui.z8-time.app/api/auth/session", {
-				headers: { host: "acme.ui.z8-time.app" },
+			new Request("https://acme.time.offdot.eu/api/auth/session", {
+				headers: { host: "acme.time.offdot.eu" },
 			}),
 		);
 
@@ -106,10 +106,10 @@ describe("rejectUnsupportedPlatformHost", () => {
 		mockState.resolvePlatformOrganization.mockResolvedValue({ id: "org_123" });
 
 		const response = await rejectUnsupportedPlatformHost(
-			new Request("https://acme.ui.z8-time.app/api/auth/session", {
+			new Request("https://acme.time.offdot.eu/api/auth/session", {
 				headers: {
-					host: "acme.ui.z8-time.app",
-					"x-forwarded-host": "acme.ui.z8-time.app",
+					host: "acme.time.offdot.eu",
+					"x-forwarded-host": "acme.time.offdot.eu",
 				},
 			}),
 		);
@@ -121,9 +121,9 @@ describe("rejectUnsupportedPlatformHost", () => {
 	it.each(methods)(
 		"exports %s through the platform host check",
 		async (method) => {
-			const request = new Request("https://ui.z8-time.app/api/auth/session", {
+			const request = new Request("https://time.offdot.eu/api/auth/session", {
 				method,
-				headers: { host: "ui.z8-time.app" },
+				headers: { host: "time.offdot.eu" },
 			});
 
 			const response = await route[method](request);
@@ -131,7 +131,7 @@ describe("rejectUnsupportedPlatformHost", () => {
 			expect(response.status).toBe(200);
 			await expect(response.json()).resolves.toEqual({ method });
 			expect(mockState.classifyDomainHost).toHaveBeenCalledWith(
-				"ui.z8-time.app",
+				"time.offdot.eu",
 			);
 			expect(mockState.handlers[method]).toHaveBeenCalledOnce();
 			expect(mockState.handlers[method]).toHaveBeenCalledWith(request);
@@ -145,10 +145,10 @@ describe("rejectUnsupportedPlatformHost", () => {
 		async (method) => {
 			mockState.resolvePlatformOrganization.mockResolvedValue(null);
 			const request = new Request(
-				"https://missing.ui.z8-time.app/api/auth/session",
+				"https://missing.time.offdot.eu/api/auth/session",
 				{
 					method,
-					headers: { host: "missing.ui.z8-time.app" },
+					headers: { host: "missing.time.offdot.eu" },
 				},
 			);
 

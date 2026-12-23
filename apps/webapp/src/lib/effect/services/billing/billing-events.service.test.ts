@@ -227,8 +227,8 @@ describe("BillingEventsService", () => {
 			data: expect.objectContaining({
 				organizationName: "Acme GmbH",
 				customerEmail: "billing@example.com",
-				billingUrl: "https://app.z8-time.app/settings/billing",
-				billingPortalUrl: "https://app.z8-time.app/settings/billing",
+				billingUrl: "https://time.offdot.eu/settings/billing",
+				billingPortalUrl: "https://time.offdot.eu/settings/billing",
 				// 2026-05-27T00:00Z is still May 26 in the organization's timezone.
 				trialEndsAt: notificationParam.plainDate(parsePlainDate("2026-05-26")),
 			}),
@@ -458,7 +458,7 @@ describe("BillingEventsService", () => {
 				expect.objectContaining({
 					templateKey: "billing-payment-failed",
 					data: expect.objectContaining({
-						invoiceUrl: "https://app.z8-time.app/settings/billing",
+						invoiceUrl: "https://time.offdot.eu/settings/billing",
 					}),
 				}),
 			);

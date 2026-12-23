@@ -133,7 +133,7 @@ describe("AuthLayout", () => {
 		mockState.getPlatformDomainConfig.mockResolvedValue(null);
 		mockState.domainAuthProviderContext = null;
 		mockState.env.MAIN_DOMAIN = "app.z8.test";
-		mockState.env.PLATFORM_DOMAIN = "ui.z8-time.app";
+		mockState.env.PLATFORM_DOMAIN = "time.offdot.eu";
 		mockState.env.TURNSTILE_SITE_KEY = undefined;
 	});
 
@@ -259,13 +259,13 @@ describe("AuthLayout", () => {
 
 	it("uses platform organization context on platform subdomains", async () => {
 		mockState.headers.mockResolvedValue(
-			new Headers({ host: "acme.ui.z8-time.app" }),
+			new Headers({ host: "acme.time.offdot.eu" }),
 		);
 		mockState.classifyDomainHost.mockReturnValue({
 			type: "platformOrganization",
-			hostname: "acme.ui.z8-time.app",
+			hostname: "acme.time.offdot.eu",
 			label: "acme",
-			rootDomain: "ui.z8-time.app",
+			rootDomain: "time.offdot.eu",
 		});
 		mockState.env.TURNSTILE_SITE_KEY = "site_key";
 		mockState.getCookieConsentScript.mockResolvedValue(
@@ -274,8 +274,8 @@ describe("AuthLayout", () => {
 		mockState.getPlatformDomainConfig.mockResolvedValue({
 			organizationId: "org_123",
 			organizationSlug: "acme",
-			domain: "acme.ui.z8-time.app",
-			canonicalDomain: "acme.ui.z8-time.app",
+			domain: "acme.time.offdot.eu",
+			canonicalDomain: "acme.time.offdot.eu",
 			isCanonical: true,
 			authConfig: {
 				emailPasswordEnabled: true,
@@ -300,7 +300,7 @@ describe("AuthLayout", () => {
 		render(await AuthLayoutContent({ children: <div>Auth content</div> }));
 
 		expect(mockState.getPlatformDomainConfig).toHaveBeenCalledWith(
-			"acme.ui.z8-time.app",
+			"acme.time.offdot.eu",
 		);
 		expect(mockState.getDomainConfig).not.toHaveBeenCalled();
 		expect(mockState.getCookieConsentScript).toHaveBeenCalled();
@@ -316,12 +316,12 @@ describe("AuthLayout", () => {
 
 	it("rejects unsupported platform subdomains instead of using global auth context", async () => {
 		mockState.headers.mockResolvedValue(
-			new Headers({ host: "deep.acme.ui.z8-time.app" }),
+			new Headers({ host: "deep.acme.time.offdot.eu" }),
 		);
 		mockState.classifyDomainHost.mockReturnValue({
 			type: "unknownPlatform",
-			hostname: "deep.acme.ui.z8-time.app",
-			rootDomain: "ui.z8-time.app",
+			hostname: "deep.acme.time.offdot.eu",
+			rootDomain: "time.offdot.eu",
 		});
 
 		await expect(
@@ -335,13 +335,13 @@ describe("AuthLayout", () => {
 
 	it("rejects missing platform organizations instead of using global auth context", async () => {
 		mockState.headers.mockResolvedValue(
-			new Headers({ host: "missing.ui.z8-time.app" }),
+			new Headers({ host: "missing.time.offdot.eu" }),
 		);
 		mockState.classifyDomainHost.mockReturnValue({
 			type: "platformOrganization",
-			hostname: "missing.ui.z8-time.app",
+			hostname: "missing.time.offdot.eu",
 			label: "missing",
-			rootDomain: "ui.z8-time.app",
+			rootDomain: "time.offdot.eu",
 		});
 		mockState.getPlatformDomainConfig.mockResolvedValue(null);
 
@@ -351,7 +351,7 @@ describe("AuthLayout", () => {
 
 		expect(mockState.notFound).toHaveBeenCalled();
 		expect(mockState.getPlatformDomainConfig).toHaveBeenCalledWith(
-			"missing.ui.z8-time.app",
+			"missing.time.offdot.eu",
 		);
 		expect(mockState.getDomainConfig).not.toHaveBeenCalled();
 		expect(mockState.domainAuthProviderContext).toBeNull();

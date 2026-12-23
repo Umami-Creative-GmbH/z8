@@ -78,7 +78,7 @@
 	<true/>
 	<key>WKAppBoundDomains</key>
 	<array>
-		<string>ui.z8-time.app</string>
+		<string>time.offdot.eu</string>
 		<string>localhost</string>
 	</array>
 </dict>

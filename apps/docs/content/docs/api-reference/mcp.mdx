@@ -8,7 +8,7 @@ Z8 offers the Public API as an [MCP](https://modelcontextprotocol.io) server, so
 
 ## Server URL and authentication
 
-- **URL:** `https://ui.z8-time.app/api/mcp`
+- **URL:** `https://time.offdot.eu/api/mcp`
 - **Transport:** Streamable HTTP. The server is stateless, so it keeps no session between requests.
 - **Authentication:** an organization API key, sent as `Authorization: Bearer z8_org…`. Create one under **Settings → Enterprise → API Keys** (see [API Keys](/docs/guide/admin-guide/api-keys)).
 
@@ -49,7 +49,7 @@ The data rules are the same as for the API, and each tool's description repeats 
 ### Claude Code
 
 ```bash
-claude mcp add --transport http z8 https://ui.z8-time.app/api/mcp \
+claude mcp add --transport http z8 https://time.offdot.eu/api/mcp \
   --header "Authorization: Bearer z8_org…"
 ```
 
@@ -61,7 +61,7 @@ Add the server to `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` fo
 {
   "mcpServers": {
     "z8": {
-      "url": "https://ui.z8-time.app/api/mcp",
+      "url": "https://time.offdot.eu/api/mcp",
       "headers": { "Authorization": "Bearer z8_org…" }
     }
   }
@@ -72,7 +72,7 @@ Add the server to `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` fo
 
 Any MCP client that connects to a Streamable HTTP server with a custom header works. Configure:
 
-- the URL `https://ui.z8-time.app/api/mcp`;
+- the URL `https://time.offdot.eu/api/mcp`;
 - the header `Authorization: Bearer z8_org…`.
 
 Clients that speak an older protocol revision (2025-era, starting with `initialize`) are served statelessly too.

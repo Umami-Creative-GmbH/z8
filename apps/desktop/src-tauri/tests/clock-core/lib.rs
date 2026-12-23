@@ -107,6 +107,12 @@ mod tests {
     }
 }
 
+#[path = "../../src/settings.rs"]
+mod settings;
+
+#[cfg(test)]
+mod settings_tests;
+
 #[cfg(test)]
 mod credential_tests;
 #[path = "../../src/credentials.rs"]

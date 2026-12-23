@@ -14,6 +14,7 @@ import { currentRosterDigestManager } from "@/lib/bot-platform/current-roster-te
 import { getBotTranslate } from "@/lib/bot-platform/i18n";
 import type { DailyDigestData } from "@/lib/bot-platform/types";
 import { extractRedactedErrorDiagnostics } from "@/lib/chat-installations/durable-dispatch";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import { resolveRecipientDisplayContext } from "@/lib/notifications/recipient-display-context";
 import { shouldSkipDigestForManager } from "@/lib/teams/jobs/daily-digest";
@@ -146,7 +147,7 @@ export async function processTelegramBotDigest(
 			: await getOrganizationPrivateConversations(bot.organizationId);
 	if (conversations.length === 0) return 0;
 
-	const appUrl = env.APP_URL || "https://z8-time.app";
+	const appUrl = env.APP_URL || HOSTED_APP_URL;
 	const [{ buildDigestDataForManager }, { complianceExceptionInboxScopesFor }] = await Promise.all([
 		import("@/lib/teams/jobs/daily-digest"),
 		import("@/lib/approvals/inbox/compliance-exception-inbox"),

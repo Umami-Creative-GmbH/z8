@@ -183,7 +183,7 @@ describe("navigation manifest", () => {
 
 		expect(buildSecondaryNav(t, ALL_CAPABILITIES, navOptions).map((item) => item.url)).toEqual([
 			"/settings",
-			"https://docs.z8-time.app/docs",
+			"https://docs.time.offdot.eu/docs",
 			"https://github.com/Umami-Creative-GmbH/z8/issues",
 			"/platform-admin",
 		]);

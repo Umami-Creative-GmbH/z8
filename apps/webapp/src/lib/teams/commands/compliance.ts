@@ -13,6 +13,7 @@ import {
 	TeamsComplianceService,
 	TeamsComplianceServiceLive,
 } from "@/lib/effect/services/teams-compliance.service";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import { buildComplianceCard } from "../cards/compliance-card";
 import { compose, withPermission } from "./middleware/permissions.middleware";
@@ -107,7 +108,7 @@ async function complianceHandler(ctx: BotCommandContext): Promise<BotCommandResp
 		}
 
 		// Build Adaptive Card
-		const appUrl = env.APP_URL || "https://z8-time.app";
+		const appUrl = env.APP_URL || HOSTED_APP_URL;
 		const card = buildComplianceCard({
 			summary,
 			daysBack,

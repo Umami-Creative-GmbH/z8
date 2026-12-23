@@ -34,7 +34,7 @@
  * waits for the commit.
  */
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins/admin";
 import {
 	type OrganizationOptions,
@@ -45,6 +45,7 @@ import {
 	type AuthorizationMutationScope,
 	protectAuthorizationMutation,
 } from "@/lib/authorization/authorization-mutation";
+import { isReservedOrganizationSlug } from "@/lib/organization/reserved-slugs";
 import { createOrganizationTrackingSettings } from "@/lib/organization/tracking-setup";
 import { acquireExclusiveUserConfigurationAccessGuards } from "@/lib/time-tracking/work-transaction";
 import {
@@ -178,6 +179,8 @@ type JoiningHook<Data> = (
 export type CoordinatedOrganizationHookInput = Required<
 	Pick<OrganizationHooks, "beforeUpdateOrganization" | "beforeCreateInvitation">
 > & {
+	/** The stored slug, so an organization can keep a reserved one it already has. */
+	findOrganizationSlug: (organizationId: string) => Promise<string | undefined>;
 	/** Invitation acceptance fires only `afterAcceptInvitation`. */
 	joinOnAcceptedInvitation: JoiningHook<HookData<"afterAcceptInvitation">>;
 	/** Organization creation and a member added directly. */
@@ -195,14 +198,25 @@ async function joinInAuthTransaction<Data>(
 	await queueAfterAuthTransactionCommit(afterCommit);
 }
 
+/** A slug whose host belongs to the platform is refused for every caller (#2357). */
+function reservedSlugError() {
+	return new APIError("BAD_REQUEST", {
+		code: "ORGANIZATION_SLUG_RESERVED",
+		message: "This slug is reserved. Please choose a different one.",
+	});
+}
+
 export function createCoordinatedOrganizationHooks(
 	hooks: CoordinatedOrganizationHookInput,
 ): OrganizationHooks {
 	return {
 		// Refuses before the organization row is written, so an uncoordinated
 		// creation cannot leave an organization without its owner or rollout rows.
-		beforeCreateOrganization: async () => {
+		beforeCreateOrganization: async ({ organization }) => {
 			requireAuthTransaction("organization creation");
+			if (organization.slug && isReservedOrganizationSlug(organization.slug)) {
+				throw reservedSlugError();
+			}
 		},
 		afterCreateOrganization: async ({ organization, user }) => {
 			const transaction = requireAuthTransaction("organization creation");
@@ -213,7 +227,17 @@ export function createCoordinatedOrganizationHooks(
 				actorUserId: user.id,
 			});
 		},
-		beforeUpdateOrganization: hooks.beforeUpdateOrganization,
+		beforeUpdateOrganization: async (data) => {
+			const { slug } = data.organization;
+			if (
+				slug !== undefined &&
+				isReservedOrganizationSlug(slug) &&
+				slug !== (await hooks.findOrganizationSlug(data.member.organizationId))
+			) {
+				throw reservedSlugError();
+			}
+			return hooks.beforeUpdateOrganization(data);
+		},
 		beforeCreateInvitation: hooks.beforeCreateInvitation,
 		beforeUpdateMemberRole: async ({ member, organization }) => {
 			await protectAuthMutation("organization member role update", {

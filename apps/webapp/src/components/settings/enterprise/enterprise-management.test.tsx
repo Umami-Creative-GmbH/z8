@@ -28,6 +28,8 @@ vi.mock("@tolgee/react", () => ({
 	}),
 }));
 
+vi.mock("next-intl", () => ({ useLocale: () => "en" }));
+
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 // The actions are mocked as plain values; the result unwrap is identity here.
@@ -51,9 +53,6 @@ vi.mock("@/app/[locale]/(app)/settings/enterprise/actions", () => ({
 vi.mock("./domain-add-dialog", () => ({ DomainAddDialog: () => null }));
 vi.mock("./domain-auth-config-dialog", () => ({
 	DomainAuthConfigDialog: () => null,
-}));
-vi.mock("./domain-verification-dialog", () => ({
-	DomainVerificationDialog: () => null,
 }));
 vi.mock("./sso-provider-dialog", () => ({ SSOProviderDialog: () => null }));
 vi.mock("./social-oauth-dialog", () => ({ SocialOAuthDialog: () => null }));
@@ -152,6 +151,25 @@ describe("enterprise management visual surfaces", () => {
 	});
 });
 
+describe("custom domain verification", () => {
+	it("shows the installation's own platform domain as the CNAME target", () => {
+		render(
+			<DomainManagement
+				defaultUrls={{ canonical: "https://acme.time.selfhosted.test" }}
+				initialDomains={[domain]}
+				initialPlatformAuth={platformAuth}
+				organizationId="org_123"
+				platformDomain="time.selfhosted.test"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+
+		expect(
+			screen.getByText(/CNAME record pointing login\.acme\.test to time\.selfhosted\.test\./),
+		).toBeTruthy();
+	});
+});
+
 describe("enterprise management deletion", () => {
 	it("confirms domain deletion before removing the domain from local state", async () => {
 		deleteDomainActionMock.mockResolvedValue(undefined);
@@ -161,6 +179,7 @@ describe("enterprise management deletion", () => {
 				initialDomains={[domain]}
 				initialPlatformAuth={platformAuth}
 				organizationId="org_123"
+				platformDomain="time.selfhosted.test"
 			/>,
 		);
 		fireEvent.click(
@@ -239,6 +258,7 @@ const removals = [
 					initialDomains={[domain]}
 					initialPlatformAuth={platformAuth}
 					organizationId="org_123"
+					platformDomain="time.selfhosted.test"
 				/>,
 			),
 		open: "Delete custom domain login.acme.test",

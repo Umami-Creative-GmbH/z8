@@ -83,6 +83,7 @@ import { guardSCIMSubjectAcquisitions } from "@/lib/scim/projection-guards";
 import { createSCIMProjectionReplayLoader } from "@/lib/scim/projection-replay-api";
 import { configureSCIMProjectionReplay } from "@/lib/scim/role-projection-replay";
 import { signInMethodGuard } from "@/lib/auth/sign-in-method-guard";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { turnstileAuthGuard } from "@/lib/turnstile/auth-plugin";
 import { getOrganizationBaseUrl } from "./app-url";
 import { authDatabaseSchema } from "./auth-database-schema";
@@ -260,7 +261,7 @@ export const auth = betterAuth({
 	secrets: getAuthSecrets(),
 	baseURL: {
 		allowedHosts: getAuthAllowedHosts(),
-		fallback: getConfiguredMainOrigins()[0] ?? "https://ui.z8-time.app",
+		fallback: getConfiguredMainOrigins()[0] ?? HOSTED_APP_URL,
 		protocol: "auto",
 	},
 	//baseURL: env.BETTER_AUTH_URL || "http://localhost:3000",
@@ -479,6 +480,14 @@ export const auth = betterAuth({
 					rejectOrganizationTimezoneUpdate(organization);
 					rejectOrganizationSsoApprovalUpdate(organization);
 				},
+
+				findOrganizationSlug: async (organizationId) =>
+					(
+						await db.query.organization.findFirst({
+							where: eq(schema.organization.id, organizationId),
+							columns: { slug: true },
+						})
+					)?.slug,
 
 				// Enterprise identity "Restrict invites" for new invitations; resends
 				// skip this hook and are covered by the resend plugin below (#1024).

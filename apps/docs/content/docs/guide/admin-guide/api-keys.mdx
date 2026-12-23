@@ -54,7 +54,7 @@ Without `absences:read-health`, a sick absence is returned as plain `absent`, wi
 Send the key as a Bearer token. The API accepts no browser sessions.
 
 ```bash
-curl https://ui.z8-time.app/api/v1/employees \
+curl https://time.offdot.eu/api/v1/employees \
   -H "Authorization: Bearer z8_org…"
 ```
 
@@ -63,10 +63,10 @@ Use the address you sign in to Z8 at. Every endpoint, its parameters and its res
 Employees, projects and customers carry their custom field values in `customFields`, keyed by field id. The values are read as of `asOf`, today in your organization's timezone unless you pass a date. To list the fields themselves, call the record kind's `custom-fields` endpoint:
 
 ```bash
-curl "https://ui.z8-time.app/api/v1/employees?asOf=2026-07-01" \
+curl "https://time.offdot.eu/api/v1/employees?asOf=2026-07-01" \
   -H "Authorization: Bearer z8_org…"
 
-curl https://ui.z8-time.app/api/v1/employees/custom-fields \
+curl https://time.offdot.eu/api/v1/employees/custom-fields \
   -H "Authorization: Bearer z8_org…"
 ```
 
