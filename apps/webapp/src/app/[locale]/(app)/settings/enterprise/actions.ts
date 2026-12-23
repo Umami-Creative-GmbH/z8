@@ -65,6 +65,7 @@ import {
 	listOrgSocialOAuthConfigs,
 	updateSocialOAuthConfig,
 } from "@/lib/social-oauth";
+import { isUploadedBrandingImageUrl } from "@/lib/storage/branding-image";
 import { deleteOrgSecret, storeOrgSecret } from "@/lib/vault";
 import { enterpriseWork, notFound, refuse, withDatabase } from "./enterprise-work";
 import {
@@ -984,6 +985,11 @@ const brandingColor = z
 	.nullable()
 	.optional();
 
+const brandingImages = [
+	{ field: "logoUrl", type: "branding-logo" },
+	{ field: "backgroundImageUrl", type: "branding-background" },
+] as const;
+
 export const updateBrandingAction = organizationAction(
 	{
 		name: "enterpriseBranding.update",
@@ -998,6 +1004,15 @@ export const updateBrandingAction = organizationAction(
 	},
 	({ organizationId, input }) =>
 		enterpriseWork("Unable to save the branding", async () => {
+			const stored = await getOrganizationBranding(organizationId);
+			for (const { field, type } of brandingImages) {
+				const url = input[field];
+				// A saved image stays valid when the public storage address changes later.
+				if (url == null || url === stored[field]) continue;
+				if (!isUploadedBrandingImageUrl(url, type, organizationId)) {
+					refuse("Branding images must be uploaded here");
+				}
+			}
 			await updateOrganizationBranding(organizationId, input);
 			revalidatePath("/settings/enterprise/domains");
 		}),

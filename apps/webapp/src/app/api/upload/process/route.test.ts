@@ -130,6 +130,7 @@ vi.mock("sharp", () => ({
 }));
 
 const { POST } = await import("./route");
+const { isUploadedBrandingImageUrl } = await import("@/lib/storage/branding-image");
 
 describe("image upload processing", () => {
 	beforeEach(() => {
@@ -176,6 +177,19 @@ describe("image upload processing", () => {
 			},
 		});
 	});
+
+	it.each(["branding-logo", "branding-background"] as const)(
+		"returns an address for a %s that the branding settings accept",
+		async (uploadType) => {
+			const response = await POST({
+				json: async () => ({ tusFileKey: "upload", uploadType, organizationId: "org_1" }),
+			} as never);
+
+			expect(response.status).toBe(200);
+			const { url } = await response.json();
+			expect(isUploadedBrandingImageUrl(url, uploadType, "org_1")).toBe(true);
+		},
+	);
 
 	it("blocks branding uploads for a nonactive SSO org before S3 or organization writes", async () => {
 		mockState.ssoAllowed.mockResolvedValueOnce(false);

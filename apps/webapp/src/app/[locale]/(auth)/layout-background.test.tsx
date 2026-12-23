@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AuthLayout from "./layout";
 
 const mocks = vi.hoisted(() => ({
+	host: vi.fn(),
 	classify: vi.fn(),
 	platformConfig: vi.fn(),
 	customConfig: vi.fn(),
@@ -22,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("next/headers", () => ({
-	headers: async () => new Headers({ host: "localhost" }),
+	headers: async () => new Headers({ host: mocks.host() }),
 }));
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/components/auth-background-images", () => ({
@@ -126,6 +127,7 @@ function expectNoBundledImage(html: string) {
 describe("auth background streaming", () => {
 	beforeEach(() => {
 		vi.resetAllMocks();
+		mocks.host.mockReturnValue("localhost");
 		mocks.classify.mockReturnValue({ type: "main", hostname: "localhost" });
 		mocks.platformConfig.mockResolvedValue(null);
 		mocks.customConfig.mockResolvedValue(null);
@@ -160,19 +162,34 @@ describe("auth background streaming", () => {
 			await completed;
 			expect(page.html).toContain("Ready form");
 			expect(page.errors).toEqual([]);
+			expect(mocks.customConfig).not.toHaveBeenCalled();
 		} finally {
 			abort();
 		}
 	});
 
+	it("shows a bundled image on a custom domain that is not verified", async () => {
+		mocks.host.mockReturnValue("login.acme.test");
+		mocks.classify.mockReturnValue({ type: "customDomain", hostname: "login.acme.test" });
+		const { page, completed } = streamLayout();
+		await completed;
+		expect(page.html).toContain(encodeURIComponent(mocks.image.src));
+		expect(page.html).not.toContain(UPLOADED);
+		expect(page.errors).toEqual([]);
+	});
+
 	describe.each([
 		{
 			host: "custom domain",
+			header: "Login.Acme.test:8443",
+			lookupKey: "login.acme.test",
 			classification: { type: "customDomain", hostname: "login.acme.test" },
 			lookup: mocks.customConfig,
 		},
 		{
 			host: "platform organization subdomain",
+			header: "acme.time.offdot.eu:8443",
+			lookupKey: "acme.time.offdot.eu:8443",
 			classification: {
 				type: "platformOrganization",
 				hostname: "acme.time.offdot.eu",
@@ -181,8 +198,9 @@ describe("auth background streaming", () => {
 			},
 			lookup: mocks.platformConfig,
 		},
-	])("on a $host", ({ classification, lookup }) => {
+	])("on a $host", ({ header, lookupKey, classification, lookup }) => {
 		beforeEach(() => {
+			mocks.host.mockReturnValue(header);
 			mocks.classify.mockReturnValue(classification);
 		});
 
@@ -199,6 +217,9 @@ describe("auth background streaming", () => {
 
 				config.resolve(hostConfig(UPLOADED));
 				await completed;
+				expect(mocks.classify).toHaveBeenCalledWith(header);
+				// Background and content must use the same key to share one lookup per request.
+				expect(new Set(lookup.mock.calls.map(([key]) => key))).toEqual(new Set([lookupKey]));
 				expect(page.html).toContain(`href="${UPLOADED}"`);
 				expect(page.html).toContain("background-image:url(");
 				expect(page.html).not.toContain("/_next/image");
