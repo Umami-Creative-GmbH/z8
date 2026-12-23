@@ -7,6 +7,7 @@ import {
 	abandonNativeSourceAnalysis,
 	closeNativeSourceAnalysis,
 	NativeSourceAnalysisAbandonedError,
+	withNativeProgram,
 	withNativeSource,
 } from "./native-source-analysis";
 
@@ -16,6 +17,19 @@ async function exited(child: ChildProcess): Promise<boolean> {
 		await new Promise((resolve) => setTimeout(resolve, 100));
 	}
 	return child.exitCode !== null || child.signalCode !== null;
+}
+
+/** Test-only reach into the client: TypeScript exports neither its class nor its tsgo child. */
+interface ClientInternals {
+	process?: ChildProcess;
+	connect(): Promise<void>;
+	apiRequest(method: string, params: unknown): Promise<unknown>;
+}
+
+function clientPrototype(): ClientInternals {
+	// Constructing an API starts nothing: it connects on its first request.
+	const { client } = new API() as unknown as { client: ClientInternals };
+	return Object.getPrototypeOf(client) as ClientInternals;
 }
 
 // Vitest's threads pool runs every test file of a run in one process, so several threads open
@@ -214,6 +228,151 @@ describe("native source analysis across threads of one process", () => {
 			child.kill("SIGKILL");
 		}
 		expect(await exited(child)).toBe(true);
+	}, 15_000);
+
+	it("ends the tsgo process that a client still connecting spawns after the abandon", async () => {
+		await closeNativeSourceAnalysis();
+		const connect = vi.spyOn(clientPrototype(), "connect");
+		// The tsgo the client spawned; undefined until then.
+		const child = () => (connect.mock.contexts[0] as ClientInternals | undefined)?.process;
+		try {
+			const abandoned = withNativeSource("export const j = 10;", "/fixture/j.ts", ({ sourceFile }) => sourceFile.text);
+			// Microtasks only, to abandon before the spawn; bounded, since they would starve Vitest's timeout.
+			for (let turn = 0; turn < 1000 && connect.mock.calls.length === 0; turn++) await Promise.resolve();
+			expect(connect).toHaveBeenCalled();
+			expect(child()).toBeUndefined();
+
+			abandonNativeSourceAnalysis();
+			await expect(abandoned).rejects.toBeInstanceOf(NativeSourceAnalysisAbandonedError);
+			await connect.mock.results[0]?.value;
+			expect(child()?.pid).toBeDefined();
+			expect(await exited(child()!)).toBe(true);
+		} finally {
+			// Before the restore, which clears the contexts that child() reads.
+			child()?.kill("SIGKILL");
+			connect.mockRestore();
+		}
+
+		expect(
+			await withNativeSource("export const k = 11;", "/fixture/k.ts", ({ sourceFile }) => sourceFile.statements.length),
+		).toBe(1);
+	}, 15_000);
+
+	it.each([
+		"getSourceFile",
+		"getSyntacticDiagnostics",
+		"getSymbolsAtLocations",
+		"getShorthandAssignmentValueSymbol",
+		"getAliasedSymbol",
+	])("sends nothing more for an abandoned call whose %s reply arrives late", async (heldMethod) => {
+		await closeNativeSourceAnalysis();
+		const prototype = clientPrototype();
+		const originalRequest = prototype.apiRequest;
+		let release!: () => void;
+		const released = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let hold!: (client: ClientInternals) => void;
+		const held = new Promise<ClientInternals>((resolve) => {
+			hold = resolve;
+		});
+		const request = vi
+			.spyOn(prototype, "apiRequest")
+			.mockImplementation(async function heldBack(this: ClientInternals, method, params) {
+				const reply = await originalRequest.call(this, method, params);
+				if (method === heldMethod) {
+					hold(this);
+					await released;
+				}
+				return reply;
+			});
+		let child: ChildProcess | undefined;
+		try {
+			// Two files, a shorthand and two aliases: every held reply has another request after it.
+			const abandoned = withNativeProgram(
+				new Map([
+					["/fixture/l.ts", "const l = 1; export const m = { l }; export { l as n, m as o };"],
+					["/fixture/p.ts", "export const p = 2;"],
+				]),
+				"/fixture/l.ts",
+				({ sourceFile }) => sourceFile.text,
+			);
+			child = (await Promise.race([held, abandoned.then(() => undefined)]))?.process;
+			expect(child).toBeDefined();
+			// Keep tsgo running through the abandon, so a request sent after it would be answered.
+			vi.spyOn(child!, "kill").mockReturnValue(true);
+			vi.spyOn(child!.stdin!, "end").mockReturnValue(child!.stdin!);
+
+			abandonNativeSourceAnalysis();
+			await expect(abandoned).rejects.toBeInstanceOf(NativeSourceAnalysisAbandonedError);
+			const sent = request.mock.calls.length;
+			release();
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			expect(request.mock.calls.slice(sent).map(([method]) => method)).toEqual([]);
+		} finally {
+			release();
+			request.mockRestore();
+			if (child) {
+				vi.mocked(child.kill).mockRestore();
+				child.kill("SIGKILL");
+			}
+		}
+		expect(await exited(child!)).toBe(true);
+	}, 15_000);
+
+	it("ends the tsgo process of a close that stalled, and settles that close", async () => {
+		await closeNativeSourceAnalysis();
+		const updateSnapshot = vi.spyOn(API.prototype, "updateSnapshot");
+		await withNativeSource("export const q = 13;", "/fixture/q.ts", ({ sourceFile }) => sourceFile.text);
+		const api = updateSnapshot.mock.contexts[0] as API;
+		updateSnapshot.mockRestore();
+		const child = (api as unknown as { client: ClientInternals }).client.process!;
+		try {
+			// A snapshot still open: API.close() releases it by request, whose reply stays unread.
+			await api.updateSnapshot({ fileChanges: { invalidateAll: true } });
+			child.stdout?.pause();
+			const closing = closeNativeSourceAnalysis();
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			expect(child.exitCode).toBeNull();
+
+			abandonNativeSourceAnalysis();
+			expect(await exited(child)).toBe(true);
+			await closing;
+		} finally {
+			child.kill("SIGKILL");
+		}
+		expect(
+			await withNativeSource("export const r = 14;", "/fixture/r.ts", ({ sourceFile }) => sourceFile.statements.length),
+		).toBe(1);
+	}, 15_000);
+
+	it("ends the tsgo process of a failed call whose own cleanup stalled", async () => {
+		await closeNativeSourceAnalysis();
+		const originalUpdateSnapshot = API.prototype.updateSnapshot;
+		let child: ChildProcess | undefined;
+		// Fail the setup with the snapshot open and the transport stalled.
+		const updateSnapshot = vi.spyOn(API.prototype, "updateSnapshot").mockImplementationOnce(async function failing(
+			this: API,
+			...args
+		) {
+			const snapshot = await originalUpdateSnapshot.apply(this, args);
+			child = (this as unknown as { client: ClientInternals }).client.process;
+			child?.stdout?.pause();
+			vi.spyOn(snapshot, "getProject").mockReturnValue(undefined);
+			return snapshot;
+		});
+		try {
+			const failed = withNativeSource("export const s = 15;", "/fixture/s.ts", ({ sourceFile }) => sourceFile.text);
+			while (!child) await new Promise((resolve) => setTimeout(resolve, 10));
+			await new Promise((resolve) => setTimeout(resolve, 100));
+
+			abandonNativeSourceAnalysis();
+			await expect(failed).rejects.toBeInstanceOf(NativeSourceAnalysisAbandonedError);
+			expect(await exited(child)).toBe(true);
+		} finally {
+			updateSnapshot.mockRestore();
+			child?.kill("SIGKILL");
+		}
 	}, 15_000);
 
 	it("reopens after closing in the same thread", async () => {

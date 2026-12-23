@@ -1,8 +1,8 @@
 /** Common maintained runtime condition; never a timing or native-coverage waiver. */
 export const nextStreamCompletionPatch = Object.freeze({
-  nextVersion: "16.4.3",
+  nextVersion: "16.4.6",
   patchSha256:
-    "0e7fd3eef6034e754a9ef87ad3887b564baf544dce77b046c6f4b805a51b7558",
+    "0c86f02bd95cf173e49f0f63917a84a645099b99b205b5fa95a7c2291f5694f7",
   cjsSha256: "13d6b042e0a52e8845a7c04086515418a26bb45eec00fca2ea2b728ecc2aad4e",
   esmSha256: "098cae63c84dad74f95b1121981cb04dfb71b8ee9614e547de853a693332bf81",
 });

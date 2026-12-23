@@ -9,6 +9,7 @@ import {
 	ConsoleSpanExporter,
 } from "@opentelemetry/sdk-trace";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
+import { ClientPrivacySpanProcessor } from "@/lib/client-privacy-telemetry";
 import { isolateFixtureExporter } from "@/lib/performance-fixture-export-scope";
 import {
 	FixtureNativeCoverage,
@@ -129,6 +130,7 @@ export async function registerNodeRuntime() {
 	const sdk = new NodeSDK({
 		resource,
 		spanProcessors: spanProcessors
+			.map((processor) => new ClientPrivacySpanProcessor(processor))
 			.map((processor) => new SetupPrivacySpanProcessor(processor))
 			.map((processor) =>
 				fixtureObserver
@@ -145,6 +147,10 @@ export async function registerNodeRuntime() {
 		instrumentations: [
 			getNodeAutoInstrumentations({
 				"@opentelemetry/instrumentation-fs": { enabled: false },
+				// Redis keys and arguments hold client IPs, identifiers and credentials (#2347).
+				"@opentelemetry/instrumentation-ioredis": {
+					dbStatementSerializer: (commandName) => commandName,
+				},
 				...(fixtureObserver
 					? {
 							...(nativeCoverage

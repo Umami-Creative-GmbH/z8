@@ -9,6 +9,10 @@ import {
 	runCommandWithLockRetry,
 } from "./boundary-migration-engine.js";
 import { getMigrateCommand } from "./drizzle-migrate-command.js";
+import {
+	formatCustomMigrateCommandSummary,
+	formatMigrationRunSummary,
+} from "./migration-run-summary.js";
 
 const utcPostgresOption = "-c timezone=UTC";
 
@@ -113,19 +117,20 @@ const run = async () => {
 				maxRetries: drainGateConfig.lockRetries,
 				spawnSyncImpl: spawnSync,
 			});
-			return;
+			return formatCustomMigrateCommandSummary();
 		}
 
 		const workClient = new Client(clientConfig);
 		await workClient.connect();
 		try {
-			await runBoundaryAwareMigrations({
+			const result = await runBoundaryAwareMigrations({
 				client: workClient,
 				migrationsFolder,
 				allowContractConstraints: drainGateConfig.allowContractConstraints,
 				allowPolicyV1Seal: drainGateConfig.allowPolicyV1Seal,
 				lockRetries: drainGateConfig.lockRetries,
 			});
+			return formatMigrationRunSummary(result);
 		} finally {
 			await workClient.end();
 		}
@@ -138,8 +143,15 @@ const run = async () => {
 	}
 };
 
-run().catch((error) => {
-	// eslint-disable-next-line no-console
-	console.error(error);
-	process.exit(1);
-});
+run().then(
+	(summary) => {
+		// The kept PreSync pod's only success log: one line, no connection details.
+		// eslint-disable-next-line no-console
+		console.log(summary);
+	},
+	(error) => {
+		// eslint-disable-next-line no-console
+		console.error(error);
+		process.exit(1);
+	},
+);

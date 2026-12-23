@@ -16,3 +16,14 @@ export function withoutRecipientOnlyMetadata(
 	for (const key of RECIPIENT_ONLY_METADATA) delete shared[key];
 	return shared;
 }
+
+/** Notification or security alert params as a log may hold them: without the client's details. */
+export function loggableParams(params: {
+	metadata?: CreateNotificationParams["metadata"];
+	ipAddress?: string;
+	userAgent?: string;
+}) {
+	const loggable = { ...params, metadata: withoutRecipientOnlyMetadata(params.metadata) };
+	for (const key of RECIPIENT_ONLY_METADATA) delete loggable[key];
+	return loggable;
+}

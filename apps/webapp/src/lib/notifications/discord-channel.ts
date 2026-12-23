@@ -19,6 +19,7 @@ import {
 import type { ChatDispatchTargetHint } from "@/lib/chat-installations/runtime-target";
 import { createLogger } from "@/lib/logger";
 import { localizeOutboundNotification } from "./outbound-localization";
+import { loggableParams } from "./recipient-only-metadata";
 import type { NotificationType } from "./types";
 
 const logger = createLogger("DiscordChannel");
@@ -174,7 +175,7 @@ export async function sendDiscordNotification(
 				{ classification: "provider_error", causeError: error },
 			);
 		}
-		logger.error({ error, params }, "Failed to send Discord notification");
+		logger.error({ error, params: loggableParams(params) }, "Failed to send Discord notification");
 		throw error;
 	}
 }
