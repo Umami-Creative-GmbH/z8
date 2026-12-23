@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import path from "node:path";
-import { runtimePackages } from "./verify-standalone.mjs";
+import { missingBunExports, runtimePackages } from "./verify-standalone.mjs";
 
 // Run in the builder, where Bun's isolated app-level links and their targets are available.
 const app = "apps/webapp";
@@ -14,9 +14,21 @@ const { fileList } = await nodeFileTrace([require.resolve("pino-opentelemetry-tr
 	processCwd: path.resolve(app),
 });
 
+// Next traces for Node. Add what Bun loads instead, with everything those files need.
+const missing = await missingBunExports(path.resolve(app, ".next/standalone"));
+if (missing.length > 0) {
+	const bunTrace = await nodeFileTrace(missing.map((filename) => path.resolve(filename)), {
+		base: process.cwd(),
+		processCwd: path.resolve(app),
+		conditions: ["bun", "node"],
+	});
+	for (const filename of bunTrace.fileList) fileList.add(filename);
+}
+
 // Next traces its own links and Turbopack's hashed externals. Restore the app's
-// Bun links so Node can also resolve these packages by their original names.
-for (const name of runtimePackages) {
+// Bun links so Bun can also resolve these packages by their original names.
+// verify-email-rendering.mjs needs react-email's link.
+for (const name of [...runtimePackages, "react-email"]) {
 	fileList.add(path.join(app, "node_modules", name));
 }
 process.stdout.write([...fileList].join("\n") + "\n");
