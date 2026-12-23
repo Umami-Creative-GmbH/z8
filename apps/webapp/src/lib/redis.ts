@@ -183,7 +183,7 @@ export const secondaryStorage = {
 			const value = Number(result);
 			return Number.isFinite(value) ? value : 0;
 		} catch (error) {
-			logger.error({ error, key }, "Failed to increment in Redis");
+			logger.error({ error }, "Failed to increment in Redis");
 			return 0;
 		}
 	},
@@ -196,7 +196,7 @@ export const secondaryStorage = {
 			const result = await redis.eval(getAndDeleteScript, 1, key);
 			return typeof result === "string" ? result : null;
 		} catch (error) {
-			logger.error({ error, key }, "Failed to get and delete from Redis");
+			logger.error({ error }, "Failed to get and delete from Redis");
 			return null;
 		}
 	},
@@ -208,7 +208,7 @@ export const secondaryStorage = {
 		try {
 			return await redis.get(key);
 		} catch (error) {
-			logger.error({ error, key }, "Failed to get from Redis");
+			logger.error({ error }, "Failed to get from Redis");
 			return null;
 		}
 	},
@@ -224,7 +224,7 @@ export const secondaryStorage = {
 				await redis.set(key, value);
 			}
 		} catch (error) {
-			logger.error({ error, key }, "Failed to set in Redis");
+			logger.error({ error }, "Failed to set in Redis");
 		}
 	},
 	delete: async (key: string): Promise<void> => {
@@ -235,7 +235,7 @@ export const secondaryStorage = {
 		try {
 			await redis.del(key);
 		} catch (error) {
-			logger.error({ error, key }, "Failed to delete from Redis");
+			logger.error({ error }, "Failed to delete from Redis");
 		}
 	},
 	deleteOrThrow: async (key: string): Promise<void> => {
@@ -246,7 +246,7 @@ export const secondaryStorage = {
 		try {
 			await redis.del(key);
 		} catch (error) {
-			logger.error({ error, key }, "Failed to strictly delete from Redis");
+			logger.error({ error }, "Failed to strictly delete from Redis");
 			throw error;
 		}
 	},

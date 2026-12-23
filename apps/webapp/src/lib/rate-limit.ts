@@ -404,7 +404,7 @@ export async function checkRateLimit(
 		// Check if Redis is available
 		if (!(await ensureRateLimitRedisReady())) {
 			logger.warn(
-				{ identifier, endpoint },
+				{ endpoint },
 				"Rate limiting unavailable - Redis not connected",
 			);
 			return {
@@ -430,7 +430,7 @@ export async function checkRateLimit(
 
 		if (!result.success) {
 			const retryAfter = Math.ceil((result.reset - Date.now()) / 1000);
-			logger.info({ identifier, endpoint, retryAfter }, "Rate limit exceeded");
+			logger.info({ endpoint, retryAfter }, "Rate limit exceeded");
 			return {
 				allowed: false,
 				limit: result.limit,
@@ -449,7 +449,7 @@ export async function checkRateLimit(
 		};
 	} catch (error) {
 		// On error, allow the request but log the issue
-		logger.error({ error, identifier, endpoint }, "Rate limit check failed");
+		logger.error({ error, endpoint }, "Rate limit check failed");
 		return {
 			allowed: true,
 			remaining: 100,

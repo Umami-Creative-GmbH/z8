@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { serializedLog } from "@/test/log-redaction";
 
 const mocks = vi.hoisted(() => {
 	const listeners: Record<string, (...args: never[]) => void> = {};
@@ -22,10 +23,14 @@ const mocks = vi.hoisted(() => {
 	};
 	const redisEval = vi.fn();
 	const redisSet = vi.fn();
+	const redisGet = vi.fn();
+	const redisDel = vi.fn();
 	const Redis = vi.fn(function RedisMock(this: {
 		eval: typeof redisEval;
 		on: () => unknown;
 		set: typeof redisSet;
+		get: typeof redisGet;
+		del: typeof redisDel;
 		status: string;
 	}) {
 		this.on = vi.fn((event: string, listener: (...args: never[]) => void) => {
@@ -34,6 +39,8 @@ const mocks = vi.hoisted(() => {
 		});
 		this.eval = redisEval;
 		this.set = redisSet;
+		this.get = redisGet;
+		this.del = redisDel;
 		this.status = "wait";
 		return this;
 	});
@@ -43,7 +50,7 @@ const mocks = vi.hoisted(() => {
 		warn: vi.fn(),
 	};
 
-	return { env, listeners, logger, redisEval, redisSet, Redis };
+	return { env, listeners, logger, redisDel, redisEval, redisGet, redisSet, Redis };
 });
 
 vi.mock("ioredis", () => ({
@@ -219,22 +226,51 @@ describe("Redis client configuration", () => {
 		expect(mocks.logger.error).toHaveBeenCalledTimes(2);
 		expect(mocks.logger.error).toHaveBeenNthCalledWith(
 			1,
-			expect.objectContaining({
-				error: expect.any(Error),
-				key: "rate-limit:user-1",
-			}),
+			{ error: expect.any(Error) },
 			"Failed to increment in Redis",
 		);
 		expect(mocks.logger.error).toHaveBeenNthCalledWith(
 			2,
-			expect.objectContaining({
-				error: expect.any(Error),
-				key: "verification:token",
-			}),
+			{ error: expect.any(Error) },
 			"Failed to get and delete from Redis",
 		);
 		expect(JSON.stringify(mocks.logger.error.mock.calls)).not.toContain(
 			"one-time-secret",
 		);
+	});
+
+	test("logs a failed command by name only, without its key or value", async () => {
+		const key = "session-key-credential";
+		const value = "session-value-credential";
+		// As ioredis rejects: the error carries the command and all of its arguments.
+		const rejectAs =
+			(name: string) =>
+			async (...args: unknown[]) => {
+				throw Object.assign(new Error("Command failed"), {
+					command: { name, args: args.map(String) },
+				});
+			};
+		mocks.redisEval.mockImplementation(rejectAs("eval"));
+		mocks.redisGet.mockImplementation(rejectAs("get"));
+		mocks.redisSet.mockImplementation(rejectAs("set"));
+		mocks.redisDel.mockImplementation(rejectAs("del"));
+		const { secondaryStorage } = await import("./redis");
+
+		await secondaryStorage.increment(key, 60);
+		await secondaryStorage.getAndDelete(key);
+		await secondaryStorage.get(key);
+		await secondaryStorage.set(key, value);
+		await secondaryStorage.set(key, value, 60);
+		await secondaryStorage.delete(key);
+		await expect(secondaryStorage.deleteOrThrow(key)).rejects.toThrow("Command failed");
+
+		const lines = await Promise.all(
+			mocks.logger.error.mock.calls.map(([logged]) => serializedLog(logged)),
+		);
+		expect(lines.map((line) => JSON.parse(line).error.command)).toEqual(
+			["eval", "eval", "get", "set", "set", "del", "del"].map((name) => ({ name })),
+		);
+		expect(lines.join("\n")).not.toContain(key);
+		expect(lines.join("\n")).not.toContain(value);
 	});
 });

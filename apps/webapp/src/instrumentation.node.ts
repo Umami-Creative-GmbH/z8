@@ -145,6 +145,10 @@ export async function registerNodeRuntime() {
 		instrumentations: [
 			getNodeAutoInstrumentations({
 				"@opentelemetry/instrumentation-fs": { enabled: false },
+				// Redis keys and arguments hold client IPs, identifiers and credentials (#2347).
+				"@opentelemetry/instrumentation-ioredis": {
+					dbStatementSerializer: (commandName) => commandName,
+				},
 				...(fixtureObserver
 					? {
 							...(nativeCoverage
