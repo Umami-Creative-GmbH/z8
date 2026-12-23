@@ -28,8 +28,13 @@ describe("custom domain registration", () => {
 		"one.two.tenants.example.net",
 		"ui.example.org",
 		"login.ui.example.org.",
+		"time.offdot.eu",
+		"acme.time.offdot.eu",
+		"z8-time.app",
+		"ui.z8-time.app",
+		"acme.ui.z8-time.app",
 	])(
-		"reserves the configured platform and main domains and their descendants (%s)",
+		"reserves the configured, hosted and retired platform domains and their descendants (%s)",
 		async (host) => {
 			await expect(registerCustomDomain("org", host)).rejects.toThrow("reserved");
 			expect(findFirst).not.toHaveBeenCalled();

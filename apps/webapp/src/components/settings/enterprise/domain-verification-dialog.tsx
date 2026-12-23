@@ -30,6 +30,8 @@ interface DomainVerificationDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	domain: Domain | null;
+	/** The installation's platform domain, which a customer's subdomain points to. */
+	platformDomain: string;
 	onVerify: (domainId: string) => Promise<void>;
 	onRegenerateToken: (domainId: string) => Promise<void>;
 	isVerifying: boolean;
@@ -39,6 +41,7 @@ export function DomainVerificationDialog({
 	open,
 	onOpenChange,
 	domain,
+	platformDomain,
 	onVerify,
 	onRegenerateToken,
 	isVerifying,
@@ -156,7 +159,7 @@ export function DomainVerificationDialog({
 							{t(
 								"settings.enterprise.domains.routingInstruction",
 								"For a subdomain, add a CNAME record pointing {domain} to {target}. For an apex domain, add an A record pointing to the Z8 load balancer IP. Turn off CDN proxying for this record.",
-								{ domain: domain.domain, target: "ui.z8-time.app" },
+								{ domain: domain.domain, target: platformDomain },
 							)}
 						</p>
 

@@ -1,4 +1,5 @@
 import type { PlatformSystemEmailTemplateKey } from "@/db/schema";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 
 export type PlatformSystemEmailTemplateCategory = "billing";
 
@@ -22,7 +23,7 @@ export interface PlatformSystemEmailTemplateDefinition<
 	renderDefault(data: TData): Promise<string>;
 }
 
-const billingUrl = "https://app.z8-time.app/settings/billing";
+const billingUrl = `${HOSTED_APP_URL}/settings/billing`;
 
 const variableExamples: Record<string, string> = {
 	billingUrl,

@@ -67,7 +67,7 @@ const invoiceData = {
 	invoiceNumber: "INV-2026-0042",
 	invoiceAmount: notificationParam.money("149.00", "EUR"),
 	dueDate: notificationParam.plainDate(parsePlainDate("2026-06-01")),
-	billingUrl: "https://app.z8-time.app/settings/billing",
+	billingUrl: "https://time.offdot.eu/settings/billing",
 };
 
 function sent() {
@@ -106,7 +106,7 @@ describe("sendBillingSystemEmail", () => {
 		expect(email.html).toContain("149,00");
 		expect(email.html).toContain("1. Juni 2026");
 		expect(email.html).toContain("Abrechnung öffnen");
-		expect(email.html).toContain('href="https://app.z8-time.app/settings/billing"');
+		expect(email.html).toContain('href="https://time.offdot.eu/settings/billing"');
 	});
 
 	it("sends billing mail through the system transport only", async () => {
@@ -135,7 +135,7 @@ describe("sendBillingSystemEmail", () => {
 			data: {
 				organizationName: "Acme GmbH",
 				invoiceAmount: notificationParam.money("149.00", "EUR"),
-				billingUrl: "https://app.z8-time.app/settings/billing",
+				billingUrl: "https://time.offdot.eu/settings/billing",
 			},
 		});
 

@@ -44,7 +44,7 @@ describe("NavSecondary", () => {
 					items={[
 						{
 							title: "Get Help",
-							url: "https://docs.z8-time.app/docs",
+							url: "https://docs.time.offdot.eu/docs",
 							icon: IconHelp,
 							external: true,
 						},
@@ -55,7 +55,7 @@ describe("NavSecondary", () => {
 
 		const helpLink = screen.getByRole("link", { name: "Get Help" });
 
-		expect(helpLink.getAttribute("href")).toBe("https://docs.z8-time.app/docs");
+		expect(helpLink.getAttribute("href")).toBe("https://docs.time.offdot.eu/docs");
 		expect(helpLink.getAttribute("target")).toBe("_blank");
 		expect(helpLink.getAttribute("rel")).toBe("noreferrer");
 		expect(
@@ -77,7 +77,7 @@ describe("NavSecondary", () => {
 						},
 						{
 							title: "Get Help",
-							url: "https://docs.z8-time.app/docs",
+							url: "https://docs.time.offdot.eu/docs",
 							icon: IconHelp,
 							external: true,
 						},

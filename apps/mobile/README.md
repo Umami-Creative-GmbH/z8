@@ -40,7 +40,7 @@ Checks: `bun run --filter mobile test` and `bun run --filter mobile typecheck`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `Z8_APP_ORIGIN` | `https://ui.z8-time.app` | The web app the shell loads. Must be https. Plain http is accepted only for `localhost`, `127.0.0.1` and `10.0.2.2` (the Android emulator's host), for development. |
+| `Z8_APP_ORIGIN` | `https://time.offdot.eu` | The web app the shell loads. Must be https. Plain http is accepted only for `localhost`, `127.0.0.1` and `10.0.2.2` (the Android emulator's host), for development. |
 | `Z8_APP_ALLOWED_HOSTS` | none | Comma-separated extra host names that stay inside the app. No scheme, path or wildcard. Custom sign-in domains do not belong here: sign-in runs in the system browser. |
 
 ~~~sh

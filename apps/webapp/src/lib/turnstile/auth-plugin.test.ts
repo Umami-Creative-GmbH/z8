@@ -187,7 +187,7 @@ describe("Turnstile auth guard with installed Better Auth", () => {
 				const h = createHarness({
 					allowedHosts: getAuthAllowedHosts(),
 					// Match the existing auth.ts fallback, including when APP_URL is absent.
-					fallback: mocks.env.APP_URL || "https://ui.z8-time.app",
+					fallback: mocks.env.APP_URL || "https://time.offdot.eu",
 					protocol: "auto",
 				});
 				for (const path of paths) {

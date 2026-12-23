@@ -9,7 +9,7 @@ const mockState = vi.hoisted(() => ({
 	verifyTurnstileToken: vi.fn(),
 	env: {
 		MAIN_DOMAIN: "app.z8.test",
-		PLATFORM_DOMAIN: "ui.z8-time.app",
+		PLATFORM_DOMAIN: "time.offdot.eu",
 	},
 }));
 
@@ -38,7 +38,7 @@ describe("POST /api/auth/verify-turnstile", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockState.env.MAIN_DOMAIN = "app.z8.test";
-		mockState.env.PLATFORM_DOMAIN = "ui.z8-time.app";
+		mockState.env.PLATFORM_DOMAIN = "time.offdot.eu";
 		mockState.checkRateLimit.mockResolvedValue({ allowed: true });
 		mockState.classifyDomainHost.mockReturnValue({ type: "main", hostname: "app.z8.test" });
 		mockState.getPlatformOrganizationLabel.mockReturnValue(null);
@@ -69,23 +69,23 @@ describe("POST /api/auth/verify-turnstile", () => {
 	it("derives platform organization Turnstile context from platform subdomains", async () => {
 		mockState.classifyDomainHost.mockReturnValue({
 			type: "platformOrganization",
-			hostname: "acme.ui.z8-time.app",
+			hostname: "acme.time.offdot.eu",
 			label: "acme",
-			rootDomain: "ui.z8-time.app",
+			rootDomain: "time.offdot.eu",
 		});
 		mockState.getPlatformOrganizationLabel.mockReturnValue("acme");
 		mockState.resolvePlatformOrganization.mockResolvedValue({ id: "org_123" });
 
 		const response = await POST(
-			new Request("https://acme.ui.z8-time.app/api/auth/verify-turnstile", {
+			new Request("https://acme.time.offdot.eu/api/auth/verify-turnstile", {
 				method: "POST",
-				headers: { host: "acme.ui.z8-time.app" },
+				headers: { host: "acme.time.offdot.eu" },
 				body: JSON.stringify({ token: "token_123" }),
 			}),
 		);
 
 		expect(response.status).toBe(200);
-		expect(mockState.getPlatformOrganizationLabel).toHaveBeenCalledWith("acme.ui.z8-time.app");
+		expect(mockState.getPlatformOrganizationLabel).toHaveBeenCalledWith("acme.time.offdot.eu");
 		expect(mockState.resolvePlatformOrganization).toHaveBeenCalledWith("acme");
 		expect(mockState.getDomainConfig).not.toHaveBeenCalled();
 		expect(mockState.verifyTurnstileToken).toHaveBeenCalledWith("token_123", "org_123", false);
@@ -109,14 +109,14 @@ describe("POST /api/auth/verify-turnstile", () => {
 	it("rejects unsupported platform subdomains before verifying Turnstile", async () => {
 		mockState.classifyDomainHost.mockReturnValue({
 			type: "unknownPlatform",
-			hostname: "deep.acme.ui.z8-time.app",
-			rootDomain: "ui.z8-time.app",
+			hostname: "deep.acme.time.offdot.eu",
+			rootDomain: "time.offdot.eu",
 		});
 
 		const response = await POST(
-			new Request("https://deep.acme.ui.z8-time.app/api/auth/verify-turnstile", {
+			new Request("https://deep.acme.time.offdot.eu/api/auth/verify-turnstile", {
 				method: "POST",
-				headers: { host: "deep.acme.ui.z8-time.app" },
+				headers: { host: "deep.acme.time.offdot.eu" },
 				body: JSON.stringify({ token: "token_123" }),
 			}),
 		);
@@ -132,17 +132,17 @@ describe("POST /api/auth/verify-turnstile", () => {
 	it("rejects missing platform organizations before verifying Turnstile", async () => {
 		mockState.classifyDomainHost.mockReturnValue({
 			type: "platformOrganization",
-			hostname: "missing.ui.z8-time.app",
+			hostname: "missing.time.offdot.eu",
 			label: "missing",
-			rootDomain: "ui.z8-time.app",
+			rootDomain: "time.offdot.eu",
 		});
 		mockState.getPlatformOrganizationLabel.mockReturnValue("missing");
 		mockState.resolvePlatformOrganization.mockResolvedValue(null);
 
 		const response = await POST(
-			new Request("https://missing.ui.z8-time.app/api/auth/verify-turnstile", {
+			new Request("https://missing.time.offdot.eu/api/auth/verify-turnstile", {
 				method: "POST",
-				headers: { host: "missing.ui.z8-time.app" },
+				headers: { host: "missing.time.offdot.eu" },
 				body: JSON.stringify({ token: "token_123" }),
 			}),
 		);

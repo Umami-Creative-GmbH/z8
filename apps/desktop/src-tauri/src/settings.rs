@@ -1,7 +1,10 @@
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
-pub const DEFAULT_WEBAPP_URL: &str = "https://ui.z8-time.app";
+pub const DEFAULT_WEBAPP_URL: &str = "https://time.offdot.eu";
+/// The default until the hosted app moved (#2357). Its sign-in and saved clock
+/// commands stay bound to it, so the user signs in again on the new server.
+const RETIRED_DEFAULT_WEBAPP_URL: &str = "https://ui.z8-time.app";
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -27,11 +30,14 @@ impl Default for Settings {
 impl Settings {
     pub fn load(directory: &Path) -> Result<Self> {
         let path = directory.join("settings.json");
-        if path.exists() {
-            Ok(serde_json::from_str(&fs::read_to_string(path)?)?)
-        } else {
-            Ok(Self::default())
+        if !path.exists() {
+            return Ok(Self::default());
         }
+        let mut settings: Self = serde_json::from_str(&fs::read_to_string(path)?)?;
+        if settings.webapp_url.trim_end_matches('/') == RETIRED_DEFAULT_WEBAPP_URL {
+            settings.webapp_url = DEFAULT_WEBAPP_URL.into();
+        }
+        Ok(settings)
     }
     pub fn save(&self, directory: &Path) -> Result<()> {
         ensure!(

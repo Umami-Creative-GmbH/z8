@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
 	createRollouts: vi.fn(),
 	joinedOn: [] as unknown[],
 	failJoining: false,
+	currentSlug: "org",
+	beforeUpdate: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization/authorization-mutation", () => ({
@@ -84,7 +86,8 @@ function coordinatedAuth() {
 
 function hooks() {
 	return createCoordinatedOrganizationHooks({
-		beforeUpdateOrganization: vi.fn(),
+		beforeUpdateOrganization: mocks.beforeUpdate,
+		findOrganizationSlug: async () => mocks.currentSlug,
 		beforeCreateInvitation: vi.fn(),
 		joinOnAcceptedInvitation: vi.fn(async (transaction: unknown) => {
 			mocks.events.push("join-accepted");
@@ -109,6 +112,7 @@ beforeEach(() => {
 	mocks.events.length = 0;
 	mocks.joinedOn.length = 0;
 	mocks.failJoining = false;
+	mocks.currentSlug = "org";
 	mocks.revoke.mockImplementation(async () => {
 		mocks.events.push("revoke");
 		return { accessRestored: false, sessionTokens: ["token-1"] };
@@ -366,6 +370,80 @@ describe("coordinated organization hooks", () => {
 		).rejects.toBeInstanceOf(UncoordinatedAuthMutationError);
 		expect(auth.outcome).toEqual({ committed: 0, rolledBack: 1 });
 		expect(mocks.revoke).not.toHaveBeenCalled();
+	});
+});
+
+describe("reserved organization slugs", () => {
+	const reserved = {
+		body: { code: "ORGANIZATION_SLUG_RESERVED" },
+		status: "BAD_REQUEST",
+	};
+	const update = (data: { name?: string; slug?: string }) =>
+		hooks().beforeUpdateOrganization!({ organization: data, user, member });
+
+	it.each([
+		"www",
+		"docs",
+		"argocd",
+		"ui",
+		"app",
+		"api",
+		"admin",
+		"auth",
+		"login",
+		"mail",
+		"smtp",
+		"status",
+		"staging",
+		"telemetry",
+		"compliance",
+		"cdn",
+		"assets",
+		"Docs",
+		"ARGOCD",
+		" docs ",
+		"orgid-6f7267",
+		"OrgId-anything",
+	])("refuses to create an organization or change its slug to %j", async (slug) => {
+		const auth = coordinatedAuth();
+		await expect(
+			runCoordinatedAuthMutation(auth.context, () =>
+				hooks().beforeCreateOrganization!({
+					organization: { name: "Org", slug },
+					user,
+				}),
+			),
+		).rejects.toMatchObject(reserved);
+		expect(auth.outcome).toEqual({ committed: 0, rolledBack: 1 });
+
+		await expect(update({ slug })).rejects.toMatchObject(reserved);
+	});
+
+	it.each(["acme", "docs-team", "my-app", "orgid", "organization"])(
+		"accepts the free slug %j",
+		async (slug) => {
+			const auth = coordinatedAuth();
+			await runCoordinatedAuthMutation(auth.context, () =>
+				hooks().beforeCreateOrganization!({
+					organization: { name: "Org", slug },
+					user,
+				}),
+			);
+			await update({ slug });
+			expect(auth.outcome.committed).toBe(1);
+		},
+	);
+
+	it("lets an organization that already has a reserved slug save other changes", async () => {
+		mocks.currentSlug = "docs";
+
+		await update({ name: "Renamed" });
+		await update({ name: "Renamed", slug: "docs" });
+		await update({ slug: "acme" });
+
+		expect(mocks.beforeUpdate).toHaveBeenCalledTimes(3);
+		await expect(update({ slug: "Docs" })).rejects.toMatchObject(reserved);
+		await expect(update({ slug: "api" })).rejects.toMatchObject(reserved);
 	});
 });
 

@@ -64,6 +64,7 @@ describe("enterprise identity invite restriction on the Better Auth endpoint", (
 				creatorRole: "owner",
 				organizationHooks: createCoordinatedOrganizationHooks({
 					beforeUpdateOrganization: async () => undefined,
+					findOrganizationSlug: async () => undefined,
 					beforeCreateInvitation: refuseInvitationOutsideEnterpriseIdentity,
 					joinOnAcceptedInvitation: async () => async () => undefined,
 					joinOnAddedMember: async () => async () => undefined,

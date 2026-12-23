@@ -13,23 +13,23 @@ describe("shell settings", () => {
 	it("points at production when no origin is configured", () => {
 		const settings = resolveShellSettings({});
 
-		assert.equal(settings.origin, "https://ui.z8-time.app");
-		assert.deepEqual(settings.appBoundDomains, ["ui.z8-time.app", "localhost"]);
+		assert.equal(settings.origin, "https://time.offdot.eu");
+		assert.deepEqual(settings.appBoundDomains, ["time.offdot.eu", "localhost"]);
 	});
 
 	it("takes the origin of a staging build from Z8_APP_ORIGIN", () => {
 		const settings = resolveShellSettings({
-			Z8_APP_ORIGIN: "https://staging.z8-time.app/time-tracking?x=1",
+			Z8_APP_ORIGIN: "https://staging.time.offdot.eu/time-tracking?x=1",
 		});
 
-		assert.equal(settings.origin, "https://staging.z8-time.app");
+		assert.equal(settings.origin, "https://staging.time.offdot.eu");
 		assert.deepEqual(settings.navigationHosts, []);
 		assert.equal(settings.cleartext, false);
 	});
 
 	it("refuses an unencrypted origin outside local development", () => {
 		assert.throws(
-			() => resolveShellSettings({ Z8_APP_ORIGIN: "http://staging.z8-time.app" }),
+			() => resolveShellSettings({ Z8_APP_ORIGIN: "http://staging.time.offdot.eu" }),
 			/https/,
 		);
 		assert.throws(() => resolveShellSettings({ Z8_APP_ORIGIN: "ftp://x.example" }), /https/);
@@ -46,13 +46,13 @@ describe("shell settings", () => {
 
 	it("adds extra in-app hosts to navigation and the app-bound domains", () => {
 		const settings = resolveShellSettings({
-			Z8_APP_ORIGIN: "https://ui.z8-time.app",
-			Z8_APP_ALLOWED_HOSTS: " login.acme.example , ui.z8-time.app,LOGIN.acme.example ",
+			Z8_APP_ORIGIN: "https://time.offdot.eu",
+			Z8_APP_ALLOWED_HOSTS: " login.acme.example , time.offdot.eu,LOGIN.acme.example ",
 		});
 
 		assert.deepEqual(settings.navigationHosts, ["login.acme.example"]);
 		assert.deepEqual(settings.appBoundDomains, [
-			"ui.z8-time.app",
+			"time.offdot.eu",
 			"login.acme.example",
 			"localhost",
 		]);
@@ -60,7 +60,7 @@ describe("shell settings", () => {
 
 	it("refuses wildcard or malformed extra hosts", () => {
 		assert.throws(
-			() => resolveShellSettings({ Z8_APP_ALLOWED_HOSTS: "*.z8-time.app" }),
+			() => resolveShellSettings({ Z8_APP_ALLOWED_HOSTS: "*.offdot.eu" }),
 			/Z8_APP_ALLOWED_HOSTS/,
 		);
 		assert.throws(
@@ -79,14 +79,14 @@ describe("shell settings", () => {
 describe("Capacitor configuration", () => {
 	const config = createCapacitorConfig(
 		resolveShellSettings({
-			Z8_APP_ORIGIN: "https://staging.z8-time.app",
+			Z8_APP_ORIGIN: "https://staging.time.offdot.eu",
 			Z8_APP_ALLOWED_HOSTS: "login.acme.example",
 		}),
 	);
 
 	it("loads the live web app at the configured origin", () => {
-		// The trailing slash stops iOS treating https://staging.z8-time.app.evil.example as in-app.
-		assert.equal(config.server?.url, "https://staging.z8-time.app/");
+		// The trailing slash stops iOS treating https://staging.time.offdot.eu.evil.example as in-app.
+		assert.equal(config.server?.url, "https://staging.time.offdot.eu/");
 		assert.deepEqual(config.server?.allowNavigation, ["login.acme.example"]);
 		assert.equal(config.server?.cleartext, false);
 	});
@@ -235,26 +235,26 @@ describe("app-bound domains in Info.plist", () => {
 	].join("\n");
 
 	it("declares the domains when the key is missing", () => {
-		const patched = withAppBoundDomains(plist, ["ui.z8-time.app", "localhost"]);
+		const patched = withAppBoundDomains(plist, ["time.offdot.eu", "localhost"]);
 
 		assert.match(
 			patched,
-			/<key>WKAppBoundDomains<\/key>\n\t<array>\n\t\t<string>ui\.z8-time\.app<\/string>\n\t\t<string>localhost<\/string>\n\t<\/array>\n<\/dict>/,
+			/<key>WKAppBoundDomains<\/key>\n\t<array>\n\t\t<string>time\.offdot\.eu<\/string>\n\t\t<string>localhost<\/string>\n\t<\/array>\n<\/dict>/,
 		);
 		assert.match(patched, /<key>CFBundleName<\/key>/);
 	});
 
 	it("replaces the domains of an earlier build and is stable on repeat", () => {
-		const staging = withAppBoundDomains(plist, ["staging.z8-time.app", "localhost"]);
-		const production = withAppBoundDomains(staging, ["ui.z8-time.app", "localhost"]);
+		const staging = withAppBoundDomains(plist, ["staging.time.offdot.eu", "localhost"]);
+		const production = withAppBoundDomains(staging, ["time.offdot.eu", "localhost"]);
 
 		assert.doesNotMatch(production, /staging/);
 		assert.equal(production.match(/WKAppBoundDomains/g)?.length, 1);
-		assert.equal(withAppBoundDomains(production, ["ui.z8-time.app", "localhost"]), production);
+		assert.equal(withAppBoundDomains(production, ["time.offdot.eu", "localhost"]), production);
 	});
 
 	it("keeps CRLF line endings of a Windows checkout", () => {
-		const patched = withAppBoundDomains(plist.replaceAll("\n", "\r\n"), ["ui.z8-time.app"]);
+		const patched = withAppBoundDomains(plist.replaceAll("\n", "\r\n"), ["time.offdot.eu"]);
 
 		assert.doesNotMatch(patched, /[^\r]\n/);
 	});

@@ -1376,7 +1376,7 @@ describe("app sidebar compliance navigation", () => {
 		render(<AppSidebar />);
 
 		expect(screen.getByRole("link", { name: "Get Help" }).getAttribute("href")).toBe(
-			"https://docs.z8-time.app/docs",
+			"https://docs.time.offdot.eu/docs",
 		);
 		expect(screen.getByRole("link", { name: "Feedback" }).getAttribute("href")).toBe(
 			"https://github.com/Umami-Creative-GmbH/z8/issues",
@@ -1385,7 +1385,7 @@ describe("app sidebar compliance navigation", () => {
 			expect.arrayContaining([
 				expect.objectContaining({
 					title: "Get Help",
-					url: "https://docs.z8-time.app/docs",
+					url: "https://docs.time.offdot.eu/docs",
 					icon: IconHelp,
 					external: true,
 				}),
@@ -1474,7 +1474,7 @@ describe("app sidebar compliance navigation", () => {
 		);
 		expect(navSecondarySpy.mock.lastCall?.[0].map((item: { url: string }) => item.url)).toEqual([
 			"/settings",
-			"https://docs.z8-time.app/docs",
+			"https://docs.time.offdot.eu/docs",
 			"https://github.com/Umami-Creative-GmbH/z8/issues",
 		]);
 
@@ -2135,7 +2135,7 @@ describe("app sidebar compliance navigation", () => {
 			// Footer is strictly utility-only
 			expect(navSecondarySpy.mock.lastCall?.[0].map((item: { url: string }) => item.url)).toEqual([
 				"/settings",
-				"https://docs.z8-time.app/docs",
+				"https://docs.time.offdot.eu/docs",
 				"https://github.com/Umami-Creative-GmbH/z8/issues",
 			]);
 

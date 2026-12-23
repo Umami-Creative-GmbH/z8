@@ -13,6 +13,7 @@ import type { BotCommand, BotCommandContext, BotCommandResponse } from "@/lib/bo
 import { dateFromInstant, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { CoverageService } from "@/lib/effect/services/coverage.service";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import { buildCoverageCard } from "../cards/coverage-card";
 import { getCommandTemporalContext } from "./command-temporal";
@@ -97,7 +98,7 @@ async function coverageHandler(ctx: BotCommandContext): Promise<BotCommandRespon
 		}
 
 		// Build Adaptive Card
-		const appUrl = env.APP_URL || "https://z8-time.app";
+		const appUrl = env.APP_URL || HOSTED_APP_URL;
 		const card = buildCoverageCard({
 			summary,
 			appUrl,

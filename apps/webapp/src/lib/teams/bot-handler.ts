@@ -10,6 +10,7 @@ import { env } from "@/env";
 import { executeCommand, parseCommand } from "@/lib/bot-platform/command-registry";
 import { type BotTranslateFn, getBotTranslate, getUserLocale } from "@/lib/bot-platform/i18n";
 import type { BotCommandContext } from "@/lib/bot-platform/types";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import { DEFAULT_LANGUAGE } from "@/tolgee/shared";
 import { handleApprovalAction, handleBoundApprovalInvoke } from "./approval-handler";
@@ -874,7 +875,7 @@ async function handleInstallationUpdate(context: TurnContext): Promise<void> {
  * Send setup instructions for unconfigured tenant
  */
 async function sendSetupInstructions(context: TurnContext, tenantId: string): Promise<void> {
-	const appUrl = env.APP_URL || "https://z8-time.app";
+	const appUrl = env.APP_URL || HOSTED_APP_URL;
 	const setupUrl = `${appUrl}/api/teams/setup?tenantId=${encodeURIComponent(tenantId)}`;
 	const t = await getBotTranslate(DEFAULT_LANGUAGE);
 

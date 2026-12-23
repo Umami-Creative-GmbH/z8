@@ -24,6 +24,7 @@ import {
 } from "@/lib/chat-installations";
 import { ExternalServiceError, ValidationError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { isValidIanaTimeZone } from "@/lib/timezone/validation";
@@ -122,7 +123,7 @@ function discordServiceCall<T>(operation: string, message: string, run: () => Pr
 }
 
 function buildDiscordInteractionUrl(webhookSecret: string): string {
-	const appUrl = (env.APP_URL || "https://z8-time.app").replace(/\/+$/, "");
+	const appUrl = (env.APP_URL || HOSTED_APP_URL).replace(/\/+$/, "");
 	return `${appUrl}/api/discord/interactions/${webhookSecret}`;
 }
 

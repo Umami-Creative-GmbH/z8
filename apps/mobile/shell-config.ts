@@ -15,7 +15,7 @@
  */
 import type { CapacitorConfig } from "@capacitor/cli";
 
-export const DEFAULT_APP_ORIGIN = "https://ui.z8-time.app";
+export const DEFAULT_APP_ORIGIN = "https://time.offdot.eu";
 
 /**
  * Appended to the web view's user agent as `Z8StoreApp/<platform>`. The web

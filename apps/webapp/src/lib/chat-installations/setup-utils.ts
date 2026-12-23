@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Temporal } from "temporal-polyfill";
 import { env } from "@/env";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 
 /**
  * Generates an unguessable non-secret URL-safe route identifier for an
@@ -15,7 +16,7 @@ export function generateRouteId(): string {
  * Resolves the canonical public application URL without trailing slashes.
  */
 export function resolveAppUrl(override?: string): string {
-	const raw = (override || env.APP_URL || "https://z8-time.app").trim();
+	const raw = (override || env.APP_URL || HOSTED_APP_URL).trim();
 	return raw.replace(/\/+$/, "");
 }
 
