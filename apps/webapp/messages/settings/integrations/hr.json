@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Prilagodite način na koji se događaji odsutnosti prikazuju u vanjskim kalendarima.",
-        "descriptionPlaceholder": "Odsutnost zabilježena u Z8",
+        "descriptionPlaceholder": "Odsutnost zabilježena u offdot.time",
         "descriptionTemplate": "Opis događaja (neobavezno)",
         "title": "Prilagodba događaja",
         "titleHelp": "Dostupne varijable: {categoryName}, {employeeName}, {status}",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Vrsta podataka",
-        "description": "Ovdje je sažetak podataka pronađenih na vašem Clockodo računu. Postojeći Z8 podaci prikazani su radi usporedbe.",
+        "description": "Ovdje je sažetak podataka pronađenih na vašem Clockodo računu. Postojeći offdot.time podaci prikazani su radi usporedbe.",
         "inClockodo": "U Clockodu",
-        "inZ8": "Već u Z8",
+        "inZ8": "Već u offdot.time",
         "next": "Mapiraj korisnike",
         "title": "Pretpregled podataka"
       },
@@ -154,14 +154,14 @@
         "clockodoCustomer": "Clockodo klijent",
         "clockodoProject": "Clockodo projekt",
         "continue": "Nastavi",
-        "description": "Povežite Clockodo projekte s postojećim Z8 projektima. Uvezeni vremenski unosi zadržavaju svoj projekt i Clockodo status naplativosti. Unosi na nepovezanim projektima ili projektima bez klijenta uvoze se kao nenaplativi. Novi projekti se ne stvaraju.",
+        "description": "Povežite Clockodo projekte s postojećim offdot.time projektima. Uvezeni vremenski unosi zadržavaju svoj projekt i Clockodo status naplativosti. Unosi na nepovezanim projektima ili projektima bez klijenta uvoze se kao nenaplativi. Novi projekti se ne stvaraju.",
         "mappedCount": "Povezano {mapped} od {total} projekata",
         "noCustomer": "Ovaj projekt nema klijenta, stoga je njegovo uvezeno vrijeme nenaplativo.",
         "noZ8Projects": "Ova organizacija još nema projekata. Najprije izradite projekte kako biste uvezli Clockodo vrijeme s pripadajućim projektom i statusom naplativosti.",
         "title": "Poveži projekte",
         "unmapped": "Nije povezano (nema projekta)",
-        "z8Project": "Z8 projekt",
-        "z8ProjectFor": "Z8 projekt za {project}"
+        "z8Project": "offdot.time projekt",
+        "z8ProjectFor": "offdot.time projekt za {project}"
       },
       "review": {
         "startedToast": "Započeto je skeniranje za pregled uvoza. Pregled je obavezan prije primjene zapisa."
@@ -193,7 +193,7 @@
         "autoMatched": "{count} automatski upareno",
         "clockodoUser": "Clockodo korisnik",
         "continue": "Nastavi",
-        "description": "Mapirajte Clockodo korisnike na postojeće Z8 zaposlenike ili odaberite stvaranje novih računa. Korisnici upareni putem e-pošte automatski se mapiraju.",
+        "description": "Mapirajte Clockodo korisnike na postojeće offdot.time zaposlenike ili odaberite stvaranje novih računa. Korisnici upareni putem e-pošte automatski se mapiraju.",
         "email": "E-pošta",
         "mappedTo": "Mapirano na",
         "newEmployees": "{count} novo",
@@ -264,7 +264,7 @@
         "description": "Izradite i verificirajte vlastitu Slack aplikaciju svoje organizacije bez prekidanja aktivne isporuke na Slacku. Prebacivanje se odvija zasebno nakon uspješne verifikacije.",
         "emptyPrompt": "Generirajte namjenski manifest Slack aplikacije s URL-ovima za verifikaciju na razini organizacije. Vaša trenutna Slack veza nastavlja s isporukom tijekom cijelog postavljanja.",
         "errors": {
-          "appClaimed": "Ovu Slack aplikaciju već je preuzela druga Z8 organizacija.",
+          "appClaimed": "Ovu Slack aplikaciju već je preuzela druga offdot.time organizacija.",
           "candidateNotFound": "Kandidatska Slack konfiguracija nije pronađena. Ponovno učitajte i pripremite aplikaciju.",
           "credentialsMissing": "Pohranjene vjerodajnice nisu pronađene. Ponovno unesite i verificirajte token bota i signing secret.",
           "credentialsNotConfigured": "Spremite i verificirajte svoje Slack vjerodajnice prije slanja testne poruke.",
@@ -278,7 +278,7 @@
           "privateTestFailed": "Nije uspjelo slanje sintetičke privatne testne poruke.",
           "refreshFailed": "Nije uspjelo osvježavanje statusa provjere za Slack.",
           "saveCredentialsFailed": "Provjera i spremanje vjerodajnica za Slack nisu uspjeli.",
-          "workspaceClaimed": "Ovaj Slack radni prostor već je povezan s drugom Z8 organizacijom."
+          "workspaceClaimed": "Ovaj Slack radni prostor već je povezan s drugom offdot.time organizacijom."
         },
         "manifestDownloaded": "Manifest Slack aplikacije je preuzet.",
         "prepareButton": "Generiraj manifest Slack aplikacije",

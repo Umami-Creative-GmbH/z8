@@ -6,36 +6,36 @@
         "amountLabel": "Fälliger Betrag",
         "body": "Die Rechnung {invoiceNumber} für {organizationName} steht bereit.",
         "dueDateLabel": "Fälligkeitsdatum",
-        "subject": "Ihre Z8-Rechnung {invoiceNumber} ist verfügbar",
+        "subject": "Ihre offdot.time-Rechnung {invoiceNumber} ist verfügbar",
         "title": "Ihre Rechnung liegt bereit"
       },
       "paymentFailed": {
         "action": "Zahlungsmethode aktualisieren",
         "body": "Wir konnten {invoiceAmount} für {organizationName} nicht einziehen.",
         "retry": "Bitte aktualisieren Sie Ihre Zahlungsmethode vor dem nächsten Versuch am {paymentRetryDate}, um eine Unterbrechung des Dienstes zu vermeiden.",
-        "subject": "Handlungsbedarf: Z8-Zahlung fehlgeschlagen",
+        "subject": "Handlungsbedarf: offdot.time-Zahlung fehlgeschlagen",
         "title": "Ihre Zahlung ist fehlgeschlagen"
       },
       "subscriptionPaused": {
         "action": "Abrechnung verwalten",
         "body": "Das {planName}-Abonnement für {organizationName} ist pausiert.",
         "limits": "Zeiterfassungsdaten bleiben verfügbar, kostenpflichtige Funktionen sind jedoch möglicherweise eingeschränkt, bis die Abrechnung fortgesetzt wird.",
-        "subject": "Ihr Z8-Abonnement ist pausiert",
+        "subject": "Ihr offdot.time-Abonnement ist pausiert",
         "title": "Ihr Abonnement ist pausiert"
       },
       "subscriptionResumed": {
         "action": "Abrechnungsdetails anzeigen",
-        "active": "Ihre kostenpflichtigen Z8-Funktionen sind wieder aktiv.",
+        "active": "Ihre kostenpflichtigen offdot.time-Funktionen sind wieder aktiv.",
         "body": "Das {planName}-Abonnement für {organizationName} wurde am {resumeDate} fortgesetzt.",
-        "subject": "Ihr Z8-Abonnement wurde fortgesetzt",
+        "subject": "Ihr offdot.time-Abonnement wurde fortgesetzt",
         "title": "Ihr Abonnement wurde fortgesetzt"
       },
       "trialEnding": {
         "action": "Abrechnungseinstellungen überprüfen",
         "body": "Ihre {planName}-Testphase für {organizationName} endet am {trialEndsAt}.",
-        "paymentMethod": "Fügen Sie in den Abrechnungseinstellungen eine Zahlungsmethode hinzu, um Z8 ohne Unterbrechung weiter zu nutzen.",
-        "subject": "{daysRemaining, plural, one {Ihre Z8-Testphase endet in # Tag} other {Ihre Z8-Testphase endet in # Tagen}}",
-        "subjectSoon": "Ihre Z8-Testphase endet bald",
+        "paymentMethod": "Fügen Sie in den Abrechnungseinstellungen eine Zahlungsmethode hinzu, um offdot.time ohne Unterbrechung weiter zu nutzen.",
+        "subject": "{daysRemaining, plural, one {Ihre offdot.time-Testphase endet in # Tag} other {Ihre offdot.time-Testphase endet in # Tagen}}",
+        "subjectSoon": "Ihre offdot.time-Testphase endet bald",
         "title": "Ihre Testphase endet"
       },
       "values": {
@@ -90,11 +90,11 @@
     },
     "exportReady": {
       "action": "Exportverlauf öffnen",
-      "body": "Ihr Datenexport für {organizationName} ist abgeschlossen. Sie können ihn aus dem Exportverlauf in Z8 herunterladen.",
+      "body": "Ihr Datenexport für {organizationName} ist abgeschlossen. Sie können ihn aus dem Exportverlauf in offdot.time herunterladen.",
       "categories": "Enthaltene Daten",
       "expiresAt": "Verfügbar bis",
       "fileSize": "Dateigröße",
-      "note": "Melden Sie sich als Organisations-Administrator bei Z8 an, um die Datei herunterzuladen. Jeder Download startet mit einem neuen, sicheren Link. Nach dem oben genannten Datum wird die Exportdatei automatisch gelöscht.",
+      "note": "Melden Sie sich als Organisations-Administrator bei offdot.time an, um die Datei herunterzuladen. Jeder Download startet mit einem neuen, sicheren Link. Nach dem oben genannten Datum wird die Exportdatei automatisch gelöscht.",
       "title": "Ihr Datenexport ist bereit"
     },
     "invitation": {
@@ -115,7 +115,7 @@
     },
     "layout": {
       "actionFallback": "Wenn die Schaltfläche nicht funktioniert, öffnen Sie diesen Link:",
-      "footer": "Diese E-Mail wurde von Z8 gesendet."
+      "footer": "Diese E-Mail wurde von offdot.time gesendet."
     },
     "mfa": {
       "codesChanged": "Wiederherstellungscode verwendet oder ersetzt",
@@ -129,7 +129,7 @@
       "suspended": "Die Anforderung ist derzeit ausgesetzt. Durch das erneute Aktivieren wird die zugewiesene Frist wiederhergestellt."
     },
     "notification": {
-      "openAction": "Z8 öffnen"
+      "openAction": "offdot.time öffnen"
     },
     "organizationDeletion": {
       "action": "Organisation wiederherstellen",
@@ -180,16 +180,16 @@
       "ipAddress": "IP-Adresse",
       "notYou": "Wenn Sie diese Änderung nicht vorgenommen haben, sichern Sie Ihr Konto jetzt: Ändern Sie Ihr Passwort und überprüfen Sie Ihre Sicherheitseinstellungen.",
       "passwordChanged": {
-        "description": "Das Passwort Ihres Z8-Kontos wurde geändert.",
+        "description": "Das Passwort Ihres offdot.time-Kontos wurde geändert.",
         "title": "Passwort geändert"
       },
       "time": "Zeitpunkt",
       "twoFactorDisabled": {
-        "description": "Die Zwei-Faktor-Authentifizierung für Ihr Z8-Konto wurde deaktiviert.",
+        "description": "Die Zwei-Faktor-Authentifizierung für Ihr offdot.time-Konto wurde deaktiviert.",
         "title": "Zwei-Faktor-Authentifizierung deaktiviert"
       },
       "twoFactorEnabled": {
-        "description": "Die Zwei-Faktor-Authentifizierung für Ihr Z8-Konto wurde aktiviert.",
+        "description": "Die Zwei-Faktor-Authentifizierung für Ihr offdot.time-Konto wurde aktiviert.",
         "title": "Zwei-Faktor-Authentifizierung aktiviert"
       }
     },
@@ -215,7 +215,7 @@
       "verifyEmail": "Bestätigen Sie Ihre E-Mail-Adresse"
     },
     "vacationLeaveNotice": {
-      "action": "Urlaub in Z8 beantragen",
+      "action": "Urlaub in offdot.time beantragen",
       "contact": "Falls Sie diese Tage aus bestimmten Gründen nicht rechtzeitig nehmen können, wenden Sie sich bitte vor Ablauf der Frist an {organization}.",
       "correction": "Diese Benachrichtigung korrigiert eine frühere Benachrichtigung, in der {previousDeadline} als Frist angegeben war. Dieses Datum war falsch; die Frist ist der {deadline}.",
       "daysValue": "{days, plural, one {# Tag} other {# Tage}}",
@@ -234,7 +234,7 @@
     },
     "verification": {
       "action": "E-Mail-Adresse bestätigen",
-      "body": "Willkommen bei Z8! Bitte bestätigen Sie Ihre E-Mail-Adresse über die Schaltfläche unten, um Ihre Registrierung abzuschließen.",
+      "body": "Willkommen bei offdot.time! Bitte bestätigen Sie Ihre E-Mail-Adresse über die Schaltfläche unten, um Ihre Registrierung abzuschließen.",
       "note": "Wenn Sie kein Konto erstellt haben, können Sie diese E-Mail ignorieren. Der Link läuft in 1 Stunde ab.",
       "title": "Bestätigen Sie Ihre E-Mail-Adresse"
     }

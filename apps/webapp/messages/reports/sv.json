@@ -189,7 +189,7 @@
         "date": "Datum",
         "employee": "Anställd",
         "employeesTable": "Anställda",
-        "footer": "Genererad av Z8",
+        "footer": "Genererad av offdot.time",
         "generatedAt": "Genererad den",
         "hours": "Timmar",
         "invoicedHours": "Fakturerade timmar",
@@ -463,7 +463,7 @@
       },
       "error": "Fel",
       "export": {
-        "footer": "Genererad av Z8",
+        "footer": "Genererad av offdot.time",
         "generatedAt": "Genererad den",
         "note": "Hela kilometrar av utfört arbete, räknat i den månad arbetet påbörjades (lokal tid där det registrerades).",
         "period": "Period",

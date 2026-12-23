@@ -642,7 +642,7 @@
       "employees": "Çalışanlar",
       "endBeforeStart": "Bitiş tarihi, başlangıç tarihinde veya sonrasında olmalıdır",
       "endDate": "Bitiş",
-      "formDescription": "PDF üzerinden veya Z8 dışından ödeme yaptığınızda günleri ödendi olarak işaretleyin. Yalnızca kayıt içeren günler kapatılır. Sonraki bordro dosyaları kapatılmış günleri hariç tutar. Kapatma işlemi hiçbir veriyi kilitlemez.",
+      "formDescription": "PDF üzerinden veya offdot.time dışından ödeme yaptığınızda günleri ödendi olarak işaretleyin. Yalnızca kayıt içeren günler kapatılır. Sonraki bordro dosyaları kapatılmış günleri hariç tutar. Kapatma işlemi hiçbir veriyi kilitlemez.",
       "formTitle": "Günleri manuel olarak kapat",
       "historyDescription": "{period} döneminin kapatılmış veya kapatılmamış günleri, en yeniden başlayarak.",
       "historyEmpty": "Bu döneme ait henüz hiçbir gün kapatılmadı.",

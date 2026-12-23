@@ -399,7 +399,7 @@
       "stateOrRegion": "Stan lub region (opcjonalnie)",
       "title": "Profil organizacji",
       "tooLong": "Ta wartość jest zbyt długa. Skróć ją i spróbuj ponownie.",
-      "vatHint": "Tylko podstawowe sprawdzenie formatu. Z8 nie weryfikuje rejestracji VAT w zewnętrznym serwisie.",
+      "vatHint": "Tylko podstawowe sprawdzenie formatu. offdot.time nie weryfikuje rejestracji VAT w zewnętrznym serwisie.",
       "vatId": "Numer VAT (opcjonalnie)"
     },
     "recover": {

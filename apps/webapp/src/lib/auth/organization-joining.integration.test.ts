@@ -129,6 +129,7 @@ describe("joining inside the auth transaction (#1666)", () => {
 				schema: AUTH_ORGANIZATION_SCHEMA,
 				organizationHooks: createCoordinatedOrganizationHooks({
 					beforeUpdateOrganization: async () => undefined,
+					findOrganizationSlug: async () => undefined,
 					beforeCreateInvitation: async () => undefined,
 					joinOnAcceptedInvitation,
 					joinOnAddedMember,

@@ -6,7 +6,7 @@
       "approving": "Approvazione in corso...",
       "reject": "Rifiuta",
       "rejecting": "Rifiuto in corso...",
-      "viewInZ8": "Visualizza in Z8"
+      "viewInZ8": "Visualizza in offdot.time"
     },
     "durationDays": "{count, plural, one {# giorno} other {# giorni}}",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Oggi sono tutti disponibili",
     "noOneClockedIn": "Nessuno è ancora in servizio",
     "noPendingApprovals": "Nessuna approvazione in sospeso",
-    "openDashboard": "Apri dashboard Z8",
+    "openDashboard": "Apri dashboard offdot.time",
     "openShifts": "Turni aperti",
     "pendingApprovals": "Approvazioni in sospeso",
     "pendingExceptionRequests": "{count, plural, one {# richiesta di eccezione in attesa di revisione} other {# richieste di eccezione in attesa di revisione}}",

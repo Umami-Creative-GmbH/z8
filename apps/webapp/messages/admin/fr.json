@@ -398,7 +398,7 @@
         "sendTest": "Envoyer un test"
       },
       "defaultFallback": "Valeur par défaut",
-      "defaultFallbackDescription": "Si ce modèle utilise la valeur par défaut du système, Z8 envoie le contenu et l'objet de la plateforme :",
+      "defaultFallbackDescription": "Si ce modèle utilise la valeur par défaut du système, offdot.time envoie le contenu et l'objet de la plateforme :",
       "description": "Gérer les e-mails de facturation et système de la plateforme. Ces modèles sont envoyés uniquement avec le transport d'e-mails système et ne sont pas limités à une organisation.",
       "editBodyBeforeSaving": "Modifier le corps de l'e-mail avant d'enregistrer un premier modèle personnalisé.",
       "empty": "Aucun modèle d'e-mail système de plateforme n'est disponible.",

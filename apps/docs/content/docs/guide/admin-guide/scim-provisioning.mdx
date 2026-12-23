@@ -6,13 +6,13 @@ icon: UserPlus
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-SCIM provisioning connects one enterprise identity provider to one Z8 organization. Organization owners and admins configure it in **Settings -> Enterprise -> Enterprise Identity Setup**.
+SCIM provisioning connects one enterprise identity provider to one offdot.time organization. Organization owners and admins configure it in **Settings -> Enterprise -> Enterprise Identity Setup**.
 
 ---
 
 ## Before You Start
 
-Configure and test the paired OIDC or SAML single sign-on provider first. Every SCIM User `externalId` **must** equal the validated OIDC `sub` or the signed SAML `NameID` from that paired provider. Z8 does not fall back to email matching.
+Configure and test the paired OIDC or SAML single sign-on provider first. Every SCIM User `externalId` **must** equal the validated OIDC `sub` or the signed SAML `NameID` from that paired provider. offdot.time does not fall back to email matching.
 
 Choose a mandatory default role template before creating the connection. It defines the initial organization role for provisioned users; a connection cannot be created without an eligible template.
 
@@ -44,7 +44,7 @@ The credential expires after one year. Do not put credentials in tickets, docume
 
 ## Verify And Operate
 
-Send authenticated SCIM User or Group traffic from the identity provider, then refresh the connection status. Z8 marks the connection verified only after it observes authenticated provider traffic. Review the recent events list when diagnosing setup or lifecycle changes.
+Send authenticated SCIM User or Group traffic from the identity provider, then refresh the connection status. offdot.time marks the connection verified only after it observes authenticated provider traffic. Review the recent events list when diagnosing setup or lifecycle changes.
 
 Rotate credentials before expiry or whenever a credential may be exposed. Rotation creates an overlap period so you can update the identity provider before revoking the old credential. Revoke a credential when it must stop provisioning immediately.
 
@@ -85,9 +85,9 @@ Map the identity provider's personnel number to `employeeNumber` in the standard
 }
 ```
 
-Once SCIM supplies the attribute, the identity provider owns that employee's personnel number in this organization. Z8 shows it read-only in employee settings; make corrections in the identity provider. Other employee fields retain their existing editing rules. Users provisioned without this attribute keep local editing until the identity provider supplies it.
+Once SCIM supplies the attribute, the identity provider owns that employee's personnel number in this organization. offdot.time shows it read-only in employee settings; make corrections in the identity provider. Other employee fields retain their existing editing rules. Users provisioned without this attribute keep local editing until the identity provider supplies it.
 
-Z8 trims surrounding whitespace and preserves case and leading zeros. The number can contain at most 50 characters after trimming. It must be unique within the organization, including among former employees; comparisons ignore case. The same number can be used in a different organization.
+offdot.time trims surrounding whitespace and preserves case and leading zeros. The number can contain at most 50 characters after trimming. It must be unique within the organization, including among former employees; comparisons ignore case. The same number can be used in a different organization.
 
 | Provider operation | Result |
 | --- | --- |
@@ -99,7 +99,7 @@ Z8 trims surrounding whitespace and preserves case and leading zeros. The number
 
 A replacement that omits a number the identity provider has never supplied preserves the existing local number. Credential rotation also preserves ownership. SCIM User reads return the current personnel number from the employee record.
 
-If another current or former employee already holds the number, Z8 returns HTTP `409` with `scimType: "uniqueness"`. The entire User request is refused, including other changes in the same PATCH. Correct the conflict in the identity provider and retry. A personnel-number update never reactivates employment that ended through offboarding; that requires an explicit rehire in Z8.
+If another current or former employee already holds the number, offdot.time returns HTTP `409` with `scimType: "uniqueness"`. The entire User request is refused, including other changes in the same PATCH. Correct the conflict in the identity provider and retry. A personnel-number update never reactivates employment that ended through offboarding; that requires an explicit rehire in Z8.
 
 ---
 ## Decommission A Connection

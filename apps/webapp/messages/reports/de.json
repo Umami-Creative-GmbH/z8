@@ -189,7 +189,7 @@
         "date": "Datum",
         "employee": "Mitarbeiter",
         "employeesTable": "Mitarbeiter",
-        "footer": "Erstellt von Z8",
+        "footer": "Erstellt von offdot.time",
         "generatedAt": "Erstellt am",
         "hours": "Stunden",
         "invoicedHours": "Abgerechnete Stunden",
@@ -394,7 +394,7 @@
       },
       "page": {
         "expiresAt": "Link läuft am {date} ab",
-        "footer": "Ein schreibgeschützter Schnappschuss, der über Z8 geteilt wurde. Spätere Änderungen an den zugrunde liegenden Arbeiten werden nicht angezeigt.",
+        "footer": "Ein schreibgeschützter Schnappschuss, der über offdot.time geteilt wurde. Spätere Änderungen an den zugrunde liegenden Arbeiten werden nicht angezeigt.",
         "loading": "Geteilter Bericht wird geladen",
         "sharedBy": "Geteilt von {name}",
         "takenAt": "Snapshot erstellt am {date}",
@@ -463,7 +463,7 @@
       },
       "error": "Fehler",
       "export": {
-        "footer": "Erstellt von Z8",
+        "footer": "Erstellt von offdot.time",
         "generatedAt": "Erstellt am",
         "note": "Ganze Kilometer abgeschlossener Arbeit, gezählt in dem Monat, in dem die Arbeit begonnen wurde (Ortszeit der Erfassung).",
         "period": "Zeitraum",

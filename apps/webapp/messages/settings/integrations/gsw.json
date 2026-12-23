@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Pass a, wie Abweseheitsereignisse in externe Kalender übertreit werde.",
-        "descriptionPlaceholder": "Abweseheit in Z8 erfasst",
+        "descriptionPlaceholder": "Abweseheit in offdot.time erfasst",
         "descriptionTemplate": "Ereignisbeschriibig (optional)",
         "title": "Ereignis-Aapassige",
         "titleHelp": "Verfügbari Variable: {categoryName}, {employeeName}, {status}",
@@ -59,7 +59,7 @@
         "token": "Bearer-Token"
       },
       "mapping": {
-        "description": "Clockin-Mitarbeiter mit bestehende Z8-Mitarbeiter verknüpfe. Automatischi E-Mail-Matches sind vorusgwählt.",
+        "description": "Clockin-Mitarbeiter mit bestehende offdot.time-Mitarbeiter verknüpfe. Automatischi E-Mail-Matches sind vorusgwählt.",
         "mapEmployee": "Verknüpfe",
         "noEmail": "Kei E-Mail in Clockin",
         "skipEmployee": "De Mitarbeiter überspringe",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Datetyp",
-        "description": "Hier isch e Zämmefassig vo de Date, wo in dim Clockodo-Account gfunde worde sind. Vorhandeni Z8-Date wärded zum Vergliich aazeigt.",
+        "description": "Hier isch e Zämmefassig vo de Date, wo in dim Clockodo-Account gfunde worde sind. Vorhandeni offdot.time-Date wärded zum Vergliich aazeigt.",
         "inClockodo": "Im Clockodo",
-        "inZ8": "Schon im Z8",
+        "inZ8": "Schon im offdot.time",
         "next": "Benutzer zueordne",
         "title": "Date-Vorschau"
       },
@@ -154,14 +154,14 @@
         "clockodoCustomer": "Clockodo-Chund",
         "clockodoProject": "Clockodo-Projekt",
         "continue": "Wiiter",
-        "description": "Ordne Clockodo-Projekt bestehende Z8-Projekt zue. Importierti Ziitiiträg bhalted ihres Projekt und de verrechebari Wert vo Clockodo. Iiträg uf nöd zuegordnete Projekt oder uf Projekt ohni Chund werded als nöd verrechebar importiert. Es werded keini Projekt erstellt.",
+        "description": "Ordne Clockodo-Projekt bestehende offdot.time-Projekt zue. Importierti Ziitiiträg bhalted ihres Projekt und de verrechebari Wert vo Clockodo. Iiträg uf nöd zuegordnete Projekt oder uf Projekt ohni Chund werded als nöd verrechebar importiert. Es werded keini Projekt erstellt.",
         "mappedCount": "{mapped} vo {total} Projekt zuegordnet",
         "noCustomer": "Das Projekt hät kein Chund, drum isch die importierti Ziit nöd verrechebar.",
         "noZ8Projects": "Die Organisation hät no keini Projekt. Erstell zerst Projekt, zum Clockodo-Ziit mit ihrem Projekt und em verrechebare Wert z importiere.",
         "title": "Projekt zueordne",
         "unmapped": "Nöd zuegordnet (kei Projekt)",
-        "z8Project": "Z8-Projekt",
-        "z8ProjectFor": "Z8-Projekt für {project}"
+        "z8Project": "offdot.time-Projekt",
+        "z8ProjectFor": "offdot.time-Projekt für {project}"
       },
       "review": {
         "startedToast": "De Import-Prüfscan isch gstartet. E Überprüfig isch nötig, bevor d Datensätz übertreit wärded."
@@ -193,7 +193,7 @@
         "autoMatched": "{count} automatisch zuegordnet",
         "clockodoUser": "Clockodo-Benutzer",
         "continue": "Wiiter",
-        "description": "Ordne Clockodo-Benutzer vorhandene Z8-Mitarbeiter zue oder erstell neui Accounts. Benutzer, wo über d E-Mail gfunde wärded, wärded automatisch zuegordnet.",
+        "description": "Ordne Clockodo-Benutzer vorhandene offdot.time-Mitarbeiter zue oder erstell neui Accounts. Benutzer, wo über d E-Mail gfunde wärded, wärded automatisch zuegordnet.",
         "email": "E-Mail",
         "mappedTo": "Zuegordnet zu",
         "newEmployees": "{count} neu",
@@ -264,7 +264,7 @@
         "description": "Erstellen und überprüfen Sie die organisations-eigene Slack-App, ohne die laufende Slack-Zustellung zu unterbrechen. Der Wechsel erfolgt separat, nachdem die Verifizierung erfolgreich war.",
         "emptyPrompt": "Generieren Sie ein dediziertes Slack-App-Manifest mit organisationsbezogenen Verifizierungs-URLs. Ihre aktuelle Slack-Verbindung stellt während der gesamten Einrichtung weiterhin Zustellungen zu.",
         "errors": {
-          "appClaimed": "Diese Slack-App wird bereits von einer anderen Z8-Organisation beansprucht.",
+          "appClaimed": "Diese Slack-App wird bereits von einer anderen offdot.time-Organisation beansprucht.",
           "candidateNotFound": "Vorgesehenes Slack-Setup wurde nicht gefunden. Laden Sie die Seite neu und bereiten Sie die App erneut vor.",
           "credentialsMissing": "Gespeicherte Anmeldedaten konnten nicht gefunden werden. Geben Sie Ihr Bot-Token und Ihr Signing Secret erneut ein und überprüfen Sie diese.",
           "credentialsNotConfigured": "Speichern und überprüfen Sie Ihre Slack-Anmeldedaten, bevor Sie eine Testnachricht senden.",
@@ -278,7 +278,7 @@
           "privateTestFailed": "Di synthetischi privati Testnachricht hät nöd chönne gsendet werde.",
           "refreshFailed": "Slack-Verifizierigsstatus hät nöd chönne aktualisiert werde.",
           "saveCredentialsFailed": "Slack-Ameldedate händ nöd chönne überprüft und gspycheret werde.",
-          "workspaceClaimed": "Dä Slack-Workspace isch scho mitere andere Z8-Organisation verbunde."
+          "workspaceClaimed": "Dä Slack-Workspace isch scho mitere andere offdot.time-Organisation verbunde."
         },
         "manifestDownloaded": "Slack-App-Manifest abeglade.",
         "prepareButton": "Slack-App-Manifest generiere",

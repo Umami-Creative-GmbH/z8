@@ -539,18 +539,18 @@
             "skip": "Pular para {step}"
           },
           "activeNotice": "O login corporativo está ativo para {domain}. Você pode revisar cada etapa abaixo.",
-          "description": "Permita que os funcionários façam login no Z8 com a conta corporativa do provedor de identidade da sua empresa. Seu progresso é salvo após cada etapa, para que você possa parar e voltar a qualquer momento.",
+          "description": "Permita que os funcionários façam login no offdot.time com a conta corporativa do provedor de identidade da sua empresa. Seu progresso é salvo após cada etapa, para que você possa parar e voltar a qualquer momento.",
           "domain": {
             "continue": "Continuar para testar o login",
             "copyName": "Copiar nome",
             "copyValue": "Copiar valor",
             "create": "Criar registro DNS",
-            "createHelp": "O Z8 gera um valor exclusivo para você publicar. Se você já criou um em Provedores de SSO, pode pular para a última etapa.",
+            "createHelp": "O offdot.time gera um valor exclusivo para você publicar. Se você já criou um em Provedores de SSO, pode pular para a última etapa.",
             "description": "Adicione um registro DNS para comprovar que sua empresa tem o controle deste domínio. Apenas domínios verificados podem usar o login corporativo.",
             "fallbackName": "seu domínio",
             "fullNameHint": "Se o seu provedor de DNS solicitar o nome completo, use {fullName}.",
             "nav": "Verificar domínio",
-            "needsConnection": "Conecte seu provedor de identidade primeiro. O Z8 cria o registro DNS para essa conexão.",
+            "needsConnection": "Conecte seu provedor de identidade primeiro. O offdot.time cria o registro DNS para essa conexão.",
             "notVerified": "Ainda não verificado",
             "publishHelp": "Faça login no seu provedor de DNS, como Cloudflare, GoDaddy ou IONOS, e adicione um novo registro TXT exatamente como mostrado. Se outra pessoa gerenciar seu domínio, envie estes valores para ela.",
             "recordName": "Nome (também chamado de host)",
@@ -558,13 +558,13 @@
             "recordValue": "Valor (também chamado de conteúdo)",
             "stepCreate": "Criar o registro DNS",
             "stepPublish": "Adicione-o onde seu domínio é gerenciado",
-            "stepVerify": "Permitir que o Z8 verifique o registro",
+            "stepVerify": "Permitir que o offdot.time verifique o registro",
             "title": "Verifique se você é o proprietário de {domain}",
             "toast": {
-              "notFound": "O Z8 ainda não conseguiu encontrar o registro DNS. Verifique o nome e o valor e tente novamente em alguns minutos.",
+              "notFound": "O offdot.time ainda não conseguiu encontrar o registro DNS. Verifique o nome e o valor e tente novamente em alguns minutos.",
               "verified": "Domínio verificado"
             },
-            "verifiedHelp": "O Z8 encontrou seu registro DNS. Você pode deixá-lo ativo.",
+            "verifiedHelp": "O offdot.time encontrou seu registro DNS. Você pode deixá-lo ativo.",
             "verify": "Verificar domínio",
             "verifyHelp": "Novos registros geralmente aparecem em poucos minutos, mas podem levar até 48 horas. Você pode sair desta página e verificar novamente mais tarde."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Progresso da configuração",
           "provider": {
             "changeWarning": "Este provedor já está conectado. Alterar o ID do provedor ou o domínio de e-mail significa que você precisará conectar e verificar novamente.",
-            "description": "Informe ao Z8 qual serviço sua empresa usa para contas corporativas e qual domínio de e-mail seus funcionários têm.",
+            "description": "Informe ao offdot.time qual serviço sua empresa usa para contas corporativas e qual domínio de e-mail seus funcionários têm.",
             "domainHelp": "Os funcionários cujo endereço de e-mail termina com este domínio farão login por meio do seu provedor.",
             "domainInvalid": "Insira apenas a parte após o @, por exemplo, exemplo.com.",
             "domainLabel": "Domínio de e-mail corporativo",
@@ -593,7 +593,7 @@
             "prepTester": "A conta de trabalho de um colega ou uma conta de teste para testar o login",
             "prepTitle": "Antes de começar",
             "presetLegend": "Qual provedor de identidade a sua empresa usa?",
-            "protocolLegend": "Como o Z8 deve se conectar?",
+            "protocolLegend": "Como o offdot.time deve se conectar?",
             "providerIdHelp": "Um nome curto para esta conexão, usado em links de login. Letras minúsculas, números e hifens; por exemplo, acme-okta.",
             "providerIdInvalid": "Use apenas letras minúsculas, números e hifens, sem hífen no início ou no final.",
             "saml": "SAML 2.0",
@@ -622,11 +622,11 @@
             "title": "Revisar e ativar"
           },
           "scim": {
-            "description": "Permita que o {provider} crie, atualize e desative contas do Z8 para você usando SCIM. Você pode pular esta etapa e configurá-la mais tarde.",
+            "description": "Permita que o {provider} crie, atualize e desative contas do offdot.time para você usando SCIM. Você pode pular esta etapa e configurá-la mais tarde.",
             "nav": "Sincronizar usuários",
             "roleHelp": "Escolha um modelo de função antes de criar a conexão. Novas contas começarão com esta função.",
             "roleLabel": "Função para pessoas criadas pelo seu provedor",
-            "skipHelp": "Pule esta etapa se o seu provedor não for compatível com SCIM ou se você preferir adicionar pessoas ao Z8 por conta própria. Os funcionários ainda poderão entrar com o login corporativo.",
+            "skipHelp": "Pule esta etapa se o seu provedor não for compatível com SCIM ou se você preferir adicionar pessoas ao offdot.time por conta própria. Os funcionários ainda poderão entrar com o login corporativo.",
             "title": "Sincronizar usuários automaticamente"
           },
           "sso": {
@@ -639,18 +639,18 @@
             "connectedHelp": "Para alterar os detalhes da conexão, remova este provedor em Provedores de SSO e conecte-o novamente aqui.",
             "continue": "Continuar para a verificação de domínio",
             "copyAcs": "Copiar URL de ACS",
-            "description": "Crie um aplicativo para o Z8 no {provider} e cole aqui os detalhes fornecidos.",
+            "description": "Crie um aplicativo para o offdot.time no {provider} e cole aqui os detalhes fornecidos.",
             "issuerHelp": "O endereço web que identifica seu provedor. Ele está listado nas configurações do aplicativo e começa com https://.",
             "issuerRequired": "Insira a URL do emissor do seu provedor.",
             "manageLink": "Abrir provedores de SSO",
             "metadataRequired": "Cole o XML de metadados do seu provedor.",
             "nav": "Conectar",
-            "needsProvider": "Escolha seu provedor de identidade e domínio de e-mail primeiro, para que o Z8 possa preparar os detalhes da conexão.",
-            "partOne": "Crie um aplicativo para o Z8 no {provider}",
+            "needsProvider": "Escolha seu provedor de identidade e domínio de e-mail primeiro, para que o offdot.time possa preparar os detalhes da conexão.",
+            "partOne": "Crie um aplicativo para o offdot.time no {provider}",
             "partTwo": "Cole os detalhes do {provider}",
             "samlIntro": "Crie um aplicativo SAML no {provider} e insira este endereço como assertion consumer service (ACS) ou URL de resposta. Em seguida, baixe o XML de metadados do aplicativo.",
             "save": "Conectar provedor",
-            "title": "Conectar o {provider} ao Z8"
+            "title": "Conectar o {provider} ao offdot.time"
           },
           "ssoTest": {
             "description": "Antes de ativar qualquer coisa, confirme se um funcionário consegue realmente fazer login pelo {provider}.",
@@ -662,7 +662,7 @@
             "goToDomain": "Verificar domínio",
             "howPrivate": "Abra uma janela anônima ou privada no navegador. Mantenha esta janela aberta para continuar conectado como administrador caso algo dê errado.",
             "howRecord": "Volte aqui e registre se funcionou.",
-            "howSignIn": "Acesse a página de login do Z8 e faça login com um endereço de e-mail corporativo terminado em @{domain}.",
+            "howSignIn": "Acesse a página de login do offdot.time e faça login com um endereço de e-mail corporativo terminado em @{domain}.",
             "howTitle": "Como testar",
             "nav": "Testar login",
             "needsConnection": "Conecte seu provedor de identidade antes de testar o login.",
@@ -672,7 +672,7 @@
             "recordFail": "Falha no login",
             "recordPass": "O login funcionou",
             "recordTitle": "Registrar o resultado",
-            "selfReported": "O Z8 não pode monitorar este teste, portanto o resultado é salvo conforme informado por você. Salvar o provedor e verificar o DNS não provam que o login funciona.",
+            "selfReported": "O offdot.time não pode monitorar este teste, portanto o resultado é salvo conforme informado por você. Salvar o provedor e verificar o DNS não provam que o login funciona.",
             "title": "Testar o login com uma conta real"
           },
           "status": {
@@ -766,7 +766,7 @@
           "addDescription": "Siga as instruções de configuração do seu provedor e, em seguida, conecte-o à sua organização.",
           "afterSave": "Após salvar, verifique seu domínio de e-mail com o registro TXT de DNS no Z8. Faça um teste piloto de login com um usuário pretendido mantendo sua sessão atual de administrador aberta. Na Configuração guiada, salve o mesmo ID do provedor e domínio de e-mail mostrados na lista de provedores e, em seguida, registre manualmente o resultado do login observado antes de considerar a opção Exigir SSO. O salvamento e a verificação de DNS não comprovam um login bem-sucedido.",
           "afterSaveTitle": "Após salvar seu provedor",
-          "callback": "URL de callback do Z8",
+          "callback": "URL de callback do offdot.time",
           "connectionHelp": "Copie estes valores das configurações de aplicativo do seu provedor.",
           "connectionSettings": "Configurações de conexão",
           "copied": "Copiado para a área de transferência",
@@ -782,30 +782,30 @@
             "description": "Conecte o diretório da Microsoft da sua organização com um aplicativo OpenID Connect de locatário único.",
             "generatedIssuer": "URL do emissor · gerada a partir do seu ID de locatário",
             "ids": {
-              "body": "Na Visão geral do aplicativo, copie o ID do diretório (locatário) e o ID do aplicativo (cliente) para o Z8. O ID do objeto é um valor diferente. O Z8 cria a URL do emissor específica do locatário para você.",
+              "body": "Na Visão geral do aplicativo, copie o ID do diretório (locatário) e o ID do aplicativo (cliente) para o Z8. O ID do objeto é um valor diferente. O offdot.time cria a URL do emissor específica do locatário para você.",
               "link": "Instruções de registro de aplicativo",
               "title": "Copiar os IDs de locatário e de aplicativo"
             },
-            "introduction": "Crie um registro de aplicativo Web, copie seus IDs de locatário e de aplicativo e adicione um segredo do cliente. O Z8 gera a URL do emissor e orienta você em cada etapa.",
-            "permissions": "O Z8 usa openid, email e profile para o login. Algumas conexões também solicitam offline_access para tokens de atualização. Você não precisa de permissões em todo o diretório do Microsoft Graph. A política de consentimento do seu locatário ainda pode exigir aprovação do administrador.",
+            "introduction": "Crie um registro de aplicativo Web, copie seus IDs de locatário e de aplicativo e adicione um segredo do cliente. O offdot.time gera a URL do emissor e orienta você em cada etapa.",
+            "permissions": "O offdot.time usa openid, email e profile para o login. Algumas conexões também solicitam offline_access para tokens de atualização. Você não precisa de permissões em todo o diretório do Microsoft Graph. A política de consentimento do seu locatário ainda pode exigir aprovação do administrador.",
             "portal": "Abrir centro de administração do Entra",
             "redirect": {
-              "body": "Em Autenticação, adicione um URI de redirecionamento para a plataforma Web. Cole exatamente o callback do Z8 mostrado aqui. Use Web, não Aplicativo de página única. Você não precisa habilitar a concessão implícita.",
+              "body": "Em Autenticação, adicione um URI de redirecionamento para a plataforma Web. Cole exatamente o callback do offdot.time mostrado aqui. Use Web, não Aplicativo de página única. Você não precisa habilitar a concessão implícita.",
               "link": "Instruções de URI de redirecionamento",
               "title": "Adicionar o URI de redirecionamento Web"
             },
-            "redirectError": "AADSTS50011: Verifique se o URI de redirecionamento Web corresponde exatamente ao callback exibido pelo Z8, incluindo seu hostname e caminho.",
+            "redirectError": "AADSTS50011: Verifique se o URI de redirecionamento Web corresponde exatamente ao callback exibido pelo offdot.time, incluindo seu hostname e caminho.",
             "register": {
-              "body": "Abra o Entra ID → Registros de aplicativo → Novo registro. Nomeie o aplicativo como Z8 e escolha Contas somente neste diretório organizacional. Selecione primeiro o diretório da sua organização. Se não conseguir registrar aplicativos, peça ao seu administrador do Entra para criar um para você.",
+              "body": "Abra o Entra ID → Registros de aplicativo → Novo registro. Nomeie o aplicativo como offdot.time e escolha Contas somente neste diretório organizacional. Selecione primeiro o diretório da sua organização. Se não conseguir registrar aplicativos, peça ao seu administrador do Entra para criar um para você.",
               "title": "Registrar um aplicativo"
             },
             "secret": {
-              "body": "Acesse Certificados e segredos → Segredos do cliente → Novo segredo do cliente. Cole o Valor dele no Z8, e não o ID do segredo. O Valor é exibido apenas uma vez. Registre a expiração e substitua a credencial antes que expire. Compartilhe o Valor apenas por meio do canal seguro da sua organização.",
+              "body": "Acesse Certificados e segredos → Segredos do cliente → Novo segredo do cliente. Cole o Valor dele no offdot.time, e não o ID do segredo. O Valor é exibido apenas uma vez. Registre a expiração e substitua a credencial antes que expire. Compartilhe o Valor apenas por meio do canal seguro da sua organização.",
               "link": "Instruções do segredo do cliente",
               "title": "Criar um segredo do cliente"
             },
             "secretError": "Segredo do cliente inválido: use o Valor do segredo, não o ID dele. Verifique se ele pertence a este aplicativo e não expirou. Crie um novo segredo se não tiver mais o Valor.",
-            "secretHelp": "Certificados e segredos → Segredos do cliente. Cole o Valor, não o ID do segredo. O Z8 não o exibirá novamente.",
+            "secretHelp": "Certificados e segredos → Segredos do cliente. Cole o Valor, não o ID do segredo. O offdot.time não o exibirá novamente.",
             "secretValue": "Valor do segredo do cliente",
             "start": "Configurar o Microsoft Entra ID",
             "tenantError": "Locatário incorreto: copie o ID do diretório (locatário) do mesmo registro de aplicativo que o ID do cliente. Esta configuração guiada usa um locatário específico, não common ou organizations.",
@@ -823,7 +823,7 @@
             },
             "description": "Use a documentação do seu provedor para criar um aplicativo Web confidencial com o fluxo de código de autorização.",
             "redirect": {
-              "body": "Adicione o callback do Z8 exibido aqui aos URIs de redirecionamento permitidos do aplicativo. Copie-o exatamente, incluindo o nome de host e o caminho da organização.",
+              "body": "Adicione o callback do offdot.time exibido aqui aos URIs de redirecionamento permitidos do aplicativo. Copie-o exatamente, incluindo o nome de host e o caminho da organização.",
               "title": "Registrar a URL de callback"
             },
             "register": {

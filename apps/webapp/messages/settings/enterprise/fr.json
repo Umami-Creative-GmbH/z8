@@ -539,18 +539,18 @@
             "skip": "Passer à {step}"
           },
           "activeNotice": "La connexion d'entreprise est active pour {domain}. Vous pouvez vérifier chaque étape ci-dessous.",
-          "description": "Permettez aux employés de se connecter à Z8 avec leur compte professionnel provenant du fournisseur d'identité de votre entreprise. Votre progression est enregistrée après chaque étape, vous pouvez donc interrompre et reprendre à tout moment.",
+          "description": "Permettez aux employés de se connecter à offdot.time avec leur compte professionnel provenant du fournisseur d'identité de votre entreprise. Votre progression est enregistrée après chaque étape, vous pouvez donc interrompre et reprendre à tout moment.",
           "domain": {
             "continue": "Continuer pour tester la connexion",
             "copyName": "Copier le nom",
             "copyValue": "Copier la valeur",
             "create": "Créer un enregistrement DNS",
-            "createHelp": "Z8 génère une valeur unique que vous devez publier. Si vous en avez déjà créé une sous Fournisseurs SSO, vous pouvez passer à la dernière étape.",
+            "createHelp": "offdot.time génère une valeur unique que vous devez publier. Si vous en avez déjà créé une sous Fournisseurs SSO, vous pouvez passer à la dernière étape.",
             "description": "Ajoutez un enregistrement DNS pour prouver que votre entreprise contrôle ce domaine. Seuls les domaines vérifiés peuvent utiliser la connexion d'entreprise.",
             "fallbackName": "votre domaine",
             "fullNameHint": "Si votre fournisseur DNS vous demande le nom complet, utilisez {fullName}.",
             "nav": "Vérifier le domaine",
-            "needsConnection": "Connectez d'abord votre fournisseur d'identité. Z8 créera l'enregistrement DNS pour cette connexion.",
+            "needsConnection": "Connectez d'abord votre fournisseur d'identité. offdot.time créera l'enregistrement DNS pour cette connexion.",
             "notVerified": "Pas encore vérifié",
             "publishHelp": "Connectez-vous à votre fournisseur DNS, comme Cloudflare, GoDaddy ou IONOS, et ajoutez un nouvel enregistrement TXT exactement comme indiqué. Si une autre personne gère votre domaine, transmettez-lui ces valeurs.",
             "recordName": "Nom (également appelé hôte)",
@@ -558,13 +558,13 @@
             "recordValue": "Valeur (également appelée contenu)",
             "stepCreate": "Créer l'enregistrement DNS",
             "stepPublish": "Ajoutez-le là où votre domaine est géré",
-            "stepVerify": "Laisser Z8 vérifier l'enregistrement",
+            "stepVerify": "Laisser offdot.time vérifier l'enregistrement",
             "title": "Vérifiez que vous possédez {domain}",
             "toast": {
-              "notFound": "Z8 n'a pas encore trouvé l'enregistrement DNS. Vérifiez le nom et la valeur, puis réessayez dans quelques minutes.",
+              "notFound": "offdot.time n'a pas encore trouvé l'enregistrement DNS. Vérifiez le nom et la valeur, puis réessayez dans quelques minutes.",
               "verified": "Domaine vérifié"
             },
-            "verifiedHelp": "Z8 a trouvé votre enregistrement DNS. Vous pouvez le laisser en place.",
+            "verifiedHelp": "offdot.time a trouvé votre enregistrement DNS. Vous pouvez le laisser en place.",
             "verify": "Vérifier le domaine",
             "verifyHelp": "Les nouveaux enregistrements apparaissent généralement en quelques minutes, mais cela peut prendre jusqu'à 48 heures. Vous pouvez quitter cette page et vérifier à nouveau plus tard."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Progression de la configuration",
           "provider": {
             "changeWarning": "Ce fournisseur est déjà connecté. Si vous modifiez l'identifiant du fournisseur ou le domaine de messagerie, vous devrez vous reconnecter et recommencer la vérification.",
-            "description": "Indiquez à Z8 quel service votre entreprise utilise pour les comptes professionnels et quel domaine de messagerie possèdent vos employés.",
+            "description": "Indiquez à offdot.time quel service votre entreprise utilise pour les comptes professionnels et quel domaine de messagerie possèdent vos employés.",
             "domainHelp": "Les employés dont l'adresse e-mail se termine par ce domaine se connecteront via votre fournisseur.",
             "domainInvalid": "Saisissez uniquement la partie située après l'@, par exemple exemple.com.",
             "domainLabel": "Domaine de messagerie professionnelle",
@@ -593,7 +593,7 @@
             "prepTester": "Le compte professionnel d'un collègue ou un compte de test pour essayer de vous connecter",
             "prepTitle": "Avant de commencer",
             "presetLegend": "Quel fournisseur d'identité votre entreprise utilise-t-elle ?",
-            "protocolLegend": "Comment Z8 doit-il se connecter ?",
+            "protocolLegend": "Comment offdot.time doit-il se connecter ?",
             "providerIdHelp": "Un nom court pour cette connexion, utilisé dans les liens de connexion. Lettres minuscules, chiffres et traits d'union, par exemple acme-okta.",
             "providerIdInvalid": "Utilisez uniquement des lettres minuscules, des chiffres et des traits d'union, sans trait d'union au début ou à la fin.",
             "saml": "SAML 2.0",
@@ -622,7 +622,7 @@
             "title": "Vérifier et activer"
           },
           "scim": {
-            "description": "Permettez à {provider} de créer, mettre à jour et désactiver des comptes Z8 à votre place via SCIM. Vous pouvez ignorer cette étape et la configurer plus tard.",
+            "description": "Permettez à {provider} de créer, mettre à jour et désactiver des comptes offdot.time à votre place via SCIM. Vous pouvez ignorer cette étape et la configurer plus tard.",
             "nav": "Synchroniser les utilisateurs",
             "roleHelp": "Choisissez un modèle de rôle avant de créer la connexion. Les nouveaux comptes commenceront avec ce rôle.",
             "roleLabel": "Rôle pour les personnes créées par votre fournisseur",
@@ -639,18 +639,18 @@
             "connectedHelp": "Pour modifier les paramètres de connexion, supprimez ce fournisseur sous Fournisseurs SSO et reconnectez-le ici.",
             "continue": "Continuer vers la vérification du domaine",
             "copyAcs": "Copier l'URL ACS",
-            "description": "Créez une application pour Z8 dans {provider}, puis collez les informations fournies ici.",
+            "description": "Créez une application pour offdot.time dans {provider}, puis collez les informations fournies ici.",
             "issuerHelp": "L'adresse Web qui identifie votre fournisseur. Elle figure dans les paramètres de l'application et commence par https://.",
             "issuerRequired": "Saisissez l'URL de l'émetteur fournie par votre fournisseur.",
             "manageLink": "Ouvrir les fournisseurs SSO",
             "metadataRequired": "Collez le XML de métadonnées de votre fournisseur.",
             "nav": "Connecter",
-            "needsProvider": "Choisissez d'abord votre fournisseur d'identité et votre domaine de messagerie afin que Z8 puisse préparer les détails de connexion.",
-            "partOne": "Créer une application pour Z8 dans {provider}",
+            "needsProvider": "Choisissez d'abord votre fournisseur d'identité et votre domaine de messagerie afin que offdot.time puisse préparer les détails de connexion.",
+            "partOne": "Créer une application pour offdot.time dans {provider}",
             "partTwo": "Coller les informations de {provider}",
             "samlIntro": "Créez une application SAML dans {provider} et saisissez cette adresse en tant qu'URL ACS (Assertion Consumer Service) ou URL de réponse. Téléchargez ensuite le XML de métadonnées de l'application.",
             "save": "Connecter le fournisseur",
-            "title": "Connecter {provider} à Z8"
+            "title": "Connecter {provider} à offdot.time"
           },
           "ssoTest": {
             "description": "Avant d'activer quoi que ce soit, confirmez qu'un employé peut effectivement se connecter via {provider}.",
@@ -662,7 +662,7 @@
             "goToDomain": "Vérifier le domaine",
             "howPrivate": "Ouvrez une fenêtre de navigation privée. Laissez cette fenêtre ouverte afin de rester connecté en tant qu'administrateur en cas de problème.",
             "howRecord": "Revenez ici et indiquez si cela a fonctionné.",
-            "howSignIn": "Accédez à la page de connexion de Z8 et connectez-vous avec une adresse e-mail professionnelle se terminant par @{domain}.",
+            "howSignIn": "Accédez à la page de connexion de offdot.time et connectez-vous avec une adresse e-mail professionnelle se terminant par @{domain}.",
             "howTitle": "Comment tester",
             "nav": "Tester la connexion",
             "needsConnection": "Connectez votre fournisseur d'identité avant de tester la connexion.",
@@ -672,7 +672,7 @@
             "recordFail": "La connexion a échoué",
             "recordPass": "La connexion a fonctionné",
             "recordTitle": "Enregistrer le résultat",
-            "selfReported": "Z8 ne peut pas observer ce test, le résultat est donc enregistré tel que vous le signalez. L'enregistrement du fournisseur et la vérification du DNS ne garantissent pas le bon fonctionnement de la connexion.",
+            "selfReported": "offdot.time ne peut pas observer ce test, le résultat est donc enregistré tel que vous le signalez. L'enregistrement du fournisseur et la vérification du DNS ne garantissent pas le bon fonctionnement de la connexion.",
             "title": "Tester la connexion avec un compte réel"
           },
           "status": {
@@ -766,7 +766,7 @@
           "addDescription": "Suivez les instructions de configuration de votre fournisseur, puis connectez-le à votre organisation.",
           "afterSave": "Après l'enregistrement, vérifiez votre domaine de messagerie à l'aide de l'enregistrement DNS TXT dans Z8. Testez la connexion avec un utilisateur pilote tout en gardant votre session d'administrateur actuelle ouverte. Dans la configuration guidée, enregistrez le même ID de fournisseur et le même domaine de messagerie que ceux indiqués dans la liste des fournisseurs, puis consignez manuellement le résultat de connexion observé avant d'envisager l'option Exiger le SSO. L'enregistrement et la vérification DNS ne garantissent pas le succès de la connexion.",
           "afterSaveTitle": "Après avoir enregistré votre fournisseur",
-          "callback": "URL de rappel Z8",
+          "callback": "URL de rappel offdot.time",
           "connectionHelp": "Copiez ces valeurs depuis les paramètres d'application de votre fournisseur.",
           "connectionSettings": "Paramètres de connexion",
           "copied": "Copié dans le presse-papiers",
@@ -782,30 +782,30 @@
             "description": "Connectez l'annuaire Microsoft de votre organisation avec une application OpenID Connect monolocataire.",
             "generatedIssuer": "URL de l'émetteur · générée à partir de votre ID de locataire",
             "ids": {
-              "body": "Dans la Vue d'ensemble de l'application, copiez l'ID de l'annuaire (locataire) et l'ID d'application (client) dans Z8. L'ID d'objet est une valeur différente. Z8 génère l'URL de l'émetteur propre au locataire pour vous.",
+              "body": "Dans la Vue d'ensemble de l'application, copiez l'ID de l'annuaire (locataire) et l'ID d'application (client) dans Z8. L'ID d'objet est une valeur différente. offdot.time génère l'URL de l'émetteur propre au locataire pour vous.",
               "link": "Instructions d'inscription d'application",
               "title": "Copiez les ID de locataire et d'application"
             },
-            "introduction": "Créez une inscription d'application Web, copiez vos ID de locataire et d'application, puis ajoutez un secret client. Z8 génère l'URL de l'émetteur et vous guide à chaque étape.",
-            "permissions": "Z8 utilise openid, email et profile pour la connexion. Certaines connexions demandent également offline_access pour les jetons d'actualisation. Vous n'avez pas besoin d'autorisations Microsoft Graph pour l'ensemble de l'annuaire. La stratégie de consentement de votre locataire peut tout de même nécessiter l'approbation d'un administrateur.",
+            "introduction": "Créez une inscription d'application Web, copiez vos ID de locataire et d'application, puis ajoutez un secret client. offdot.time génère l'URL de l'émetteur et vous guide à chaque étape.",
+            "permissions": "offdot.time utilise openid, email et profile pour la connexion. Certaines connexions demandent également offline_access pour les jetons d'actualisation. Vous n'avez pas besoin d'autorisations Microsoft Graph pour l'ensemble de l'annuaire. La stratégie de consentement de votre locataire peut tout de même nécessiter l'approbation d'un administrateur.",
             "portal": "Ouvrir le centre d'administration Entra",
             "redirect": {
-              "body": "Dans Authentification, ajoutez un URI de redirection pour la plateforme Web. Collez exactement l'URL de rappel Z8 indiquée ici. Utilisez Web, et non Application monopage. Vous n'avez pas besoin d'activer l'octroi implicite.",
+              "body": "Dans Authentification, ajoutez un URI de redirection pour la plateforme Web. Collez exactement l'URL de rappel offdot.time indiquée ici. Utilisez Web, et non Application monopage. Vous n'avez pas besoin d'activer l'octroi implicite.",
               "link": "Instructions relatives à l'URI de redirection",
               "title": "Ajouter l'URI de redirection Web"
             },
-            "redirectError": "AADSTS50011 : vérifiez que l'URI de redirection Web correspond exactement à l'URL de rappel affichée par Z8, y compris son nom d'hôte et son chemin.",
+            "redirectError": "AADSTS50011 : vérifiez que l'URI de redirection Web correspond exactement à l'URL de rappel affichée par offdot.time, y compris son nom d'hôte et son chemin.",
             "register": {
-              "body": "Ouvrez Entra ID → Inscriptions d'applications → Nouvelle inscription. Nommez l'application Z8 et choisissez Comptes dans cet annuaire organisationnel uniquement. Sélectionnez d'abord l'annuaire de votre organisation. Si vous ne pouvez pas inscrire d'applications, demandez à votre administrateur Entra d'en créer une pour vous.",
+              "body": "Ouvrez Entra ID → Inscriptions d'applications → Nouvelle inscription. Nommez l'application offdot.time et choisissez Comptes dans cet annuaire organisationnel uniquement. Sélectionnez d'abord l'annuaire de votre organisation. Si vous ne pouvez pas inscrire d'applications, demandez à votre administrateur Entra d'en créer une pour vous.",
               "title": "Inscrire une application"
             },
             "secret": {
-              "body": "Accédez à Certificats et secrets → Secrets client → Nouveau secret client. Collez sa Valeur dans Z8, et non son ID de secret. La Valeur ne s'affiche qu'une seule fois. Notez la date d'expiration et remplacez les identifiants avant leur expiration. Transmettez la Valeur uniquement via le canal sécurisé de votre organisation.",
+              "body": "Accédez à Certificats et secrets → Secrets client → Nouveau secret client. Collez sa Valeur dans offdot.time, et non son ID de secret. La Valeur ne s'affiche qu'une seule fois. Notez la date d'expiration et remplacez les identifiants avant leur expiration. Transmettez la Valeur uniquement via le canal sécurisé de votre organisation.",
               "link": "Instructions relatives au secret client",
               "title": "Créer un secret client"
             },
             "secretError": "Secret client non valide : utilisez la Valeur du secret, pas son ID. Vérifiez qu'il appartient à cette application et qu'il n'a pas expiré. Créez un nouveau secret si vous ne disposez plus de la Valeur.",
-            "secretHelp": "Certificats et secrets → Secrets client. Collez la Valeur, pas l'ID de secret. Z8 ne l'affichera plus.",
+            "secretHelp": "Certificats et secrets → Secrets client. Collez la Valeur, pas l'ID de secret. offdot.time ne l'affichera plus.",
             "secretValue": "Valeur du secret client",
             "start": "Configurer Microsoft Entra ID",
             "tenantError": "Locataire incorrect : copiez l'ID de l'annuaire (locataire) depuis le même enregistrement d'application que l'ID client. Cette configuration guidée utilise un locataire spécifique, et non common ou organizations.",
@@ -823,7 +823,7 @@
             },
             "description": "Consultez la documentation de votre fournisseur pour créer une application Web confidentielle avec le flux de code d'autorisation.",
             "redirect": {
-              "body": "Ajoutez le rappel Z8 indiqué ici aux URI de redirection autorisées de l'application. Copiez-le exactement, y compris le nom d'hôte de l'organisation et le chemin d'accès.",
+              "body": "Ajoutez le rappel offdot.time indiqué ici aux URI de redirection autorisées de l'application. Copiez-le exactement, y compris le nom d'hôte de l'organisation et le chemin d'accès.",
               "title": "Enregistrer l'URL de rappel"
             },
             "register": {

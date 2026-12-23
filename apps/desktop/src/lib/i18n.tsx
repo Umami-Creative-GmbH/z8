@@ -10,7 +10,7 @@ const german: Record<string, string> = {
 	"Saved timezone": "Gespeicherte Zeitzone",
 	"This action uses the device timezone. Your day total uses your saved timezone.":
 		"Diese Aktion verwendet die Gerätezeitzone. Ihre Tagessumme verwendet Ihre gespeicherte Zeitzone.",
-	"Update saved timezone in Z8": "Gespeicherte Zeitzone in Z8 aktualisieren",
+	"Update saved timezone in offdot.time": "Gespeicherte Zeitzone in offdot.time aktualisieren",
 	"Continue once": "Einmal fortfahren",
 	"Day summary could not be loaded":
 		"Die Tagessumme konnte nicht geladen werden",
@@ -96,7 +96,7 @@ const german: Record<string, string> = {
 	"Inactivity is not recorded until you confirm a break.":
 		"Inaktivität wird erst nach Ihrer Bestätigung als Pause erfasst.",
 	Language: "Sprache",
-	"Z8 preference": "Z8-Einstellung",
+	"offdot.time preference": "Z8-Einstellung",
 	English: "Englisch",
 	German: "Deutsch",
 	Save: "Speichern",
@@ -105,12 +105,12 @@ const german: Record<string, string> = {
 	"Preferences could not be saved":
 		"Einstellungen konnten nicht gespeichert werden",
 	"Your time tracking companion": "Ihr Begleiter für die Zeiterfassung",
-	"Sign in with Z8": "Mit Z8 anmelden",
+	"Sign in with offdot.time": "Mit offdot.time anmelden",
 	"Opening browser…": "Browser wird geöffnet…",
 	"Complete sign-in in your browser, then return here.":
 		"Melden Sie sich im Browser an und kehren Sie dann hierher zurück.",
 	"Sign-in failed": "Anmeldung fehlgeschlagen",
-	"Configure your Z8 server in settings.":
+	"Configure your offdot.time server in settings.":
 		"Tragen Sie Ihren Z8-Server in den Einstellungen ein.",
 	"Change theme": "Design ändern",
 	"Current theme": "Aktuelles Design",
@@ -122,14 +122,14 @@ const german: Record<string, string> = {
 	"Reconnect to switch organizations":
 		"Zum Organisationswechsel wieder verbinden",
 	"Online mode": "Online-Modus",
-	"Z8 update required": "Z8-Update erforderlich",
-	"The Z8 webapp needs an update for online desktop clocking. Use the dashboard icon above until it is deployed; no setup is needed on your computer.":
+	"offdot.time update required": "Z8-Update erforderlich",
+	"The offdot.time webapp needs an update for online desktop clocking. Use the dashboard icon above until it is deployed; no setup is needed on your computer.":
 		"Die Z8-Webapp benötigt ein Update zum Stempeln in der Desktop-App. Nutzen Sie bis dahin das Dashboard-Symbol oben. Auf Ihrem Computer müssen Sie nichts einrichten.",
 	"Connection required": "Verbindung erforderlich",
 	"Internet required. Offline recording and automatic idle breaks are not available yet.":
 		"Internet erforderlich. Offline-Stempeln und automatische Pausen sind noch nicht verfügbar.",
-	"Connect to Z8 and refresh status to use the clock. You can also open your dashboard using the icon above.":
-		"Verbinden Sie sich mit Z8 und aktualisieren Sie den Status. Über das Symbol oben können Sie auch Ihr Dashboard öffnen.",
+	"Connect to offdot.time and refresh status to use the clock. You can also open your dashboard using the icon above.":
+		"Verbinden Sie sich mit offdot.time und aktualisieren Sie den Status. Über das Symbol oben können Sie auch Ihr Dashboard öffnen.",
 	"Refresh status": "Status aktualisieren",
 	"Clock recovery": "Wiederherstellung",
 	"Saved actions": "Gespeicherte Aktionen",
@@ -151,8 +151,8 @@ const german: Record<string, string> = {
 	"Sent after earlier actions": "Wird nach früheren Aktionen gesendet",
 	"Retry checks the original action before sending it again.":
 		"Vor dem erneuten Senden wird die ursprüngliche Aktion geprüft.",
-	"The server refused this action. Review it in Z8; the evidence stays here.":
-		"Der Server hat diese Aktion abgelehnt. Prüfen Sie sie in Z8; der Nachweis bleibt hier.",
+	"The server refused this action. Review it in offdot.time; the evidence stays here.":
+		"Der Server hat diese Aktion abgelehnt. Prüfen Sie sie in offdot.time; der Nachweis bleibt hier.",
 	"Archived evidence stays on this device.":
 		"Archivierte Nachweise bleiben auf diesem Gerät.",
 	"Actions in another context": "Aktionen in einem anderen Kontext",
@@ -177,14 +177,14 @@ const german: Record<string, string> = {
 		"Die Arbeit beginnt bei Ihrer erkannten Rückkehr, nicht bei Ihrer Antwort.",
 	"Time entries and corrections": "Zeiten und Korrekturen",
 	Reports: "Berichte",
-	"Could not open Z8": "Z8 konnte nicht geöffnet werden",
+	"Could not open offdot.time": "offdot.time konnte nicht geöffnet werden",
 	"Clock action failed": "Stempelaktion fehlgeschlagen",
 	"Break recorded": "Pause erfasst",
 	"Day ended": "Arbeitstag beendet",
 	"Saved work needs review": "Gespeicherte Arbeit muss geprüft werden",
 	"Previous context updated": "Vorheriger Kontext aktualisiert",
-	"Check your time entries in Z8 before recording replacement work.":
-		"Prüfen Sie Ihre Zeiten in Z8, bevor Sie Ersatzzeiten erfassen.",
+	"Check your time entries in offdot.time before recording replacement work.":
+		"Prüfen Sie Ihre Zeiten in offdot.time, bevor Sie Ersatzzeiten erfassen.",
 	"Check for updates": "Nach Updates suchen",
 	"Checking…": "Wird geprüft…",
 	"Up to date": "Aktuell",
@@ -228,7 +228,7 @@ const german: Record<string, string> = {
 		"Wählen Sie ein Firmenfahrzeug oder Ihr eigenes Fahrzeug.",
 	"Vehicle use was not recorded": "Die Fahrzeugnutzung wurde nicht erfasst",
 	"This server does not record the break's odometer reading. Add it to the work in Z8.":
-		"Dieser Server erfasst den Kilometerstand der Pause nicht. Tragen Sie ihn in Z8 bei der Arbeit nach.",
+		"Dieser Server erfasst den Kilometerstand der Pause nicht. Tragen Sie ihn in offdot.time bei der Arbeit nach.",
 };
 const LocaleContext = createContext<Language>("en");
 export function LocaleProvider({

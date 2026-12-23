@@ -159,9 +159,9 @@
         "browser": "D Aamäldesite hät nöd chönne göffnet wärde. Bitte probier's nomal.",
         "expired": "D Aamäldig isch nöd abgschlosse worde oder isch abgloffe. Bitte probier's nomal.",
         "rateLimited": "Z vill Aamäldeversüech. Bitte wart en Momänt und probier's nomal.",
-        "unavailable": "Z8 hät nöd chönne erreicht wärde. Überprüef dini Verbindig und probier's nomal."
+        "unavailable": "offdot.time hät nöd chönne erreicht wärde. Überprüef dini Verbindig und probier's nomal."
       },
-      "title": "Bi Z8 aamälde",
+      "title": "Bi offdot.time aamälde",
       "waiting": "Warte uf d Aamäldig…"
     },
     "terms": {

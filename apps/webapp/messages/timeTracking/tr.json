@@ -316,7 +316,7 @@
           "pin": "PIN kabul edilmedi.",
           "time": "Zamanı kabul edilemedi."
         },
-        "recovery": "Kiosk, Z8'e erişebildiğinde otomatik olarak tekrar kontrol eder. Sonucu bilinmeyen bir işlemi tekrarlamayın.",
+        "recovery": "Kiosk, offdot.time'e erişebildiğinde otomatik olarak tekrar kontrol eder. Sonucu bilinmeyen bir işlemi tekrarlamayın.",
         "refused": "{name}: {time} zamanında çevrimdışıyken kaydedilen {action} kabul edilmedi. {reason}",
         "title": "Çevrimdışı giriş/çıkışlar kabul edilmiyor"
       },
@@ -355,8 +355,8 @@
         "back": "Geri",
         "conflict": "Bu işlem bu kioskta kontrol edilemedi. Tekrar giriş/çıkış yapmadan önce durumunuzu yöneticinizle kontrol edin.",
         "title": "İşleminizin kaydedilip kaydedilmediği kontrol ediliyor",
-        "unavailable": "Şu anda Z8'e ulaşılamıyor. Kiosk kontrol etmeye devam ediyor.",
-        "wait": "Tekrar giriş/çıkış yapmayın. Kiosk kontrol etmeye devam eder ve daha sonra dönseniz bile Z8 yanıt verir vermez sonucu size gösterir."
+        "unavailable": "Şu anda offdot.time'e ulaşılamıyor. Kiosk kontrol etmeye devam ediyor.",
+        "wait": "Tekrar giriş/çıkış yapmayın. Kiosk kontrol etmeye devam eder ve daha sonra dönseniz bile offdot.time yanıt verir vermez sonucu size gösterir."
       },
       "unreachableDescription": "Kiosk sunucuya erişemiyor. Ağ bağlantısını kontrol edin; mesai kaydı yalnızca çevrim içi çalışır.",
       "unreachableTitle": "Kiosk çevrim dışı",

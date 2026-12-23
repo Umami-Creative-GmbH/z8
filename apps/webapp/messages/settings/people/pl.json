@@ -199,7 +199,7 @@
         "revoke": "Unieważnij identyfikator",
         "revoked": "Identyfikator do kiosku unieważniony",
         "revokedOn": "Brak aktywnego identyfikatora do kiosku. Ostatni został unieważniony w dniu {date}.",
-        "saveNow": "Zapisz plik PDF teraz: Z8 nie wyświetli ponownie tego identyfikatora. Możesz wydrukować zapisaną kopię. W przypadku utraty pliku lub identyfikatora wymień identyfikator."
+        "saveNow": "Zapisz plik PDF teraz: offdot.time nie wyświetli ponownie tego identyfikatora. Możesz wydrukować zapisaną kopię. W przypadku utraty pliku lub identyfikatora wymień identyfikator."
       },
       "kioskFob": {
         "confirmRemoveText": "Brelok natychmiast przestaje działać w kioskach i można go zarejestrować ponownie. Kod PIN do kiosku i identyfikator pracownika nadal działają.",

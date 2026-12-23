@@ -65,6 +65,10 @@ vi.mock("@/lib/auth-domain-config", async (importOriginal) => {
 		getOrganizationPlatformOrigins: () => ["https://org-1.example.com"],
 	};
 });
+vi.mock("@/lib/domain/platform-domain", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/domain/platform-domain")>()),
+	getPlatformRootDomain: () => "platform.example.com",
+}));
 vi.mock("@/lib/app-url", () => ({ getOrganizationBaseUrl: mocks.organizationBaseUrl }));
 vi.mock("@/lib/timezone/load-organization-timezone", () => ({
 	loadOrganizationTimezone: mocks.organizationTimezone,
@@ -585,6 +589,7 @@ describe("merged organization settings", () => {
 			initialBranding: { appName: "Z8" },
 			organizationId: "org-1",
 			defaultUrls: { canonical: "https://org-1.example.com" },
+			platformDomain: "platform.example.com",
 		});
 		expect(mocks.providers).not.toHaveBeenCalled();
 		expect(mocks.social).not.toHaveBeenCalled();

@@ -356,7 +356,7 @@
         "conflict": "Impossibile verificare questa azione su questo chiosco. Verifica il tuo stato con il tuo responsabile prima di timbrare di nuovo.",
         "title": "Verifica se l'azione è stata registrata in corso",
         "unavailable": "Al momento non è possibile raggiungere Z8. Il chiosco continuerà a verificare.",
-        "wait": "Non timbrare di nuovo. Il chiosco continuerà a verificare e ti mostrerà il risultato non appena Z8 risponderà, anche se torni più tardi."
+        "wait": "Non timbrare di nuovo. Il chiosco continuerà a verificare e ti mostrerà il risultato non appena offdot.time risponderà, anche se torni più tardi."
       },
       "unreachableDescription": "Il chiosco non riesce a raggiungere il server. Controlla la connessione di rete; la timbratura funziona solo online.",
       "unreachableTitle": "Chiosco offline",

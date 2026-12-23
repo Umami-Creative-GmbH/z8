@@ -398,7 +398,7 @@
         "sendTest": "Enviar prueba"
       },
       "defaultFallback": "Alternativa predeterminada",
-      "defaultFallbackDescription": "Si esta plantilla utiliza el valor predeterminado del sistema, Z8 envía la copia y el asunto de la plataforma:",
+      "defaultFallbackDescription": "Si esta plantilla utiliza el valor predeterminado del sistema, offdot.time envía la copia y el asunto de la plataforma:",
       "description": "Gestionar correos electrónicos de facturación y del sistema propiedad de la plataforma. Estas plantillas se envían únicamente con el transporte de correo electrónico del sistema y no están limitadas a una organización.",
       "editBodyBeforeSaving": "Edite el cuerpo del correo electrónico antes de guardar una primera plantilla personalizada.",
       "empty": "No hay plantillas de correo electrónico del sistema de la plataforma disponibles.",

@@ -398,7 +398,7 @@
         "sendTest": "Trimite test"
       },
       "defaultFallback": "Alternativă implicită",
-      "defaultFallbackDescription": "Dacă acest șablon utilizează valoarea implicită a sistemului, Z8 trimite textul și subiectul platformei:",
+      "defaultFallbackDescription": "Dacă acest șablon utilizează valoarea implicită a sistemului, offdot.time trimite textul și subiectul platformei:",
       "description": "Gestionează e-mailurile de facturare și de sistem ale platformei. Aceste șabloane sunt trimise doar prin transportul de e-mail al sistemului și nu sunt asociate unei organizații.",
       "editBodyBeforeSaving": "Editează corpul e-mailului înainte de a salva un prim șablon personalizat.",
       "empty": "Nu există șabloane de e-mail de sistem ale platformei disponibile.",

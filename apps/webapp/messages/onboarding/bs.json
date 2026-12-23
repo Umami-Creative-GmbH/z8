@@ -114,7 +114,7 @@
       "genderDesc": "Ovo pomaže u personalizaciji vašeg iskustva.",
       "genderOptional": "Spol (opcionalno)",
       "helpImproveProduct": "Pomozite nam da unaprijedimo ovu aplikaciju",
-      "helpImproveProductDesc": "Podijelite uvide o korištenju kako bismo Z8 učinili pouzdanijim i korisnijim. Ovo možete promijeniti kasnije u postavkama vašeg profila.",
+      "helpImproveProductDesc": "Podijelite uvide o korištenju kako bismo offdot.time učinili pouzdanijim i korisnijim. Ovo možete promijeniti kasnije u postavkama vašeg profila.",
       "lastName": "Prezime",
       "lastNamePlaceholder": "Doe",
       "personalInfo": "Lični podaci",
@@ -125,8 +125,8 @@
       "saveContinue": "Sačuvaj i nastavi",
       "skip": "Preskoči za sada",
       "skipError": "Neuspjelo preskakanje podešavanja profila",
-      "stepDescription": "Dodajte svoje lične podatke i odaberite kako Z8 prikazuje vrijeme. Ovo možete promijeniti kasnije u postavkama profila.",
-      "stepLabel": "Vaš Z8 profil",
+      "stepDescription": "Dodajte svoje lične podatke i odaberite kako offdot.time prikazuje vrijeme. Ovo možete promijeniti kasnije u postavkama profila.",
+      "stepLabel": "Vaš offdot.time profil",
       "success": "Profil je uspješno ažuriran!",
       "timeFormat": "Format vremena",
       "timeFormat12h": "12-satni (8:00 AM)",
@@ -214,7 +214,7 @@
       "sessionPending": "Čekanje vaše sesije…",
       "sessionUnavailable": "Vaša sesija nije dostupna. Molimo prijavite se ponovo ili pokušajte opet.",
       "subtitle": "Započnimo s brzim podešavanjem. Ovo će trajati samo nekoliko minuta.",
-      "title": "Dobrodošli u Z8!"
+      "title": "Dobrodošli u offdot.time!"
     },
     "wellness": {
       "cadence": "Podsjetnik svakih {minutes} minuta dok ste prijavljeni na posao.",

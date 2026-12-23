@@ -13,7 +13,7 @@ import { shareRequestContext } from "@/lib/projects/report-share/request-context
 import { getTranslate } from "@/tolgee/server";
 
 export const metadata: Metadata = {
-	title: "Shared report | Z8",
+	title: "Shared report | offdot.time",
 	referrer: "no-referrer",
 	robots: { index: false, follow: false, nocache: true },
 };

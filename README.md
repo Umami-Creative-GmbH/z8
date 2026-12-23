@@ -1,27 +1,27 @@
 Deutsch | [English](README.en.md)
 
-![./docs/z8-banner.png](./docs/z8-banner.png)
+![offdot.time](./docs/offdot-time-banner.png)
 
-# Z8 - Modern Workforce Management
+# offdot.time - Modern Workforce Management
 
 Lokale Entwicklung: `bun run dev:webapp` startet die Webapp mit Portless unter
 **https://z8.localhost**. Voraussetzungen und Details stehen im
 [englischen Entwicklungsabschnitt](README.en.md#local-development).
 
-Z8 ist eine Workforce-Management-Plattform für Organisationen, die zuverlässige Zeiterfassung, prüfungssichere Unterlagen und klare operative Kontrolle im Rahmen des deutschen Arbeitsrechts und der GoBD-Compliance (*Grundsätze zur ordnungsmäßigen Führung und Aufbewahrung von Büchern*) benötigen.
+offdot.time ist eine Workforce-Management-Plattform für Organisationen, die zuverlässige Zeiterfassung, prüfungssichere Unterlagen und klare operative Kontrolle im Rahmen des deutschen Arbeitsrechts und der GoBD-Compliance (*Grundsätze zur ordnungsmäßigen Führung und Aufbewahrung von Büchern*) benötigen.
 
-Im Web und auf dem Windows-Desktop gibt Z8 Teams ein verlässliches operatives System für Zeiterfassung, Abwesenheiten, Reisekosten und das tägliche Workforce Management.
+Im Web und auf dem Windows-Desktop gibt offdot.time Teams ein verlässliches operatives System für Zeiterfassung, Abwesenheiten, Reisekosten und das tägliche Workforce Management.
 
 > [!IMPORTANT]
 > **Hinweis Zum Entwicklungsstand**  
-> Z8 befindet sich weiterhin in aktiver Entwicklung. Die Plattform wird bereits von mehreren Unternehmen unterschiedlicher Größe genutzt, aber einzelne Teile des Produkts können sich während der weiteren Reifung noch verändern.  
+> offdot.time befindet sich weiterhin in aktiver Entwicklung. Die Plattform wird bereits von mehreren Unternehmen unterschiedlicher Größe genutzt, aber einzelne Teile des Produkts können sich während der weiteren Reifung noch verändern.  
 > Nicht alle Exportoptionen wurden bereits in jeder denkbaren Konstellation getestet. Wenn du auf einen Bug, einen Sonderfall beim Export oder anderes unerwartetes Verhalten stößt, erstelle bitte ein GitHub-Issue.
 
 ---
 
 ## 🛡️ GoBD- und Rechtskonformität
 
-Z8 ist darauf ausgelegt, Organisationen in compliance-sensiblen Umgebungen ein sicheres und verlässliches Arbeiten zu ermöglichen.
+offdot.time ist darauf ausgelegt, Organisationen in compliance-sensiblen Umgebungen ein sicheres und verlässliches Arbeiten zu ermöglichen.
 
 - **Prüfungssichere Unterlagen**: Zeit-, Abwesenheits- und weitere Workforce-Daten werden in einer konsistenten Struktur erfasst, die verlässliche Auswertungen, Prüfungen und Aufsicht unterstützt.
 - **Unveränderbares Ledger**: Zeitdaten behalten eine Append-only-, manipulationssichtbare Historie für klare Nachvollziehbarkeit und Audit-Readiness.
@@ -33,7 +33,7 @@ Z8 ist darauf ausgelegt, Organisationen in compliance-sensiblen Umgebungen ein s
 
 - **Zwei Stempel-Clients**: Ein- und Ausstempeln über das vollwertige **Web-Dashboard** oder das unaufdringliche **Tauri-Desktop-Widget** für Windows.
 - **Korrektur-Workflows**: Schlanker Prozess für Mitarbeitende, um Zeitkorrekturen anzufragen, mit freigabebewusster Prüfung und schneller Rückmeldung durch Vorgesetzte.
-- **Import-Hub für Stempelzeiten**: Historische oder externe Stempeldaten lassen sich über einen geführten Import statt manueller Nacherfassung in Z8 übernehmen.
+- **Import-Hub für Stempelzeiten**: Historische oder externe Stempeldaten lassen sich über einen geführten Import statt manueller Nacherfassung in offdot.time übernehmen.
 - **Schnellaktionen**: Globales "Time Clock"-Popover im Web-Header für reibungsarmes Ein- und Ausstempeln auch während der Navigation in anderen Modulen.
 - **Live-Status**: Echtzeit-Sichtbarkeit, wer im Team aktuell eingestempelt ist.
 
@@ -57,7 +57,7 @@ Z8 ist darauf ausgelegt, Organisationen in compliance-sensiblen Umgebungen ein s
 - **Personio**: Exportiere Zeit- und Payroll-Daten für HR-Workflows.
 - **SAP SuccessFactors**: Exportiere Zeit- und Payroll-Datensätze für Enterprise-HR-Workflows.
 - **Workday**: Exportiere Payroll- und Workforce-Datensätze für Enterprise-HR-Prozesse.
-- **Clockodo**: Importiere Zeitdaten in Z8 für einen reibungsloseren Wechsel.
+- **Clockodo**: Importiere Zeitdaten in offdot.time für einen reibungsloseren Wechsel.
 - **Clockin**: Importiere Stempeldaten in Z8.
 
 ## 🔔 Moderne Produkterfahrung
@@ -70,7 +70,7 @@ Z8 ist darauf ausgelegt, Organisationen in compliance-sensiblen Umgebungen ein s
 
 ## 👍 Fair-Usage-Richtlinie
 
-Z8 ist für Deployments mit bis zu 25 gleichzeitig aktiven Nutzern kostenlos. Organisationen oberhalb dieses Grenzwerts benötigen eine Enterprise-Lizenz, um nachhaltige Weiterentwicklung und fortlaufende Innovation zu unterstützen. Die Nutzung unterliegt außerdem weiteren Einschränkungen in der [License](LICENSE), einschließlich Beschränkungen für konkurrierende SaaS-Angebote und Billing-Funktionalität. Details dazu findest du in der [Fair Usage Policy](FairUsagePolicy.md):
+offdot.time ist für Deployments mit bis zu 25 gleichzeitig aktiven Nutzern kostenlos. Organisationen oberhalb dieses Grenzwerts benötigen eine Enterprise-Lizenz, um nachhaltige Weiterentwicklung und fortlaufende Innovation zu unterstützen. Die Nutzung unterliegt außerdem weiteren Einschränkungen in der [License](LICENSE), einschließlich Beschränkungen für konkurrierende SaaS-Angebote und Billing-Funktionalität. Details dazu findest du in der [Fair Usage Policy](FairUsagePolicy.md):
 
 - Voraussetzungen für die kostenlose Nutzung und die Zähllogik aktiver Nutzer
 - Anonyme Telemetrie und Datenschutzgarantien
@@ -83,7 +83,7 @@ Z8 ist für Deployments mit bis zu 25 gleichzeitig aktiven Nutzern kostenlos. Or
 
 Für tiefergehende Informationen zu einzelnen Bereichen der Plattform siehe:
 
-- **[User Guide](USER_GUIDE.md)**: Nutzung von Z8 aus Sicht von Mitarbeitenden oder Führungskräften.
+- **[User Guide](USER_GUIDE.md)**: Nutzung von offdot.time aus Sicht von Mitarbeitenden oder Führungskräften.
 - **[Admin Guide](ADMIN_GUIDE.md)**: Konfiguration, Compliance-Einstellungen und Organisationssetup.
 - **[Development Guide](DEVELOPMENT.md)**: Technische Architektur, Setup-Hinweise und Richtlinien für Beiträge.
 - **[Fair Usage Policy](FairUsagePolicy.md)**: Lizenzbedingungen für Deployments mit mehr als 25 Nutzern.

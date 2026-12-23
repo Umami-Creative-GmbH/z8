@@ -356,7 +356,7 @@
         "conflict": "Nie udało się sprawdzić tej czynności na tym kiosku. Sprawdź swój status u przełożonego przed ponowną rejestracją czasu.",
         "title": "Sprawdzanie, czy Twoja czynność została zarejestrowana",
         "unavailable": "W tej chwili nie można nawiązać połączenia z Z8. Kiosk nadal to sprawdza.",
-        "wait": "Nie rejestruj czasu ponownie. Kiosk nadal to sprawdza i wyświetli wynik, gdy tylko Z8 odpowie, również jeśli wrócisz później."
+        "wait": "Nie rejestruj czasu ponownie. Kiosk nadal to sprawdza i wyświetli wynik, gdy tylko offdot.time odpowie, również jeśli wrócisz później."
       },
       "unreachableDescription": "Kiosk nie może połączyć się z serwerem. Sprawdź połączenie sieciowe; rejestracja czasu pracy działa tylko w trybie online.",
       "unreachableTitle": "Kiosk offline",

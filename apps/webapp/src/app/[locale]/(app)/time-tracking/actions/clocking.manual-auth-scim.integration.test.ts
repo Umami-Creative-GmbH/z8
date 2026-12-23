@@ -271,6 +271,7 @@ describe("Better Auth, SCIM and SSO writers on PostgreSQL", () => {
 				},
 				organizationHooks: createCoordinatedOrganizationHooks({
 					beforeUpdateOrganization: async () => undefined,
+					findOrganizationSlug: async () => undefined,
 					beforeCreateInvitation: async () => undefined,
 					joinOnAcceptedInvitation: async (_transaction, { user }) => async () => {
 						harness.provisioned.push(`accepted:${user.id}`);

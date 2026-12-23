@@ -24,7 +24,7 @@ function View() {
 			</button>
 		</>
 	) : (
-		<p>Sign in with Z8</p>
+		<p>Sign in with offdot.time</p>
 	);
 }
 let client: QueryClient;
@@ -61,7 +61,7 @@ it("shows sign-in immediately after native logout even if session refresh never 
 	);
 	await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 	await waitFor(() => expect(screen.queryByText("Company clock")).toBeNull());
-	expect(screen.getByText("Sign in with Z8")).toBeDefined();
+	expect(screen.getByText("Sign in with offdot.time")).toBeDefined();
 	for (const key of [
 		"organizations",
 		"desktop-context",
@@ -98,7 +98,7 @@ it("does not let an old pending session read restore the signed-out UI", async (
 		}),
 	);
 	expect(screen.queryByText("Company clock")).toBeNull();
-	expect(screen.getByText("Sign in with Z8")).toBeDefined();
+	expect(screen.getByText("Sign in with offdot.time")).toBeDefined();
 });
 it("handles native sign-out events, including expired credentials", async () => {
 	native.invoke.mockImplementation(() => new Promise(() => {}));
@@ -110,7 +110,7 @@ it("handles native sign-out events, including expired credentials", async () => 
 	await waitFor(() => expect(native.listeners.has("logout")).toBe(true));
 	act(() => native.listeners.get("logout")?.());
 	await waitFor(() =>
-		expect(screen.getByText("Sign in with Z8")).toBeDefined(),
+		expect(screen.getByText("Sign in with offdot.time")).toBeDefined(),
 	);
 	expect(client.getQueriesData({ queryKey: ["desktop-context"] })).toEqual([]);
 });

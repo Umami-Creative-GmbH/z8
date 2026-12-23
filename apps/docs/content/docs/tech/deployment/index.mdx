@@ -1,13 +1,13 @@
 ---
 title: Deployment
-description: Hosting and runtime guide for Z8
+description: Hosting and runtime guide for offdot.time
 ---
 
-This section covers deployment and hosting configuration for the Z8 Team Management System.
+This section covers deployment and hosting configuration for the offdot.time Team Management System.
 
 ## Overview
 
-Z8 consists of multiple runtime roles and supporting applications. For operators, the important distinction is less about the repo layout and more about which process owns which responsibility.
+offdot.time consists of multiple runtime roles and supporting applications. For operators, the important distinction is less about the repo layout and more about which process owns which responsibility.
 
 | Runtime / App | Technology | Primary Responsibility |
 |---------------|------------|------------------------|
@@ -71,7 +71,7 @@ docker run -p 3000:3000 z8-webapp:latest
 
 ## Database And Migrations
 
-Z8 uses PostgreSQL with Drizzle ORM. Auth/schema generation and migrations use `bun`:
+offdot.time uses PostgreSQL with Drizzle ORM. Auth/schema generation and migrations use `bun`:
 
 ```ini
 POSTGRES_HOST=postgres.example.com
@@ -121,11 +121,11 @@ S3_ENDPOINT=https://s3.amazonaws.com
 S3_PUBLIC_URL=https://cdn.your-domain.com
 ```
 
-`S3_PUBLIC_URL` should resolve to the public base URL used when the app needs to serve or reference stored assets. For local development and some self-hosted setups, Z8 can target compatible providers such as RustFS, MinIO, R2, or similar S3-compatible services.
+`S3_PUBLIC_URL` should resolve to the public base URL used when the app needs to serve or reference stored assets. For local development and some self-hosted setups, offdot.time can target compatible providers such as RustFS, MinIO, R2, or similar S3-compatible services.
 
 ## Queue Infrastructure
 
-Z8 uses Valkey/Redis-compatible infrastructure for:
+offdot.time uses Valkey/Redis-compatible infrastructure for:
 
 - BullMQ worker queues
 - retries for exports and webhooks

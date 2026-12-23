@@ -35,6 +35,7 @@ interface DomainManagementProps {
 	defaultUrls: {
 		canonical: string;
 	};
+	platformDomain: string;
 	initialPlatformAuth: PlatformAuthConfigResponse;
 }
 
@@ -44,6 +45,7 @@ export function DomainManagement({
 	initialDomains,
 	organizationId,
 	defaultUrls,
+	platformDomain,
 	initialPlatformAuth,
 }: DomainManagementProps) {
 	const { t } = useTranslate();
@@ -284,6 +286,7 @@ export function DomainManagement({
 					setVerificationDialog({ isOpen: open, domain: verificationDialog.domain })
 				}
 				domain={verificationDialog.domain}
+				platformDomain={platformDomain}
 				onVerify={handleVerify}
 				onRegenerateToken={handleRegenerateToken}
 				isVerifying={isVerifying}

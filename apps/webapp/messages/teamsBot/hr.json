@@ -6,7 +6,7 @@
       "approving": "Odobravanje...",
       "reject": "Odbij",
       "rejecting": "Odbijanje...",
-      "viewInZ8": "Prikaži u Z8"
+      "viewInZ8": "Prikaži u offdot.time"
     },
     "durationDays": "{count, plural, one {# dan} other {# dana}}",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Svi su danas dostupni",
     "noOneClockedIn": "Nitko se još nije prijavio",
     "noPendingApprovals": "Nema odobrenja na čekanju",
-    "openDashboard": "Otvori nadzornu ploču Z8",
+    "openDashboard": "Otvori nadzornu ploču offdot.time",
     "openShifts": "Otvorene smjene",
     "pendingApprovals": "Odobrenja na čekanju",
     "pendingExceptionRequests": "{count, plural, one {# zahtjev za iznimku na čekanju koji čeka pregled} other {# zahtjeva za iznimku na čekanju koji čekaju pregled} }",

@@ -135,7 +135,7 @@
     "billableTime": {
       "accounting": {
         "apiKey": "API-nyckel",
-        "apiKeyHelp": "Lagras i din organisations hemlighetsvalv. Z8 visar den aldrig igen.",
+        "apiKeyHelp": "Lagras i din organisations hemlighetsvalv. offdot.time visar den aldrig igen.",
         "apiKeyRequired": "Ange API-nyckeln",
         "chooseTool": "Välj ett bokföringsverktyg",
         "connect": "Anslut",
@@ -143,7 +143,7 @@
         "connectedOnBy": "{date} av {name}",
         "connectedToast": "Bokföringsverktyg anslutet",
         "connection": {
-          "description": "Z8 skapar fakturautkast i ditt bokföringsverktyg, där din redovisningskonsult färdigställer dem. Z8 utfärdar aldrig fakturor eller skapar kontakter där.",
+          "description": "offdot.time skapar fakturautkast i ditt bokföringsverktyg, där din redovisningskonsult färdigställer dem. offdot.time utfärdar aldrig fakturor eller skapar kontakter där.",
           "title": "Bokföringskoppling"
         },
         "contactPerson": {
@@ -158,7 +158,7 @@
           "link": "Länka",
           "linked": "Länkad",
           "minLength": "Ange minst {count} tecken",
-          "noResults": "Ingen kontakt matchar. Skapa kontakten i bokföringsverktyget först; Z8 skapar aldrig kontakter där.",
+          "noResults": "Ingen kontakt matchar. Skapa kontakten i bokföringsverktyget först; offdot.time skapar aldrig kontakter där.",
           "search": "Sök kontakter i verktyget",
           "searching": "Söker…",
           "searchPlaceholder": "Namn eller kundnummer",
@@ -220,14 +220,14 @@
         "loading": "Läser in bokföringsinställningar",
         "netPrices": {
           "label": "Det här sevdesk-kontot anger fakturapriser som nettopriser",
-          "required": "Z8 lämnar över nettopriser. Bekräfta att sevdesk anger priser som nettopriser"
+          "required": "offdot.time lämnar över nettopriser. Bekräfta att sevdesk anger priser som nettopriser"
         },
         "noProviders": "Inget bokföringsverktyg kan anslutas i den här installationen ännu.",
         "providerUnavailable": "Det här verktyget är inte tillgängligt i den här installationen. Ersätt eller ta bort anslutningen.",
         "remove": "Ta bort anslutning",
         "removeConfirm": "Ta bort anslutning",
         "removed": "Bokföringsanslutningen har tagits bort",
-        "removeDescription": "Z8 raderar API-nyckeln och kan inte längre skapa fakturautkast. Utkast som redan finns i verktyget ligger kvar. Kontaktlänkar återställs om du återansluter samma konto.",
+        "removeDescription": "offdot.time raderar API-nyckeln och kan inte längre skapa fakturautkast. Utkast som redan finns i verktyget ligger kvar. Kontaktlänkar återställs om du återansluter samma konto.",
         "removeTitle": "Ta bort bokföringsanslutningen?",
         "replace": "Ersätt anslutning",
         "replaced": "Bokföringsanslutningen har ersatts",
@@ -499,7 +499,7 @@
         "release": {
           "action": "Frisläpp",
           "confirm": "Frisläpp",
-          "description": "Dess arbete blir ofakturerat igen och kan överföras på nytt. Z8 ändrar inte utkastet i bokföringsverktyget: radera eller avbryt det själv där.",
+          "description": "Dess arbete blir ofakturerat igen och kan överföras på nytt. offdot.time ändrar inte utkastet i bokföringsverktyget: radera eller avbryt det själv där.",
           "done": "{count, plural, one {Frisläppt. # arbetsperiod är ofakturerad igen.} other {Frisläppt. # arbetsperioder är ofakturerade igen.}}",
           "reason": "Anledning (valfritt)",
           "title": "Frisläppa denna överföring?"
@@ -532,7 +532,7 @@
           "date": "Datum",
           "employee": "Anställd",
           "end": "Slut",
-          "footer": "Genererad av Z8",
+          "footer": "Genererad av offdot.time",
           "generatedAt": "Genererad den",
           "hours": "Timmar",
           "note": "Tiderna är lokala för platsen där arbetet registrerades. Timmar avrundas till två decimaler per arbetsperiod.",
@@ -641,7 +641,7 @@
       "approvalKindsHeading": "Stöd per godkännandetyp",
       "delivery": {
         "active": "Leverans aktiverad för denna godkännandetyp",
-        "inactive": "Hanteras i Z8-inkorgen såvida inte leverans har aktiverats"
+        "inactive": "Hanteras i offdot.time-inkorgen såvida inte leverans har aktiverats"
       },
       "description": "Funktionstillgänglighet och godkännandekortens beteende visas separat från anslutningsberedskapen.",
       "escalationDeliveryOnlyNote": "Styr endast kanalleverans; tidsgränsen hanteras av eskaleringspolicyn.",
@@ -656,10 +656,10 @@
       "featuresHeading": "Kanalfunktioner",
       "mode": {
         "inChatDecision": "Beslut i chatten",
-        "reviewInZ8": "Granska i Z8",
+        "reviewInZ8": "Granska i offdot.time",
         "unverified": "Overifierad"
       },
-      "slackReviewNote": "Slacks godkännandekort länkar till Z8 för autentiserad granskning och beslut.",
+      "slackReviewNote": "Slacks godkännandekort länkar till offdot.time för autentiserad granskning och beslut.",
       "state": {
         "disabled": "Inaktiverad",
         "enabled": "Aktiverad"
@@ -1213,7 +1213,7 @@
       "endpointCopyFailed": "Det gick inte att kopiera URL:en. Markera och kopiera den manuellt.",
       "endpointHelp": "Spara autentiseringsuppgifterna nedan först, klistra sedan in denna URL i Discords utvecklarportal så att Discord skickar en signerad PING.",
       "errors": {
-        "appClaimedByOtherOrg": "Den här Discord-applikationen har redan tagits i anspråk av en annan Z8-organisation.",
+        "appClaimedByOtherOrg": "Den här Discord-applikationen har redan tagits i anspråk av en annan offdot.time-organisation.",
         "applicationIdMismatch": "Applikations-ID matchar inte den angivna bot-tokenen.",
         "candidateNotReady": "Slutför applikationsidentitet, signerad interaktions-PING och verifiering av privat DM innan du byter.",
         "candidateVerificationExpired": "Kandidatens verifieringsbevis har löpt ut. Verifiera igen innan du byter.",
@@ -1276,9 +1276,9 @@
         "description": "Detta stoppar omedelbart Discord-leverans och återanrop för denna installation. Väntande godkännanden förblir tillgängliga i Z8.",
         "title": "Vill du återkalla Discord-boten?"
       },
-      "revokedAnnouncement": "Discord-installationen återkallades omedelbart. Väntande godkännanden förblir tillgängliga i Z8-inkorgen.",
+      "revokedAnnouncement": "Discord-installationen återkallades omedelbart. Väntande godkännanden förblir tillgängliga i offdot.time-inkorgen.",
       "revokeHeading": "Återkalla aktiv Discord-bot",
-      "revokeHelp": "Stoppar omedelbart Discord-auktorisering medan väntande godkännanden förblir tillgängliga i Z8-inkorgen.",
+      "revokeHelp": "Stoppar omedelbart Discord-auktorisering medan väntande godkännanden förblir tillgängliga i offdot.time-inkorgen.",
       "rotateButton": "Rotera token",
       "rotatedAnnouncement": "Discord-bottens token roterades smidigt samtidigt som konversationer och ägarskap för godkännandekort bevarades.",
       "rotateHeading": "Rotera token för Discord-bot",
@@ -1363,7 +1363,7 @@
         "timecorrections": "Tidskorrigeringar"
       },
       "defaultFallback": "Standardreserv",
-      "defaultFallbackDescription": "Om den här mallen använder systemstandarden skickar Z8 systemets text och ämne:",
+      "defaultFallbackDescription": "Om den här mallen använder systemstandarden skickar offdot.time systemets text och ämne:",
       "definitions": {
         "absence-recorded-by-manager": {
           "description": "Meddelar en medarbetare om att en chef har registrerat frånvaro åt denne.",
@@ -1439,7 +1439,7 @@
         "fallbackDescription": "Används för validering och som en säker reserv om den visuella redigeraren inte kan rendera.",
         "htmlFallback": "HTML-reserv",
         "loading": "Läser in e-postredigerare…",
-        "singleLanguageNote": "En anpassad mall skickas till alla mottagare i befintligt skick, oavsett språk. Utan en sådan skickar Z8 sitt översatta standardmeddelande.",
+        "singleLanguageNote": "En anpassad mall skickas till alla mottagare i befintligt skick, oavsett språk. Utan en sådan skickar offdot.time sitt översatta standardmeddelande.",
         "subject": "Ämne"
       },
       "emailTemplates": "E-postmallar",
@@ -2005,7 +2005,7 @@
         "conditionWorn": "Sliten",
         "confirmation": "Jag bekräftar att jag har tagit emot utrustningen som anges ovan på utlämningsdatumet.",
         "contentHelp": "Dokumentet listar vad som lämnades ut, så som det registrerades, för den anställde och den utfärdande personalen att underteckna på papper.",
-        "corrected": "korrigerades senare, se Z8",
+        "corrected": "korrigerades senare, se offdot.time",
         "create": "Skapa PDF",
         "description": "Ett kvitto på den utlämnade utrustningen (Übergabeprotokoll).",
         "done": "Klar",
@@ -2031,7 +2031,7 @@
         "print": "Skriv ut utlämnings-PDF",
         "quantity": "Antal",
         "ready": "Utlämnings-PDF:en är klar att skrivas ut och signeras.",
-        "recordedAt": "Registrerad i Z8",
+        "recordedAt": "Registrerad i offdot.time",
         "reference": "Dokumentreferens",
         "returnDeadline": "Återlämningsfrist",
         "returnRequired": "Återlämning krävs",
@@ -2768,25 +2768,25 @@
         "approvalRules": {
           "confirmationLabel": "Bekräfta att vi är överens om godkännandeprocessen",
           "confirmedLabel": "Bekräftat: vi är överens om godkännandeprocessen",
-          "goLiveGroupHelperText": "Z8 kontrollerar att alla i driftsättningsgruppen kan få varje typ av förfrågan beslutad. Tidskorrigeringar kräver alltid en godkännare, eftersom raderingsförfrågningar och datumändringar skickas för godkännande. Att bekräfta att ni är överens om godkännandeprocessen är valfritt."
+          "goLiveGroupHelperText": "offdot.time kontrollerar att alla i driftsättningsgruppen kan få varje typ av förfrågan beslutad. Tidskorrigeringar kräver alltid en godkännare, eftersom raderingsförfrågningar och datumändringar skickas för godkännande. Att bekräfta att ni är överens om godkännandeprocessen är valfritt."
         },
         "firstWorkflows": {
           "actionLabel": "Öppna tidsregistrering",
           "description": "Se att din organisation verkligen har börjat arbeta med Z8.",
-          "helperText": "Z8 upptäcker den första instämplingen, den första beslutade förfrågan och den första lyckade löneexporten från verklig aktivitet. Detta påverkar aldrig driftsättningsberedskapen.",
+          "helperText": "offdot.time upptäcker den första instämplingen, den första beslutade förfrågan och den första lyckade löneexporten från verklig aktivitet. Detta påverkar aldrig driftsättningsberedskapen.",
           "title": "Första arbetsflöden"
         },
         "organizationStructure": {
           "goLiveDescription": "Bekräfta medlemmar, team och ansvarsgränser före driftsättning.",
-          "goLiveHelperText": "Manuell granskning: Z8 kan inte veta om din organisationsstruktur är slutgiltig. Att lägga till eller ta bort personer, team eller chefer gör att bekräftelsen blir inaktuell."
+          "goLiveHelperText": "Manuell granskning: offdot.time kan inte veta om din organisationsstruktur är slutgiltig. Att lägga till eller ta bort personer, team eller chefer gör att bekräftelsen blir inaktuell."
         },
         "payrollReadiness": {
           "confirmationLabel": "Bekräfta att vi är överens om konfigurationen för löneexport",
           "confirmedLabel": "Bekräftat: vi är överens om konfigurationen för löneexport",
-          "goLiveGroupHelperText": "Z8 kontrollerar lönekonfigurationen för alla i driftsättningsgruppen: exportmål, lönearstkopplingar, bekräftade anställningsvillkor och personalidentifierare. Utan ett aktivt mål för löneexport är löneexport en valfri integration och räknas inte in i checklistans framsteg."
+          "goLiveGroupHelperText": "offdot.time kontrollerar lönekonfigurationen för alla i driftsättningsgruppen: exportmål, lönearstkopplingar, bekräftade anställningsvillkor och personalidentifierare. Utan ett aktivt mål för löneexport är löneexport en valfri integration och räknas inte in i checklistans framsteg."
         },
         "workPolicies": {
-          "goLiveGroupHelperText": "Z8 kontrollerar att alla i driftsättningsgruppen har en gällande arbetspolicy idag. Inbjudna personer kontrolleras utifrån det team som anges i deras inbjudan."
+          "goLiveGroupHelperText": "offdot.time kontrollerar att alla i driftsättningsgruppen har en gällande arbetspolicy idag. Inbjudna personer kontrolleras utifrån det team som anges i deras inbjudan."
         }
       },
       "progress": {
@@ -2832,7 +2832,7 @@
           "viaPolicy": "Godkännandepolicy {policy}"
         },
         "choosePerson": "Välj en person",
-        "description": "Se vad Z8 skulle göra för en person i driftsättningsgruppen: personens arbetspolicy, vem som beslutar om förfrågningar och löneförutsättningar. Inget sparas eller skickas.",
+        "description": "Se vad offdot.time skulle göra för en person i driftsättningsgruppen: personens arbetspolicy, vem som beslutar om förfrågningar och löneförutsättningar. Inget sparas eller skickas.",
         "errors": {
           "memberNotChecked": "Den här personen är inte längre kvar i driftsättningsgruppen, så det finns inget att simulera. Ladda om sidan för att se den aktuella gruppen.",
           "unavailable": "Simuleringen kunde inte slutföras."
@@ -2860,7 +2860,7 @@
         "runFor": "Öva driftsättning för {name}",
         "running": "Räknar ut…",
         "searchPerson": "Sök i driftsättningsgruppen",
-        "sheetDescription": "Vad Z8 skulle göra för {name} idag. Inget sparas eller skickas.",
+        "sheetDescription": "Vad offdot.time skulle göra för {name} idag. Inget sparas eller skickas.",
         "stage": {
           "departedNobody": "{name} har slutat och ingen ersätter.",
           "labelled": "Steg {sequence}: {label}",
@@ -2984,10 +2984,10 @@
           "alreadyBilled": "Redan fakturerat i Clockodo. Importeras som fakturerbart arbete, inte som fakturerat arbete.",
           "billable": "Fakturerbar",
           "noBillableValue": "Förberedd utan ett fakturerbart värde; registreras som icke-fakturerbart arbete.",
-          "noCustomer": "Fakturerbar i Clockodo, men Z8-projektet saknar kund.",
+          "noCustomer": "Fakturerbar i Clockodo, men offdot.time-projektet saknar kund.",
           "nonBillable": "Ej fakturerbar",
           "noProject": "Fakturerbar i Clockodo, men posten saknar projekt.",
-          "unmappedProject": "Fakturerbar i Clockodo, men Clockodo-projektet är inte kopplat till ett Z8-projekt."
+          "unmappedProject": "Fakturerbar i Clockodo, men Clockodo-projektet är inte kopplat till ett offdot.time-projekt."
         },
         "commitAccepted": "Verkställ godkända rader",
         "commitConfirm": {
@@ -3026,7 +3026,7 @@
             "invalidRow": "Kontakten har inget användbart namn.",
             "linkTargetMissing": "Den valda kunden finns inte längre."
           },
-          "match": "Matchning i Z8",
+          "match": "Matchning i offdot.time",
           "nameTaken": "{name} har samma namn och är redan kopplad till en annan kontakt",
           "noMatch": "Ingen matchning",
           "paging": {
@@ -3415,16 +3415,16 @@
       },
       "form": {
         "endsOn": "Sista dag",
-        "guidance": "Ange endast giltighetsdatumen; Z8 beräknar ingen period och registrerar inte vilket fall som är tillämpligt. Lagstadgad vägledning: 8 veckor efter förlossningen, eller 12 veckor efter för tidig födsel eller flerbörd, eller på den anställdes begäran om ett funktionshinder hos barnet fastställs medicinskt inom de 8 veckorna, plus de dagar av skyddsperioden före förlossningen som förkortades på grund av en tidig förlossning. Ett fullständigt förbud enligt läkarintyg omfattar de datum som anges i intyget. För att korrigera ett datum, ogiltigförklara perioden och registrera en ny.",
+        "guidance": "Ange endast giltighetsdatumen; offdot.time beräknar ingen period och registrerar inte vilket fall som är tillämpligt. Lagstadgad vägledning: 8 veckor efter förlossningen, eller 12 veckor efter för tidig födsel eller flerbörd, eller på den anställdes begäran om ett funktionshinder hos barnet fastställs medicinskt inom de 8 veckorna, plus de dagar av skyddsperioden före förlossningen som förkortades på grund av en tidig förlossning. Ett fullständigt förbud enligt läkarintyg omfattar de datum som anges i intyget. För att korrigera ett datum, ogiltigförklara perioden och registrera en ny.",
         "kind": "Typ av period",
         "limits": "Arbetstidsbegränsningar: arbete får planeras inom de lagstadgade gränserna",
-        "limitsGuidance": "Ange endast giltighetsdatumen, båda är obligatoriska; Z8 registrerar inte vilket fall som är tillämpligt. De lagstadgade gränserna gäller under dessa dagar: högst 8,5 timmar per dag och 90 timmar under en period om 14 på varandra följande dagar (under 18 år: 8 och 80), minst 11 timmars sammanhängande vila, inget arbete mellan 20:00 och 06:00 samt inget arbete på söndagar och helgdagar (undantag fram till 22:00 och för söndagar och helgdagar bekräftas i Granskningar och konflikter; övertid och nattarbete kräver ett godkännande som registreras nedan). Helgdagar är de som tilldelats den anställde i helgdagsinställningarna; om inga angetts bedöms endast söndagar. Publicering av ett arbetspass som bryter mot detta nekas. För att korrigera ett datum, ogiltigförklara perioden och registrera en ny.",
+        "limitsGuidance": "Ange endast giltighetsdatumen, båda är obligatoriska; offdot.time registrerar inte vilket fall som är tillämpligt. De lagstadgade gränserna gäller under dessa dagar: högst 8,5 timmar per dag och 90 timmar under en period om 14 på varandra följande dagar (under 18 år: 8 och 80), minst 11 timmars sammanhängande vila, inget arbete mellan 20:00 och 06:00 samt inget arbete på söndagar och helgdagar (undantag fram till 22:00 och för söndagar och helgdagar bekräftas i Granskningar och konflikter; övertid och nattarbete kräver ett godkännande som registreras nedan). Helgdagar är de som tilldelats den anställde i helgdagsinställningarna; om inga angetts bedöms endast söndagar. Publicering av ett arbetspass som bryter mot detta nekas. För att korrigera ett datum, ogiltigförklara perioden och registrera en ny.",
         "mandatory": "Obligatoriskt: inget arbete får planeras",
         "periodTitle": "Registrera en skyddsperiod",
         "startsOn": "Första dag",
         "submit": "Registrera period",
         "waivable": "Kan efterges: arbete får planeras så länge den anställde är villig",
-        "waivableGuidance": "Ange endast giltighetsdatumen; Z8 beräknar ingen period och registrerar inte vilket fall som är tillämpligt. Lagstadgad vägledning: 6 veckor före beräknad förlossning fram till förlossningsdagen; efter graviditetsförlust 2, 6 eller 8 veckor från den 13:e, 17:e eller 20:e veckan. Inget arbete får planeras förrän den anställde förklarar att hon är villig; hon kan återkalla detta när som helst. För att korrigera ett datum, ogiltigförklara perioden och registrera en ny, vilket kräver en ny förklaring."
+        "waivableGuidance": "Ange endast giltighetsdatumen; offdot.time beräknar ingen period och registrerar inte vilket fall som är tillämpligt. Lagstadgad vägledning: 6 veckor före beräknad förlossning fram till förlossningsdagen; efter graviditetsförlust 2, 6 eller 8 veckor från den 13:e, 17:e eller 20:e veckan. Inget arbete får planeras förrän den anställde förklarar att hon är villig; hon kan återkalla detta när som helst. För att korrigera ett datum, ogiltigförklara perioden och registrera en ny, vilket kräver en ny förklaring."
       },
       "kind": {
         "limitsPeriod": "Arbetstidsbegränsningar",
@@ -3451,7 +3451,7 @@
         "confirmDeclare": "Bekräfta förklaring",
         "declare": "Förklara villighet",
         "declaredAttested": "Förklaring intygad av en organisationsadministratör",
-        "declaredSelf": "Förklarad i Z8",
+        "declaredSelf": "Förklarad i offdot.time",
         "declaredToast": "Villighet förklarad",
         "declareExplanation": "Du förklarar att du är villig att arbeta under denna period, från och med nu. Det är ditt fria val, och du kan återkalla det här när som helst med omedelbar verkan.",
         "effectiveFrom": "Gäller från ({timezone})",
@@ -3465,7 +3465,7 @@
         },
         "revoke": "Återkalla villighet",
         "revokedAttested": "Återkallande intygat av en organisationsadministratör",
-        "revokedSelf": "Återkallad i Z8",
+        "revokedSelf": "Återkallad i offdot.time",
         "revokedToast": "Villighet återkallad",
         "scheduled": "Inte villig att arbeta än, villig från {effective}",
         "willing": "Villig att arbeta",
@@ -3569,7 +3569,7 @@
         "copyCommand": "Kopiera",
         "copyFailed": "Det gick inte att kopiera länkkommandot",
         "description": "Hantera hur ditt konto är länkat till din organisations chattkanaler.",
-        "discordInstructions": "Kör detta engångssnedstreckskommando med Discord-boten (Z8 verifierar sedan leverans av direktmeddelanden):",
+        "discordInstructions": "Kör detta engångssnedstreckskommando med Discord-boten (offdot.time verifierar sedan leverans av direktmeddelanden):",
         "dmRecheckFailed": "Kunde inte verifiera Discord-direktmeddelanden.",
         "dmVerified": "Leverans av Discord-direktmeddelanden har verifierats.",
         "errors": {
@@ -3586,10 +3586,10 @@
         "hints": {
           "discordEnableDms": "Sekretessinställningarna i Discord blockerade direktmeddelanden från denna bot (fel 50007). Öppna din Discord-servers sekretessinställningar, aktivera direktmeddelanden, se till att boten inte är blockerad och klicka på Verifiera DM-leverans.",
           "discordLinkRequired": "Generera en kortlivad länkkod och kör `/link` med din organisations Discord-bot.",
-          "discordShareServer": "Z8 kunde inte öppna ett Discord-direktmeddelande eftersom du inte delar en server med denna bot. Gå med i en delad server med boten, aktivera direktmeddelanden för den servern och klicka på Verifiera DM-leverans.",
+          "discordShareServer": "offdot.time kunde inte öppna ett Discord-direktmeddelande eftersom du inte delar en server med denna bot. Gå med i en delad server med boten, aktivera direktmeddelanden för den servern och klicka på Verifiera DM-leverans.",
           "remediation": "Din organisations anslutning kräver åtgärd från en administratör innan statusen kan verifieras.",
           "slackLinkRequired": "Generera en kortlivad länkkod och kör den i Slack för att ansluta ditt konto.",
-          "startPrivateChat": "Öppna ett direktmeddelande med boten så att Z8 kan leverera privata aviseringar.",
+          "startPrivateChat": "Öppna ett direktmeddelande med boten så att offdot.time kan leverera privata aviseringar.",
           "teamsLinkRequired": "Generera en kortlivad länkkod och skicka den i en 1:1-chatt med din organisations Teams-app.",
           "telegramLinkRequired": "Generera en kortlivad länkkod och skicka den till din organisations Telegram-bot.",
           "verificationError": "Anslutningsstatusen kunde inte verifieras. Försök att kontrollera igen."
@@ -3600,7 +3600,7 @@
         "replacementChannelEnrolledHint": "Du har registrerats för ersättningsanslutningen. Din nuvarande aktiva länk förblir aktiv tills din administratör slutför bytet.",
         "replacementChannelHint": "Länka den förberedda ersättningen inför bytet. Dina nuvarande aviseringar fortsätter utan avbrott tills din administratör byter.",
         "replacementChannelTitle": "Ersättande {provider}-anslutning förberedd",
-        "replacementDiscordInstructions": "Kör detta engångssnedstreckskommando med din organisations ersättnings-Discord-bot (Z8 verifierar sedan DM-leverans):",
+        "replacementDiscordInstructions": "Kör detta engångssnedstreckskommando med din organisations ersättnings-Discord-bot (offdot.time verifierar sedan DM-leverans):",
         "replacementEnrolled": "Registrerad",
         "replacementSlackInstructions": "Skicka detta engångsmeddelande i ett direktmeddelande till din organisations ersättnings-Slack-app:",
         "replacementTeamsInstructions": "Skicka detta engångsmeddelande i en 1:1-chatt med din organisations ersättnings-Teams-app:",
@@ -3611,7 +3611,7 @@
           "connected": "Ansluten",
           "couldNotVerify": "Kunde inte verifieras"
         },
-        "teamsInstructions": "Skicka detta engångsmeddelande i en 1:1-chatt med Z8-appen i Microsoft Teams:",
+        "teamsInstructions": "Skicka detta engångsmeddelande i en 1:1-chatt med offdot.time-appen i Microsoft Teams:",
         "telegramInstructions": "Skicka detta engångskommando i en privat chatt med din organisations Telegram-bot:",
         "title": "Chattanslutningar",
         "unlink": "Koppla från",
@@ -3644,7 +3644,7 @@
         "connect": "Anslut Slack",
         "connectFailed": "Slack-anslutningen kunde inte startas. Försök igen.",
         "connectRetired": "Driftsättningshanterad Slack OAuth har fasats ut. Konfigurera din organisationsägda Slack-app ovan.",
-        "connectUnavailable": "Slack är inte tillgängligt på denna Z8-installation.",
+        "connectUnavailable": "Slack är inte tillgängligt på denna offdot.time-installation.",
         "description": "Konfigurera Slack-aviseringar för din organisation.",
         "orgOwnedConnectHint": "Förbered, verifiera och växla till din organisationsägda Slack-app med installationsflödet ovan."
       },
@@ -3925,7 +3925,7 @@
       "enabledDescription": "Om du stänger av detta stoppas registreringen för alla. Registrerade positioner finns kvar fram till sitt raderingsdatum.",
       "loadFailed": "Inställningar för positionsregistrering kunde inte läsas in",
       "noNotice": "Inget meddelande har publicerats ännu. Om du sparar en syftesförklaring publiceras version 1.",
-      "noticeDescription": "Vad medarbetarna godkänner: Z8:s fasta text och din syftesförklaring. Om du redigerar syftet eller behåller positioner längre publiceras en ny version; att förkorta lagringstiden gör det inte.",
+      "noticeDescription": "Vad medarbetarna godkänner: offdot.time:s fasta text och din syftesförklaring. Om du redigerar syftet eller behåller positioner längre publiceras en ny version; att förkorta lagringstiden gör det inte.",
       "noticeTitle": "Positionsmeddelande",
       "previousVersions": "Tidigare versioner",
       "publishesVersion": "När du sparar publiceras meddelandeversion {version}. Alla befintliga samtycken upphör att gälla tills medarbetarna godkänner på nytt.",
@@ -4004,7 +4004,7 @@
         "other": "Annat"
       },
       "helpImproveProduct": "Hjälp oss att förbättra den här appen",
-      "helpImproveProductDescription": "Dela användningsinsikter så att vi kan göra Z8 mer tillförlitligt och användbart.",
+      "helpImproveProductDescription": "Dela användningsinsikter så att vi kan göra offdot.time mer tillförlitligt och användbart.",
       "information": "Profilinformation",
       "informationDescription": "Uppdatera dina personuppgifter och din profilbild",
       "lastName": "Efternamn",
@@ -4467,10 +4467,10 @@
       },
       "revoke": {
         "confirmButton": "Bekräfta omedelbart återkallande",
-        "dialogDescription": "Återkallande avslutar omedelbart lokal auktorisering för denna installation. Asynkron rensning tar endast bort den här organisationens autentiseringsuppgifter och lämnar delade distributionsuppgifter och icke-relaterade organisationer opåverkade. Väntande godkännanden förblir tillgängliga i Z8-inkorgen.",
+        "dialogDescription": "Återkallande avslutar omedelbart lokal auktorisering för denna installation. Asynkron rensning tar endast bort den här organisationens autentiseringsuppgifter och lämnar delade distributionsuppgifter och icke-relaterade organisationer opåverkade. Väntande godkännanden förblir tillgängliga i offdot.time-inkorgen.",
         "dialogTitle": "Återkalla åtkomst för {channel} omedelbart?",
         "openButton": "Återkalla åtkomst omedelbart",
-        "successAnnouncement": "Installationen återkallades omedelbart. Väntande godkännanden förblir tillgängliga i Z8-inkorgen."
+        "successAnnouncement": "Installationen återkallades omedelbart. Väntande godkännanden förblir tillgängliga i offdot.time-inkorgen."
       },
       "rotate": {
         "dialogDescription": "Ange nya autentiseringsuppgifter för exakt samma app och arbetsyta. Befintliga DM-konversationer, medarbetarlänkar och öppna godkännandekort bevaras.",
@@ -4627,7 +4627,7 @@
         "inFlightNotifications": "Pågående aviseringar",
         "inFlightNotificationsHint": "Kopplade till sin ursprungliga installation utan dubbletter vid återsändning",
         "outstandingApprovals": "Utestående godkännandekort",
-        "outstandingApprovalsHint": "{refresh} uppdateringsjobb i kö; gamla kort behåller sina Z8-granskningslänkar",
+        "outstandingApprovalsHint": "{refresh} uppdateringsjobb i kö; gamla kort behåller sina offdot.time-granskningslänkar",
         "unknownReachability": "Okänd nåsbarhet",
         "unknownReachabilityHint": "Länkad identitet vars ersättnings-DM inte har verifierats ännu",
         "verifiedReachable": "Verifierad nåbar",
@@ -4638,7 +4638,7 @@
       "refreshedAnnouncement": "Förhandsgranskning av konsekvenser för Slack-byte har uppdaterats.",
       "retirement": {
         "deadline": "Tidsgräns för automatisk avveckling: {deadline}",
-        "description": "Installationer som avvecklas fortsätter att uppdatera sina befintliga godkännandekort tills alla öppna kort har avgjorts eller tidsgränsen på 30 dagar har nåtts. Väntande godkännanden förblir alltid tillgängliga i Z8-inkorgen.",
+        "description": "Installationer som avvecklas fortsätter att uppdatera sina befintliga godkännandekort tills alla öppna kort har avgjorts eller tidsgränsen på 30 dagar har nåtts. Väntande godkännanden förblir alltid tillgängliga i offdot.time-inkorgen.",
         "noDeadline": "Avvecklas när öppna kort avgjorts",
         "outstandingCount": "{count} öppna kort/jobb",
         "previousApp": "Tidigare Slack-app",
@@ -4746,7 +4746,7 @@
       "description": "Förbered och verifiera en organisationsägd Microsoft Teams-app för enskild klientorganisation utan att avbryta dina aktiva Teams-klientorganisationer. Bytet sker separat efter att verifieringen har godkänts.",
       "emptyPrompt": "Generera ett dedikerat Teams-apppaket för enskild klientorganisation, en meddelandeslutpunkt och distributionsinstruktioner för Microsoft Teams administrationscenter. Din nuvarande Teams-distribution fortsätter att hantera trafik under hela konfigurationen.",
       "errors": {
-        "appClaimed": "Detta Microsoft Teams-app-ID används redan av en annan Z8-organisation.",
+        "appClaimed": "Detta Microsoft Teams-app-ID används redan av en annan offdot.time-organisation.",
         "candidateNotFound": "Kandidatkonfigurationen för Teams hittades inte. Ladda om och förbered appen igen.",
         "credentialsMissing": "De lagrade autentiseringsuppgifterna kunde inte hittas. Ange och spara dina autentiseringsuppgifter för enskild klientorganisation igen.",
         "credentialsNotConfigured": "Spara dina Teams-autentiseringsuppgifter för enskild klientorganisation innan du kör det proaktiva testet.",
@@ -4758,7 +4758,7 @@
         "proactiveTestFailed": "Kunde inte skicka det proaktiva privata testmeddelandet.",
         "refreshFailed": "Kunde inte uppdatera Teams-verifieringsstatusen.",
         "saveCredentialsFailed": "Det gick inte att spara autentiseringsuppgifter för single-tenant Teams.",
-        "tenantClaimed": "Den här Microsoft Teams-klientorganisationen är redan ansluten till en annan Z8-organisation.",
+        "tenantClaimed": "Den här Microsoft Teams-klientorganisationen är redan ansluten till en annan offdot.time-organisation.",
         "tenantMismatch": "Den registrerade konversationen tillhör en annan Microsoft Teams-klientorganisation. Skicka ett meddelande till kandidatboten från den konfigurerade klientorganisationen och försök igen."
       },
       "manifestDownloaded": "Teams-appmanifest har laddats ned.",
@@ -4798,7 +4798,7 @@
           "title": "Autentiseringsuppgifter för single-tenant och klientorganisationsägarskap"
         },
         "inboundProof": {
-          "description": "Öppna en personlig 1:1-chatt med din kandidat-Teams-bot och skicka ett meddelande (t.ex. \"verify\") så att Z8 bekräftar din Bot Framework-token, ditt app-ID, klientorganisations-ID och nåbarhet via personlig konversation.",
+          "description": "Öppna en personlig 1:1-chatt med din kandidat-Teams-bot och skicka ett meddelande (t.ex. \"verify\") så att offdot.time bekräftar din Bot Framework-token, ditt app-ID, klientorganisations-ID och nåbarhet via personlig konversation.",
           "retry": "Kontrollera inkommande aktivitet igen",
           "title": "Autentiserad inkommande aktivitet (matchande app och klientorganisation)"
         },
@@ -4847,7 +4847,7 @@
         "invalidCredentials": "Kontrollera ditt Microsoft-app-ID, Entra-klientorganisations-ID och din klienthemlighet och försök igen.",
         "invalidReplacementSettings": "Kontrollera ersättningsinställningarna för Teams (tid, tidszon och timeout för eskalering) och försök igen.",
         "migrationBlocked": "Åtgärda migreringshinder för Microsoft Teams innan du byter.",
-        "missingPrivateReachability": "Skicka ett personligt 1:1-meddelande till den här Teams-boten först så att Z8 kan registrera nåbarhet före testning.",
+        "missingPrivateReachability": "Skicka ett personligt 1:1-meddelande till den här Teams-boten först så att offdot.time kan registrera nåbarhet före testning.",
         "prepareRestoreFailed": "Det gick inte att starta återställningen av den här Microsoft Teams-installationen.",
         "refreshFailed": "Det gick inte att uppdatera förhandsgranskningen av bytet för Microsoft Teams.",
         "revokeFailed": "Det gick inte att återkalla Microsoft Teams-installationen.",
@@ -4906,10 +4906,10 @@
         "previousTenant": "Tidigare Teams-klientorganisation",
         "title": "Microsoft Teams-klientorganisationer som avvecklas"
       },
-      "revokedAnnouncement": "Den valda Microsoft Teams-installationen har återkallats omedelbart. Andra klientorganisationer och godkännanden i Z8-inkorgen förblir opåverkade.",
+      "revokedAnnouncement": "Den valda Microsoft Teams-installationen har återkallats omedelbart. Andra klientorganisationer och godkännanden i offdot.time-inkorgen förblir opåverkade.",
       "revokeDialog": {
         "confirm": "Bekräfta omedelbart återkallande",
-        "description": "Om du återkallar {label} upphör den lokala auktoriseringen omedelbart för endast denna installation. Samtidigt avvecklade klientorganisationer, din aktiva Teams-app, delade distributionsuppgifter och väntande godkännanden i Z8-inkorgen förblir orörda.",
+        "description": "Om du återkallar {label} upphör den lokala auktoriseringen omedelbart för endast denna installation. Samtidigt avvecklade klientorganisationer, din aktiva Teams-app, delade distributionsuppgifter och väntande godkännanden i offdot.time-inkorgen förblir orörda.",
         "title": "Återkalla Microsoft Teams-installation?"
       },
       "revokeTenantButton": "Återkalla klientorganisation",
@@ -4947,7 +4947,7 @@
       "credentialsSaved": "Verifierade Telegram-botens identitet och sparade en ny revision av autentiseringsuppgifter.",
       "errors": {
         "actionFailed": "Kunde inte slutföra åtgärden för Telegram-boten. Försök igen.",
-        "botClaimedByOtherOrg": "Denna Telegram-bot har redan tagits i anspråk av en annan Z8-organisation.",
+        "botClaimedByOtherOrg": "Denna Telegram-bot har redan tagits i anspråk av en annan offdot.time-organisation.",
         "candidateChatRequired": "Skicka /start till din kandidatbot på Telegram eller ange ditt Telegram-chatt-ID först.",
         "candidateNotReady": "Slutför kontroller av botidentitet, webhook-mottagning och privat leverans innan du byter.",
         "candidateVerificationExpired": "Kandidatens verifieringsbevis har löpt ut. Verifiera igen innan du byter.",
@@ -5005,8 +5005,8 @@
         "pending": "Väntar"
       },
       "steps": {
-        "commandsHint": "Registrerar de 11 Z8-snedstreckskommandona oberoende av varandra så att misslyckade försök kan göras om utan att autentiseringsuppgifterna ändras.",
-        "commandsPassed": "Registrerade alla 11 Z8-kommandon i Telegram-botmenyn.",
+        "commandsHint": "Registrerar de 11 offdot.time-snedstreckskommandona oberoende av varandra så att misslyckade försök kan göras om utan att autentiseringsuppgifterna ändras.",
+        "commandsPassed": "Registrerade alla 11 offdot.time-kommandon i Telegram-botmenyn.",
         "commandsTitle": "3. Kommandoregistrering",
         "identityHint": "Verifierar det numeriska Telegram-bot-ID:t och gör anspråk på ägarskapet innan webhook-inställningarna ändras.",
         "identityTitle": "1. Botidentitet",
@@ -5473,7 +5473,7 @@
       "listDescription": "Arkiverade fordon kan inte längre väljas, men finns kvar på det arbete där de registrerades.",
       "loadFailed": "Det gick inte att läsa in fordon.",
       "logbookNotice": {
-        "description": "Z8 registrerar vilket fordon som kördes i arbetet och dess mätarställning. Det är inte en skattegodkänd körjournal (Fahrtenbuch): mätarställningar kan korrigeras, och varken resans syfte eller affärspartner registreras.",
+        "description": "offdot.time registrerar vilket fordon som kördes i arbetet och dess mätarställning. Det är inte en skattegodkänd körjournal (Fahrtenbuch): mätarställningar kan korrigeras, och varken resans syfte eller affärspartner registreras.",
         "title": "Inte en skattegodkänd körjournal"
       },
       "noActive": "Inga aktiva fordon. Lägg till ett fordon eller återställ ett arkiverat.",

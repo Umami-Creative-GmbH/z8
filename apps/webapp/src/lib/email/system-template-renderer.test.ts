@@ -27,7 +27,7 @@ const billingData = {
 	planName: "Business",
 	daysRemaining: 2,
 	trialEndsAt: "May 26, 2026",
-	billingUrl: "https://app.z8-time.app/settings/billing",
+	billingUrl: "https://time.offdot.eu/settings/billing",
 };
 
 type RenderPlatformSystemEmailTemplateResult = Awaited<
@@ -68,7 +68,7 @@ describe("renderPlatformSystemEmailTemplate", () => {
 
 		expect(getPlatformSystemEmailTemplateOverrideMock).toHaveBeenCalledWith("billing-trial-ending");
 		expectRenderedTemplate(result);
-		expect(result.subject).toBe("Your Z8 trial ends in 2 days");
+		expect(result.subject).toBe("Your offdot.time trial ends in 2 days");
 		expect(result.html).toContain("Acme Operations");
 		expect(result.usedOverride).toBe(false);
 	});
@@ -107,8 +107,8 @@ describe("renderPlatformSystemEmailTemplate", () => {
 		expectRenderedTemplate(result);
 		expect(result).toEqual({
 			subject: "Trial ends for Acme Operations",
-			html: '<a href="https://app.z8-time.app/settings/billing">Keep Business</a>',
-			plainText: "Review https://app.z8-time.app/settings/billing before May 26, 2026.",
+			html: '<a href="https://time.offdot.eu/settings/billing">Keep Business</a>',
+			plainText: "Review https://time.offdot.eu/settings/billing before May 26, 2026.",
 			usedOverride: true,
 		});
 	});
@@ -127,7 +127,7 @@ describe("renderPlatformSystemEmailTemplate", () => {
 		});
 
 		expectRenderedTemplate(result);
-		expect(result.html).toBe("<p>https://app.z8-time.app/settings/billing</p>");
+		expect(result.html).toBe("<p>https://time.offdot.eu/settings/billing</p>");
 		expect(result.html).not.toContain("onclick");
 		expect(result.html).not.toContain("script");
 		expect(result.usedOverride).toBe(true);
@@ -147,7 +147,7 @@ describe("renderPlatformSystemEmailTemplate", () => {
 		});
 
 		expectRenderedTemplate(result);
-		expect(result.subject).toBe("Your Z8 trial ends in 2 days");
+		expect(result.subject).toBe("Your offdot.time trial ends in 2 days");
 		expect(result.html).toContain("Acme Operations");
 		expectRenderedTemplate(result);
 		expect(result.usedOverride).toBe(false);
@@ -175,7 +175,7 @@ describe("renderPlatformSystemEmailTemplate", () => {
 
 		expectRenderedTemplate(result);
 		expect(result.usedOverride).toBe(false);
-		expect(result.subject).toBe("Your Z8 trial ends in 2 days");
+		expect(result.subject).toBe("Your offdot.time trial ends in 2 days");
 		expect(warnMock).toHaveBeenCalledWith(
 			{ templateKey: "billing-trial-ending" },
 			"Platform system email template override rendered empty HTML, falling back to default",

@@ -399,7 +399,7 @@
       "stateOrRegion": "Bundesland oder Region (optional)",
       "title": "Organisationsprofil",
       "tooLong": "Dieser Wert ist zu lang. Kürzen Sie ihn und versuchen Sie es erneut.",
-      "vatHint": "Nur grundlegende Formatprüfung. Z8 überprüft die USt-Registrierung nicht über einen externen Dienst.",
+      "vatHint": "Nur grundlegende Formatprüfung. offdot.time überprüft die USt-Registrierung nicht über einen externen Dienst.",
       "vatId": "USt-IdNr. (optional)"
     },
     "recover": {

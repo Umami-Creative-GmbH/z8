@@ -30,7 +30,7 @@ If your organization imports from Clockodo, verify employee and project matching
 
 ## CSV completed work
 
-Organization admins and owners can open **Settings → Import Data → CSV work** and download the Z8 template. Each row represents one completed work period. Represent breaks as gaps between separate rows; an empty end time does not create live work.
+Organization admins and owners can open **Settings → Import Data → CSV work** and download the offdot.time template. Each row represents one completed work period. Represent breaks as gaps between separate rows; an empty end time does not create live work.
 
 Files use UTF-8, comma separators and the exact template headers. A UTF-8 byte-order mark is accepted. The limit is **500 KB and 1,000 rows** per upload. Optional columns may be left blank or omitted; duplicate, unknown or missing required headers are file errors.
 
@@ -67,9 +67,9 @@ Use full ISO date-times such as `2026-07-22T08:00:00+02:00` or `2026-07-22T06:00
 
 For local values such as `2026-07-22T08:00`, explicitly select a named timezone such as `Europe/Berlin` before uploading. The selected timezone applies only to timestamps without an offset. The preview displays the interpreted event-local endpoints; your browser timezone is never used implicitly.
 
-Ambiguous or nonexistent local times at daylight-saving transitions are held for correction. Supply an explicit offset to identify an occurrence of a repeated local time. Correct a nonexistent time in the source; Z8 never silently shifts it. Always supply the end date for overnight work. Non-positive intervals and future timestamps cannot be imported.
+Ambiguous or nonexistent local times at daylight-saving transitions are held for correction. Supply an explicit offset to identify an occurrence of a repeated local time. Correct a nonexistent time in the source; offdot.time never silently shifts it. Always supply the end date for overnight work. Non-positive intervals and future timestamps cannot be imported.
 
-Z8 stores UTC instants together with each endpoint's supplied or derived event-local offset. Worked duration is the difference between the UTC instants.
+offdot.time stores UTC instants together with each endpoint's supplied or derived event-local offset. Worked duration is the difference between the UTC instants.
 
 ### Record vehicle details
 
@@ -87,7 +87,7 @@ Vehicle use is work attribution. It does not create a mileage reimbursement or a
 4. Choose **Commit accepted rows**. Valid accepted rows can be imported while other rows remain unresolved.
 5. Check the imported, skipped-duplicate, rejected and unresolved counts. Accepted rows remain unresolved until their commit finishes.
 
-Identical work within a file or already recorded in Z8 is skipped safely. Existing work is never overwritten, merged or deleted. Overlapping intervals or conflicting vehicle details need review; adjacent periods are allowed. Checks run again during commit, so another change after preview can hold a row. Closed months still require reopening through the normal process.
+Identical work within a file or already recorded in offdot.time is skipped safely. Existing work is never overwritten, merged or deleted. Overlapping intervals or conflicting vehicle details need review; adjacent periods are allowed. Checks run again during commit, so another change after preview can hold a row. Closed months still require reopening through the normal process.
 
 Correct malformed numbers or timestamps in the CSV and re-upload it. Already imported work is skipped even if the filename or row order changes. If some rows fail during commit, successful rows remain imported. Use **Recheck unresolved rows**, accept the corrected or newly eligible rows and commit again.
 

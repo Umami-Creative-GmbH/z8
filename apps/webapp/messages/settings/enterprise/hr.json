@@ -248,7 +248,7 @@
         "regenerating": "Ponovno generiranje…",
         "registration": "Registracija",
         "registrationHelp": "Omogućite novim korisnicima stvaranje računa ovdje. Kada je isključeno, mogu se registrirati samo osobe s pozivnicom.",
-        "routingInstruction": "Za poddomenu dodajte CNAME zapis koji usmjerava {domain} na {target}. Za apex domenu dodajte A zapis koji usmjerava na IP adresu Z8 raspodjeljivača tereta. Isključite CDN proxy za ovaj zapis.",
+        "routingInstruction": "Za poddomenu dodajte CNAME zapis koji usmjerava {domain} na {target}. Za apex domenu dodajte A zapis koji usmjerava na IP adresu offdot.time raspodjeljivača tereta. Isključite CDN proxy za ovaj zapis.",
         "saveConfiguration": "Spremi konfiguraciju",
         "secretKey": "Tajni ključ",
         "secretKeyPlaceholder": "Unesite tajni ključ",
@@ -539,18 +539,18 @@
             "skip": "Preskoči na {step}"
           },
           "activeNotice": "Korporativna prijava aktivna je za {domain}. U nastavku možete pregledati svaki korak.",
-          "description": "Omogućite zaposlenicima prijavu u Z8 pomoću poslovnog računa vašeg pružatelja identiteta. Vaš se napredak sprema nakon svakog koraka, pa možete prekinuti i vratiti se u bilo kojem trenutku.",
+          "description": "Omogućite zaposlenicima prijavu u offdot.time pomoću poslovnog računa vašeg pružatelja identiteta. Vaš se napredak sprema nakon svakog koraka, pa možete prekinuti i vratiti se u bilo kojem trenutku.",
           "domain": {
             "continue": "Nastavi na testnu prijavu",
             "copyName": "Kopiraj naziv",
             "copyValue": "Kopiraj vrijednost",
             "create": "Izradi DNS zapis",
-            "createHelp": "Z8 generira jedinstvenu vrijednost koju trebate objaviti. Ako ste je već izradili u odjeljku SSO pružatelji, možete preskočiti na zadnji korak.",
+            "createHelp": "offdot.time generira jedinstvenu vrijednost koju trebate objaviti. Ako ste je već izradili u odjeljku SSO pružatelji, možete preskočiti na zadnji korak.",
             "description": "Dodajte jedan DNS zapis kako biste dokazali da vaša tvrtka upravlja ovom domenom. Samo verificirane domene mogu upotrebljavati korporativnu prijavu.",
             "fallbackName": "vaša domena",
             "fullNameHint": "Ako vaš DNS pružatelj traži puni naziv, upotrijebite {fullName}.",
             "nav": "Potvrdi domenu",
-            "needsConnection": "Prvo povežite svog pružatelja identiteta. Z8 stvara DNS zapis za to povezivanje.",
+            "needsConnection": "Prvo povežite svog pružatelja identiteta. offdot.time stvara DNS zapis za to povezivanje.",
             "notVerified": "Još nije potvrđeno",
             "publishHelp": "Prijavite se kod svog DNS pružatelja, kao što su Cloudflare, GoDaddy ili IONOS, te dodajte novi TXT zapis točno onako kako je prikazano. Ako netko drugi upravlja vašom domenom, pošaljite mu te vrijednosti.",
             "recordName": "Naziv (također se naziva host)",
@@ -558,13 +558,13 @@
             "recordValue": "Vrijednost (također se naziva sadržaj)",
             "stepCreate": "Izradite DNS zapis",
             "stepPublish": "Dodajte ga tamo gdje se upravlja vašom domenom",
-            "stepVerify": "Dopustite servisu Z8 da provjeri zapis",
+            "stepVerify": "Dopustite servisu offdot.time da provjeri zapis",
             "title": "Potvrdite da ste vlasnik domene {domain}",
             "toast": {
-              "notFound": "Z8 još nije uspio pronaći DNS zapis. Provjerite naziv i vrijednost, a zatim pokušajte ponovno za nekoliko minuta.",
+              "notFound": "offdot.time još nije uspio pronaći DNS zapis. Provjerite naziv i vrijednost, a zatim pokušajte ponovno za nekoliko minuta.",
               "verified": "Domena je potvrđena"
             },
-            "verifiedHelp": "Z8 je pronašao vaš DNS zapis. Možete ga ostaviti.",
+            "verifiedHelp": "offdot.time je pronašao vaš DNS zapis. Možete ga ostaviti.",
             "verify": "Potvrdi domenu",
             "verifyHelp": "Novi se zapisi obično pojavljuju unutar nekoliko minuta, ali to može potrajati i do 48 sati. Možete napustiti ovu stranicu i provjeriti ponovno kasnije."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Napredak postavljanja",
           "provider": {
             "changeWarning": "Ovaj pružatelj usluga već je povezan. Promjena ID-ja pružatelja ili domene e-pošte znači da ćete se morati ponovno povezati i potvrditi.",
-            "description": "Navedite servisu Z8 koju uslugu vaša tvrtka upotrebljava za poslovne račune i koju domenu e-pošte imaju vaši zaposlenici.",
+            "description": "Navedite servisu offdot.time koju uslugu vaša tvrtka upotrebljava za poslovne račune i koju domenu e-pošte imaju vaši zaposlenici.",
             "domainHelp": "Zaposlenici čija e-adresa završava ovom domenom prijavljivat će se putem vašeg pružatelja usluga.",
             "domainInvalid": "Unesite samo dio nakon znaka @, na primjer example.com.",
             "domainLabel": "Domena poslovne e-pošte",
@@ -593,7 +593,7 @@
             "prepTester": "Poslovni račun kolege ili testni račun za provjeru prijave",
             "prepTitle": "Prije nego što započnete",
             "presetLegend": "Kojeg pružatelja identiteta koristi vaša tvrtka?",
-            "protocolLegend": "Kako bi se Z8 trebao povezati?",
+            "protocolLegend": "Kako bi se offdot.time trebao povezati?",
             "providerIdHelp": "Kratki naziv za ovo povezivanje koji se koristi u poveznicama za prijavu. Mala slova, brojevi i spojnice, na primjer acme-okta.",
             "providerIdInvalid": "Upotrijebite samo mala slova, brojeve i spojnice, bez spojnice na početku ili kraju.",
             "saml": "SAML 2.0",
@@ -622,7 +622,7 @@
             "title": "Pregledajte i aktivirajte"
           },
           "scim": {
-            "description": "Dopustite pružatelju {provider} da stvara, ažurira i deaktivira račune za Z8 umjesto vas pomoću protokola SCIM. Ovo možete preskočiti i postaviti kasnije.",
+            "description": "Dopustite pružatelju {provider} da stvara, ažurira i deaktivira račune za offdot.time umjesto vas pomoću protokola SCIM. Ovo možete preskočiti i postaviti kasnije.",
             "nav": "Sinkroniziraj korisnike",
             "roleHelp": "Odaberite predložak uloge prije stvaranja veze. Novi računi započinju s ovom ulogom.",
             "roleLabel": "Uloga za osobe koje stvori vaš pružatelj",
@@ -639,18 +639,18 @@
             "connectedHelp": "Da biste promijenili pojedinosti o vezi, uklonite ovog pružatelja pod stavkom Pružatelji SSO-a i ponovno ga povežite ovdje.",
             "continue": "Nastavite na provjeru domene",
             "copyAcs": "Kopiraj ACS URL",
-            "description": "Izradite aplikaciju za Z8 u {provider}, a zatim ovdje zalijepite dobivene podatke.",
+            "description": "Izradite aplikaciju za offdot.time u {provider}, a zatim ovdje zalijepite dobivene podatke.",
             "issuerHelp": "Web-adresa koja identificira vašeg pružatelja usluga. Navedena je u postavkama aplikacije i počinje s https://.",
             "issuerRequired": "Unesite URL izdavača od svog pružatelja usluga.",
             "manageLink": "Otvorite SSO pružatelje",
             "metadataRequired": "Zalijepite XML metapodataka od svog pružatelja usluga.",
             "nav": "Poveži",
-            "needsProvider": "Prvo odaberite svog pružatelja identiteta i domenu e-pošte kako bi Z8 mogao pripremiti pojedinosti o vezi.",
-            "partOne": "Izradite aplikaciju za Z8 u {provider}",
+            "needsProvider": "Prvo odaberite svog pružatelja identiteta i domenu e-pošte kako bi offdot.time mogao pripremiti pojedinosti o vezi.",
+            "partOne": "Izradite aplikaciju za offdot.time u {provider}",
             "partTwo": "Zalijepite pojedinosti iz {provider}",
             "samlIntro": "Izradite SAML aplikaciju u {provider} i unesite ovu adresu kao njezinu uslugu obrade tvrdnji (ACS) ili URL za odgovor. Zatim preuzmite XML metapodataka aplikacije.",
             "save": "Poveži pružatelja",
-            "title": "Povežite {provider} sa Z8"
+            "title": "Povežite {provider} sa offdot.time"
           },
           "ssoTest": {
             "description": "Prije nego što bilo što uključite, provjerite može li se zaposlenik doista prijaviti putem {provider}.",
@@ -662,7 +662,7 @@
             "goToDomain": "Potvrdi domenu",
             "howPrivate": "Otvorite privatni ili anonimni prozor preglednika. Ostavite ovaj prozor otvorenim kako biste ostali prijavljeni kao administrator ako nešto pođe po zlu.",
             "howRecord": "Vratite se ovamo i zabilježite je li uspjelo.",
-            "howSignIn": "Otvorite stranicu za prijavu u Z8 i prijavite se poslovnom adresom e-pošte koja završava na @{domain}.",
+            "howSignIn": "Otvorite stranicu za prijavu u offdot.time i prijavite se poslovnom adresom e-pošte koja završava na @{domain}.",
             "howTitle": "Kako testirati",
             "nav": "Testiraj prijavu",
             "needsConnection": "Povežite svog pružatelja identiteta prije testiranja prijave.",
@@ -672,7 +672,7 @@
             "recordFail": "Prijava nije uspjela",
             "recordPass": "Prijava je uspjela",
             "recordTitle": "Zabilježite rezultat",
-            "selfReported": "Z8 ne može pratiti ovo testiranje, pa se rezultat sprema onako kako ga prijavite. Spremanje pružatelja usluga i provjera DNS-a ne dokazuju da prijava radi.",
+            "selfReported": "offdot.time ne može pratiti ovo testiranje, pa se rezultat sprema onako kako ga prijavite. Spremanje pružatelja usluga i provjera DNS-a ne dokazuju da prijava radi.",
             "title": "Testirajte prijavu sa stvarnim računom"
           },
           "status": {
@@ -766,7 +766,7 @@
           "addDescription": "Slijedite upute za postavljanje davatelja usluge, a zatim ga povežite sa svojom organizacijom.",
           "afterSave": "Nakon spremanja potvrdite svoju domenu e-pošte pomoću DNS TXT zapisa u Z8. Isprobajte prijavu s predviđenim korisnikom dok vam je trenutna administratorska sesija otvorena. U vođenom postavljanju spremite isti ID davatelja usluge i domenu e-pošte koji su prikazani na popisu davatelja usluga, a zatim ručno zabilježite uočeni rezultat prijave prije nego što razmotrite opciju Obavezan SSO. Spremanje i DNS provjera ne jamče uspješnu prijavu.",
           "afterSaveTitle": "Nakon spremanja davatelja usluge",
-          "callback": "Z8 callback URL",
+          "callback": "offdot.time callback URL",
           "connectionHelp": "Kopirajte ove vrijednosti iz postavki aplikacije davatelja usluge.",
           "connectionSettings": "Postavke veze",
           "copied": "Kopirano u međuspremnik",
@@ -782,30 +782,30 @@
             "description": "Povežite Microsoftov direktorij svoje organizacije s aplikacijom OpenID Connect za jednog zakupca (single-tenant).",
             "generatedIssuer": "URL izdavatelja · generiran iz vašeg ID-ja zakupca",
             "ids": {
-              "body": "U odjeljku Overview aplikacije kopirajte Directory (tenant) ID i Application (client) ID u Z8. Object ID je druga vrijednost. Z8 za vas generira URL izdavatelja specifičan za zakupca.",
+              "body": "U odjeljku Overview aplikacije kopirajte Directory (tenant) ID i Application (client) ID u Z8. Object ID je druga vrijednost. offdot.time za vas generira URL izdavatelja specifičan za zakupca.",
               "link": "Upute za registraciju aplikacije",
               "title": "Kopirajte ID-jeve zakupca i aplikacije"
             },
-            "introduction": "Izradite registraciju za web-aplikaciju, kopirajte ID-jeve svog zakupca i aplikacije te dodajte tajni ključ klijenta (client secret). Z8 generira URL izdavatelja i vodi vas kroz svaki korak.",
-            "permissions": "Z8 koristi openid, email i profile za prijavu. Neke veze također zahtijevaju offline_access za tokene osvježavanja. Nisu vam potrebna dopuštenja za cijeli direktorij u Microsoft Graphu. Pravila davanja pristanka vašeg zakupca možda će i dalje zahtijevati odobrenje administratora.",
+            "introduction": "Izradite registraciju za web-aplikaciju, kopirajte ID-jeve svog zakupca i aplikacije te dodajte tajni ključ klijenta (client secret). offdot.time generira URL izdavatelja i vodi vas kroz svaki korak.",
+            "permissions": "offdot.time koristi openid, email i profile za prijavu. Neke veze također zahtijevaju offline_access za tokene osvježavanja. Nisu vam potrebna dopuštenja za cijeli direktorij u Microsoft Graphu. Pravila davanja pristanka vašeg zakupca možda će i dalje zahtijevati odobrenje administratora.",
             "portal": "Otvorite Entra centar za administratore",
             "redirect": {
-              "body": "U odjeljku Authentication dodajte URI za preusmjeravanje za platformu Web. Zalijepite točan Z8 callback prikazan ovdje. Koristite Web, a ne Single-page application. Nije potrebno omogućiti implicit grant.",
+              "body": "U odjeljku Authentication dodajte URI za preusmjeravanje za platformu Web. Zalijepite točan offdot.time callback prikazan ovdje. Koristite Web, a ne Single-page application. Nije potrebno omogućiti implicit grant.",
               "link": "Upute za URI za preusmjeravanje",
               "title": "Dodajte web-URI za preusmjeravanje"
             },
-            "redirectError": "AADSTS50011: Provjerite podudara li se web-URI za preusmjeravanje točno s povratnim pozivom (callback) koji prikazuje Z8, uključujući naziv računala i putanju.",
+            "redirectError": "AADSTS50011: Provjerite podudara li se web-URI za preusmjeravanje točno s povratnim pozivom (callback) koji prikazuje offdot.time, uključujući naziv računala i putanju.",
             "register": {
-              "body": "Otvorite Entra ID → App registrations → New registration. Aplikaciji dodijelite naziv Z8 i odaberite Accounts in this organizational directory only. Prvo odaberite direktorij svoje organizacije. Ako ne možete registrirati aplikacije, zatražite od svog administratora za Entra da izradi jednu za vas.",
+              "body": "Otvorite Entra ID → App registrations → New registration. Aplikaciji dodijelite naziv offdot.time i odaberite Accounts in this organizational directory only. Prvo odaberite direktorij svoje organizacije. Ako ne možete registrirati aplikacije, zatražite od svog administratora za Entra da izradi jednu za vas.",
               "title": "Registrirajte aplikaciju"
             },
             "secret": {
-              "body": "Otvorite Certificates & secrets → Client secrets → New client secret. Zalijepite njezinu vrijednost (Value) u Z8, a ne Secret ID. Vrijednost se prikazuje samo jednom. Zabilježite datum isteka i zamijenite vjerodajnicu prije nego što istekne. Vrijednost dijelite samo putem sigurnog kanala svoje organizacije.",
+              "body": "Otvorite Certificates & secrets → Client secrets → New client secret. Zalijepite njezinu vrijednost (Value) u offdot.time, a ne Secret ID. Vrijednost se prikazuje samo jednom. Zabilježite datum isteka i zamijenite vjerodajnicu prije nego što istekne. Vrijednost dijelite samo putem sigurnog kanala svoje organizacije.",
               "link": "Upute za tajnu klijenta",
               "title": "Izradite tajnu klijenta"
             },
             "secretError": "Nevažeća tajna klijenta: upotrijebite vrijednost (Value) tajne, a ne njezin ID. Provjerite pripada li ovoj aplikaciji i je li istekla. Izradite novu tajnu ako više nemate vrijednost.",
-            "secretHelp": "Certificates & secrets → Client secrets. Zalijepite vrijednost (Value), a ne Secret ID. Z8 je više neće prikazivati.",
+            "secretHelp": "Certificates & secrets → Client secrets. Zalijepite vrijednost (Value), a ne Secret ID. offdot.time je više neće prikazivati.",
             "secretValue": "Vrijednost tajne klijenta",
             "start": "Postavite Microsoft Entra ID",
             "tenantError": "Pogrešan klijent (tenant): kopirajte ID direktorija (klijenta) iz iste registracije aplikacije kao i ID klijenta. Ovo vođeno postavljanje koristi određenog klijenta, a ne common ili organizations.",
@@ -823,7 +823,7 @@
             },
             "description": "Pomoću dokumentacije svog pružatelja usluga izradite povjerljivu web-aplikaciju s tijekom autorizacijskog koda.",
             "redirect": {
-              "body": "Dodajte ovdje prikazani povratni poziv (callback) servisa Z8 na popis dopuštenih URI-ja za preusmjeravanje aplikacije. Kopirajte ga točno, uključujući naziv glavnog računala organizacije i putanju.",
+              "body": "Dodajte ovdje prikazani povratni poziv (callback) servisa offdot.time na popis dopuštenih URI-ja za preusmjeravanje aplikacije. Kopirajte ga točno, uključujući naziv glavnog računala organizacije i putanju.",
               "title": "Registrirajte URL povratnog poziva"
             },
             "register": {

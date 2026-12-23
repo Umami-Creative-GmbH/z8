@@ -1,24 +1,24 @@
-# Fair Usage Policy for Z8
+# Fair Usage Policy for offdot.time
 
 **Last Updated**: January 13, 2026  
 **Effective Date**: February 1, 2026
 
 ## Overview
 
-Z8 is distributed under a source-available license based on the BSD 3-Clause License with additional use restrictions (see [LICENSE](LICENSE)). This Fair Usage Policy complements the license and is designed to ensure sustainability, fairness, and equitable access within the Z8 community.
+offdot.time is distributed under a source-available license based on the BSD 3-Clause License with additional use restrictions (see [LICENSE](LICENSE)). This Fair Usage Policy complements the license and is designed to ensure sustainability, fairness, and equitable access within the offdot.time community.
 
-The Fair Usage Policy is built on the principle of **fair exchange**: Z8 provides a powerful, feature-rich open-source time tracking and HR management platform free of charge. In return, organizations using Z8 at scale are expected to contribute fairly by either:
+The Fair Usage Policy is built on the principle of **fair exchange**: offdot.time provides a powerful, feature-rich open-source time tracking and HR management platform free of charge. In return, organizations using offdot.time at scale are expected to contribute fairly by either:
 
-1. Using Z8 with 25 or fewer concurrent active users at no cost
+1. Using offdot.time with 25 or fewer concurrent active users at no cost
 2. Obtaining an enterprise license for organizations exceeding the 25-user threshold
 
-This model allows Z8 to:
+This model allows offdot.time to:
 - Invest in continued development, security updates, and infrastructure
 - Maintain code quality and reliability for the entire community
 - Support smaller organizations and startups without financial barriers
 - Scale sustainably for power users through enterprise offerings
 
-**Important**: This policy applies only to deployments using Z8 with organization and user management features enabled. It does not apply to personal use, development, or testing environments.
+**Important**: This policy applies only to deployments using offdot.time with organization and user management features enabled. It does not apply to personal use, development, or testing environments.
 
 ---
 
@@ -46,7 +46,7 @@ WHERE last_activity_at >= CURRENT_TIMESTAMP - INTERVAL '24 hours'
 AND is_active = true
 ```
 
-This count is performed **once daily** (UTC midnight) and is included in the anonymous telemetry report sent to Umami Creative's telemetry endpoint.
+This count is performed **once daily** (UTC midnight) and is included in the anonymous telemetry report sent to offdot. GmbH's telemetry endpoint.
 
 ---
 
@@ -65,7 +65,7 @@ This count is performed **once daily** (UTC midnight) and is included in the ano
 - **Limit**: Unlimited concurrent active users
 - **Cost**: Custom pricing based on organization size and needs
 - **Features**: Full feature access + priority support
-- **Support**: Direct support from Umami Creative team
+- **Support**: Direct support from offdot. GmbH team
 - **Requirements**:
   - Executed enterprise license agreement
   - Annual or custom billing cycle
@@ -74,10 +74,10 @@ This count is performed **once daily** (UTC midnight) and is included in the ano
 
 ## Telemetry & Reporting
 
-Z8 includes a **non-intrusive, privacy-respecting telemetry system** that reports anonymous usage metrics once per day. This telemetry is essential to:
+offdot.time includes a **non-intrusive, privacy-respecting telemetry system** that reports anonymous usage metrics once per day. This telemetry is essential to:
 
 1. Monitor compliance with the Fair Usage Policy
-2. Understand how Z8 is being used at scale
+2. Understand how offdot.time is being used at scale
 3. Plan infrastructure and development efforts
 4. Detect potential abuse patterns
 
@@ -114,7 +114,7 @@ The daily telemetry payload includes **only** the following aggregated, anonymiz
 - Each payload is **encrypted in transit** using TLS 1.3+
 - Each request uses a fresh nonce and is signed with the deployment's Ed25519 signing key
 - On first use, the deployment generates an Ed25519 keypair. The private signing key remains on the deployment and is never transmitted
-- The structured log field `publicKeySpkiBase64` is the canonical base64 SPKI public key. Register it through the telemetry receiver administrator or Z8 support registration process; reports fail authentication until it is registered
+- The structured log field `publicKeySpkiBase64` is the canonical base64 SPKI public key. Register it through the telemetry receiver administrator or offdot.time support registration process; reports fail authentication until it is registered
 - The `deployment_id` (a random UUID) is the only persistent identifier across reports
 - Data is sent **once per day** (UTC midnight) via a scheduled cron job
 - A transmission is attempted up to 3 times total. HTTP 429 responses honor a valid `Retry-After`; an absent or invalid value uses the fallback exponential delay. Other transient retries use exponential delay
@@ -130,14 +130,14 @@ TELEMETRY_ENABLED=false
 
 ### Data Retention & Usage
 
-Umami Creative will:
+offdot. GmbH will:
 - **Retain telemetry data** for 12 months for analytics, billing, and audit purposes
 - **Never share data** with third parties (except as required by law)
 - **Only use aggregated, anonymized data** for statistics and planning
 - **Comply fully** with GDPR, CCPA, and other applicable privacy regulations
 - **Allow deletion** of historical data upon written request
 
-For questions about how your telemetry data is used, contact: **legal@umami.de**
+For questions about how your telemetry data is used, contact: **legal@time.offdot.eu**
 
 ---
 
@@ -148,7 +148,7 @@ For questions about how your telemetry data is used, contact: **legal@umami.de**
 If your deployment's active user count exceeds 25 users for more than **7 consecutive days**, the following process will be initiated:
 
 #### Phase 1: Notification (Days 1-7)
-- Automated alert displayed in Z8 admin dashboard
+- Automated alert displayed in offdot.time admin dashboard
 - Warning notification in logs
 - Email notification sent to organization administrators
 - **Duration**: 7 days from first detection
@@ -174,7 +174,7 @@ If no compliance action is taken after the grace period:
 
 **Option C**: Accept Restrictions
 - If neither upgrade nor reduction occurs, access to organizational administration and user management features may be restricted
-- **Source code access is retained**—your data and the ability to operate Z8 remain fully available
+- **Source code access is retained**—your data and the ability to operate offdot.time remain fully available
 - Self-hosted deployments continue to function without interruption
 - This preserves the open-source spirit while protecting the project's sustainability
 
@@ -183,7 +183,7 @@ If no compliance action is taken after the grace period:
 Organizations that disable telemetry must submit a **Compliance Report** at least quarterly:
 
 1. Count active users in the deployment
-2. Submit the count via our compliance portal: https://compliance.z8-time.app
+2. Submit the count via our compliance portal: https://compliance.time.offdot.eu
 3. Keep records for audit purposes (12 months)
 
 Failure to submit quarterly reports for 2 consecutive quarters may result in enforcement actions similar to Phase 3 above.
@@ -202,7 +202,7 @@ Enterprise licensing is available for organizations that:
 
 ### How to Obtain an Enterprise License
 
-1. **Contact Sales**: https://z8-time.app/pricing
+1. **Contact Sales**: https://time.offdot.eu/pricing
 2. **Discuss Requirements**: Our team will understand your use case and scale
 3. **Custom Pricing**: We'll provide a transparent, customized quote
 4. **Flexible Licensing**: Options for annual, multi-year, or usage-based billing
@@ -221,17 +221,17 @@ Enterprise licensing is available for organizations that:
 
 ## Source Code Access & Open Source Philosophy
 
-**Regardless of your licensing tier or compliance status, you always retain access to Z8's complete source code.**
+**Regardless of your licensing tier or compliance status, you always retain access to offdot.time's complete source code.**
 
 This means:
 
-- If compliance restrictions are applied, you can **fork and maintain your own version** of Z8
+- If compliance restrictions are applied, you can **fork and maintain your own version** of offdot.time
 - You can **audit all code** used in your deployment
 - You can **modify and customize** the software for your specific needs
-- You can **deploy independently** without relying on infrastructure managed by Umami Creative
+- You can **deploy independently** without relying on infrastructure managed by offdot. GmbH
 - The **BSD 3-Clause License** remains valid and enforceable
 
-This aligns with Z8's core open-source commitment: the software is never locked in or restricted at the code level.
+This aligns with offdot.time's core open-source commitment: the software is never locked in or restricted at the code level.
 
 ---
 
@@ -262,7 +262,7 @@ The Fair Usage Policy assumes good faith usage. The following are considered pol
 
 This Fair Usage Policy may be updated periodically. Changes will be:
 
-1. **Announced** via the Z8 blog and email (30 days notice for material changes)
+1. **Announced** via the offdot.time blog and email (30 days notice for material changes)
 2. **Discussed** with the community on GitHub discussions
 3. **Implemented** on the effective date specified
 4. **Grandfathered**: Existing enterprise customers may negotiate continuity for current terms
@@ -275,17 +275,17 @@ The current policy is effective as of **February 1, 2026** and applies to all ne
 
 For questions about this Fair Usage Policy:
 
-- **Policy Questions**: https://z8-time.app/fair-usage-faq
-- **License Upgrade**: z8@umami-creative.de | https://z8-time.app/pricing
-- **Compliance Reports**: compliance@umami-creative.de.de
-- **Privacy Concerns**: legal@umami-creative.de.de
+- **Policy Questions**: https://time.offdot.eu/fair-usage-faq
+- **License Upgrade**: hello@time.offdot.eu | https://time.offdot.eu/pricing
+- **Compliance Reports**: compliance@time.offdot.eu
+- **Privacy Concerns**: legal@time.offdot.eu
 
 ---
 
 ## Acknowledgment
 
-By using Z8 in a deployment with organization and user management features enabled, you acknowledge that you have read, understood, and agree to comply with this Fair Usage Policy.
+By using offdot.time in a deployment with organization and user management features enabled, you acknowledge that you have read, understood, and agree to comply with this Fair Usage Policy.
 
-Z8 is developed with care by the Umami Creative team and thousands of open-source contributors. We appreciate your support and partnership in building the future of open-source HR and time tracking software.
+offdot.time is developed with care by the offdot. GmbH team and thousands of open-source contributors. We appreciate your support and partnership in building the future of open-source HR and time tracking software.
 
-**Thank you for being part of the Z8 community! 🎉**
+**Thank you for being part of the offdot.time community! 🎉**

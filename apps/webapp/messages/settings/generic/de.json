@@ -135,7 +135,7 @@
     "billableTime": {
       "accounting": {
         "apiKey": "API-Schlüssel",
-        "apiKeyHelp": "Wird im Secret-Store Ihrer Organisation gespeichert. Z8 zeigt ihn nie wieder an.",
+        "apiKeyHelp": "Wird im Secret-Store Ihrer Organisation gespeichert. offdot.time zeigt ihn nie wieder an.",
         "apiKeyRequired": "API-Schlüssel eingeben",
         "chooseTool": "Buchhaltungstool auswählen",
         "connect": "Verbinden",
@@ -143,7 +143,7 @@
         "connectedOnBy": "{date} von {name}",
         "connectedToast": "Buchhaltungstool verbunden",
         "connection": {
-          "description": "Z8 erstellt Rechnungsentwürfe in Ihrem Buchhaltungstool, wo Ihre Buchhaltung sie fertigstellt. Z8 stellt dort niemals Rechnungen aus oder legt Kontakte an.",
+          "description": "offdot.time erstellt Rechnungsentwürfe in Ihrem Buchhaltungstool, wo Ihre Buchhaltung sie fertigstellt. offdot.time stellt dort niemals Rechnungen aus oder legt Kontakte an.",
           "title": "Buchhaltungsverbindung"
         },
         "contactPerson": {
@@ -158,7 +158,7 @@
           "link": "Verknüpfen",
           "linked": "Verknüpft",
           "minLength": "Geben Sie mindestens {count} Zeichen ein",
-          "noResults": "Keine passenden Kontakte. Erstellen Sie den Kontakt zuerst im Buchhaltungstool; Z8 erstellt dort niemals Kontakte.",
+          "noResults": "Keine passenden Kontakte. Erstellen Sie den Kontakt zuerst im Buchhaltungstool; offdot.time erstellt dort niemals Kontakte.",
           "search": "Kontakte im Tool suchen",
           "searching": "Wird gesucht…",
           "searchPlaceholder": "Name oder Kundennummer",
@@ -220,14 +220,14 @@
         "loading": "Buchhaltungseinstellungen werden geladen",
         "netPrices": {
           "label": "Dieses sevdesk-Konto erfasst Rechnungspreise als Nettopreise",
-          "required": "Z8 übergibt Nettopreise. Bestätigen Sie, dass sevdesk Preise als Nettopreise erfasst"
+          "required": "offdot.time übergibt Nettopreise. Bestätigen Sie, dass sevdesk Preise als Nettopreise erfasst"
         },
         "noProviders": "In dieser Installation kann noch kein Buchhaltungstool angebunden werden.",
         "providerUnavailable": "Dieses Tool ist in dieser Installation nicht verfügbar. Ersetzen oder entfernen Sie die Verbindung.",
         "remove": "Verbindung entfernen",
         "removeConfirm": "Verbindung entfernen",
         "removed": "Buchhaltungsverbindung entfernt",
-        "removeDescription": "Z8 löscht den API-Schlüssel und kann keine Rechnungsentwürfe mehr erstellen. Bereits im Tool vorhandene Entwürfe bleiben erhalten. Kontaktverknüpfungen werden wiederhergestellt, wenn Sie dasselbe Konto erneut verbinden.",
+        "removeDescription": "offdot.time löscht den API-Schlüssel und kann keine Rechnungsentwürfe mehr erstellen. Bereits im Tool vorhandene Entwürfe bleiben erhalten. Kontaktverknüpfungen werden wiederhergestellt, wenn Sie dasselbe Konto erneut verbinden.",
         "removeTitle": "Buchhaltungsverbindung entfernen?",
         "replace": "Verbindung ersetzen",
         "replaced": "Buchhaltungsverbindung ersetzt",
@@ -499,7 +499,7 @@
         "release": {
           "action": "Freigeben",
           "confirm": "Freigeben",
-          "description": "Die zugehörige Arbeit wird wieder als nicht abgerechnet eingestuft und kann erneut übergeben werden. Z8 ändert den Entwurf im Buchhaltungstool nicht: Löschen oder stornieren Sie ihn dort selbst.",
+          "description": "Die zugehörige Arbeit wird wieder als nicht abgerechnet eingestuft und kann erneut übergeben werden. offdot.time ändert den Entwurf im Buchhaltungstool nicht: Löschen oder stornieren Sie ihn dort selbst.",
           "done": "{count, plural, one {Freigegeben. # Arbeitszeitraum ist wieder nicht abgerechnet.} other {Freigegeben. # Arbeitszeiträume sind wieder nicht abgerechnet.}}",
           "reason": "Grund (optional)",
           "title": "Diese Übergabe freigeben?"
@@ -532,7 +532,7 @@
           "date": "Datum",
           "employee": "Mitarbeiter",
           "end": "Ende",
-          "footer": "Erstellt von Z8",
+          "footer": "Erstellt von offdot.time",
           "generatedAt": "Erstellt am",
           "hours": "Stunden",
           "note": "Uhrzeiten beziehen sich auf den Ort, an dem die Arbeit erfasst wurde. Stunden werden pro Arbeitsperiode auf zwei Dezimalstellen gerundet.",
@@ -641,7 +641,7 @@
       "approvalKindsHeading": "Unterstützung nach Genehmigungsart",
       "delivery": {
         "active": "Zustellung für diese Genehmigungsart aktiviert",
-        "inactive": "Wird im Z8-Posteingang verarbeitet, sofern die Zustellung nicht aktiviert ist"
+        "inactive": "Wird im offdot.time-Posteingang verarbeitet, sofern die Zustellung nicht aktiviert ist"
       },
       "description": "Funktionsverfügbarkeit und Verhalten von Genehmigungskarten werden getrennt von der Verbindungsbereitschaft angezeigt.",
       "escalationDeliveryOnlyNote": "Steuert nur die Kanalzustellung; das Timeout wird über die Eskalationsrichtlinie verwaltet.",
@@ -656,10 +656,10 @@
       "featuresHeading": "Kanalfunktionen",
       "mode": {
         "inChatDecision": "Entscheidung im Chat",
-        "reviewInZ8": "In Z8 überprüfen",
+        "reviewInZ8": "In offdot.time überprüfen",
         "unverified": "Nicht verifiziert"
       },
-      "slackReviewNote": "Slack-Genehmigungskarten verlinken auf Z8 für authentifizierte Überprüfungen und Entscheidungen.",
+      "slackReviewNote": "Slack-Genehmigungskarten verlinken auf offdot.time für authentifizierte Überprüfungen und Entscheidungen.",
       "state": {
         "disabled": "Deaktiviert",
         "enabled": "Aktiviert"
@@ -1213,7 +1213,7 @@
       "endpointCopyFailed": "URL konnte nicht kopiert werden. Wählen Sie sie aus und kopieren Sie sie manuell.",
       "endpointHelp": "Speichern Sie zuerst unten die Anmeldedaten und fügen Sie diese URL dann in das Discord Developer Portal ein, damit Discord einen signierten PING sendet.",
       "errors": {
-        "appClaimedByOtherOrg": "Diese Discord-Anwendung wird bereits von einer anderen Z8-Organisation beansprucht.",
+        "appClaimedByOtherOrg": "Diese Discord-Anwendung wird bereits von einer anderen offdot.time-Organisation beansprucht.",
         "applicationIdMismatch": "Anwendungs-ID stimmt nicht mit dem angegebenen Bot-Token überein.",
         "candidateNotReady": "Schließen Sie vor dem Wechsel die Anwendungsidentitäts-, signierte Interaktions-PING- und private DM-Verifizierung ab.",
         "candidateVerificationExpired": "Kandidaten-Verifizierungsnachweise sind abgelaufen. Vor dem Wechsel erneut verifizieren.",
@@ -1273,12 +1273,12 @@
       "retryCommands": "Befehle wiederholen",
       "revokeButton": "Bot widerrufen",
       "revokeConfirm": {
-        "description": "Dadurch werden die Discord-Zustellung und Callbacks für diese Installation sofort gestoppt. Ausstehende Genehmigungen bleiben in Z8 zugänglich.",
+        "description": "Dadurch werden die Discord-Zustellung und Callbacks für diese Installation sofort gestoppt. Ausstehende Genehmigungen bleiben in offdot.time zugänglich.",
         "title": "Discord-Bot widerrufen?"
       },
-      "revokedAnnouncement": "Discord-Installation sofort widerrufen. Ausstehende Genehmigungen bleiben im Z8-Posteingang zugänglich.",
+      "revokedAnnouncement": "Discord-Installation sofort widerrufen. Ausstehende Genehmigungen bleiben im offdot.time-Posteingang zugänglich.",
       "revokeHeading": "Aktiven Discord-Bot widerrufen",
-      "revokeHelp": "Stoppt die Discord-Autorisierung sofort, während ausstehende Genehmigungen im Z8-Posteingang verfügbar bleiben.",
+      "revokeHelp": "Stoppt die Discord-Autorisierung sofort, während ausstehende Genehmigungen im offdot.time-Posteingang verfügbar bleiben.",
       "rotateButton": "Token rotieren",
       "rotatedAnnouncement": "Discord-Bot-Token sauber rotiert; Unterhaltungen und Genehmigungskarten-Zuständigkeiten bleiben erhalten.",
       "rotateHeading": "Discord-Bot-Token rotieren",
@@ -1363,7 +1363,7 @@
         "timecorrections": "Zeitkorrekturen"
       },
       "defaultFallback": "Standard-Fallback",
-      "defaultFallbackDescription": "Wenn diese Vorlage den Systemstandard verwendet, sendet Z8 die Systemkopie und den Betreff:",
+      "defaultFallbackDescription": "Wenn diese Vorlage den Systemstandard verwendet, sendet offdot.time die Systemkopie und den Betreff:",
       "definitions": {
         "absence-recorded-by-manager": {
           "description": "Benachrichtigt einen Mitarbeiter, dass eine Führungskraft eine Abwesenheit in seinem Namen erfasst hat.",
@@ -1439,7 +1439,7 @@
         "fallbackDescription": "Wird zur Validierung und als sicherer Fallback verwendet, wenn der visuelle Editor nicht dargestellt werden kann.",
         "htmlFallback": "HTML-Fallback",
         "loading": "E-Mail-Editor wird geladen…",
-        "singleLanguageNote": "Eine benutzerdefinierte Vorlage geht unverändert an jeden Empfänger, unabhängig von dessen Sprache. Ohne Vorlage versendet Z8 die übersetzte Standard-E-Mail.",
+        "singleLanguageNote": "Eine benutzerdefinierte Vorlage geht unverändert an jeden Empfänger, unabhängig von dessen Sprache. Ohne Vorlage versendet offdot.time die übersetzte Standard-E-Mail.",
         "subject": "Betreff"
       },
       "emailTemplates": "E-Mail-Vorlagen",
@@ -2005,7 +2005,7 @@
         "conditionWorn": "Abgenutzt",
         "confirmation": "Ich bestätige, dass ich die oben aufgeführten Geräte am Übergabedatum erhalten habe.",
         "contentHelp": "Das Dokument führt auf, was übergeben wurde, wie es erfasst wurde, damit der Mitarbeiter und die ausgebende Person es auf Papier unterschreiben können.",
-        "corrected": "später korrigiert, siehe Z8",
+        "corrected": "später korrigiert, siehe offdot.time",
         "create": "PDF erstellen",
         "description": "Ein Beleg über die übergebenen Geräte (Übergabeprotokoll).",
         "done": "Fertig",
@@ -2031,7 +2031,7 @@
         "print": "Übergabe-PDF drucken",
         "quantity": "Menge",
         "ready": "Das Übergabe-PDF ist bereit zum Drucken und Unterschreiben.",
-        "recordedAt": "In Z8 erfasst",
+        "recordedAt": "In offdot.time erfasst",
         "reference": "Dokumentenreferenz",
         "returnDeadline": "Rückgabefrist",
         "returnRequired": "Rückgabe erforderlich",
@@ -2768,25 +2768,25 @@
         "approvalRules": {
           "confirmationLabel": "Bestätigen, dass unser Genehmigungsprozess abgestimmt ist",
           "confirmedLabel": "Bestätigt: Unser Genehmigungsprozess ist abgestimmt",
-          "goLiveGroupHelperText": "Z8 prüft, ob für alle Personen in der Go-Live-Gruppe jede Art von Anfrage entschieden werden kann. Zeitkorrekturen erfordern immer eine genehmigende Person, da Löschanfragen und Datumsänderungen genehmigungspflichtig sind. Die Bestätigung, dass Ihr Genehmigungsprozess abgestimmt ist, ist optional."
+          "goLiveGroupHelperText": "offdot.time prüft, ob für alle Personen in der Go-Live-Gruppe jede Art von Anfrage entschieden werden kann. Zeitkorrekturen erfordern immer eine genehmigende Person, da Löschanfragen und Datumsänderungen genehmigungspflichtig sind. Die Bestätigung, dass Ihr Genehmigungsprozess abgestimmt ist, ist optional."
         },
         "firstWorkflows": {
           "actionLabel": "Zeiterfassung öffnen",
-          "description": "Sehen Sie, ob Ihre Organisation die Arbeit mit Z8 tatsächlich aufgenommen hat.",
-          "helperText": "Z8 erkennt das erste Einstempeln, die erste entschiedene Anfrage und den ersten erfolgreichen Lohnexport anhand realer Aktivitäten. Dies hat keinen Einfluss auf die Go-Live-Bereitschaft.",
+          "description": "Sehen Sie, ob Ihre Organisation die Arbeit mit offdot.time tatsächlich aufgenommen hat.",
+          "helperText": "offdot.time erkennt das erste Einstempeln, die erste entschiedene Anfrage und den ersten erfolgreichen Lohnexport anhand realer Aktivitäten. Dies hat keinen Einfluss auf die Go-Live-Bereitschaft.",
           "title": "Erste Workflows"
         },
         "organizationStructure": {
           "goLiveDescription": "Bestätigen Sie Mitglieder, Teams und Zuständigkeitsbereiche vor dem Go-Live.",
-          "goLiveHelperText": "Manuelle Überprüfung: Z8 kann nicht wissen, ob Ihre Organisationsstruktur endgültig ist. Das Hinzufügen oder Entfernen von Personen, Teams oder Führungskräften macht die Bestätigung hinfällig."
+          "goLiveHelperText": "Manuelle Überprüfung: offdot.time kann nicht wissen, ob Ihre Organisationsstruktur endgültig ist. Das Hinzufügen oder Entfernen von Personen, Teams oder Führungskräften macht die Bestätigung hinfällig."
         },
         "payrollReadiness": {
           "confirmationLabel": "Bestätigen, dass unsere Lohnexport-Konfiguration abgestimmt ist",
           "confirmedLabel": "Bestätigt: Unsere Lohnexport-Konfiguration ist abgestimmt",
-          "goLiveGroupHelperText": "Z8 prüft die Lohneinstellungen für alle Personen in der Go-Live-Gruppe: Exportziel, Lohnartenzuordnungen, bestätigte Anstellungsbedingungen und Personalnummern. Ohne aktives Lohnexportziel ist der Lohnexport eine optionale Integration und fließt nicht in den Fortschritt der Checkliste ein."
+          "goLiveGroupHelperText": "offdot.time prüft die Lohneinstellungen für alle Personen in der Go-Live-Gruppe: Exportziel, Lohnartenzuordnungen, bestätigte Anstellungsbedingungen und Personalnummern. Ohne aktives Lohnexportziel ist der Lohnexport eine optionale Integration und fließt nicht in den Fortschritt der Checkliste ein."
         },
         "workPolicies": {
-          "goLiveGroupHelperText": "Z8 prüft, ob für alle Personen in der Go-Live-Gruppe heute eine gültige Arbeitsrichtlinie hinterlegt ist. Eingeladene Personen werden anhand des in ihrer Einladung genannten Teams überprüft."
+          "goLiveGroupHelperText": "offdot.time prüft, ob für alle Personen in der Go-Live-Gruppe heute eine gültige Arbeitsrichtlinie hinterlegt ist. Eingeladene Personen werden anhand des in ihrer Einladung genannten Teams überprüft."
         }
       },
       "progress": {
@@ -2832,7 +2832,7 @@
           "viaPolicy": "Genehmigungsrichtlinie {policy}"
         },
         "choosePerson": "Person auswählen",
-        "description": "Sehen Sie, wie Z8 für eine Person in der Go-Live-Gruppe vorgehen würde: Arbeitsrichtlinie, Entscheidungsträger für Anfragen und Lohnabrechnungsvoraussetzungen. Es wird nichts gespeichert oder gesendet.",
+        "description": "Sehen Sie, wie offdot.time für eine Person in der Go-Live-Gruppe vorgehen würde: Arbeitsrichtlinie, Entscheidungsträger für Anfragen und Lohnabrechnungsvoraussetzungen. Es wird nichts gespeichert oder gesendet.",
         "errors": {
           "memberNotChecked": "Diese Person gehört nicht mehr zur Go-Live-Gruppe, daher kann keine Simulation durchgeführt werden. Laden Sie die Seite neu, um die aktuelle Gruppe anzuzeigen.",
           "unavailable": "Die Simulation konnte nicht abgeschlossen werden."
@@ -2860,7 +2860,7 @@
         "runFor": "Go-Live-Probelauf für {name} durchführen",
         "running": "Wird berechnet…",
         "searchPerson": "Go-Live-Gruppe durchsuchen",
-        "sheetDescription": "Was Z8 heute für {name} tun würde. Es wird nichts gespeichert oder gesendet.",
+        "sheetDescription": "Was offdot.time heute für {name} tun würde. Es wird nichts gespeichert oder gesendet.",
         "stage": {
           "departedNobody": "{name} ist ausgeschieden und es gibt keine Vertretung.",
           "labelled": "Stufe {sequence}: {label}",
@@ -2984,10 +2984,10 @@
           "alreadyBilled": "In Clockodo bereits abgerechnet. Als abrechenbare Arbeit importiert, nicht als in Rechnung gestellte Arbeit.",
           "billable": "Abrechenbar",
           "noBillableValue": "Ohne abrechenbaren Wert vorgemerkt; wird als nicht abrechenbare Arbeit übernommen.",
-          "noCustomer": "In Clockodo abrechenbar, aber das Z8-Projekt hat keinen Kunden.",
+          "noCustomer": "In Clockodo abrechenbar, aber das offdot.time-Projekt hat keinen Kunden.",
           "nonBillable": "Nicht abrechenbar",
           "noProject": "In Clockodo abrechenbar, aber der Eintrag hat kein Projekt.",
-          "unmappedProject": "In Clockodo abrechenbar, aber das Clockodo-Projekt ist keinem Z8-Projekt zugeordnet."
+          "unmappedProject": "In Clockodo abrechenbar, aber das Clockodo-Projekt ist keinem offdot.time-Projekt zugeordnet."
         },
         "commitAccepted": "Akzeptierte Zeilen übertragen",
         "commitConfirm": {
@@ -3026,7 +3026,7 @@
             "invalidRow": "Der Kontakt hat keinen verwendbaren Namen.",
             "linkTargetMissing": "Der ausgewählte Kunde existiert nicht mehr."
           },
-          "match": "Übereinstimmung in Z8",
+          "match": "Übereinstimmung in offdot.time",
           "nameTaken": "{name} hat denselben Namen und ist bereits mit einem anderen Kontakt verknüpft",
           "noMatch": "Keine Übereinstimmung",
           "paging": {
@@ -3415,16 +3415,16 @@
       },
       "form": {
         "endsOn": "Letzter Tag",
-        "guidance": "Geben Sie nur die Gültigkeitsdaten ein; Z8 berechnet keinen Zeitraum und erfasst nicht, welcher Fall zutrifft. Gesetzliche Vorgaben: nach der Entbindung 8 Wochen bzw. 12 Wochen nach einer Früh- oder Mehrlingsgeburt oder auf Antrag der Arbeitnehmerin, wenn innerhalb der 8 Wochen eine Behinderung des Kindes ärztlich festgestellt wird, zuzüglich der Tage der Schutzfrist vor der Entbindung, die durch eine vorzeitige Entbindung verkürzt wurden. Ein vollständiges ärztliches Beschäftigungsverbot gilt für die darin genannten Daten. Um ein Datum zu korrigieren, erklären Sie den Zeitraum für ungültig und erfassen Sie einen neuen.",
+        "guidance": "Geben Sie nur die Gültigkeitsdaten ein; offdot.time berechnet keinen Zeitraum und erfasst nicht, welcher Fall zutrifft. Gesetzliche Vorgaben: nach der Entbindung 8 Wochen bzw. 12 Wochen nach einer Früh- oder Mehrlingsgeburt oder auf Antrag der Arbeitnehmerin, wenn innerhalb der 8 Wochen eine Behinderung des Kindes ärztlich festgestellt wird, zuzüglich der Tage der Schutzfrist vor der Entbindung, die durch eine vorzeitige Entbindung verkürzt wurden. Ein vollständiges ärztliches Beschäftigungsverbot gilt für die darin genannten Daten. Um ein Datum zu korrigieren, erklären Sie den Zeitraum für ungültig und erfassen Sie einen neuen.",
         "kind": "Art des Zeitraums",
         "limits": "Arbeitszeitbeschränkungen: Arbeit darf im Rahmen der gesetzlichen Grenzen geplant werden",
-        "limitsGuidance": "Geben Sie nur die Gültigkeitsdaten ein, beide erforderlich; Z8 erfasst nicht, welcher Fall zutrifft. An diesen Tagen gelten die gesetzlichen Grenzen: höchstens 8,5 Stunden täglich und 90 Stunden in zwei aufeinanderfolgenden Wochen (unter 18: 8 und 80), mindestens 11 Stunden ununterbrochene Ruhezeit, keine Arbeit zwischen 20:00 und 06:00 Uhr sowie an Sonn- und Feiertagen (Ausnahmen bis 22:00 Uhr sowie für Sonn- und Feiertage werden unter Prüfungen & Konflikte berücksichtigt; Mehrarbeit und Nachtarbeit erfordern eine unten erfasste Genehmigung). Feiertage sind diejenigen, die der Mitarbeiterin in den Feiertagseinstellungen zugewiesen sind; ohne Zuweisung werden nur Sonntage berücksichtigt. Die Veröffentlichung einer Schicht, die gegen eine dieser Regeln verstößt, wird verweigert. Um ein Datum zu korrigieren, erklären Sie den Zeitraum für ungültig und erfassen Sie einen neuen.",
+        "limitsGuidance": "Geben Sie nur die Gültigkeitsdaten ein, beide erforderlich; offdot.time erfasst nicht, welcher Fall zutrifft. An diesen Tagen gelten die gesetzlichen Grenzen: höchstens 8,5 Stunden täglich und 90 Stunden in zwei aufeinanderfolgenden Wochen (unter 18: 8 und 80), mindestens 11 Stunden ununterbrochene Ruhezeit, keine Arbeit zwischen 20:00 und 06:00 Uhr sowie an Sonn- und Feiertagen (Ausnahmen bis 22:00 Uhr sowie für Sonn- und Feiertage werden unter Prüfungen & Konflikte berücksichtigt; Mehrarbeit und Nachtarbeit erfordern eine unten erfasste Genehmigung). Feiertage sind diejenigen, die der Mitarbeiterin in den Feiertagseinstellungen zugewiesen sind; ohne Zuweisung werden nur Sonntage berücksichtigt. Die Veröffentlichung einer Schicht, die gegen eine dieser Regeln verstößt, wird verweigert. Um ein Datum zu korrigieren, erklären Sie den Zeitraum für ungültig und erfassen Sie einen neuen.",
         "mandatory": "Verbindlich: Es darf keine Arbeit geplant werden",
         "periodTitle": "Schutzfrist erfassen",
         "startsOn": "Erster Tag",
         "submit": "Zeitraum erfassen",
         "waivable": "Verzichtbar: Arbeit darf geplant werden, solange die Mitarbeiterin dazu bereit ist",
-        "waivableGuidance": "Geben Sie nur die Gültigkeitsdaten ein; Z8 berechnet keinen Zeitraum und erfasst nicht, welcher Fall zutrifft. Gesetzliche Vorgaben: 6 Wochen vor der voraussichtlichen Entbindung bis zum Entbindungstag; nach einer Fehlgeburt 2, 6 oder 8 Wochen ab der 13., 17. oder 20. Woche. Es darf keine Arbeit geplant werden, bis die Mitarbeiterin ihre Bereitschaft erklärt; sie kann diese Erklärung jederzeit widerrufen. Um ein Datum zu korrigieren, erklären Sie den Zeitraum für ungültig und erfassen Sie einen neuen, der eine neue Erklärung erfordert."
+        "waivableGuidance": "Geben Sie nur die Gültigkeitsdaten ein; offdot.time berechnet keinen Zeitraum und erfasst nicht, welcher Fall zutrifft. Gesetzliche Vorgaben: 6 Wochen vor der voraussichtlichen Entbindung bis zum Entbindungstag; nach einer Fehlgeburt 2, 6 oder 8 Wochen ab der 13., 17. oder 20. Woche. Es darf keine Arbeit geplant werden, bis die Mitarbeiterin ihre Bereitschaft erklärt; sie kann diese Erklärung jederzeit widerrufen. Um ein Datum zu korrigieren, erklären Sie den Zeitraum für ungültig und erfassen Sie einen neuen, der eine neue Erklärung erfordert."
       },
       "kind": {
         "limitsPeriod": "Arbeitszeitbeschränkungen",
@@ -3451,7 +3451,7 @@
         "confirmDeclare": "Erklärung bestätigen",
         "declare": "Bereitschaft erklären",
         "declaredAttested": "Erklärung von einem Organisationsadministrator bestätigt",
-        "declaredSelf": "In Z8 erklärt",
+        "declaredSelf": "In offdot.time erklärt",
         "declaredToast": "Bereitschaft erklärt",
         "declareExplanation": "Sie erklären, dass Sie ab jetzt bereit sind, in diesem Zeitraum zu arbeiten. Dies ist Ihre freie Entscheidung, und Sie können sie hier jederzeit mit sofortiger Wirkung widerrufen.",
         "effectiveFrom": "Wirksam ab ({timezone})",
@@ -3465,7 +3465,7 @@
         },
         "revoke": "Bereitschaft widerrufen",
         "revokedAttested": "Widerruf durch einen Organisationsadministrator bestätigt",
-        "revokedSelf": "In Z8 widerrufen",
+        "revokedSelf": "In offdot.time widerrufen",
         "revokedToast": "Bereitschaft widerrufen",
         "scheduled": "Noch nicht arbeitsbereit, bereit ab {effective}",
         "willing": "Arbeitsbereit",
@@ -3569,7 +3569,7 @@
         "copyCommand": "Kopieren",
         "copyFailed": "Verknüpfungsbefehl konnte nicht kopiert werden",
         "description": "Verwalten Sie, wie Ihr Konto mit den Chat-Kanälen Ihrer Organisation verknüpft ist.",
-        "discordInstructions": "Führen Sie diesen einmaligen Slash-Befehl mit dem Discord-Bot aus (Z8 prüft anschließend die Zustellung von Direktnachrichten):",
+        "discordInstructions": "Führen Sie diesen einmaligen Slash-Befehl mit dem Discord-Bot aus (offdot.time prüft anschließend die Zustellung von Direktnachrichten):",
         "dmRecheckFailed": "Discord-Direktnachrichten konnten nicht überprüft werden.",
         "dmVerified": "Zustellung von Discord-Direktnachrichten ist bestätigt.",
         "errors": {
@@ -3586,10 +3586,10 @@
         "hints": {
           "discordEnableDms": "Discord-Privatsphäreeinstellungen haben Direktnachrichten von diesem Bot blockiert (Fehler 50007). Öffnen Sie die Privatsphäreeinstellungen Ihres Discord-Servers, aktivieren Sie Direktnachrichten, stellen Sie sicher, dass der Bot nicht blockiert ist, und klicken Sie auf „DM-Zustellung überprüfen“.",
           "discordLinkRequired": "Generieren Sie einen kurzlebigen Verknüpfungscode und führen Sie `/link` mit dem Discord-Bot Ihrer Organisation aus.",
-          "discordShareServer": "Z8 konnte keine Discord-DM öffnen, da Sie keinen gemeinsamen Server mit diesem Bot teilen. Treten Sie einem gemeinsamen Server mit dem Bot bei, aktivieren Sie Direktnachrichten für diesen Server und klicken Sie auf „DM-Zustellung überprüfen“.",
+          "discordShareServer": "offdot.time konnte keine Discord-DM öffnen, da Sie keinen gemeinsamen Server mit diesem Bot teilen. Treten Sie einem gemeinsamen Server mit dem Bot bei, aktivieren Sie Direktnachrichten für diesen Server und klicken Sie auf „DM-Zustellung überprüfen“.",
           "remediation": "Die Verbindung Ihrer Organisation erfordert die Aufmerksamkeit eines Administrators, bevor der Status überprüft werden kann.",
           "slackLinkRequired": "Generieren Sie einen kurzlebigen Verknüpfungscode und führen Sie ihn in Slack aus, um Ihr Konto zu verbinden.",
-          "startPrivateChat": "Öffnen Sie eine Direktnachricht mit dem Bot, damit Z8 private Benachrichtigungen zustellen kann.",
+          "startPrivateChat": "Öffnen Sie eine Direktnachricht mit dem Bot, damit offdot.time private Benachrichtigungen zustellen kann.",
           "teamsLinkRequired": "Generieren Sie einen kurzlebigen Verknüpfungscode und senden Sie ihn in einem 1:1-Chat an die Teams-App Ihrer Organisation.",
           "telegramLinkRequired": "Generieren Sie einen kurzlebigen Verknüpfungscode und senden Sie ihn an den Telegram-Bot Ihrer Organisation.",
           "verificationError": "Verbindungsstatus konnte nicht überprüft werden. Versuchen Sie es erneut."
@@ -3600,7 +3600,7 @@
         "replacementChannelEnrolledHint": "Sie sind für die Ersatzverbindung registriert. Ihre aktuelle Live-Verknüpfung bleibt aktiv, bis Ihr Administrator die Umstellung abschließt.",
         "replacementChannelHint": "Verknüpfen Sie den vorbereiteten Ersatz vor der Umstellung. Ihre aktuellen Benachrichtigungen bleiben ohne Unterbrechung aktiv, bis Ihr Administrator umstellt.",
         "replacementChannelTitle": "Ersatz-{provider}-Verbindung vorbereitet",
-        "replacementDiscordInstructions": "Führen Sie diesen einmaligen Slash-Befehl mit dem Ersatz-Discord-Bot Ihrer Organisation aus (Z8 prüft anschließend die DM-Zustellung):",
+        "replacementDiscordInstructions": "Führen Sie diesen einmaligen Slash-Befehl mit dem Ersatz-Discord-Bot Ihrer Organisation aus (offdot.time prüft anschließend die DM-Zustellung):",
         "replacementEnrolled": "Registriert",
         "replacementSlackInstructions": "Senden Sie diese einmalige Nachricht als Direktnachricht an die Ersatz-Slack-App Ihrer Organisation:",
         "replacementTeamsInstructions": "Senden Sie diese einmalige Nachricht in einem 1:1-Chat an die Ersatz-Teams-App Ihrer Organisation:",
@@ -3611,7 +3611,7 @@
           "connected": "Verbunden",
           "couldNotVerify": "Konnte nicht überprüft werden"
         },
-        "teamsInstructions": "Senden Sie diese einmalige Nachricht in einem 1:1-Chat an die Z8-App in Microsoft Teams:",
+        "teamsInstructions": "Senden Sie diese einmalige Nachricht in einem 1:1-Chat an die offdot.time-App in Microsoft Teams:",
         "telegramInstructions": "Senden Sie diesen einmaligen Befehl in einem privaten Chat mit dem Telegram-Bot Ihrer Organisation:",
         "title": "Chat-Verbindungen",
         "unlink": "Verknüpfung aufheben",
@@ -3644,7 +3644,7 @@
         "connect": "Slack verbinden",
         "connectFailed": "Die Slack-Verbindung konnte nicht gestartet werden. Versuchen Sie es erneut.",
         "connectRetired": "Das über das Deployment verwaltete Slack-OAuth wurde eingestellt. Richten Sie oben die Slack-App Ihrer Organisation ein.",
-        "connectUnavailable": "Slack ist auf dieser Z8-Installation nicht verfügbar.",
+        "connectUnavailable": "Slack ist auf dieser offdot.time-Installation nicht verfügbar.",
         "description": "Konfigurieren Sie Slack-Benachrichtigungen für Ihre Organisation.",
         "orgOwnedConnectHint": "Bereiten Sie die Slack-App Ihrer Organisation über den obigen Einrichtungsprozess vor, überprüfen Sie sie und wechseln Sie zu dieser."
       },
@@ -3925,7 +3925,7 @@
       "enabledDescription": "Das Deaktivieren stoppt die Erfassung für alle. Bereits erfasste Standorte bleiben bis zu ihrem Löschdatum gespeichert.",
       "loadFailed": "Einstellungen zur Positionserfassung konnten nicht geladen werden",
       "noNotice": "Bisher ist kein Hinweis veröffentlicht. Durch das Speichern einer Zweckangabe wird Version 1 veröffentlicht.",
-      "noticeDescription": "Worin Mitarbeitende einwilligen: der feste Text von Z8 und Ihre Zweckangabe. Die Bearbeitung des Zwecks oder eine längere Speicherung von Standorten veröffentlicht eine neue Version; eine Verkürzung der Aufbewahrungsdauer nicht.",
+      "noticeDescription": "Worin Mitarbeitende einwilligen: der feste Text von offdot.time und Ihre Zweckangabe. Die Bearbeitung des Zwecks oder eine längere Speicherung von Standorten veröffentlicht eine neue Version; eine Verkürzung der Aufbewahrungsdauer nicht.",
       "noticeTitle": "Standorthinweis",
       "previousVersions": "Frühere Versionen",
       "publishesVersion": "Durch das Speichern wird die Hinweisversion {version} veröffentlicht. Jede bestehende Einwilligung erlischt, bis Mitarbeitende erneut zustimmen.",
@@ -4004,7 +4004,7 @@
         "other": "Sonstiges"
       },
       "helpImproveProduct": "Helfen Sie uns, diese App zu verbessern",
-      "helpImproveProductDescription": "Teilen Sie Nutzungsdaten, damit wir Z8 zuverlässiger und nützlicher machen können.",
+      "helpImproveProductDescription": "Teilen Sie Nutzungsdaten, damit wir offdot.time zuverlässiger und nützlicher machen können.",
       "information": "Profilinformationen",
       "informationDescription": "Aktualisieren Sie Ihre persönlichen Daten und Ihr Profilbild",
       "lastName": "Nachname",
@@ -4467,10 +4467,10 @@
       },
       "revoke": {
         "confirmButton": "Sofortigen Widerruf bestätigen",
-        "dialogDescription": "Der Widerruf beendet die lokale Autorisierung für diese Installation sofort. Bei der asynchronen Bereinigung werden nur die Anmeldedaten dieser Organisation entfernt; geteilte Bereitstellungsanmeldedaten und nicht zugehörige Organisationen bleiben unberührt. Ausstehende Genehmigungen bleiben im Z8-Posteingang verfügbar.",
+        "dialogDescription": "Der Widerruf beendet die lokale Autorisierung für diese Installation sofort. Bei der asynchronen Bereinigung werden nur die Anmeldedaten dieser Organisation entfernt; geteilte Bereitstellungsanmeldedaten und nicht zugehörige Organisationen bleiben unberührt. Ausstehende Genehmigungen bleiben im offdot.time-Posteingang verfügbar.",
         "dialogTitle": "Zugriff auf {channel} sofort widerrufen?",
         "openButton": "Zugriff sofort widerrufen",
-        "successAnnouncement": "Installation sofort widerrufen. Ausstehende Genehmigungen bleiben im Z8-Posteingang zugänglich."
+        "successAnnouncement": "Installation sofort widerrufen. Ausstehende Genehmigungen bleiben im offdot.time-Posteingang zugänglich."
       },
       "rotate": {
         "dialogDescription": "Geben Sie neue Anmeldedaten für exakt dieselbe App und denselben Workspace ein. Bestehende DM-Unterhaltungen, Mitarbeiterverknüpfungen und offene Genehmigungskarten bleiben erhalten.",
@@ -4493,7 +4493,7 @@
     },
     "reportShareLinks": {
       "description": "Alle Links einsehen und widerrufen, über die ein Projekt- oder Kundenbericht geteilt wird",
-      "pageDescription": "Links, die Personen außerhalb von Z8 einen statischen Snapshot eines Projekt- oder Kundenberichts anzeigen. Das Widerrufen eines Links deaktiviert ihn sofort und löscht seinen Snapshot.",
+      "pageDescription": "Links, die Personen außerhalb von offdot.time einen statischen Snapshot eines Projekt- oder Kundenberichts anzeigen. Das Widerrufen eines Links deaktiviert ihn sofort und löscht seinen Snapshot.",
       "projectsDisabledNotice": {
         "description": "„Projekte“ ist derzeit für diese Organisation deaktiviert, daher können keine neuen Freigabelinks für Berichte erstellt werden. Sie können bestehende Links hier weiterhin überprüfen und widerrufen.",
         "title": "„Projekte“ ist deaktiviert"
@@ -4627,7 +4627,7 @@
         "inFlightNotifications": "Laufende Benachrichtigungen",
         "inFlightNotificationsHint": "An ihre ursprüngliche Installation gebunden, ohne doppeltes erneutes Senden",
         "outstandingApprovals": "Ausstehende Genehmigungskarten",
-        "outstandingApprovalsHint": "{refresh} Aktualisierungsaufträge in der Warteschlange; alte Karten behalten ihre Z8-Überprüfungslinks",
+        "outstandingApprovalsHint": "{refresh} Aktualisierungsaufträge in der Warteschlange; alte Karten behalten ihre offdot.time-Überprüfungslinks",
         "unknownReachability": "Unbekannte Erreichbarkeit",
         "unknownReachabilityHint": "Verknüpfte Identität, deren Ersatz-Direktnachricht noch nicht verifiziert wurde",
         "verifiedReachable": "Erreichbarkeit verifiziert",
@@ -4638,7 +4638,7 @@
       "refreshedAnnouncement": "Vorschau der Auswirkungen des Slack-Wechsels aktualisiert.",
       "retirement": {
         "deadline": "Frist für die automatische Außerbetriebnahme: {deadline}",
-        "description": "Außer Betrieb gehende Installationen aktualisieren ihre vorhandenen Genehmigungskarten weiterhin, bis alle offenen Karten erledigt sind oder das 30-Tage-Limit erreicht ist. Ausstehende Genehmigungen bleiben im Z8-Posteingang stets verfügbar.",
+        "description": "Außer Betrieb gehende Installationen aktualisieren ihre vorhandenen Genehmigungskarten weiterhin, bis alle offenen Karten erledigt sind oder das 30-Tage-Limit erreicht ist. Ausstehende Genehmigungen bleiben im offdot.time-Posteingang stets verfügbar.",
         "noDeadline": "Wird außer Betrieb genommen, sobald offene Karten erledigt sind",
         "outstandingCount": "{count} offene Karten / Aufträge",
         "previousApp": "Vorherige Slack-App",
@@ -4746,7 +4746,7 @@
       "description": "Stellen Sie eine organisationsinterne Single-Tenant-Microsoft Teams-App bereit und verifizieren Sie sie, ohne Ihre aktiven Teams-Mandanten zu unterbrechen. Der Wechsel erfolgt separat nach erfolgreicher Verifizierung.",
       "emptyPrompt": "Generieren Sie ein dediziertes Single-Tenant-Teams-App-Paket, einen Messaging-Endpunkt und Rollout-Anweisungen für das Microsoft Teams Admin Center. Ihre aktuelle Teams-Bereitstellung verarbeitet während der gesamten Einrichtung weiterhin Datenverkehr.",
       "errors": {
-        "appClaimed": "Diese Microsoft Teams-App-ID wird bereits von einer anderen Z8-Organisation beansprucht.",
+        "appClaimed": "Diese Microsoft Teams-App-ID wird bereits von einer anderen offdot.time-Organisation beansprucht.",
         "candidateNotFound": "Kandidaten-Teams-Einrichtung wurde nicht gefunden. Laden Sie neu und bereiten Sie die App erneut vor.",
         "credentialsMissing": "Gespeicherte Anmeldedaten konnten nicht gefunden werden. Geben Sie Ihre Single-Tenant-Anmeldedaten erneut ein und speichern Sie sie.",
         "credentialsNotConfigured": "Speichern Sie Ihre Single-Tenant-Teams-Anmeldedaten, bevor Sie den proaktiven Test ausführen.",
@@ -4758,7 +4758,7 @@
         "proactiveTestFailed": "Die proaktive private Testnachricht konnte nicht gesendet werden.",
         "refreshFailed": "Teams-Verifizierungsstatus konnte nicht aktualisiert werden.",
         "saveCredentialsFailed": "Single-Tenant-Teams-Anmeldeinformationen konnten nicht gespeichert werden.",
-        "tenantClaimed": "Dieser Microsoft Teams-Mandant ist bereits mit einer anderen Z8-Organisation verbunden.",
+        "tenantClaimed": "Dieser Microsoft Teams-Mandant ist bereits mit einer anderen offdot.time-Organisation verbunden.",
         "tenantMismatch": "Die erfasste Unterhaltung gehört zu einem anderen Microsoft Teams-Mandanten. Senden Sie dem Kandidaten-Bot eine Nachricht aus dem konfigurierten Mandanten und versuchen Sie es erneut."
       },
       "manifestDownloaded": "Teams-App-Manifest heruntergeladen.",
@@ -4798,7 +4798,7 @@
           "title": "Single-Tenant-Anmeldeinformationen & Mandanten-Eigentümerschaft"
         },
         "inboundProof": {
-          "description": "Öffnen Sie einen persönlichen 1:1-Chat mit Ihrem Kandidaten-Teams-Bot und senden Sie eine Nachricht (z. B. „verify“), damit Z8 Ihr Bot-Framework-Token, Ihre App-ID, Ihre Mandanten-ID und die Erreichbarkeit in persönlichen Unterhaltungen bestätigt.",
+          "description": "Öffnen Sie einen persönlichen 1:1-Chat mit Ihrem Kandidaten-Teams-Bot und senden Sie eine Nachricht (z. B. „verify“), damit offdot.time Ihr Bot-Framework-Token, Ihre App-ID, Ihre Mandanten-ID und die Erreichbarkeit in persönlichen Unterhaltungen bestätigt.",
           "retry": "Eingehende Aktivität erneut prüfen",
           "title": "Authentifizierte eingehende Aktivität (passende App & passender Mandant)"
         },
@@ -4847,7 +4847,7 @@
         "invalidCredentials": "Überprüfen Sie Ihre Microsoft-App-ID, Entra-Tenant-ID und Ihr Client-Secret und versuchen Sie es erneut.",
         "invalidReplacementSettings": "Überprüfen Sie die Ersatz-Teams-Einstellungen (Uhrzeit, Zeitzone und Eskalations-Timeout) und versuchen Sie es erneut.",
         "migrationBlocked": "Beheben Sie Microsoft Teams-Migrationsblocker vor dem Wechsel.",
-        "missingPrivateReachability": "Senden Sie zuerst eine persönliche 1:1-Nachricht an diesen Teams-Bot, damit Z8 vor dem Testen die Erreichbarkeit erfassen kann.",
+        "missingPrivateReachability": "Senden Sie zuerst eine persönliche 1:1-Nachricht an diesen Teams-Bot, damit offdot.time vor dem Testen die Erreichbarkeit erfassen kann.",
         "prepareRestoreFailed": "Wiederherstellung dieser Microsoft Teams-Installation konnte nicht gestartet werden.",
         "refreshFailed": "Microsoft Teams-Wechselvorschau konnte nicht aktualisiert werden.",
         "revokeFailed": "Microsoft Teams-Installation konnte nicht widerrufen werden.",
@@ -4906,10 +4906,10 @@
         "previousTenant": "Vorheriger Teams-Tenant",
         "title": "Auslaufende Microsoft Teams-Tenants"
       },
-      "revokedAnnouncement": "Ausgewählte Microsoft Teams-Installation sofort widerrufen. Andere Tenants und Genehmigungen im Z8-Posteingang bleiben unberührt.",
+      "revokedAnnouncement": "Ausgewählte Microsoft Teams-Installation sofort widerrufen. Andere Tenants und Genehmigungen im offdot.time-Posteingang bleiben unberührt.",
       "revokeDialog": {
         "confirm": "Sofortigen Widerruf bestätigen",
-        "description": "Der Widerruf von {label} beendet die lokale Autorisierung sofort und ausschließlich für diese Installation. Andere stillgelegte Tenants, Ihre aktive Teams-App, geteilte Bereitstellungs-Anmeldedaten und ausstehende Genehmigungen im Z8-Posteingang bleiben unberührt.",
+        "description": "Der Widerruf von {label} beendet die lokale Autorisierung sofort und ausschließlich für diese Installation. Andere stillgelegte Tenants, Ihre aktive Teams-App, geteilte Bereitstellungs-Anmeldedaten und ausstehende Genehmigungen im offdot.time-Posteingang bleiben unberührt.",
         "title": "Microsoft Teams-Installation widerrufen?"
       },
       "revokeTenantButton": "Tenant widerrufen",
@@ -4947,7 +4947,7 @@
       "credentialsSaved": "Identität des Telegram-Bots verifiziert und eine neue Anmeldedaten-Revision gespeichert.",
       "errors": {
         "actionFailed": "Die Telegram-Bot-Aktion konnte nicht abgeschlossen werden. Versuchen Sie es erneut.",
-        "botClaimedByOtherOrg": "Dieser Telegram-Bot wird bereits von einer anderen Z8-Organisation beansprucht.",
+        "botClaimedByOtherOrg": "Dieser Telegram-Bot wird bereits von einer anderen offdot.time-Organisation beansprucht.",
         "candidateChatRequired": "Senden Sie /start an Ihren Kandidaten-Bot auf Telegram oder geben Sie zuerst Ihre Telegram-Chat-ID an.",
         "candidateNotReady": "Schließen Sie vor dem Wechsel die Prüfungen für Bot-Identität, Webhook-Empfang und private Zustellung ab.",
         "candidateVerificationExpired": "Die Verifizierungsnachweise des Kandidaten sind abgelaufen. Vor dem Wechsel erneut verifizieren.",
@@ -4990,8 +4990,8 @@
       "retryCommandsButton": "Befehlsregistrierung wiederholen",
       "retryWebhookButton": "Webhook-Registrierung wiederholen",
       "revokeButton": "Zugriff widerrufen",
-      "revoked": "Telegram-Installation sofort widerrufen. Ausstehende Genehmigungen bleiben in Z8 verfügbar.",
-      "revokeDescription": "Beendet die lokale Autorisierung sofort und reiht eine generationsbegrenzte Webhook-Bereinigung in die Warteschlange ein. Offene Genehmigungen bleiben in Z8 zugänglich.",
+      "revoked": "Telegram-Installation sofort widerrufen. Ausstehende Genehmigungen bleiben in offdot.time verfügbar.",
+      "revokeDescription": "Beendet die lokale Autorisierung sofort und reiht eine generationsbegrenzte Webhook-Bereinigung in die Warteschlange ein. Offene Genehmigungen bleiben in offdot.time zugänglich.",
       "revokeTitle": "Aktiven Telegram-Bot widerrufen",
       "rotateButton": "Token rotieren",
       "rotated": "Telegram-Bot-Token rotiert; Installation, Unterhaltungen und Webhook-Route wurden beibehalten.",
@@ -5005,8 +5005,8 @@
         "pending": "Ausstehend"
       },
       "steps": {
-        "commandsHint": "Registriert die 11 Z8-Slash-Befehle unabhängig voneinander, sodass fehlgeschlagene Versuche ohne Änderung der Anmeldedaten wiederholt werden können.",
-        "commandsPassed": "Alle 11 Z8-Befehle im Telegram-Bot-Menü registriert.",
+        "commandsHint": "Registriert die 11 offdot.time-Slash-Befehle unabhängig voneinander, sodass fehlgeschlagene Versuche ohne Änderung der Anmeldedaten wiederholt werden können.",
+        "commandsPassed": "Alle 11 offdot.time-Befehle im Telegram-Bot-Menü registriert.",
         "commandsTitle": "3. Befehlsregistrierung",
         "identityHint": "Verifiziert die numerische Telegram-Bot-ID und beansprucht die Inhaberschaft, bevor Webhook-Einstellungen geändert werden.",
         "identityTitle": "1. Bot-Identität",
@@ -5473,7 +5473,7 @@
       "listDescription": "Archivierte Fahrzeuge können nicht mehr ausgewählt werden, bleiben aber den erfassten Arbeiten zugeordnet.",
       "loadFailed": "Fahrzeuge konnten nicht geladen werden.",
       "logbookNotice": {
-        "description": "Z8 erfasst, welches Fahrzeug bei der Arbeit gefahren wurde, sowie dessen Kilometerstände. Es ist kein finanzamtskonformes Fahrtenbuch: Zählerstände können korrigiert werden und es werden weder Fahrtzweck noch Geschäftspartner erfasst.",
+        "description": "offdot.time erfasst, welches Fahrzeug bei der Arbeit gefahren wurde, sowie dessen Kilometerstände. Es ist kein finanzamtskonformes Fahrtenbuch: Zählerstände können korrigiert werden und es werden weder Fahrtzweck noch Geschäftspartner erfasst.",
         "title": "Kein steuerliches Fahrtenbuch"
       },
       "noActive": "Keine aktiven Fahrzeuge. Fügen Sie ein Fahrzeug hinzu oder stellen Sie ein archiviertes Fahrzeug wieder her.",

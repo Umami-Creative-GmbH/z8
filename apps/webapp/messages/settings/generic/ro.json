@@ -135,7 +135,7 @@
     "billableTime": {
       "accounting": {
         "apiKey": "Cheie API",
-        "apiKeyHelp": "Stocată în depozitul secret al organizației dvs. Z8 nu o va mai afișa niciodată.",
+        "apiKeyHelp": "Stocată în depozitul secret al organizației dvs. offdot.time nu o va mai afișa niciodată.",
         "apiKeyRequired": "Introduceți cheia API",
         "chooseTool": "Alegeți un instrument de contabilitate",
         "connect": "Conectare",
@@ -143,7 +143,7 @@
         "connectedOnBy": "{date} de către {name}",
         "connectedToast": "Instrument de contabilitate conectat",
         "connection": {
-          "description": "Z8 creează ciorne de facturi în instrumentul dvs. de contabilitate, unde contabilul dvs. le finalizează. Z8 nu emite niciodată facturi și nu creează contacte acolo.",
+          "description": "offdot.time creează ciorne de facturi în instrumentul dvs. de contabilitate, unde contabilul dvs. le finalizează. offdot.time nu emite niciodată facturi și nu creează contacte acolo.",
           "title": "Conexiune contabilitate"
         },
         "contactPerson": {
@@ -158,7 +158,7 @@
           "link": "Asociază",
           "linked": "Asociat",
           "minLength": "Introduceți cel puțin {count} caractere",
-          "noResults": "Niciun contact nu corespunde. Creați mai întâi contactul în instrumentul de contabilitate; Z8 nu creează niciodată contacte acolo.",
+          "noResults": "Niciun contact nu corespunde. Creați mai întâi contactul în instrumentul de contabilitate; offdot.time nu creează niciodată contacte acolo.",
           "search": "Căutați contacte în instrument",
           "searching": "Se caută…",
           "searchPlaceholder": "Nume sau număr client",
@@ -220,14 +220,14 @@
         "loading": "Se încarcă setările contabile",
         "netPrices": {
           "label": "Acest cont sevdesk introduce prețurile de pe factură ca prețuri nete",
-          "required": "Z8 transmite prețuri nete. Confirmați că sevdesk introduce prețurile ca prețuri nete"
+          "required": "offdot.time transmite prețuri nete. Confirmați că sevdesk introduce prețurile ca prețuri nete"
         },
         "noProviders": "Niciun instrument de contabilitate nu poate fi conectat încă în această instalare.",
         "providerUnavailable": "Acest instrument nu este disponibil în această instalare. Înlocuiți sau eliminați conexiunea.",
         "remove": "Eliminați conexiunea",
         "removeConfirm": "Eliminați conexiunea",
         "removed": "Conexiunea de contabilitate a fost eliminată",
-        "removeDescription": "Z8 șterge cheia API și nu mai poate crea ciorne de facturi. Ciornele existente deja în instrument rămân acolo. Legăturile de contact reapar dacă reconectați același cont.",
+        "removeDescription": "offdot.time șterge cheia API și nu mai poate crea ciorne de facturi. Ciornele existente deja în instrument rămân acolo. Legăturile de contact reapar dacă reconectați același cont.",
         "removeTitle": "Eliminați conexiunea de contabilitate?",
         "replace": "Înlocuiți conexiunea",
         "replaced": "Conexiunea de contabilitate a fost înlocuită",
@@ -499,7 +499,7 @@
         "release": {
           "action": "Eliberare",
           "confirm": "Eliberare",
-          "description": "Activitatea asociată redevine nefacturată și poate fi transferată din nou. Z8 nu modifică ciorna din instrumentul de contabilitate: ștergeți-o sau anulați-o direct acolo.",
+          "description": "Activitatea asociată redevine nefacturată și poate fi transferată din nou. offdot.time nu modifică ciorna din instrumentul de contabilitate: ștergeți-o sau anulați-o direct acolo.",
           "done": "{count, plural, one {Eliberat. # perioadă de lucru este din nou nefacturată.} other {Eliberat. # perioade de lucru sunt din nou nefacturate.}}",
           "reason": "Motiv (opțional)",
           "title": "Eliberați acest transfer?"
@@ -532,7 +532,7 @@
           "date": "Dată",
           "employee": "Angajat",
           "end": "Sfârșit",
-          "footer": "Generat de Z8",
+          "footer": "Generat de offdot.time",
           "generatedAt": "Generat la",
           "hours": "Ore",
           "note": "Orele sunt exprimate în fusul orar local unde a fost înregistrată activitatea. Orele sunt rotunjite la două zecimale per perioadă de lucru.",
@@ -641,7 +641,7 @@
       "approvalKindsHeading": "Suport în funcție de tipul de aprobare",
       "delivery": {
         "active": "Livrare activată pentru acest tip de aprobare",
-        "inactive": "Gestionat în inboxul Z8, cu excepția cazului în care livrarea este activată"
+        "inactive": "Gestionat în inboxul offdot.time, cu excepția cazului în care livrarea este activată"
       },
       "description": "Disponibilitatea funcționalităților și comportamentul cardului de aprobare sunt afișate separat de starea conexiunii.",
       "escalationDeliveryOnlyNote": "Controlează doar livrarea pe canal; expirarea este gestionată prin politica de escaladare.",
@@ -656,10 +656,10 @@
       "featuresHeading": "Funcționalități ale canalului",
       "mode": {
         "inChatDecision": "Decizie în chat",
-        "reviewInZ8": "Examinați în Z8",
+        "reviewInZ8": "Examinați în offdot.time",
         "unverified": "Neverificat"
       },
-      "slackReviewNote": "Cardurile de aprobare Slack fac trimitere la Z8 pentru examinare și decizii autentificate.",
+      "slackReviewNote": "Cardurile de aprobare Slack fac trimitere la offdot.time pentru examinare și decizii autentificate.",
       "state": {
         "disabled": "Dezactivat",
         "enabled": "Activat"
@@ -1363,7 +1363,7 @@
         "timecorrections": "Corecții de timp"
       },
       "defaultFallback": "Variantă implicită de rezervă",
-      "defaultFallbackDescription": "Dacă acest șablon utilizează valoarea implicită de sistem, Z8 trimite textul și subiectul de sistem:",
+      "defaultFallbackDescription": "Dacă acest șablon utilizează valoarea implicită de sistem, offdot.time trimite textul și subiectul de sistem:",
       "definitions": {
         "absence-recorded-by-manager": {
           "description": "Notifică un angajat că un manager a înregistrat o absență în numele său.",
@@ -1439,7 +1439,7 @@
         "fallbackDescription": "Utilizat pentru validare și ca variantă de rezervă sigură dacă editorul vizual nu poate reda conținutul.",
         "htmlFallback": "Variantă de rezervă HTML",
         "loading": "Se încarcă editorul de e-mail…",
-        "singleLanguageNote": "Un șablon personalizat este trimis fiecărui destinatar exact așa cum a fost redactat, indiferent de limba acestuia. Fără acesta, Z8 trimite e-mailul implicit tradus.",
+        "singleLanguageNote": "Un șablon personalizat este trimis fiecărui destinatar exact așa cum a fost redactat, indiferent de limba acestuia. Fără acesta, offdot.time trimite e-mailul implicit tradus.",
         "subject": "Subiect"
       },
       "emailTemplates": "Șabloane de e-mail",
@@ -2005,7 +2005,7 @@
         "conditionWorn": "Uzată",
         "confirmation": "Confirm că am primit echipamentul enumerat mai sus la data predării.",
         "contentHelp": "Documentul listează ceea ce a fost predat, așa cum a fost înregistrat, pentru a fi semnat pe hârtie de către angajat și persoana care a efectuat eliberarea.",
-        "corrected": "corectat ulterior, consultați Z8",
+        "corrected": "corectat ulterior, consultați offdot.time",
         "create": "Generare PDF",
         "description": "O confirmare a echipamentului predat (Übergabeprotokoll).",
         "done": "Finalizat",
@@ -2031,7 +2031,7 @@
         "print": "Imprimați procesul-verbal PDF",
         "quantity": "Cant.",
         "ready": "Procesul-verbal PDF este gata de imprimat și semnat.",
-        "recordedAt": "Înregistrat în Z8",
+        "recordedAt": "Înregistrat în offdot.time",
         "reference": "Referință document",
         "returnDeadline": "Termen limită de returnare",
         "returnRequired": "Returnare obligatorie",
@@ -2768,25 +2768,25 @@
         "approvalRules": {
           "confirmationLabel": "Confirmați că procesul nostru de aprobare este agreat",
           "confirmedLabel": "Confirmat: procesul nostru de aprobare este agreat",
-          "goLiveGroupHelperText": "Z8 verifică dacă pentru fiecare persoană din grupul de lansare se poate lua o decizie privind fiecare tip de cerere. Corecțiile de timp necesită întotdeauna un aprobator, deoarece cererile de ștergere și modificările de dată merg spre aprobare. Confirmarea faptului că procesul de aprobare este agreat este opțională."
+          "goLiveGroupHelperText": "offdot.time verifică dacă pentru fiecare persoană din grupul de lansare se poate lua o decizie privind fiecare tip de cerere. Corecțiile de timp necesită întotdeauna un aprobator, deoarece cererile de ștergere și modificările de dată merg spre aprobare. Confirmarea faptului că procesul de aprobare este agreat este opțională."
         },
         "firstWorkflows": {
           "actionLabel": "Deschideți pontajul",
           "description": "Vedeți cum organizația dvs. a început efectiv să lucreze cu Z8.",
-          "helperText": "Z8 detectează prima pontare, prima cerere soluționată și primul export de salarizare reușit din activitatea reală. Acest lucru nu afectează niciodată starea de pregătire pentru lansare.",
+          "helperText": "offdot.time detectează prima pontare, prima cerere soluționată și primul export de salarizare reușit din activitatea reală. Acest lucru nu afectează niciodată starea de pregătire pentru lansare.",
           "title": "Primele fluxuri de lucru"
         },
         "organizationStructure": {
           "goLiveDescription": "Confirmați membrii, echipele și limitele de responsabilitate înainte de lansare.",
-          "goLiveHelperText": "Revizuire manuală: Z8 nu poate ști dacă structura organizației dvs. este definitivă. Adăugarea sau eliminarea de persoane, echipe ori manageri face confirmarea să devină perimată."
+          "goLiveHelperText": "Revizuire manuală: offdot.time nu poate ști dacă structura organizației dvs. este definitivă. Adăugarea sau eliminarea de persoane, echipe ori manageri face confirmarea să devină perimată."
         },
         "payrollReadiness": {
           "confirmationLabel": "Confirmați că este agreată configurarea exportului de salarizare",
           "confirmedLabel": "Confirmat: configurarea exportului de salarizare este agreată",
-          "goLiveGroupHelperText": "Z8 verifică configurarea de salarizare pentru fiecare persoană din grupul de lansare: destinația exportului, mapările tipurilor de remunerație, condițiile de angajare confirmate și identificatorii de personal. Fără o destinație activă de export de salarizare, exportul de salarizare este o integrare opțională și nu se ia în calcul pentru progresul listei de verificare."
+          "goLiveGroupHelperText": "offdot.time verifică configurarea de salarizare pentru fiecare persoană din grupul de lansare: destinația exportului, mapările tipurilor de remunerație, condițiile de angajare confirmate și identificatorii de personal. Fără o destinație activă de export de salarizare, exportul de salarizare este o integrare opțională și nu se ia în calcul pentru progresul listei de verificare."
         },
         "workPolicies": {
-          "goLiveGroupHelperText": "Z8 verifică dacă toate persoanele din grupul de lansare au o politică de lucru activă astăzi. Persoanele invitate sunt verificate în funcție de echipa specificată în invitație."
+          "goLiveGroupHelperText": "offdot.time verifică dacă toate persoanele din grupul de lansare au o politică de lucru activă astăzi. Persoanele invitate sunt verificate în funcție de echipa specificată în invitație."
         }
       },
       "progress": {
@@ -2832,7 +2832,7 @@
           "viaPolicy": "Politică de aprobare {policy}"
         },
         "choosePerson": "Alegeți o persoană",
-        "description": "Vedeți ce ar face Z8 pentru o persoană din grupul de lansare: politica sa de lucru, cine îi decide cererile și cerințele sale preliminare pentru salarizare. Nimic nu este salvat sau trimis.",
+        "description": "Vedeți ce ar face offdot.time pentru o persoană din grupul de lansare: politica sa de lucru, cine îi decide cererile și cerințele sale preliminare pentru salarizare. Nimic nu este salvat sau trimis.",
         "errors": {
           "memberNotChecked": "Această persoană nu mai face parte din grupul de lansare, deci nu există nimic de simulat. Reîncărcați pagina pentru a vedea grupul actual.",
           "unavailable": "Simularea nu a putut fi finalizată."
@@ -2860,7 +2860,7 @@
         "runFor": "Simulează lansarea pentru {name}",
         "running": "Se calculează…",
         "searchPerson": "Caută în grupul de lansare",
-        "sheetDescription": "Ce ar face Z8 pentru {name} astăzi. Nimic nu este salvat sau trimis.",
+        "sheetDescription": "Ce ar face offdot.time pentru {name} astăzi. Nimic nu este salvat sau trimis.",
         "stage": {
           "departedNobody": "{name} a plecat și nu există un înlocuitor.",
           "labelled": "Etapa {sequence}: {label}",
@@ -2984,7 +2984,7 @@
           "alreadyBilled": "Deja facturat în Clockodo. Importat ca activitate facturabilă, nu ca activitate facturată.",
           "billable": "Facturabil",
           "noBillableValue": "Pregătit fără o valoare facturabilă; se va înregistra ca activitate nefacturabilă.",
-          "noCustomer": "Facturabil în Clockodo, dar proiectul Z8 nu are niciun client.",
+          "noCustomer": "Facturabil în Clockodo, dar proiectul offdot.time nu are niciun client.",
           "nonBillable": "Nefacturabil",
           "noProject": "Facturabil în Clockodo, dar înregistrarea nu are niciun proiect.",
           "unmappedProject": "Facturabil în Clockodo, dar proiectul Clockodo nu este asociat unui proiect Z8."
@@ -3026,7 +3026,7 @@
             "invalidRow": "Contactul nu are un nume utilizabil.",
             "linkTargetMissing": "Clientul ales nu mai există."
           },
-          "match": "Potrivire în Z8",
+          "match": "Potrivire în offdot.time",
           "nameTaken": "{name} are același nume și este deja asociat cu un alt contact",
           "noMatch": "Nicio potrivire",
           "paging": {
@@ -3415,16 +3415,16 @@
       },
       "form": {
         "endsOn": "Ultima zi",
-        "guidance": "Introduceți doar datele efective; Z8 nu calculează nicio perioadă și nu înregistrează cazul aplicabil. Ghid legal: după naștere 8 săptămâni sau 12 săptămâni după o naștere prematură sau multiplă ori, la cererea angajatei, dacă o dizabilitate a copilului este constatată medical în termen de 8 săptămâni, plus zilele din perioada de protecție de dinaintea nașterii scurtate de o naștere timpurie. O interdicție totală printr-un certificat medical acoperă datele menționate în acesta. Pentru a corecta o dată, anulați perioada și înregistrați una nouă.",
+        "guidance": "Introduceți doar datele efective; offdot.time nu calculează nicio perioadă și nu înregistrează cazul aplicabil. Ghid legal: după naștere 8 săptămâni sau 12 săptămâni după o naștere prematură sau multiplă ori, la cererea angajatei, dacă o dizabilitate a copilului este constatată medical în termen de 8 săptămâni, plus zilele din perioada de protecție de dinaintea nașterii scurtate de o naștere timpurie. O interdicție totală printr-un certificat medical acoperă datele menționate în acesta. Pentru a corecta o dată, anulați perioada și înregistrați una nouă.",
         "kind": "Tip de perioadă",
         "limits": "Limite ale timpului de lucru: munca poate fi planificată în limitele legale",
-        "limitsGuidance": "Introduceți doar datele efective, ambele fiind obligatorii; Z8 nu înregistrează cazul aplicabil. Limitele legale se aplică în aceste zile: cel mult 8,5 ore pe zi și 90 de ore în oricare 14 zile consecutive (sub 18 ani: 8 și 80), cel puțin 11 ore de repaus neîntrerupt, fără muncă între 20:00 și 06:00 și fără muncă duminica și în zilele de sărbătoare legală (excepțiile până la ora 22:00 și pentru duminici și sărbători sunt luate în considerare în Verificări și conflicte; orele suplimentare și munca de noapte necesită o autorizație înregistrată mai jos). Sărbătorile legale sunt cele atribuite angajatului în setările pentru sărbători; în lipsa acestora, sunt evaluate doar duminicile. Publicarea unei ture care încalcă o regulă este refuzată. Pentru a corecta o dată, anulați perioada și înregistrați una nouă.",
+        "limitsGuidance": "Introduceți doar datele efective, ambele fiind obligatorii; offdot.time nu înregistrează cazul aplicabil. Limitele legale se aplică în aceste zile: cel mult 8,5 ore pe zi și 90 de ore în oricare 14 zile consecutive (sub 18 ani: 8 și 80), cel puțin 11 ore de repaus neîntrerupt, fără muncă între 20:00 și 06:00 și fără muncă duminica și în zilele de sărbătoare legală (excepțiile până la ora 22:00 și pentru duminici și sărbători sunt luate în considerare în Verificări și conflicte; orele suplimentare și munca de noapte necesită o autorizație înregistrată mai jos). Sărbătorile legale sunt cele atribuite angajatului în setările pentru sărbători; în lipsa acestora, sunt evaluate doar duminicile. Publicarea unei ture care încalcă o regulă este refuzată. Pentru a corecta o dată, anulați perioada și înregistrați una nouă.",
         "mandatory": "Obligatoriu: nu poate fi planificată nicio muncă",
         "periodTitle": "Înregistrează o perioadă de protecție",
         "startsOn": "Prima zi",
         "submit": "Înregistrează perioada",
         "waivable": "Renunțabil: munca poate fi planificată cât timp angajata este de acord",
-        "waivableGuidance": "Introduceți doar datele efective; Z8 nu calculează nicio perioadă și nu înregistrează cazul aplicabil. Ghid legal: 6 săptămâni înainte de data preconizată a nașterii, până în ziua nașterii; după o pierdere de sarcină 2, 6 sau 8 săptămâni de la a 13-a, a 17-a sau a 20-a săptămână. Nu poate fi planificată nicio muncă până când angajata nu declară că este de acord; aceasta poate revoca oricând acordul. Pentru a corecta o dată, anulați perioada și înregistrați una nouă, care necesită o nouă declarație."
+        "waivableGuidance": "Introduceți doar datele efective; offdot.time nu calculează nicio perioadă și nu înregistrează cazul aplicabil. Ghid legal: 6 săptămâni înainte de data preconizată a nașterii, până în ziua nașterii; după o pierdere de sarcină 2, 6 sau 8 săptămâni de la a 13-a, a 17-a sau a 20-a săptămână. Nu poate fi planificată nicio muncă până când angajata nu declară că este de acord; aceasta poate revoca oricând acordul. Pentru a corecta o dată, anulați perioada și înregistrați una nouă, care necesită o nouă declarație."
       },
       "kind": {
         "limitsPeriod": "Limite ale timpului de lucru",
@@ -3451,7 +3451,7 @@
         "confirmDeclare": "Confirmă declarația",
         "declare": "Declară disponibilitatea",
         "declaredAttested": "Declarație atestată de un administrator al organizației",
-        "declaredSelf": "Declarat în Z8",
+        "declaredSelf": "Declarat în offdot.time",
         "declaredToast": "Disponibilitate declarată",
         "declareExplanation": "Declarați că sunteți de acord să lucrați în această perioadă, începând de acum. Este alegerea dumneavoastră liberă și o puteți revoca aici în orice moment, cu efect imediat.",
         "effectiveFrom": "În vigoare de la ({timezone})",
@@ -3465,7 +3465,7 @@
         },
         "revoke": "Revocă disponibilitatea",
         "revokedAttested": "Revocare atestată de un administrator al organizației",
-        "revokedSelf": "Revocat în Z8",
+        "revokedSelf": "Revocat în offdot.time",
         "revokedToast": "Disponibilitate revocată",
         "scheduled": "Nu este disponibil pentru lucru încă, disponibil de la {effective}",
         "willing": "Disponibil pentru lucru",
@@ -3569,7 +3569,7 @@
         "copyCommand": "Copiază",
         "copyFailed": "Nu s-a putut copia comanda de asociere",
         "description": "Gestionează modul în care contul tău este asociat cu canalele de chat ale organizației tale.",
-        "discordInstructions": "Rulează această comandă slash unică cu botul Discord (Z8 va verifica apoi livrarea mesajelor directe):",
+        "discordInstructions": "Rulează această comandă slash unică cu botul Discord (offdot.time va verifica apoi livrarea mesajelor directe):",
         "dmRecheckFailed": "Nu s-au putut verifica mesajele directe pe Discord.",
         "dmVerified": "Livrarea mesajelor directe pe Discord este verificată.",
         "errors": {
@@ -3586,10 +3586,10 @@
         "hints": {
           "discordEnableDms": "Setările de confidențialitate Discord au blocat mesajele directe de la acest bot (eroarea 50007). Deschide Setările de confidențialitate ale serverului Discord, activează Mesaje directe, asigură-te că botul nu este blocat și fă clic pe Verifică livrarea mesajelor directe.",
           "discordLinkRequired": "Generează un cod de asociere temporar și rulează `/link` cu botul Discord al organizației tale.",
-          "discordShareServer": "Z8 nu a putut deschide un mesaj direct pe Discord deoarece nu ai un server comun cu acest bot. Alătură-te unui server comun cu botul, activează Mesaje directe pentru acel server și fă clic pe Verifică livrarea mesajelor directe.",
+          "discordShareServer": "offdot.time nu a putut deschide un mesaj direct pe Discord deoarece nu ai un server comun cu acest bot. Alătură-te unui server comun cu botul, activează Mesaje directe pentru acel server și fă clic pe Verifică livrarea mesajelor directe.",
           "remediation": "Conexiunea organizației tale necesită atenția unui administrator înainte ca starea să poată fi verificată.",
           "slackLinkRequired": "Generează un cod de asociere temporar și rulează-l în Slack pentru a-ți conecta contul.",
-          "startPrivateChat": "Deschide un mesaj direct cu botul pentru ca Z8 să poată trimite notificări private.",
+          "startPrivateChat": "Deschide un mesaj direct cu botul pentru ca offdot.time să poată trimite notificări private.",
           "teamsLinkRequired": "Generează un cod de asociere temporar și trimite-l într-un chat 1:1 cu aplicația Teams a organizației tale.",
           "telegramLinkRequired": "Generează un cod de asociere temporar și trimite-l botului Telegram al organizației tale.",
           "verificationError": "Starea conexiunii nu a putut fi verificată. Încearcă să verifici din nou."
@@ -3600,7 +3600,7 @@
         "replacementChannelEnrolledHint": "Ești înscris pentru conexiunea de înlocuire. Conexiunea ta activă curentă rămâne valabilă până când administratorul finalizează comutarea.",
         "replacementChannelHint": "Asociază înlocuirea pregătită înainte de comutare. Notificările tale curente rămân neîntrerupte până când administratorul efectuează comutarea.",
         "replacementChannelTitle": "Conexiune de înlocuire {provider} pregătită",
-        "replacementDiscordInstructions": "Rulează această comandă slash unică cu botul Discord de înlocuire al organizației tale (Z8 va verifica apoi livrarea mesajelor directe):",
+        "replacementDiscordInstructions": "Rulează această comandă slash unică cu botul Discord de înlocuire al organizației tale (offdot.time va verifica apoi livrarea mesajelor directe):",
         "replacementEnrolled": "Înscris",
         "replacementSlackInstructions": "Trimite acest mesaj unic într-un mesaj direct către aplicația Slack de înlocuire a organizației tale:",
         "replacementTeamsInstructions": "Trimite acest mesaj unic într-un chat 1:1 cu aplicația Teams de înlocuire a organizației tale:",
@@ -3611,7 +3611,7 @@
           "connected": "Conectat",
           "couldNotVerify": "Nu s-a putut verifica"
         },
-        "teamsInstructions": "Trimite acest mesaj unic într-un chat 1:1 cu aplicația Z8 în Microsoft Teams:",
+        "teamsInstructions": "Trimite acest mesaj unic într-un chat 1:1 cu aplicația offdot.time în Microsoft Teams:",
         "telegramInstructions": "Trimiteți această comandă unică într-o conversație privată cu botul de Telegram al organizației dvs.:",
         "title": "Conexiuni de chat",
         "unlink": "Anulați asocierea",
@@ -3925,7 +3925,7 @@
       "enabledDescription": "Dezactivarea acestei opțiuni oprește capturarea pentru toată lumea. Pozițiile înregistrate sunt păstrate până la data ștergerii lor.",
       "loadFailed": "Setările de capturare a poziției nu au putut fi încărcate",
       "noNotice": "Nicio notificare nu este publicată încă. Salvarea unei declarații privind scopul publică versiunea 1.",
-      "noticeDescription": "La ce își dau acordul angajații: textul standard Z8 și declarația dumneavoastră privind scopul. Editarea scopului sau păstrarea pozițiilor pentru mai mult timp publică o nouă versiune; reducerea perioadei de păstrare nu face acest lucru.",
+      "noticeDescription": "La ce își dau acordul angajații: textul standard offdot.time și declarația dumneavoastră privind scopul. Editarea scopului sau păstrarea pozițiilor pentru mai mult timp publică o nouă versiune; reducerea perioadei de păstrare nu face acest lucru.",
       "noticeTitle": "Notificare privind poziția",
       "previousVersions": "Versiuni anterioare",
       "publishesVersion": "Salvarea publică versiunea {version} a notificării. Fiecare acord existent expiră până când angajații își dau din nou acordul.",
@@ -4004,7 +4004,7 @@
         "other": "Altul"
       },
       "helpImproveProduct": "Ajutați-ne să îmbunătățim această aplicație",
-      "helpImproveProductDescription": "Partajați statistici de utilizare pentru a ne ajuta să facem Z8 mai fiabilă și mai utilă.",
+      "helpImproveProductDescription": "Partajați statistici de utilizare pentru a ne ajuta să facem offdot.time mai fiabilă și mai utilă.",
       "information": "Informații profil",
       "informationDescription": "Actualizează-ți informațiile personale și fotografia de profil",
       "lastName": "Nume de familie",
@@ -4627,7 +4627,7 @@
         "inFlightNotifications": "Notificări în curs de trimitere",
         "inFlightNotificationsHint": "Asociate cu instalarea lor inițială, fără retrimiteri duplicate",
         "outstandingApprovals": "Carduri de aprobare în așteptare",
-        "outstandingApprovalsHint": "{refresh} sarcini de reîmprospătare în coadă; cardurile vechi își păstrează linkurile de examinare Z8",
+        "outstandingApprovalsHint": "{refresh} sarcini de reîmprospătare în coadă; cardurile vechi își păstrează linkurile de examinare offdot.time",
         "unknownReachability": "Accesibilitate necunoscută",
         "unknownReachabilityHint": "Identitate asociată al cărei mesaj direct de înlocuire nu a fost încă verificat",
         "verifiedReachable": "Accesibilitate verificată",
@@ -4798,7 +4798,7 @@
           "title": "Date de identificare single-tenant și dreptul de proprietate asupra entității găzduite"
         },
         "inboundProof": {
-          "description": "Deschideți un chat personal 1:1 cu botul Teams candidat și trimiteți un mesaj (de exemplu, „verify”), astfel încât Z8 să confirme tokenul Bot Framework, ID-ul aplicației, ID-ul entității găzduite și accesibilitatea conversației personale.",
+          "description": "Deschideți un chat personal 1:1 cu botul Teams candidat și trimiteți un mesaj (de exemplu, „verify”), astfel încât offdot.time să confirme tokenul Bot Framework, ID-ul aplicației, ID-ul entității găzduite și accesibilitatea conversației personale.",
           "retry": "Reverificați activitatea de intrare",
           "title": "Activitate de intrare autentificată (aplicație și entitate găzduită corespondente)"
         },
@@ -4847,7 +4847,7 @@
         "invalidCredentials": "Verificați ID-ul aplicației Microsoft, ID-ul de tenant Entra și secretul clientului, apoi încercați din nou.",
         "invalidReplacementSettings": "Verificați setările Teams de înlocuire (oră, fus orar și timp de expirare a escaladării) și încercați din nou.",
         "migrationBlocked": "Rezolvați factorii de blocare a migrării Microsoft Teams înainte de a comuta.",
-        "missingPrivateReachability": "Trimiteți mai întâi un mesaj personal 1:1 către acest bot Teams, astfel încât Z8 să poată înregistra accesibilitatea înainte de testare.",
+        "missingPrivateReachability": "Trimiteți mai întâi un mesaj personal 1:1 către acest bot Teams, astfel încât offdot.time să poată înregistra accesibilitatea înainte de testare.",
         "prepareRestoreFailed": "Nu s-a putut începe restaurarea acestei instalări Microsoft Teams.",
         "refreshFailed": "Nu s-a putut reîmprospăta previzualizarea comutării Microsoft Teams.",
         "revokeFailed": "Nu s-a putut revoca instalarea Microsoft Teams.",
@@ -4906,10 +4906,10 @@
         "previousTenant": "Tenant Teams anterior",
         "title": "Tenanți Microsoft Teams în curs de retragere"
       },
-      "revokedAnnouncement": "Instalarea Microsoft Teams selectată a fost revocată imediat. Ceilalți tenanți și aprobările din inboxul Z8 rămân neafectate.",
+      "revokedAnnouncement": "Instalarea Microsoft Teams selectată a fost revocată imediat. Ceilalți tenanți și aprobările din inboxul offdot.time rămân neafectate.",
       "revokeDialog": {
         "confirm": "Confirmați revocarea imediată",
-        "description": "Revocarea {label} încheie imediat autorizarea locală doar pentru această instalare. Ceilalți tenanți în curs de retragere, aplicația Teams activă, credențialele de implementare partajate și aprobările în așteptare din inboxul Z8 rămân neafectate.",
+        "description": "Revocarea {label} încheie imediat autorizarea locală doar pentru această instalare. Ceilalți tenanți în curs de retragere, aplicația Teams activă, credențialele de implementare partajate și aprobările în așteptare din inboxul offdot.time rămân neafectate.",
         "title": "Revocați instalarea Microsoft Teams?"
       },
       "revokeTenantButton": "Revocați tenantul",
@@ -5005,8 +5005,8 @@
         "pending": "În așteptare"
       },
       "steps": {
-        "commandsHint": "Înregistrează independent cele 11 comenzi slash Z8, astfel încât erorile să poată fi reîncercate fără a modifica acreditările.",
-        "commandsPassed": "S-au înregistrat toate cele 11 comenzi Z8 în meniul botului de Telegram.",
+        "commandsHint": "Înregistrează independent cele 11 comenzi slash offdot.time, astfel încât erorile să poată fi reîncercate fără a modifica acreditările.",
+        "commandsPassed": "S-au înregistrat toate cele 11 comenzi offdot.time în meniul botului de Telegram.",
         "commandsTitle": "3. Înregistrarea comenzilor",
         "identityHint": "Verifică ID-ul numeric al botului Telegram și revendică dreptul de proprietate înainte de a modifica setările webhook-ului.",
         "identityTitle": "1. Identitatea botului",
@@ -5473,7 +5473,7 @@
       "listDescription": "Vehiculele arhivate nu mai pot fi selectate, dar rămân asociate lucrărilor în care au fost înregistrate.",
       "loadFailed": "Vehiculele nu au putut fi încărcate.",
       "logbookNotice": {
-        "description": "Z8 înregistrează ce vehicul a fost condus în timpul lucrului și valorile odometrului. Acesta nu este o foaie de parcurs conformă fiscal (Fahrtenbuch): citirile pot fi corectate și nu se înregistrează scopul deplasării sau partenerul de afaceri.",
+        "description": "offdot.time înregistrează ce vehicul a fost condus în timpul lucrului și valorile odometrului. Acesta nu este o foaie de parcurs conformă fiscal (Fahrtenbuch): citirile pot fi corectate și nu se înregistrează scopul deplasării sau partenerul de afaceri.",
         "title": "Nu este foaie de parcurs fiscală"
       },
       "noActive": "Niciun vehicul activ. Adăugați un vehicul sau restaurați unul arhivat.",

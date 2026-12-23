@@ -15,7 +15,7 @@ export interface NotificationEmailProps {
 	message: string;
 	/** Optional detail rows, labels and values already in the recipient language. */
 	details?: readonly EmailDetailRow[];
-	/** Where the "Open Z8" button leads; no button without one. */
+	/** Where the "Open offdot.time" button leads; no button without one. */
 	actionUrl?: string;
 }
 
@@ -37,7 +37,7 @@ export function NotificationEmail({
 			details={details}
 			action={
 				actionUrl
-					? { label: t("emails.notification.openAction", "Open Z8"), href: actionUrl }
+					? { label: t("emails.notification.openAction", "Open offdot.time"), href: actionUrl }
 					: undefined
 			}
 		>

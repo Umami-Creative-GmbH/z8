@@ -650,7 +650,7 @@
           "afterEnd": "Nachdem de Iisatz am {date} ändet, bliibt di Person als Ufftragnehmer im Schichtplan. Ihri Schichte und Arbet nach dem Tag werdet au nöd nach em Jugendschutz beurteilt.",
           "beforeStart": "Vor em Start vom Iisatz am {date} isch di Person als Ufftragnehmer im Schichtplan. Ihri Schichte und Arbet vor dem Tag werdet au nöd nach em Jugendschutz beurteilt.",
           "confirm": "Iischätzig erfasse",
-          "description": "Z8 beurteilt externi Ufftragnehmer nöd nach de Jugendschutzgränze. S JArbSchG gilt aber gliichwohl für Minderjährigi, wo ihri Dienschtleischtige de Arbet vomne Arbetnehmer ähnlet (§ 1 Abs. 1 Nr. 3 JArbSchG). Überprüef jede Iisatz und erfass dini Iischätzig. Es wird wider göffnet, wenn sich d Iisätz oder de Geburtstag vo de Person änderet, oder sobald di Person nach em Ändi vom Iisatz als Ufftragnehmer im Schichtplan staht.",
+          "description": "offdot.time beurteilt externi Ufftragnehmer nöd nach de Jugendschutzgränze. S JArbSchG gilt aber gliichwohl für Minderjährigi, wo ihri Dienschtleischtige de Arbet vomne Arbetnehmer ähnlet (§ 1 Abs. 1 Nr. 3 JArbSchG). Überprüef jede Iisatz und erfass dini Iischätzig. Es wird wider göffnet, wenn sich d Iisätz oder de Geburtstag vo de Person änderet, oder sobald di Person nach em Ändi vom Iisatz als Ufftragnehmer im Schichtplan staht.",
           "documented": "Iischätzig erfasst",
           "empty": "Kei Ufftragnehmer under 18 brucht e Überprüefig.",
           "hint": "Wenn d Arbet dere vomne Arbetnehmer ähnelt (wisigsbunde, i d Organisation iibunde, keini eigne Chunde oder unternehmerischs Risiko), gilt de Jugendschutz: Schalt bi de gsetzliche Gränze „Jugendschutz (JArbSchG) uf minderjährigi Ufftragnehmer aawände“ ii, oder stell di minderjährig Person stattdesse aa.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Wärchtags-Limite ({limit} Tääg): Im Schnitt weniger als 5 Wärchtääg pro Wuche, es unregelmässigs Muster oder sonigi Arbet zäme mit 5-Tage-Wuche oder früenerige Wärchtääg. Jede Iisatz zellt mit sine Wärchtääg; früenerigi Arbeitgeber sind debii.",
-        "breakdown": "Z8-Arbet und planti Schichte: {own}; früeneri Arbeitgeber: {prior}.",
+        "breakdown": "offdot.time-Arbet und planti Schichte: {own}; früeneri Arbeitgeber: {prior}.",
         "calendarDays": "{count, plural, one {# Kaländertag} other {# Kaländertäg}}",
         "declaration": {
           "edit": "Erchlärig vom {date} bearbeite · {number} · Aastellig ab {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Hauptteam-Standard"
       },
       "statutory": {
-        "baselinesDescription": "Z8 verwaltet diese Grenzwerte und deren Gültigkeitsdaten. Jeder Tag wird anhand der an diesem Tag geltenden Werte beurteilt; Organisationen können diese nicht ändern.",
+        "baselinesDescription": "offdot.time verwaltet diese Grenzwerte und deren Gültigkeitsdaten. Jeder Tag wird anhand der an diesem Tag geltenden Werte beurteilt; Organisationen können diese nicht ändern.",
         "baselinesTitle": "Deutsche gesetzliche Vorgaben",
         "column": {
           "area": "Bereich",

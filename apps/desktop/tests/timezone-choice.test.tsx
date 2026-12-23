@@ -75,7 +75,7 @@ describe("device timezone choice before self clocking", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Clock in" }));
 		await userEvent.click(
 			await screen.findByRole("button", {
-				name: "Update saved timezone in Z8",
+				name: "Update saved timezone in offdot.time",
 			}),
 		);
 		expect(update).toHaveBeenCalledOnce();

@@ -135,7 +135,7 @@
     "billableTime": {
       "accounting": {
         "apiKey": "API-Schlüssel",
-        "apiKeyHelp": "Im Secret Store vo dinere Organisation gspeicheret. Z8 zeigt en nie meh aa.",
+        "apiKeyHelp": "Im Secret Store vo dinere Organisation gspeicheret. offdot.time zeigt en nie meh aa.",
         "apiKeyRequired": "API-Schlüssel iigee",
         "chooseTool": "Es Buechhaltigs-Tool uswähle",
         "connect": "Verbinde",
@@ -143,7 +143,7 @@
         "connectedOnBy": "{date} vo {name}",
         "connectedToast": "Buechhaltigs-Tool verbunde",
         "connection": {
-          "description": "Z8 erstellt Rechnigsentwürf i dim Buechhaltigs-Tool, wo din Treuhänder si fertigstellt. Z8 stellt döt nie Rechnige us oder leit Kontäkt aa.",
+          "description": "offdot.time erstellt Rechnigsentwürf i dim Buechhaltigs-Tool, wo din Treuhänder si fertigstellt. offdot.time stellt döt nie Rechnige us oder leit Kontäkt aa.",
           "title": "Buechhaltigs-Verbindig"
         },
         "contactPerson": {
@@ -158,7 +158,7 @@
           "link": "Verknüpfe",
           "linked": "Verchnüpft",
           "minLength": "Gib mindestens {count} Zeiche ii",
-          "noResults": "Kei passende Kontakt gfunde. Erstell de Kontakt zerst im Buechhaltigs-Tool; Z8 erstellt döt nie Kontäkt.",
+          "noResults": "Kei passende Kontakt gfunde. Erstell de Kontakt zerst im Buechhaltigs-Tool; offdot.time erstellt döt nie Kontäkt.",
           "search": "Kontakt im Tool sueche",
           "searching": "Am Sueche…",
           "searchPlaceholder": "Name oder Chundenummere",
@@ -220,14 +220,14 @@
         "loading": "Buchhaltungseinstellungen werden geladen",
         "netPrices": {
           "label": "Das sevdesk-Konto erfasst Rechnigspriise als Nettopriise",
-          "required": "Z8 übergit Nettopriise. Bestätig, dass sevdesk Priise als Nettopriise erfasst"
+          "required": "offdot.time übergit Nettopriise. Bestätig, dass sevdesk Priise als Nettopriise erfasst"
         },
         "noProviders": "I dere Installation cha no kes Buechhaltigstool verbunde werde.",
         "providerUnavailable": "Das Tool isch i dere Installation nöd verfüegbar. Ersetz oder entfern d Verbindig.",
         "remove": "Verbindig entferne",
         "removeConfirm": "Verbindig entferne",
         "removed": "Buechhaltigsverbindig entfernt",
-        "removeDescription": "Z8 löscht de API-Schlüssel und cha kei Rechnigsentwürf meh erstelle. Entwürf, wo scho im Tool sind, bliibid det. Kontaktverchnüpfige chömed zrugg, wenn du s gliiche Konto wider verbindsch.",
+        "removeDescription": "offdot.time löscht de API-Schlüssel und cha kei Rechnigsentwürf meh erstelle. Entwürf, wo scho im Tool sind, bliibid det. Kontaktverchnüpfige chömed zrugg, wenn du s gliiche Konto wider verbindsch.",
         "removeTitle": "Buechhaltigsverbindig entferne?",
         "replace": "Verbindig ersetze",
         "replaced": "Buechhaltigsverbindig ersetzt",
@@ -499,7 +499,7 @@
         "release": {
           "action": "Freigäh",
           "confirm": "Freigäh",
-          "description": "Die Arbet wird wider als nonig verrechnet gfüehrt und chan vo neuem übergäh wärde. Z8 änderet de Entwurf im Buechhaltigs-Tool nöd: Lösch oder brich en döt sälber ab.",
+          "description": "Die Arbet wird wider als nonig verrechnet gfüehrt und chan vo neuem übergäh wärde. offdot.time änderet de Entwurf im Buechhaltigs-Tool nöd: Lösch oder brich en döt sälber ab.",
           "done": "{count, plural, one {Freigäh. # Arbetsperiode isch wider nonig verrechnet.} other {Freigäh. # Arbetsperiode sind wider nonig verrechnet.}}",
           "reason": "Grund (optional)",
           "title": "Die Übergab freigäh?"
@@ -532,7 +532,7 @@
           "date": "Datum",
           "employee": "Mitarbeiter",
           "end": "Endi",
-          "footer": "Erstellt vo Z8",
+          "footer": "Erstellt vo offdot.time",
           "generatedAt": "Erstellt am",
           "hours": "Stunde",
           "note": "Zite sind lokal vo det, wo d Arbet erfasst worde isch. Stunde werded pro Arbetsperiode uf zwei Dezimalstelle grundet.",
@@ -641,7 +641,7 @@
       "approvalKindsHeading": "Understützig nach Genehmigungsart",
       "delivery": {
         "active": "Zuestellig für die Genehmigungsart aktiviert",
-        "inactive": "Wird im Z8-Iigangskorb bearbeitet, usser d Zuestellig isch aktiviert"
+        "inactive": "Wird im offdot.time-Iigangskorb bearbeitet, usser d Zuestellig isch aktiviert"
       },
       "description": "Funktionsverfüegbarkeit und Verhalte vo de Genehmigungschartene werded separat vo de Verbindigsbereitschaft aazeigt.",
       "escalationDeliveryOnlyNote": "Stüürt nur d Kanalzuestellig; s Timeout wird über d Eskalationsrichtlinie verwaltet.",
@@ -656,10 +656,10 @@
       "featuresHeading": "Kanalfunktione",
       "mode": {
         "inChatDecision": "Entscheidig im Chat",
-        "reviewInZ8": "I Z8 überprüefe",
+        "reviewInZ8": "I offdot.time überprüefe",
         "unverified": "Nöd verifiziert"
       },
-      "slackReviewNote": "Slack-Freigaabcharte verlinked uf Z8 für en authentifizierti Überprüefig und Entscheidige.",
+      "slackReviewNote": "Slack-Freigaabcharte verlinked uf offdot.time für en authentifizierti Überprüefig und Entscheidige.",
       "state": {
         "disabled": "Deaktiviert",
         "enabled": "Aktiviert"
@@ -1213,7 +1213,7 @@
       "endpointCopyFailed": "URL hät nöd chönne kopiert werde. Wähl si us und kopier si manuell.",
       "endpointHelp": "Späichere zersch d Aameldedate unte, fueg dänn die URL ins Discord Developer Portal ii, demit Discord en signierte PING schickt.",
       "errors": {
-        "appClaimedByOtherOrg": "Die Discord-Aawendig wird scho vonere andere Z8-Organisation beaasprucht.",
+        "appClaimedByOtherOrg": "Die Discord-Aawendig wird scho vonere andere offdot.time-Organisation beaasprucht.",
         "applicationIdMismatch": "Aawendigs-ID stimmt nöd mit em aagebene Bot-Token überii.",
         "candidateNotReady": "Schlüss vor em Wächsel d Aawendigs-Identität, de signierti Interaktions-PING und d privati DM-Verifizierig ab.",
         "candidateVerificationExpired": "Kandidate-Verifizierigsnowiis sind abglaufe. Vor em Wächsel nomol verifiziere.",
@@ -1273,12 +1273,12 @@
       "retryCommands": "Befehl nomal probiere",
       "revokeButton": "Bot widerruefe",
       "revokeConfirm": {
-        "description": "Das stoppt sofort d'Discord-Zuestellig und Callbacks für die Installation. Pändenti Freigabe bliibet im Z8 zuegänglich.",
+        "description": "Das stoppt sofort d'Discord-Zuestellig und Callbacks für die Installation. Pändenti Freigabe bliibet im offdot.time zuegänglich.",
         "title": "Discord-Bot widerruefe?"
       },
-      "revokedAnnouncement": "Discord-Installation sofort widerruefe. Pändenti Freigabe bliibet im Z8-Postiigang zuegänglich.",
+      "revokedAnnouncement": "Discord-Installation sofort widerruefe. Pändenti Freigabe bliibet im offdot.time-Postiigang zuegänglich.",
       "revokeHeading": "Aktive Discord-Bot widerruefe",
-      "revokeHelp": "Stoppt sofort d'Discord-Autorisierig, während pändenti Freigabe im Z8-Postiigang verfüegbar bliibet.",
+      "revokeHelp": "Stoppt sofort d'Discord-Autorisierig, während pändenti Freigabe im offdot.time-Postiigang verfüegbar bliibet.",
       "rotateButton": "Token rotiere",
       "rotatedAnnouncement": "Discord-Bot-Token suuber rotiert, während d Unterhaltige und d Bstätigungscharten-Iigetümerschaft erhalte blibe sind.",
       "rotateHeading": "Discord-Bot-Token rotiere",
@@ -1363,7 +1363,7 @@
         "timecorrections": "Zitkorrekture"
       },
       "defaultFallback": "Standard-Fallback",
-      "defaultFallbackDescription": "Wenn die Vorlage de System-Standard verwendet, verschickt Z8 die System-Kopie und de Betreff:",
+      "defaultFallbackDescription": "Wenn die Vorlage de System-Standard verwendet, verschickt offdot.time die System-Kopie und de Betreff:",
       "definitions": {
         "absence-recorded-by-manager": {
           "description": "Benachrichtigt en Mitarbeiter, dass e vorgsetzti Person en Abweseheit für ihn erfasst hät.",
@@ -1439,7 +1439,7 @@
         "fallbackDescription": "Wird für d Validierig und als sichere Fallback bruucht, wenn de visuell Editor nöd cha darstelle.",
         "htmlFallback": "HTML-Fallback",
         "loading": "E-Mail-Editor wird glade…",
-        "singleLanguageNote": "E benutzerdefinierti Vorlag gaht gnau so wie gschribe an jede Empfänger, egal welli Sprach er het. Ohni Vorlag schickt Z8 s übersetzte Standard-E-Mail.",
+        "singleLanguageNote": "E benutzerdefinierti Vorlag gaht gnau so wie gschribe an jede Empfänger, egal welli Sprach er het. Ohni Vorlag schickt offdot.time s übersetzte Standard-E-Mail.",
         "subject": "Betreff"
       },
       "emailTemplates": "E-Mail-Vorlage",
@@ -2005,7 +2005,7 @@
         "conditionWorn": "Abgnützt",
         "confirmation": "Ich bestätige, dass ich di obe ufgfüehrti Uusrüstig am Usgabedatum übercho ha.",
         "contentHelp": "S Dokumänt listet uf, was usgee worde isch, wie's erfasst worde isch, damit de Mitarbeiter und di usgebendi Person uf Papier underschriibe chönd.",
-        "corrected": "spöter korrigiert, lueg Z8",
+        "corrected": "spöter korrigiert, lueg offdot.time",
         "create": "PDF erstelle",
         "description": "En Beleg vo de usgehene Uusrüstig (Übergabeprotokoll).",
         "done": "Fertig",
@@ -2031,7 +2031,7 @@
         "print": "Uusgab-PDF drucke",
         "quantity": "Aazahl",
         "ready": "S Uusgab-PDF isch parat zum Drucke und Underschriibe.",
-        "recordedAt": "Erfasst in Z8",
+        "recordedAt": "Erfasst in offdot.time",
         "reference": "Dokumäntereferenz",
         "returnDeadline": "Ruckgab-Frist",
         "returnRequired": "Ruckgab erforderlich",
@@ -2768,25 +2768,25 @@
         "approvalRules": {
           "confirmationLabel": "Bestätige, dass euse Freigaabeprozess veriibart isch",
           "confirmedLabel": "Bestätigt: Euse Freigaabeprozess isch veriibart",
-          "goLiveGroupHelperText": "Z8 prüeft, dass für jedi Person i de Go-Live-Gruppe jedi Art vo Aatrag cha entschiede werde. Ziitchorrekture bruched immer öpper für d Freigaab, will Löschaaträg und Datumsänderige e Freigaab bruched. D Bestätigung, dass de Freigaabeprozess veriibart isch, isch optional."
+          "goLiveGroupHelperText": "offdot.time prüeft, dass für jedi Person i de Go-Live-Gruppe jedi Art vo Aatrag cha entschiede werde. Ziitchorrekture bruched immer öpper für d Freigaab, will Löschaaträg und Datumsänderige e Freigaab bruched. D Bestätigung, dass de Freigaabeprozess veriibart isch, isch optional."
         },
         "firstWorkflows": {
           "actionLabel": "Ziiterfassig öffne",
-          "description": "Lueg, ob eui Organisation würkli aagfange hät, mit Z8 z schaffe.",
-          "helperText": "Z8 bemerkt s erschte Istämple, de erscht entschiedeni Aatrag und de erscht erfolgriichi Lohnexport us echter Aktivität. Das hät nie Iifluss uf d Go-Live-Bereitschaft.",
+          "description": "Lueg, ob eui Organisation würkli aagfange hät, mit offdot.time z schaffe.",
+          "helperText": "offdot.time bemerkt s erschte Istämple, de erscht entschiedeni Aatrag und de erscht erfolgriichi Lohnexport us echter Aktivität. Das hät nie Iifluss uf d Go-Live-Bereitschaft.",
           "title": "Erschti Workflows"
         },
         "organizationStructure": {
           "goLiveDescription": "Bestätige d Mitglieder, Teams und Verantwortigsberiiche vor em Go-Live.",
-          "goLiveHelperText": "Manuelli Überprüefig: Z8 cha nöd wüsse, ob eui Organisationsstruktur definitiv isch. Wenn Persone, Teams oder Vorgesetzti hinzuegfüegt oder entfernt werded, wird d Bestätigung ungültig."
+          "goLiveHelperText": "Manuelli Überprüefig: offdot.time cha nöd wüsse, ob eui Organisationsstruktur definitiv isch. Wenn Persone, Teams oder Vorgesetzti hinzuegfüegt oder entfernt werded, wird d Bestätigung ungültig."
         },
         "payrollReadiness": {
           "confirmationLabel": "Bestätige, dass euses Lohnexport-Setup veriibart isch",
           "confirmedLabel": "Bestätigt: Euses Lohnexport-Setup isch veriibart",
-          "goLiveGroupHelperText": "Z8 prüeft s Lohnexport-Setup für alli i de Go-Live-Gruppe: Exportziel, Lohnart-Zuordnige, bestätigti Aastelligsbedingige und Personalnummere. Ohni es aktivs Lohnexportziel isch de Lohnexport e optionali Integration und zellt nöd zum Checkliste-Fortschritt."
+          "goLiveGroupHelperText": "offdot.time prüeft s Lohnexport-Setup für alli i de Go-Live-Gruppe: Exportziel, Lohnart-Zuordnige, bestätigti Aastelligsbedingige und Personalnummere. Ohni es aktivs Lohnexportziel isch de Lohnexport e optionali Integration und zellt nöd zum Checkliste-Fortschritt."
         },
         "workPolicies": {
-          "goLiveGroupHelperText": "Z8 prüeft, dass hüt jedi Person i de Go-Live-Gruppe e gültigi Arbeitsrichtlinie hät. Iigladeni Persone werded über s Team prüeft, wo i ihrere Iiladig staht."
+          "goLiveGroupHelperText": "offdot.time prüeft, dass hüt jedi Person i de Go-Live-Gruppe e gültigi Arbeitsrichtlinie hät. Iigladeni Persone werded über s Team prüeft, wo i ihrere Iiladig staht."
         }
       },
       "progress": {
@@ -2832,7 +2832,7 @@
           "viaPolicy": "Freigaaberichtlinie {policy}"
         },
         "choosePerson": "Person uswähle",
-        "description": "Lueg, was Z8 für e Person i de Go-Live-Gruppe mache würdi: ihri Arbeitsrichtlinie, wer ihri Aaträg entscheidet und ihri Lohnexport-Voruussetzige. Nüt wird gspycheret oder gschickt.",
+        "description": "Lueg, was offdot.time für e Person i de Go-Live-Gruppe mache würdi: ihri Arbeitsrichtlinie, wer ihri Aaträg entscheidet und ihri Lohnexport-Voruussetzige. Nüt wird gspycheret oder gschickt.",
         "errors": {
           "memberNotChecked": "Die Person isch nüme i de Go-Live-Gruppe, drum git's nüt z simuliere. Lad d Siite neu, zum die aktuelli Gruppe z gseh.",
           "unavailable": "D Simulation hät nöd chönne abgschlosse werde."
@@ -2860,7 +2860,7 @@
         "runFor": "Go-Live für {name} durespiele",
         "running": "Wird berächnet…",
         "searchPerson": "Go-Live-Gruppe durchsueche",
-        "sheetDescription": "Was Z8 hüt für {name} mache würdi. Nüt wird gspicheret oder gschickt.",
+        "sheetDescription": "Was offdot.time hüt für {name} mache würdi. Nüt wird gspicheret oder gschickt.",
         "stage": {
           "departedNobody": "{name} het d Organisation verloo und niemert springt ii.",
           "labelled": "Stuefe {sequence}: {label}",
@@ -2984,10 +2984,10 @@
           "alreadyBilled": "In Clockodo scho abgrächnet. Als verrechebari Arbet importiert, nöd als fakturierti Arbet.",
           "billable": "Verrechebar",
           "noBillableValue": "Bereitgstellt ohni verrechebare Wert; wird als nöd-verrechebari Arbet übernoh.",
-          "noCustomer": "In Clockodo verrechebar, aber s Z8-Projekt hät kei Chund.",
+          "noCustomer": "In Clockodo verrechebar, aber s offdot.time-Projekt hät kei Chund.",
           "nonBillable": "Nöd verrechebar",
           "noProject": "In Clockodo verrechebar, aber dä Iitrag hät kei Projekt.",
-          "unmappedProject": "In Clockodo verrechebar, aber s Clockodo-Projekt isch keim Z8-Projekt zuegordnet."
+          "unmappedProject": "In Clockodo verrechebar, aber s Clockodo-Projekt isch keim offdot.time-Projekt zuegordnet."
         },
         "commitAccepted": "Akzeptierte Zeilen übernehmen",
         "commitConfirm": {
@@ -3026,7 +3026,7 @@
             "invalidRow": "De Kontakt hät kein bruuchbare Name.",
             "linkTargetMissing": "De usgwählti Chund git's nümme."
           },
-          "match": "Träffer in Z8",
+          "match": "Träffer in offdot.time",
           "nameTaken": "{name} hät de gliich Name und isch scho mit emene andere Kontakt verchnüpft",
           "noMatch": "Kein Träffer",
           "paging": {
@@ -3415,16 +3415,16 @@
       },
       "form": {
         "endsOn": "Letschte Tag",
-        "guidance": "Gib nur di tatsächliche Date ii; Z8 berechnet kei Periode und erfasst nöd, wele Fall zuedeckt wird. Gsetzlichi Richtlinie: nach de Geburt 8 Wuche, oder 12 Wuche nach ere Früeh- oder Mehrlingsgeburt oder uf Wunsch vo de Mitarbeiterin, wänn innerhalb vo de 8 Wuche e Behinderig vom Chind ärztlich feschtgstellt wird, plus d Täg vo de Schutzfrist vor de Geburt, wo dur e vorzitigi Entbindig verchürzt worde sind. Es vollständigs Verbot dur es ärztlichs Zügnis gilt für di dadezue gnännte Date. Zum es Datum z korrigiere, erklär d Periode für ungültig und erfass e neui.",
+        "guidance": "Gib nur di tatsächliche Date ii; offdot.time berechnet kei Periode und erfasst nöd, wele Fall zuedeckt wird. Gsetzlichi Richtlinie: nach de Geburt 8 Wuche, oder 12 Wuche nach ere Früeh- oder Mehrlingsgeburt oder uf Wunsch vo de Mitarbeiterin, wänn innerhalb vo de 8 Wuche e Behinderig vom Chind ärztlich feschtgstellt wird, plus d Täg vo de Schutzfrist vor de Geburt, wo dur e vorzitigi Entbindig verchürzt worde sind. Es vollständigs Verbot dur es ärztlichs Zügnis gilt für di dadezue gnännte Date. Zum es Datum z korrigiere, erklär d Periode für ungültig und erfass e neui.",
         "kind": "Art vo de Periode",
         "limits": "Arbeitszitbeschränkige: Arbeit dörf innerhalb vo de gsetzliche Grenze plant werde",
-        "limitsGuidance": "Gib nur di tatsächliche Date ii, beidi sind erforderlich; Z8 erfasst nöd, wele Fall zuedeckt wird. A dene Täg gelted di gsetzliche Grenze: höchstens 8,5 Stunde pro Tag und 90 Stunde innerhalb vo 14 ufenandfolgende Täg (unter 18: 8 und 80), mindestens 11 Stunde ununterbrochni Ruehezit, kei Arbeit zwüschet 20:00 und 06:00 Uhr und nöd a Sunntige und gsetzliche Fiirtig (Usnahme bis 22:00 Uhr sowie für Sunntige und Fiirtig werdet under Prüefige & Konflikt berücksichtigt; Überstunde und Nachtarbeit bruched e Bewilligung, wo une erfasst wird). Fiirtig sind die, wo de Mitarbeiterin i de Fiirtig-Istellige zuegwise sind; ohni Zueordnig werdet nur Sunntige beurteilt. D Veröffentlichig vonere Schicht, wo degäge verstoosst, wird abglehnt. Zum es Datum z korrigiere, erklär d Periode für ungültig und erfass e neui.",
+        "limitsGuidance": "Gib nur di tatsächliche Date ii, beidi sind erforderlich; offdot.time erfasst nöd, wele Fall zuedeckt wird. A dene Täg gelted di gsetzliche Grenze: höchstens 8,5 Stunde pro Tag und 90 Stunde innerhalb vo 14 ufenandfolgende Täg (unter 18: 8 und 80), mindestens 11 Stunde ununterbrochni Ruehezit, kei Arbeit zwüschet 20:00 und 06:00 Uhr und nöd a Sunntige und gsetzliche Fiirtig (Usnahme bis 22:00 Uhr sowie für Sunntige und Fiirtig werdet under Prüefige & Konflikt berücksichtigt; Überstunde und Nachtarbeit bruched e Bewilligung, wo une erfasst wird). Fiirtig sind die, wo de Mitarbeiterin i de Fiirtig-Istellige zuegwise sind; ohni Zueordnig werdet nur Sunntige beurteilt. D Veröffentlichig vonere Schicht, wo degäge verstoosst, wird abglehnt. Zum es Datum z korrigiere, erklär d Periode für ungültig und erfass e neui.",
         "mandatory": "Zwingend: Es dörf kei Arbeit plant werde",
         "periodTitle": "Schutzfrist erfasse",
         "startsOn": "Erschte Tag",
         "submit": "Periode erfasse",
         "waivable": "Verzichtbar: Arbeit dörf plant werde, solang d Mitarbeiterin bereit dezue isch",
-        "waivableGuidance": "Gib nur di tatsächliche Date ii; Z8 berechnet kei Periode und erfasst nöd, wele Fall zuedeckt wird. Gsetzlichi Richtlinie: 6 Wuche vor em erwartete Geburtstermin bis zum Tag vo de Geburt; nach emne Schwangerschaftsverlust 2, 6 oder 8 Wuche ab de 13., 17. oder 20. Wuche. Es dörf kei Arbeit plant werde, bis d Mitarbeiterin erklärt, dass sie bereit dezue isch; sie chan das jederzeit widerruefe. Zum es Datum z korrigiere, erklär d Periode für ungültig und erfass e neui, wo e neui Erchlärig brucht."
+        "waivableGuidance": "Gib nur di tatsächliche Date ii; offdot.time berechnet kei Periode und erfasst nöd, wele Fall zuedeckt wird. Gsetzlichi Richtlinie: 6 Wuche vor em erwartete Geburtstermin bis zum Tag vo de Geburt; nach emne Schwangerschaftsverlust 2, 6 oder 8 Wuche ab de 13., 17. oder 20. Wuche. Es dörf kei Arbeit plant werde, bis d Mitarbeiterin erklärt, dass sie bereit dezue isch; sie chan das jederzeit widerruefe. Zum es Datum z korrigiere, erklär d Periode für ungültig und erfass e neui, wo e neui Erchlärig brucht."
       },
       "kind": {
         "limitsPeriod": "Arbeitszitbeschränkige",
@@ -3451,7 +3451,7 @@
         "confirmDeclare": "Erchlärig bestätige",
         "declare": "Bereitschaft erkläre",
         "declaredAttested": "Erchlärig dur en Org-Admin bestätigt",
-        "declaredSelf": "I Z8 erklärt",
+        "declaredSelf": "I offdot.time erklärt",
         "declaredToast": "Bereitschaft erklärt",
         "declareExplanation": "Du erklärsch, dass du ab jetzt bereit bisch, i dere Periode z schaffe. Das isch dini freii Entscheidig, und du chasch sie da jederzeit mit sofortiger Würkig widerruefe.",
         "effectiveFrom": "Wirksam ab ({timezone})",
@@ -3465,7 +3465,7 @@
         },
         "revoke": "Bereitschaft widerruefe",
         "revokedAttested": "Widerruef dur en Org-Admin bestätigt",
-        "revokedSelf": "I Z8 widerruefe",
+        "revokedSelf": "I offdot.time widerruefe",
         "revokedToast": "Bereitschaft widerruefe",
         "scheduled": "Nonig bereit zum schaffe, bereit ab {effective}",
         "willing": "Bereit zum schaffe",
@@ -3569,7 +3569,7 @@
         "copyCommand": "Kopiere",
         "copyFailed": "Link-Befehl hät nöd chönne kopiert werde",
         "description": "Verwalte, wie dis Konto mit de Chat-Kanäl vo dinere Organisation verchnüpft isch.",
-        "discordInstructions": "Führ dä eimoligi Slash-Befehl bim Discord-Bot us (Z8 überprüeft denn d Zuestellig per Direktnachricht):",
+        "discordInstructions": "Führ dä eimoligi Slash-Befehl bim Discord-Bot us (offdot.time überprüeft denn d Zuestellig per Direktnachricht):",
         "dmRecheckFailed": "Discord-Direktnachrichte händ nöd chönne überprüft werde.",
         "dmVerified": "Zuestellig vo Discord-Direktnachrichte isch überprüft.",
         "errors": {
@@ -3586,10 +3586,10 @@
         "hints": {
           "discordEnableDms": "D Discord-Dateschutziistellige händ Direktnachrichte vo dem Bot blockiert (Fehler 50007). Öffn dini Discord-Server-Dateschutziistellige, aktivier Direktnachrichte, stell sicher, dass de Bot nöd blockiert isch, und klick uf «DM-Zuestellig überprüefe».",
           "discordLinkRequired": "Generier en churzlebige Link-Code und führ `/link` bim Discord-Bot vo dinere Organisation us.",
-          "discordShareServer": "Z8 hät kei Discord-DM chönne öffne, will du kein Server mit dem Bot teilsch. Tritt eme gmeinsame Server mit em Bot bii, aktivier Direktnachrichte für dä Server und klick uf «DM-Zuestellig überprüefe».",
+          "discordShareServer": "offdot.time hät kei Discord-DM chönne öffne, will du kein Server mit dem Bot teilsch. Tritt eme gmeinsame Server mit em Bot bii, aktivier Direktnachrichte für dä Server und klick uf «DM-Zuestellig überprüefe».",
           "remediation": "D Verbindig vo dinere Organisation bruucht d Ufmerksamkeit vome Administrator, bevor de Status überprüft werde chan.",
           "slackLinkRequired": "Generier en churzlebige Link-Code und führ en in Slack us, zum dis Konto z verbinde.",
-          "startPrivateChat": "Öffn e Direktnachricht mit em Bot, damit Z8 privati Benachrichtigunge zuestelle chan.",
+          "startPrivateChat": "Öffn e Direktnachricht mit em Bot, damit offdot.time privati Benachrichtigunge zuestelle chan.",
           "teamsLinkRequired": "Generier en churzlebige Link-Code und schick en imene 1:1-Chat mit de Teams-App vo dinere Organisation.",
           "telegramLinkRequired": "Generier en churzlebige Link-Code und schick en an Telegram-Bot vo dinere Organisation.",
           "verificationError": "Verbindigsstatus hät nöd chönne überprüft werde. Probier's nomol z überprüefe."
@@ -3600,7 +3600,7 @@
         "replacementChannelEnrolledHint": "Du bisch für d Ersatzverbindig aagmoldä. Din aktuelle Live-Link bliibt aktiv, bis din Admin de Wächsel abschlüsst.",
         "replacementChannelHint": "Verchnüpf de vorbereiteti Ersatz vor em Wächsel. Dini aktuelle Benachrichtigunge laufed ohni Unterbrächig wiiter, bis din Admin wächslet.",
         "replacementChannelTitle": "Ersatz-{provider}-Verbindig isch bereitgstellt",
-        "replacementDiscordInstructions": "Führ dä eimoligi Slash-Befehl bim Ersatz-Discord-Bot vo dinere Organisation us (Z8 überprüeft denn d DM-Zuestellig):",
+        "replacementDiscordInstructions": "Führ dä eimoligi Slash-Befehl bim Ersatz-Discord-Bot vo dinere Organisation us (offdot.time überprüeft denn d DM-Zuestellig):",
         "replacementEnrolled": "Aagmoldä",
         "replacementSlackInstructions": "Schick die eimoligi Nachricht inere Direktnachricht an d Ersatz-Slack-App vo dinere Organisation:",
         "replacementTeamsInstructions": "Schick die eimoligi Nachricht imene 1:1-Chat mit de Ersatz-Teams-App vo dinere Organisation:",
@@ -3611,7 +3611,7 @@
           "connected": "Verbunde",
           "couldNotVerify": "Hät nöd chönne überprüft werde"
         },
-        "teamsInstructions": "Schick die eimoligi Nachricht imene 1:1-Chat mit de Z8-App in Microsoft Teams:",
+        "teamsInstructions": "Schick die eimoligi Nachricht imene 1:1-Chat mit de offdot.time-App in Microsoft Teams:",
         "telegramInstructions": "Schick dä eimolig Befehl imene private Chat mit em Telegram-Bot vo dinere Organisation:",
         "title": "Chat-Verbindige",
         "unlink": "Verchnüpfig trenne",
@@ -3644,7 +3644,7 @@
         "connect": "Slack verbinden",
         "connectFailed": "Die Slack-Verbindung konnte nicht gestartet werden. Versuchen Sie es erneut.",
         "connectRetired": "Deployment-verwaltete Slack OAuth isch igstellt worde. Richtet euri organisations-eigeni Slack-App obedra ii.",
-        "connectUnavailable": "Slack ist auf dieser Z8-Installation nicht verfügbar.",
+        "connectUnavailable": "Slack ist auf dieser offdot.time-Installation nicht verfügbar.",
         "description": "Konfiguriere Slack-Benachrichtigunge für dini Organisation.",
         "orgOwnedConnectHint": "Bereit d'organisations-eigeni Slack-App vor, überprüef si und wechsle zu ihre mit em Iirichtigsworkflow obedra."
       },
@@ -3925,7 +3925,7 @@
       "enabledDescription": "Wänn das usgschaltet wird, stoppt d Erfassig für alli. Erfassti Positione bliibed bis zu ihrem Löschdatum erhalte.",
       "loadFailed": "Einstellungen zur Positionserfassung konnten nicht geladen werden",
       "noNotice": "Es isch no kei Hiwiis veröffentlicht. Bim Spichere vore Zwäck-Erchlärig wird Version 1 veröffentlicht.",
-      "noticeDescription": "Was d Mitarbeiter zuestimmed: De fescht Text vo Z8 und dini Zwäck-Erchlärig. Wänn de Zwäck bearbeitet wird oder Positione länger bhalte wärded, wird e neui Version veröffentlicht; s Verchürze vor Ufbewahrig nöd.",
+      "noticeDescription": "Was d Mitarbeiter zuestimmed: De fescht Text vo offdot.time und dini Zwäck-Erchlärig. Wänn de Zwäck bearbeitet wird oder Positione länger bhalte wärded, wird e neui Version veröffentlicht; s Verchürze vor Ufbewahrig nöd.",
       "noticeTitle": "Positions-Hiwiis",
       "previousVersions": "Früecheri Versione",
       "publishesVersion": "Bim Spichere wird d Hiwiis-Version {version} veröffentlicht. Jedi bestehndi Iwilligung verfallt, bis d Mitarbeiter wider zuestimmed.",
@@ -4004,7 +4004,7 @@
         "other": "Anders"
       },
       "helpImproveProduct": "Helfe Sie eus, die App z'verbessere",
-      "helpImproveProductDescription": "Teile Sie Nutzigsdate, demit mir Z8 zueverlässiger und nützlicher mache chönd.",
+      "helpImproveProductDescription": "Teile Sie Nutzigsdate, demit mir offdot.time zueverlässiger und nützlicher mache chönd.",
       "information": "Profilinformatione",
       "informationDescription": "Aktualisier dini persönleche Informatione und dis Profilbild",
       "lastName": "Nachname",
@@ -4467,10 +4467,10 @@
       },
       "revoke": {
         "confirmButton": "Sofortige Widerruef bestätige",
-        "dialogDescription": "En Widerruef beändet die lokali Autorisierig für die Installation sofort. Die asynchroni Bereinigig entfernt nur d Aameldedate vo dere Organisation und laht gmeinsami Deployment-Aameldedate und anderi Organisatione unberüehrt. Pändenti Gnähmigunge bliibet im Z8-Postigang verfüegbar.",
+        "dialogDescription": "En Widerruef beändet die lokali Autorisierig für die Installation sofort. Die asynchroni Bereinigig entfernt nur d Aameldedate vo dere Organisation und laht gmeinsami Deployment-Aameldedate und anderi Organisatione unberüehrt. Pändenti Gnähmigunge bliibet im offdot.time-Postigang verfüegbar.",
         "dialogTitle": "Zuegriff uf {channel} sofort widerruefe?",
         "openButton": "Zuegriff sofort widerruefe",
-        "successAnnouncement": "Installation sofort widerruefe. Pändenti Gnähmigunge bliibet im Z8-Postigang zuegänglich."
+        "successAnnouncement": "Installation sofort widerruefe. Pändenti Gnähmigunge bliibet im offdot.time-Postigang zuegänglich."
       },
       "rotate": {
         "dialogDescription": "Gib neui Aameldedate für die genau gliichi App und de gliich Workspace ii. Bestehendi DM-Konversatione, Mitarbeiter-Verchnüpfige und offeni Gnähmigungschartene bliibet erhalte.",
@@ -4493,7 +4493,7 @@
     },
     "reportShareLinks": {
       "description": "Alli Links aaluege und widerruefe, wo es Projekt- oder en Chundebricht teiled",
-      "pageDescription": "Links, wo öpperem usserhalb vo Z8 en iigfrorene Snapshot vome Projekt- oder Chundebricht zeiged. Wänn en Link widerruefe wird, funktioniert er sofort nümme und sin Snapshot wird glöscht.",
+      "pageDescription": "Links, wo öpperem usserhalb vo offdot.time en iigfrorene Snapshot vome Projekt- oder Chundebricht zeiged. Wänn en Link widerruefe wird, funktioniert er sofort nümme und sin Snapshot wird glöscht.",
       "projectsDisabledNotice": {
         "description": "«Projäkt» isch für die Organisation aktuell deaktiviert, drum chönd keini neue Freigaab-Links für Bricht erstellt werde. Du chasch bestahndi Links da aber immer no überprüefe und widerruefe.",
         "title": "«Projäkt» isch abgschalte"
@@ -4627,7 +4627,7 @@
         "inFlightNotifications": "Laufendi Benachrichtigunge",
         "inFlightNotificationsHint": "A die ursprünglichi Installation bunde, ohni dopplets Nochmal-Sende",
         "outstandingApprovals": "Usschtehendi Freigabechartene",
-        "outstandingApprovalsHint": "{refresh} Aktualisierigs-Ufträg i de Warteschlang; alti Chartene bhalted ihri Z8-Review-Links",
+        "outstandingApprovalsHint": "{refresh} Aktualisierigs-Ufträg i de Warteschlang; alti Chartene bhalted ihri offdot.time-Review-Links",
         "unknownReachability": "Unbekannti Erreichbarkeit",
         "unknownReachabilityHint": "Verchnüpfti Identität, wo s Ersatz-DM no nöd überprüft worde isch",
         "verifiedReachable": "Als erreichbar bestätigt",
@@ -4638,7 +4638,7 @@
       "refreshedAnnouncement": "Vorschau vo de Uswirkige vom Slack-Wächsel aktualisiert.",
       "retirement": {
         "deadline": "Frist für die automatischi Deaktivierig: {deadline}",
-        "description": "Installatione, wo deaktiviert werded, aktualisiered ihri bestehende Freigabechartene wiiter, bis alli offene Chartene erledigt sind oder d 30-Täg-Frist erreicht isch. Usschtehendi Freigabe bliibed immer im Z8-Iigangschorb verfügbar.",
+        "description": "Installatione, wo deaktiviert werded, aktualisiered ihri bestehende Freigabechartene wiiter, bis alli offene Chartene erledigt sind oder d 30-Täg-Frist erreicht isch. Usschtehendi Freigabe bliibed immer im offdot.time-Iigangschorb verfügbar.",
         "noDeadline": "Wird deaktiviert, sobald offeni Chartene erledigt sind",
         "outstandingCount": "{count} offeni Chartene / Ufträg",
         "previousApp": "Bisherigi Slack-App",
@@ -4746,7 +4746,7 @@
       "description": "Bereitstelle und überprüefe vonere organisations-eigene Single-Tenant Microsoft Teams App, ohni dini aktive Teams-Tenants z unterbreche. De Wächsel erfolgt separat, nachdem d Überprüfig erfolgriich gsi isch.",
       "emptyPrompt": "Generier es dedizierte Single-Tenant Teams-App-Paket, en Messaging-Endpunkt und Rollout-Aawiisige fürs Microsoft Teams Admin Center. Dini aktuelli Teams-Bereitstellig verarbeitet während em ganze Setup wiiterhin Dateverchehr.",
       "errors": {
-        "appClaimed": "Die Microsoft Teams App-ID wird scho vonere andere Z8-Organisation beaasprucht.",
+        "appClaimed": "Die Microsoft Teams App-ID wird scho vonere andere offdot.time-Organisation beaasprucht.",
         "candidateNotFound": "Kandidaten-Teams-Setup isch nöd gfunde worde. Lad d Siite neu und bereite d App nomol vor.",
         "credentialsMissing": "Gspeichereti Aameldedate händ nöd chönne gfunde werde. Gib dini Single-Tenant-Aameldedate nomol ii und speicher si.",
         "credentialsNotConfigured": "Speicher dini Single-Tenant Teams-Aameldedate, bevor du de proaktivi Test ausführsch.",
@@ -4758,7 +4758,7 @@
         "proactiveTestFailed": "Die proaktivi privati Testnochricht hät nöd chönne gsendet werde.",
         "refreshFailed": "Teams-Verifizierigsstatus hät nöd chönne aktualisiert werde.",
         "saveCredentialsFailed": "Single-Tenant-Teams-Aameldedate händ nöd chönne gspeicheret werde.",
-        "tenantClaimed": "Dä Microsoft-Teams-Tenant isch bereits mitere andere Z8-Organisation verbunde.",
+        "tenantClaimed": "Dä Microsoft-Teams-Tenant isch bereits mitere andere offdot.time-Organisation verbunde.",
         "tenantMismatch": "Die erfassti Unterhaltig ghört zuneme andere Microsoft-Teams-Tenant. Schick em Kandidaten-Bot e Nochricht usem konfigurierte Tenant und probiers nomol."
       },
       "manifestDownloaded": "Teams-App-Manifest abeglade.",
@@ -4798,7 +4798,7 @@
           "title": "Single-Tenant-Aameldedate & Tenant-Eigetum"
         },
         "inboundProof": {
-          "description": "Öffne en persönliche 1:1-Chat mit dim Kandidaten-Teams-Bot und schick e Nochricht (z. B. «verify»), damit Z8 din Bot-Framework-Token, d App-ID, d Tenant-ID und die persönlechi Chat-Erreichbarkeit bestätigt.",
+          "description": "Öffne en persönliche 1:1-Chat mit dim Kandidaten-Teams-Bot und schick e Nochricht (z. B. «verify»), damit offdot.time din Bot-Framework-Token, d App-ID, d Tenant-ID und die persönlechi Chat-Erreichbarkeit bestätigt.",
           "retry": "Iigehendi Aktivität nomol überprüefe",
           "title": "Authentifizierti iigehendi Aktivität (passendi App & passende Tenant)"
         },
@@ -4847,7 +4847,7 @@
         "invalidCredentials": "Überprüef dini Microsoft App ID, Entra Tenant ID und s Client Secret und probier's nomal.",
         "invalidReplacementSettings": "Überprüef die neue Teams-Iistellige (Ziit, Ziitzone und Eskalations-Timeout) und probier's nomal.",
         "migrationBlocked": "Beheb d Microsoft Teams-Migrationsblocker, bevor du wäggslisch.",
-        "missingPrivateReachability": "Schick zerst e persönlichi 1:1-Nachricht a de Teams-Bot, damit Z8 d Erreichbarkeit vor em Teste cha erfasse.",
+        "missingPrivateReachability": "Schick zerst e persönlichi 1:1-Nachricht a de Teams-Bot, damit offdot.time d Erreichbarkeit vor em Teste cha erfasse.",
         "prepareRestoreFailed": "D Widerherstellig vo dere Microsoft Teams-Installazion hät nöd chönne gstartet wärde.",
         "refreshFailed": "D Vorschou für de Microsoft Teams-Wäggsel hät nöd chönne aktualisiert wärde.",
         "revokeFailed": "Microsoft Teams-Installazion hät nöd chönne widerruefe wärde.",
@@ -4906,10 +4906,10 @@
         "previousTenant": "Früenere Teams-Tenant",
         "title": "Microsoft Teams-Tenants im Abbau"
       },
-      "revokedAnnouncement": "Usgwählti Microsoft Teams-Installation sofort widerrüefe. Anderi Tenants und Z8-Iigangs-Gnähmigunge bliibed unberüehrt.",
+      "revokedAnnouncement": "Usgwählti Microsoft Teams-Installation sofort widerrüefe. Anderi Tenants und offdot.time-Iigangs-Gnähmigunge bliibed unberüehrt.",
       "revokeDialog": {
         "confirm": "Sofortige Widerruef bestätige",
-        "description": "Wänn {label} widerrüefsch, wird di lokali Autorisierig sofort und nur für die Installation beendet. Anderi uslaufendi Tenants, dini aktivi Teams-App, gmeinsami Deployment-Zuegangsdate und usstehendi Gnähmigunge im Z8-Iigang bliibed unberüehrt.",
+        "description": "Wänn {label} widerrüefsch, wird di lokali Autorisierig sofort und nur für die Installation beendet. Anderi uslaufendi Tenants, dini aktivi Teams-App, gmeinsami Deployment-Zuegangsdate und usstehendi Gnähmigunge im offdot.time-Iigang bliibed unberüehrt.",
         "title": "Microsoft Teams-Installation widerrüefe?"
       },
       "revokeTenantButton": "Tenant widerrüefe",
@@ -4947,7 +4947,7 @@
       "credentialsSaved": "Telegram-Bot-Identität überprüft und e neui Credential-Revision gspeicheret.",
       "errors": {
         "actionFailed": "D Telegram-Bot-Aktion hät nöd chönne abgschlosse werde. Probier's nomal.",
-        "botClaimedByOtherOrg": "Dä Telegram-Bot wird scho vonere andere Z8-Organisation beaasprucht.",
+        "botClaimedByOtherOrg": "Dä Telegram-Bot wird scho vonere andere offdot.time-Organisation beaasprucht.",
         "candidateChatRequired": "Schick /start an din Kandidat-Bot uf Telegram oder gib zersch dini Telegram-Chat-ID aa.",
         "candidateNotReady": "Schlüss d Überprüfige für Bot-Identität, Webhook-Empfang und privati Zuestellig ab, bevort wäxlisch.",
         "candidateVerificationExpired": "D Verifizierigs-Bwiis für de Kandidat sind abgloffe. Bitte vor em Wäxle nomal überprüefe.",
@@ -4990,8 +4990,8 @@
       "retryCommandsButton": "Befehls-Registrierig nomal probiere",
       "retryWebhookButton": "Webhook-Registrierig nomal probiere",
       "revokeButton": "Zuegriff widerruefe",
-      "revoked": "Telegram-Installation sofort widerruefe. Hängigi Gnähmigunge bliibid in Z8 verfüegbar.",
-      "revokeDescription": "Stoppt sofort di lokali Autorisierig und reiht s generationsgschützte Webhook-Uufrüme ii. Offnigi Gnähmigunge bliibid in Z8 zuegänglich.",
+      "revoked": "Telegram-Installation sofort widerruefe. Hängigi Gnähmigunge bliibid in offdot.time verfüegbar.",
+      "revokeDescription": "Stoppt sofort di lokali Autorisierig und reiht s generationsgschützte Webhook-Uufrüme ii. Offnigi Gnähmigunge bliibid in offdot.time zuegänglich.",
       "revokeTitle": "Aktive Telegram-Bot widerruefe",
       "rotateButton": "Token rotiere",
       "rotated": "Telegram-Bot-Token rotiert; Installation, Konversatione und Webhook-Route sind bibhalte worde.",
@@ -5005,8 +5005,8 @@
         "pending": "Ausstehend"
       },
       "steps": {
-        "commandsHint": "Registriert die 11 Z8-Slash-Befehle unabhängig voneinander, sodass Fehlversuche ohne Änderung der Anmeldedaten wiederholt werden können.",
-        "commandsPassed": "Alle 11 Z8-Befehle im Telegram-Bot-Menü registriert.",
+        "commandsHint": "Registriert die 11 offdot.time-Slash-Befehle unabhängig voneinander, sodass Fehlversuche ohne Änderung der Anmeldedaten wiederholt werden können.",
+        "commandsPassed": "Alle 11 offdot.time-Befehle im Telegram-Bot-Menü registriert.",
         "commandsTitle": "3. Befehlsregistrierung",
         "identityHint": "Überprüft die numerische Telegram-Bot-ID und beansprucht die Eigentümerschaft, bevor die Webhook-Einstellungen geändert werden.",
         "identityTitle": "1. Bot-Identität",
@@ -5473,7 +5473,7 @@
       "listDescription": "Archivierte Fahrzeuge können nicht mehr ausgewählt werden, bleiben aber bei den Arbeiten erhalten, bei denen sie erfasst wurden.",
       "loadFailed": "Fahrzeuge konnten nicht geladen werden.",
       "logbookNotice": {
-        "description": "Z8 erfasst, welches Fahrzeug während der Arbeit gefahren wurde, sowie dessen Kilometerstände. Es handelt sich nicht um ein steuerkonformes Fahrtenbuch: Zählerstände können korrigiert werden, und es werden weder Fahrtzweck noch Geschäftspartner erfasst.",
+        "description": "offdot.time erfasst, welches Fahrzeug während der Arbeit gefahren wurde, sowie dessen Kilometerstände. Es handelt sich nicht um ein steuerkonformes Fahrtenbuch: Zählerstände können korrigiert werden, und es werden weder Fahrtzweck noch Geschäftspartner erfasst.",
         "title": "Kein steuerliches Fahrtenbuch"
       },
       "noActive": "Keine aktiven Fahrzeuge. Fügen Sie ein Fahrzeug hinzu oder stellen Sie ein archiviertes wieder her.",

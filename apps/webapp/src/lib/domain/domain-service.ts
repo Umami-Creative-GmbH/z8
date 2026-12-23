@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { type AuthConfig, organizationBranding, organizationDomain } from "@/db/schema";
 import { env } from "@/env";
+import { HOSTED_DOMAIN, RETIRED_HOSTED_ZONE } from "@/lib/hosted-domain";
 import { getConfiguredProviders } from "@/lib/social-oauth";
 import { normalizeCustomDomain } from "./custom-domain-hostname";
 import { domainCache } from "./domain-cache";
@@ -159,7 +160,12 @@ export async function registerCustomDomain(
 	_isPrimary = false,
 ): Promise<{ id: string; verificationToken: string }> {
 	const normalizedDomain = normalizeCustomDomain(domain);
-	for (const root of [getPlatformRootDomain(), normalizeDomainHost(env.MAIN_DOMAIN ?? null)]) {
+	for (const root of [
+		getPlatformRootDomain(),
+		normalizeDomainHost(env.MAIN_DOMAIN ?? null),
+		HOSTED_DOMAIN,
+		RETIRED_HOSTED_ZONE,
+	]) {
 		const hostname = root?.replace(/\.$/, "");
 		if (hostname && (normalizedDomain === hostname || normalizedDomain.endsWith(`.${hostname}`))) {
 			throw new Error("This domain is reserved for the platform");

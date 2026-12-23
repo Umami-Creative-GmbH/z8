@@ -6,36 +6,36 @@
         "amountLabel": "Amount due",
         "body": "Invoice {invoiceNumber} for {organizationName} is ready.",
         "dueDateLabel": "Due date",
-        "subject": "Your Z8 invoice {invoiceNumber} is ready",
+        "subject": "Your offdot.time invoice {invoiceNumber} is ready",
         "title": "Your invoice is ready"
       },
       "paymentFailed": {
         "action": "Update payment method",
         "body": "We could not collect {invoiceAmount} for {organizationName}.",
         "retry": "Please update your payment method before the next retry on {paymentRetryDate} to avoid service interruption.",
-        "subject": "Action needed: Z8 payment failed",
+        "subject": "Action needed: offdot.time payment failed",
         "title": "Your payment failed"
       },
       "subscriptionPaused": {
         "action": "Manage billing",
         "body": "The {planName} subscription for {organizationName} is paused.",
         "limits": "Time tracking data remains available, but paid plan features may be limited until billing is resumed.",
-        "subject": "Your Z8 subscription is paused",
+        "subject": "Your offdot.time subscription is paused",
         "title": "Your subscription is paused"
       },
       "subscriptionResumed": {
         "action": "View billing details",
-        "active": "Your paid Z8 features are active again.",
+        "active": "Your paid offdot.time features are active again.",
         "body": "The {planName} subscription for {organizationName} resumed on {resumeDate}.",
-        "subject": "Your Z8 subscription has resumed",
+        "subject": "Your offdot.time subscription has resumed",
         "title": "Your subscription has resumed"
       },
       "trialEnding": {
         "action": "Review billing settings",
         "body": "Your {planName} trial for {organizationName} ends on {trialEndsAt}.",
-        "paymentMethod": "To keep Z8 running without interruption, add a payment method in billing settings.",
-        "subject": "{daysRemaining, plural, one {Your Z8 trial ends in # day} other {Your Z8 trial ends in # days}}",
-        "subjectSoon": "Your Z8 trial ends soon",
+        "paymentMethod": "To keep offdot.time running without interruption, add a payment method in billing settings.",
+        "subject": "{daysRemaining, plural, one {Your offdot.time trial ends in # day} other {Your offdot.time trial ends in # days}}",
+        "subjectSoon": "Your offdot.time trial ends soon",
         "title": "Your trial is ending"
       },
       "values": {
@@ -94,7 +94,7 @@
       "categories": "Data included",
       "expiresAt": "Available until",
       "fileSize": "File size",
-      "note": "Sign in to Z8 as an organization admin to download the file. Each download starts with a fresh, secure link. After the date above, the export file is deleted automatically.",
+      "note": "Sign in to offdot.time as an organization admin to download the file. Each download starts with a fresh, secure link. After the date above, the export file is deleted automatically.",
       "title": "Your data export is ready"
     },
     "invitation": {
@@ -129,7 +129,7 @@
       "suspended": "The requirement is currently suspended. Re-enabling it restores the assigned deadline."
     },
     "notification": {
-      "openAction": "Open Z8"
+      "openAction": "Open offdot.time"
     },
     "organizationDeletion": {
       "action": "Recover organization",
@@ -180,16 +180,16 @@
       "ipAddress": "IP address",
       "notYou": "If you did not make this change, secure your account now: change your password and review your security settings.",
       "passwordChanged": {
-        "description": "The password of your Z8 account was changed.",
+        "description": "The password of your offdot.time account was changed.",
         "title": "Password changed"
       },
       "time": "Time",
       "twoFactorDisabled": {
-        "description": "Two-factor authentication was turned off for your Z8 account.",
+        "description": "Two-factor authentication was turned off for your offdot.time account.",
         "title": "Two-factor authentication disabled"
       },
       "twoFactorEnabled": {
-        "description": "Two-factor authentication was turned on for your Z8 account.",
+        "description": "Two-factor authentication was turned on for your offdot.time account.",
         "title": "Two-factor authentication enabled"
       }
     },
@@ -215,7 +215,7 @@
       "verifyEmail": "Verify your email address"
     },
     "vacationLeaveNotice": {
-      "action": "Request vacation in Z8",
+      "action": "Request vacation in offdot.time",
       "contact": "If something prevents you from taking these days in time, please talk to {organization} before the deadline.",
       "correction": "This notice corrects an earlier notice that gave {previousDeadline} as the deadline. That date was wrong; the deadline is {deadline}.",
       "daysValue": "{days, plural, one {# day} other {# days}}",
@@ -234,7 +234,7 @@
     },
     "verification": {
       "action": "Verify email address",
-      "body": "Welcome to Z8! Please verify your email address with the button below to finish your registration.",
+      "body": "Welcome to offdot.time! Please verify your email address with the button below to finish your registration.",
       "note": "If you did not create an account, you can ignore this email. The link expires in 1 hour.",
       "title": "Verify your email address"
     }

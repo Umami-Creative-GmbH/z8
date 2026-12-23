@@ -190,7 +190,7 @@ function SettingsForm({
 								onChange={(event) => field.handleChange(event.target.value)}
 								disabled={isSaving}
 							>
-								<option value="auto">{t("Z8 preference")}</option>
+								<option value="auto">{t("offdot.time preference")}</option>
 								<option value="de">{t("German")}</option>
 								<option value="en">{t("English")}</option>
 							</select>
@@ -218,7 +218,7 @@ function SettingsForm({
 			</form>
 			<UpdateCheck />
 			<div className="settings-footer">
-				<span>z8 Timer {settings.version}</span>
+				<span>offdot.time {settings.version}</span>
 				{isAuthenticated && (
 					<button
 						type="button"

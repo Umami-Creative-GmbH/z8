@@ -128,7 +128,7 @@
       "back": "Powrót do finansów wydatków",
       "bulk": {
         "action": "Oznacz jako zwrócone",
-        "description": "Każdy wybrany wydatek zostaje zwrócony w całości, w jego pierwotnej walucie, z tą datą płatności i numerem referencyjnym. Z8 nie dokonuje transferu pieniędzy.",
+        "description": "Każdy wybrany wydatek zostaje zwrócony w całości, w jego pierwotnej walucie, z tą datą płatności i numerem referencyjnym. offdot.time nie dokonuje transferu pieniędzy.",
         "failed": "Nie udało się oznaczyć wydatków jako zwróconych. Spróbuj ponownie.",
         "nothing": "Żadna pozycja nie oczekuje tutaj na pełny zwrot. Płatność nie została zarejestrowana.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Pokaż wszystkie zatwierdzone wydatki",
         "title": "{count, plural, one {# zatwierdzony wydatek oczekuje na zwrot i nie jest objęty zakresem żadnego koordynatora ds. wydatków} few {# zatwierdzone wydatki oczekują na zwrot i nie są objęte zakresem żadnego koordynatora ds. wydatków} many {# zatwierdzonych wydatków oczekuje na zwrot i nie jest objętych zakresem żadnego koordynatora ds. wydatków} other {# zatwierdzonego wydatku oczekuje na zwrot i nie jest objęte zakresem żadnego koordynatora ds. wydatków}}"
       },
-      "description": "Zatwierdzone wydatki i kwoty nadal należne pracownikom. Zarejestrowanie zwrotu kosztów dokumentuje płatność dokonaną poza Z8; żadne środki nie są przekazywane.",
+      "description": "Zatwierdzone wydatki i kwoty nadal należne pracownikom. Zarejestrowanie zwrotu kosztów dokumentuje płatność dokonaną poza offdot.time; żadne środki nie są przekazywane.",
       "earlierClaim": "Wcześniejszy wniosek ({type})",
       "employeePaid": "Opłacone przez pracownika {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Historia eksportu",
         "loading": "Wczytywanie eksportów…",
         "markReimbursed": "Oznacz jako zwrócone",
-        "markReimbursedDescription": "Każdy raport wydatków w tym eksporcie jest zwracany w całości, w jego walucie, z tą datą płatności i numerem referencyjnym. Korekty są wliczane do raportu, którego dotyczą. Z8 nie wykonuje przelewów pieniężnych.",
+        "markReimbursedDescription": "Każdy raport wydatków w tym eksporcie jest zwracany w całości, w jego walucie, z tą datą płatności i numerem referencyjnym. Korekty są wliczane do raportu, którego dotyczą. offdot.time nie wykonuje przelewów pieniężnych.",
         "notPayment": "To nie jest płatność: wyeksportowanie nie oznacza żadnych pozycji jako zwróconych.",
         "requested": "Zgłoszono {date} przez: {name}",
         "retry": "Ponów próbę",
@@ -1133,7 +1133,7 @@
         "date": "Data płatności",
         "label": "Zarejestruj zwrot kosztów",
         "note": "Notatka (opcjonalnie)",
-        "notice": "Zarejestruj środki już wypłacone pracownikowi. Aplikacja Z8 nie wykonuje przelewów pieniężnych.",
+        "notice": "Zarejestruj środki już wypłacone pracownikowi. Aplikacja offdot.time nie wykonuje przelewów pieniężnych.",
         "reference": "Numer referencyjny płatności",
         "referenceHint": "Na przykład tytuł przelewu bankowego lub identyfikator listy płac.",
         "submit": "Zarejestruj zwrot kosztów"
@@ -1141,14 +1141,14 @@
       "history": "Zarejestrowane płatności",
       "loading": "Wczytywanie salda zwrotu kosztów…",
       "ownerAwaitingReimbursement": "Dział finansowy rejestruje tutaj każdą płatność. Gdy wszystkie należne Ci środki zostaną wypłacone, ten wydatek będzie wyświetlany jako Zwrócono.",
-      "ownerOverpaid": "Wypłacono więcej, niż obecnie zatwierdzono. Dział finansowy rejestruje tutaj zwrot różnicy; aplikacja Z8 nie dokonuje transferu środków.",
+      "ownerOverpaid": "Wypłacono więcej, niż obecnie zatwierdzono. Dział finansowy rejestruje tutaj zwrot różnicy; aplikacja offdot.time nie dokonuje transferu środków.",
       "recorded": "Zwrot kosztów został zarejestrowany.",
       "recordedAlready": "Ta płatność została już zarejestrowana.",
       "recovered": "Odzyskano",
       "recoveryForm": {
         "amount": "Odzyskana kwota ({currency})",
         "date": "Data odzyskania",
-        "explanation": "Pracownikowi wypłacono więcej, niż obecnie zatwierdzono. Zarejestruj kwotę już przez niego zwróconą na poczet nadpłaty; pierwotny zwrot pozostaje bez zmian i nic nie jest potrącane z innych raportów. Z8 nie wykonuje przelewów żadnych środków.",
+        "explanation": "Pracownikowi wypłacono więcej, niż obecnie zatwierdzono. Zarejestruj kwotę już przez niego zwróconą na poczet nadpłaty; pierwotny zwrot pozostaje bez zmian i nic nie jest potrącane z innych raportów. offdot.time nie wykonuje przelewów żadnych środków.",
         "label": "Zarejestruj odzyskanie środków",
         "submit": "Zarejestruj odzyskanie środków"
       },

@@ -128,7 +128,7 @@
       "back": "Retour aux finances des dépenses",
       "bulk": {
         "action": "Marquer comme remboursé",
-        "description": "Chaque dépense sélectionnée est intégralement remboursée, dans sa propre devise, avec cette date et cette référence de paiement. Z8 ne transfère pas d'argent.",
+        "description": "Chaque dépense sélectionnée est intégralement remboursée, dans sa propre devise, avec cette date et cette référence de paiement. offdot.time ne transfère pas d'argent.",
         "failed": "Impossible de marquer les dépenses comme remboursées. Veuillez réessayer.",
         "nothing": "Aucun élément n'est en attente d'un remboursement intégral. Aucun paiement n'est enregistré.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Afficher toutes les dépenses approuvées",
         "title": "{count, plural, one {# dépense approuvée en attente de remboursement n'est couverte par aucun gestionnaire de dépenses} other {# dépenses approuvées en attente de remboursement ne sont couvertes par aucun gestionnaire de dépenses}}"
       },
-      "description": "Dépenses approuvées et montants restant dus aux employés. L'enregistrement d'un remboursement consigne un paiement effectué en dehors de Z8 ; aucun transfert d'argent n'est effectué.",
+      "description": "Dépenses approuvées et montants restant dus aux employés. L'enregistrement d'un remboursement consigne un paiement effectué en dehors de offdot.time ; aucun transfert d'argent n'est effectué.",
       "earlierClaim": "Demande {type} antérieure",
       "employeePaid": "Payé par l'employé {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Historique des exportations",
         "loading": "Chargement des exportations…",
         "markReimbursed": "Marquer comme remboursé",
-        "markReimbursedDescription": "Chaque note de frais de cet export est remboursée intégralement, dans sa propre devise, avec cette date de paiement et cette référence. Les ajustements sont comptabilisés dans la note de frais qu'ils corrigent. Z8 ne transfère aucun argent.",
+        "markReimbursedDescription": "Chaque note de frais de cet export est remboursée intégralement, dans sa propre devise, avec cette date de paiement et cette référence. Les ajustements sont comptabilisés dans la note de frais qu'ils corrigent. offdot.time ne transfère aucun argent.",
         "notPayment": "Ceci n'est pas un paiement : l'exportation ne marque aucun élément comme remboursé.",
         "requested": "Demandé le {date} par {name}",
         "retry": "Réessayer",
@@ -1133,7 +1133,7 @@
         "date": "Date du paiement",
         "label": "Enregistrer un remboursement",
         "note": "Note (facultatif)",
-        "notice": "Enregistrez le montant déjà versé à l'employé. Z8 n'effectue aucun transfert d'argent.",
+        "notice": "Enregistrez le montant déjà versé à l'employé. offdot.time n'effectue aucun transfert d'argent.",
         "reference": "Référence du paiement",
         "referenceHint": "Par exemple, la référence du virement bancaire ou du cycle de paie.",
         "submit": "Enregistrer le remboursement"
@@ -1141,14 +1141,14 @@
       "history": "Paiements enregistrés",
       "loading": "Chargement du solde du remboursement…",
       "ownerAwaitingReimbursement": "Le service Finance enregistre chaque paiement ici. Une fois que tout ce qui vous est dû est payé, cette dépense s'affiche comme Remboursé.",
-      "ownerOverpaid": "Un montant supérieur à ce qui est désormais approuvé a été versé. Le service financier enregistre ici lorsque la différence a été restituée ; Z8 n'effectue aucun mouvement de fonds.",
+      "ownerOverpaid": "Un montant supérieur à ce qui est désormais approuvé a été versé. Le service financier enregistre ici lorsque la différence a été restituée ; offdot.time n'effectue aucun mouvement de fonds.",
       "recorded": "Remboursement enregistré.",
       "recordedAlready": "Ce paiement a déjà été enregistré.",
       "recovered": "Récupéré",
       "recoveryForm": {
         "amount": "Montant récupéré ({currency})",
         "date": "Date de récupération",
-        "explanation": "L'employé a reçu un montant supérieur à ce qui est désormais approuvé. Enregistrez les sommes qu'il a déjà remboursées pour couvrir le trop-perçu ; le remboursement initial reste tel qu'enregistré et rien n'est compensé sur d'autres rapports. Z8 ne transfère pas d'argent.",
+        "explanation": "L'employé a reçu un montant supérieur à ce qui est désormais approuvé. Enregistrez les sommes qu'il a déjà remboursées pour couvrir le trop-perçu ; le remboursement initial reste tel qu'enregistré et rien n'est compensé sur d'autres rapports. offdot.time ne transfère pas d'argent.",
         "label": "Enregistrer une récupération",
         "submit": "Enregistrer la récupération"
       },

@@ -128,7 +128,7 @@
       "back": "Zurück zu Spesen & Finanzen",
       "bulk": {
         "action": "Als erstattet markieren",
-        "description": "Jede ausgewählte Ausgabe wird in voller Höhe in ihrer jeweiligen Währung mit diesem Zahlungsdatum und dieser Referenz erstattet. Z8 überweist kein Geld.",
+        "description": "Jede ausgewählte Ausgabe wird in voller Höhe in ihrer jeweiligen Währung mit diesem Zahlungsdatum und dieser Referenz erstattet. offdot.time überweist kein Geld.",
         "failed": "Die Ausgaben konnten nicht als erstattet markiert werden. Bitte versuchen Sie es erneut.",
         "nothing": "Hier steht nichts zur vollständigen Erstattung aus. Es wird keine Zahlung erfasst.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Alle genehmigten Ausgaben anzeigen",
         "title": "{count, plural, one {# genehmigte Ausgabe wartet auf Erstattung, die von keinem Spesenbeauftragten abgedeckt wird} other {# genehmigte Ausgaben warten auf Erstattung, die von keinem Spesenbeauftragten abgedeckt werden}}"
       },
-      "description": "Genehmigte Ausgaben und noch ausstehende Beträge an Mitarbeiter. Das Erfassen einer Erstattung dokumentiert eine Zahlung außerhalb von Z8; es wird kein Geld überwiesen.",
+      "description": "Genehmigte Ausgaben und noch ausstehende Beträge an Mitarbeiter. Das Erfassen einer Erstattung dokumentiert eine Zahlung außerhalb von offdot.time; es wird kein Geld überwiesen.",
       "earlierClaim": "Frühere {type}-Abrechnung",
       "employeePaid": "Vom Mitarbeiter bezahlt {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Exportverlauf",
         "loading": "Exporte werden geladen…",
         "markReimbursed": "Als erstattet markieren",
-        "markReimbursedDescription": "Jede Spesenabrechnung in diesem Export wird vollständig in ihrer eigenen Währung mit diesem Zahlungsdatum und dieser Referenz erstattet. Anpassungen werden der Abrechnung zugerechnet, die sie korrigieren. Z8 überweist kein Geld.",
+        "markReimbursedDescription": "Jede Spesenabrechnung in diesem Export wird vollständig in ihrer eigenen Währung mit diesem Zahlungsdatum und dieser Referenz erstattet. Anpassungen werden der Abrechnung zugerechnet, die sie korrigieren. offdot.time überweist kein Geld.",
         "notPayment": "Keine Zahlung: Durch den Export wird nichts als erstattet markiert.",
         "requested": "Angefordert am {date} von {name}",
         "retry": "Erneut versuchen",
@@ -1133,7 +1133,7 @@
         "date": "Zahlungsdatum",
         "label": "Eine Erstattung erfassen",
         "note": "Notiz (optional)",
-        "notice": "Erfassen Sie Beträge, die bereits an den Mitarbeiter ausgezahlt wurden. Z8 führt keine Überweisungen durch.",
+        "notice": "Erfassen Sie Beträge, die bereits an den Mitarbeiter ausgezahlt wurden. offdot.time führt keine Überweisungen durch.",
         "reference": "Zahlungsreferenz",
         "referenceHint": "Zum Beispiel die Referenz der Banküberweisung oder des Gehaltslaufs.",
         "submit": "Erstattung erfassen"
@@ -1141,14 +1141,14 @@
       "history": "Erfasste Zahlungen",
       "loading": "Erstattungssaldo wird geladen…",
       "ownerAwaitingReimbursement": "Die Finanzabteilung erfasst jede Zahlung hier. Sobald alle Ihnen zustehenden Beträge beglichen sind, wird diese Ausgabe als „Erstattet“ angezeigt.",
-      "ownerOverpaid": "Es wurde mehr ausgezahlt, als jetzt genehmigt ist. Die Finanzabteilung erfasst hier, wenn die Differenz zurückgezahlt wurde; Z8 führt keine Geldbewegungen durch.",
+      "ownerOverpaid": "Es wurde mehr ausgezahlt, als jetzt genehmigt ist. Die Finanzabteilung erfasst hier, wenn die Differenz zurückgezahlt wurde; offdot.time führt keine Geldbewegungen durch.",
       "recorded": "Erstattung erfasst.",
       "recordedAlready": "Diese Zahlung wurde bereits erfasst.",
       "recovered": "Zurückgezahlt",
       "recoveryForm": {
         "amount": "Zurückgezahlter Betrag ({currency})",
         "date": "Rückzahlungsdatum",
-        "explanation": "Der Mitarbeiter hat mehr erhalten, als jetzt genehmigt ist. Erfassen Sie den bereits zurückgezahlten Betrag, um die Überzahlung auszugleichen; die ursprüngliche Erstattung bleibt wie erfasst bestehen und wird nicht mit anderen Abrechnungen verrechnet. Z8 führt keine Geldüberweisungen durch.",
+        "explanation": "Der Mitarbeiter hat mehr erhalten, als jetzt genehmigt ist. Erfassen Sie den bereits zurückgezahlten Betrag, um die Überzahlung auszugleichen; die ursprüngliche Erstattung bleibt wie erfasst bestehen und wird nicht mit anderen Abrechnungen verrechnet. offdot.time führt keine Geldüberweisungen durch.",
         "label": "Eine Rückzahlung erfassen",
         "submit": "Rückzahlung erfassen"
       },

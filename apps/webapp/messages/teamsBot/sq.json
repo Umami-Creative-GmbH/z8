@@ -6,7 +6,7 @@
       "approving": "Duke miratuar...",
       "reject": "Refuzo",
       "rejecting": "Duke refuzuar...",
-      "viewInZ8": "Shiko në Z8"
+      "viewInZ8": "Shiko në offdot.time"
     },
     "durationDays": "{count, plural, other {# ditë} }",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Të gjithë janë të disponueshëm sot",
     "noOneClockedIn": "Askush nuk është regjistruar në punë ende",
     "noPendingApprovals": "Nuk ka miratime në pritje",
-    "openDashboard": "Hap panelin e Z8",
+    "openDashboard": "Hap panelin e offdot.time",
     "openShifts": "Turne të hapura",
     "pendingApprovals": "Miratimet në pritje",
     "pendingExceptionRequests": "{count, plural, one {# kërkesë përjashtimi në pritje të shqyrtimit} other {# kërkesa përjashtimi në pritje të shqyrtimit}}",

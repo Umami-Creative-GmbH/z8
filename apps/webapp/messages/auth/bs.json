@@ -159,9 +159,9 @@
         "browser": "Nije bilo moguće otvoriti stranicu za prijavu. Molimo pokušajte ponovo.",
         "expired": "Prijava nije završena ili je istekla. Molimo pokušajte ponovo.",
         "rateLimited": "Previše pokušaja prijave. Molimo pričekajte trenutak i pokušajte ponovo.",
-        "unavailable": "Povezivanje sa Z8 nije uspjelo. Provjerite vezu i pokušajte ponovo."
+        "unavailable": "Povezivanje sa offdot.time nije uspjelo. Provjerite vezu i pokušajte ponovo."
       },
-      "title": "Prijavite se na Z8",
+      "title": "Prijavite se na offdot.time",
       "waiting": "Čekanje na prijavu…"
     },
     "terms": {

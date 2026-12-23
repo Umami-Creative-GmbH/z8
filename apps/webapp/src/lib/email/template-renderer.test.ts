@@ -18,7 +18,7 @@ const getEnabledOrganizationEmailTemplateMock = vi.mocked(getEnabledOrganization
 
 const passwordResetData = {
 	userName: "Alex",
-	resetUrl: "https://app.z8-time.app/reset-password?token=test",
+	resetUrl: "https://time.offdot.eu/reset-password?token=test",
 };
 
 describe("renderOrganizationEmailTemplate", () => {
@@ -101,7 +101,7 @@ describe("renderOrganizationEmailTemplate", () => {
 		);
 		expect(result).toEqual({
 			subject: "Reset password for Alex",
-			html: "<p>Use https://app.z8-time.app/reset-password?token=test</p>",
+			html: "<p>Use https://time.offdot.eu/reset-password?token=test</p>",
 			plainText: undefined,
 			usedOverride: true,
 		});
@@ -121,7 +121,7 @@ describe("renderOrganizationEmailTemplate", () => {
 		});
 
 		expect(result.plainText).toBe(
-			"Use https://app.z8-time.app/reset-password?token=test to reset Alex's password.",
+			"Use https://time.offdot.eu/reset-password?token=test to reset Alex's password.",
 		);
 		expect(result.usedOverride).toBe(true);
 	});
@@ -139,7 +139,7 @@ describe("renderOrganizationEmailTemplate", () => {
 			data: passwordResetData,
 		});
 
-		expect(result.html).toBe("<p>Use https://app.z8-time.app/reset-password?token=test</p>");
+		expect(result.html).toBe("<p>Use https://time.offdot.eu/reset-password?token=test</p>");
 		expect(result.html).not.toContain("onclick");
 		expect(result.html).not.toContain("script");
 		expect(result.usedOverride).toBe(true);

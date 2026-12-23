@@ -114,7 +114,7 @@
       "genderDesc": "Pomoże nam to spersonalizować Twoje doświadczenie.",
       "genderOptional": "Płeć (opcjonalnie)",
       "helpImproveProduct": "Pomóż nam ulepszyć tę aplikację",
-      "helpImproveProductDesc": "Udostępnij statystyki użytkowania, abyśmy mogli uczynić Z8 bardziej niezawodnym i użytecznym. Możesz to zmienić później w ustawieniach profilu.",
+      "helpImproveProductDesc": "Udostępnij statystyki użytkowania, abyśmy mogli uczynić offdot.time bardziej niezawodnym i użytecznym. Możesz to zmienić później w ustawieniach profilu.",
       "lastName": "Nazwisko",
       "lastNamePlaceholder": "Kowalski",
       "personalInfo": "Dane osobowe",
@@ -126,7 +126,7 @@
       "skip": "Pomiń na razie",
       "skipError": "Nie udało się pominąć konfiguracji profilu",
       "stepDescription": "Dodaj swoje dane osobowe i wybierz sposób wyświetlania czasu w Z8. Możesz zmienić to później w ustawieniach profilu.",
-      "stepLabel": "Twój profil Z8",
+      "stepLabel": "Twój profil offdot.time",
       "success": "Profil został pomyślnie zaktualizowany!",
       "timeFormat": "Format czasu",
       "timeFormat12h": "12-godzinny (8:00 AM)",
@@ -214,7 +214,7 @@
       "sessionPending": "Oczekiwanie na sesję…",
       "sessionUnavailable": "Twoja sesja jest niedostępna. Zaloguj się ponownie lub ponów próbę.",
       "subtitle": "Pomożemy Ci przejść przez szybką konfigurację. Zajmie to tylko kilka minut.",
-      "title": "Witamy w Z8!"
+      "title": "Witamy w offdot.time!"
     },
     "wellness": {
       "cadence": "Przypomnienie co {minutes} min podczas zarejestrowanego czasu pracy.",

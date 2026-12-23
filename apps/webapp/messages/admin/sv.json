@@ -398,7 +398,7 @@
         "sendTest": "Skicka test"
       },
       "defaultFallback": "Standardreserv",
-      "defaultFallbackDescription": "Om den här mallen använder systemstandarden skickar Z8 plattformens text och ämnesrad:",
+      "defaultFallbackDescription": "Om den här mallen använder systemstandarden skickar offdot.time plattformens text och ämnesrad:",
       "description": "Hantera plattformsägda fakturerings- och system-e-postmeddelanden. Dessa mallar skickas endast med systemets e-posttransport och är inte kopplade till en organisation.",
       "editBodyBeforeSaving": "Redigera e-postens brödtext innan du sparar en första anpassad mall.",
       "empty": "Inga system-e-postmallar för plattformen är tillgängliga.",

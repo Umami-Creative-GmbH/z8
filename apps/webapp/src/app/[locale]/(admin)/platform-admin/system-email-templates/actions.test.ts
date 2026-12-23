@@ -207,7 +207,7 @@ describe("platform system email template actions", () => {
 		expect(mocks.sendEmail).toHaveBeenCalledWith({
 			to: "admin@example.com",
 			subject: "Trial Acme Operations",
-			html: '<a href="https://app.z8-time.app/settings/billing">Billing</a>',
+			html: '<a href="https://time.offdot.eu/settings/billing">Billing</a>',
 		});
 	});
 

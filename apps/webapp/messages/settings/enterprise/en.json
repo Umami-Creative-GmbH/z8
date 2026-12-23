@@ -248,7 +248,7 @@
         "regenerating": "Regenerating…",
         "registration": "Registration",
         "registrationHelp": "Allow new people to create an account here. When off, only people with an invitation can sign up.",
-        "routingInstruction": "For a subdomain, add a CNAME record pointing {domain} to {target}. For an apex domain, add an A record pointing to the Z8 load balancer IP. Turn off CDN proxying for this record.",
+        "routingInstruction": "For a subdomain, add a CNAME record pointing {domain} to {target}. For an apex domain, add an A record pointing to the offdot.time load balancer IP. Turn off CDN proxying for this record.",
         "saveConfiguration": "Save Configuration",
         "secretKey": "Secret Key",
         "secretKeyPlaceholder": "Enter secret key",
@@ -539,18 +539,18 @@
             "skip": "Skip to {step}"
           },
           "activeNotice": "Enterprise sign-in is active for {domain}. You can review each step below.",
-          "description": "Let employees sign in to Z8 with their work account from your company's identity provider. Your progress is saved after each step, so you can stop and come back at any time.",
+          "description": "Let employees sign in to offdot.time with their work account from your company's identity provider. Your progress is saved after each step, so you can stop and come back at any time.",
           "domain": {
             "continue": "Continue to test sign-in",
             "copyName": "Copy name",
             "copyValue": "Copy value",
             "create": "Create DNS record",
-            "createHelp": "Z8 generates a unique value for you to publish. If you already created one under SSO Providers, you can skip to the last step.",
+            "createHelp": "offdot.time generates a unique value for you to publish. If you already created one under SSO Providers, you can skip to the last step.",
             "description": "Add one DNS record to prove that your company controls this domain. Only verified domains can use enterprise sign-in.",
             "fallbackName": "your domain",
             "fullNameHint": "If your DNS provider asks for the full name, use {fullName}.",
             "nav": "Verify domain",
-            "needsConnection": "Connect your identity provider first. Z8 creates the DNS record for that connection.",
+            "needsConnection": "Connect your identity provider first. offdot.time creates the DNS record for that connection.",
             "notVerified": "Not verified yet",
             "publishHelp": "Sign in to your DNS provider, such as Cloudflare, GoDaddy or IONOS, and add a new TXT record exactly as shown. If someone else manages your domain, send them these values.",
             "recordName": "Name (also called host)",
@@ -558,13 +558,13 @@
             "recordValue": "Value (also called content)",
             "stepCreate": "Create the DNS record",
             "stepPublish": "Add it where your domain is managed",
-            "stepVerify": "Let Z8 check the record",
+            "stepVerify": "Let offdot.time check the record",
             "title": "Verify that you own {domain}",
             "toast": {
-              "notFound": "Z8 couldn't find the DNS record yet. Check the name and value, then try again in a few minutes.",
+              "notFound": "offdot.time couldn't find the DNS record yet. Check the name and value, then try again in a few minutes.",
               "verified": "Domain verified"
             },
-            "verifiedHelp": "Z8 found your DNS record. You can leave it in place.",
+            "verifiedHelp": "offdot.time found your DNS record. You can leave it in place.",
             "verify": "Verify domain",
             "verifyHelp": "New records usually appear within a few minutes, but can take up to 48 hours. You can leave this page and check again later."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Setup progress",
           "provider": {
             "changeWarning": "This provider is already connected. Changing the provider ID or email domain means you will need to connect and verify again.",
-            "description": "Tell Z8 which service your company uses for work accounts and which email domain your employees have.",
+            "description": "Tell offdot.time which service your company uses for work accounts and which email domain your employees have.",
             "domainHelp": "Employees whose email address ends in this domain will sign in through your provider.",
             "domainInvalid": "Enter only the part after the @, for example example.com.",
             "domainLabel": "Work email domain",
@@ -593,7 +593,7 @@
             "prepTester": "A colleague's work account, or a test account, to try signing in",
             "prepTitle": "Before you begin",
             "presetLegend": "Which identity provider does your company use?",
-            "protocolLegend": "How should Z8 connect?",
+            "protocolLegend": "How should offdot.time connect?",
             "providerIdHelp": "A short name for this connection, used in sign-in links. Lowercase letters, numbers and hyphens, for example acme-okta.",
             "providerIdInvalid": "Use only lowercase letters, numbers and hyphens, without a hyphen at the start or end.",
             "saml": "SAML 2.0",
@@ -622,11 +622,11 @@
             "title": "Review and activate"
           },
           "scim": {
-            "description": "Let {provider} create, update and deactivate Z8 accounts for you using SCIM. You can skip this and set it up later.",
+            "description": "Let {provider} create, update and deactivate offdot.time accounts for you using SCIM. You can skip this and set it up later.",
             "nav": "Sync users",
             "roleHelp": "Choose a role template before creating the connection. New accounts start with this role.",
             "roleLabel": "Role for people created by your provider",
-            "skipHelp": "Skip this step if your provider doesn't support SCIM or you prefer to add people to Z8 yourself. Employees can still sign in with enterprise sign-in.",
+            "skipHelp": "Skip this step if your provider doesn't support SCIM or you prefer to add people to offdot.time yourself. Employees can still sign in with enterprise sign-in.",
             "title": "Sync users automatically"
           },
           "sso": {
@@ -639,18 +639,18 @@
             "connectedHelp": "To change the connection details, remove this provider under SSO Providers and connect it again here.",
             "continue": "Continue to domain verification",
             "copyAcs": "Copy ACS URL",
-            "description": "Create an app for Z8 in {provider}, then paste the details it gives you here.",
+            "description": "Create an app for offdot.time in {provider}, then paste the details it gives you here.",
             "issuerHelp": "The web address that identifies your provider. It's listed in the app's settings and starts with https://.",
             "issuerRequired": "Enter the issuer URL from your provider.",
             "manageLink": "Open SSO Providers",
             "metadataRequired": "Paste the metadata XML from your provider.",
             "nav": "Connect",
-            "needsProvider": "Choose your identity provider and email domain first, so Z8 can prepare the connection details.",
-            "partOne": "Create an app for Z8 in {provider}",
+            "needsProvider": "Choose your identity provider and email domain first, so offdot.time can prepare the connection details.",
+            "partOne": "Create an app for offdot.time in {provider}",
             "partTwo": "Paste the details from {provider}",
             "samlIntro": "Create a SAML app in {provider} and enter this address as its assertion consumer service (ACS) or reply URL. Then download the app's metadata XML.",
             "save": "Connect provider",
-            "title": "Connect {provider} to Z8"
+            "title": "Connect {provider} to offdot.time"
           },
           "ssoTest": {
             "description": "Before you turn anything on, confirm that an employee can actually sign in through {provider}.",
@@ -662,7 +662,7 @@
             "goToDomain": "Verify domain",
             "howPrivate": "Open a private or incognito browser window. Keep this window open, so you stay signed in as administrator if something goes wrong.",
             "howRecord": "Come back here and record whether it worked.",
-            "howSignIn": "Go to the Z8 sign-in page and sign in with a work email address ending in @{domain}.",
+            "howSignIn": "Go to the offdot.time sign-in page and sign in with a work email address ending in @{domain}.",
             "howTitle": "How to test",
             "nav": "Test sign-in",
             "needsConnection": "Connect your identity provider before testing sign-in.",
@@ -672,7 +672,7 @@
             "recordFail": "Sign-in failed",
             "recordPass": "Sign-in worked",
             "recordTitle": "Record the result",
-            "selfReported": "Z8 can't observe this test, so the result is saved as you report it. Saving the provider and verifying DNS don't prove that sign-in works.",
+            "selfReported": "offdot.time can't observe this test, so the result is saved as you report it. Saving the provider and verifying DNS don't prove that sign-in works.",
             "title": "Test sign-in with a real account"
           },
           "status": {
@@ -766,7 +766,7 @@
           "addDescription": "Follow your provider's setup instructions, then connect it to your organization.",
           "afterSave": "After saving, verify your email domain with the DNS TXT record in Z8. Pilot sign-in with an intended user while keeping your current administrator session open. In Guided setup, save the same provider ID and email domain shown in the provider list, then manually record the observed sign-in result before considering Require SSO. Saving and DNS verification do not prove a successful sign-in.",
           "afterSaveTitle": "After saving your provider",
-          "callback": "Z8 callback URL",
+          "callback": "offdot.time callback URL",
           "connectionHelp": "Copy these values from your provider's application settings.",
           "connectionSettings": "Connection settings",
           "copied": "Copied to clipboard",
@@ -782,30 +782,30 @@
             "description": "Connect your organization's Microsoft directory with a single-tenant OpenID Connect application.",
             "generatedIssuer": "Issuer URL · generated from your tenant ID",
             "ids": {
-              "body": "On the app's Overview, copy Directory (tenant) ID and Application (client) ID into Z8. The Object ID is a different value. Z8 builds the tenant-specific issuer URL for you.",
+              "body": "On the app's Overview, copy Directory (tenant) ID and Application (client) ID into Z8. The Object ID is a different value. offdot.time builds the tenant-specific issuer URL for you.",
               "link": "App registration instructions",
               "title": "Copy the tenant and application IDs"
             },
-            "introduction": "Create a Web app registration, copy your tenant and application IDs, and add a client secret. Z8 generates the issuer URL and guides you through each step.",
-            "permissions": "Z8 uses openid, email, and profile for sign-in. Some connections also request offline_access for refresh tokens. You do not need directory-wide Microsoft Graph permissions. Your tenant's consent policy may still require administrator approval.",
+            "introduction": "Create a Web app registration, copy your tenant and application IDs, and add a client secret. offdot.time generates the issuer URL and guides you through each step.",
+            "permissions": "offdot.time uses openid, email, and profile for sign-in. Some connections also request offline_access for refresh tokens. You do not need directory-wide Microsoft Graph permissions. Your tenant's consent policy may still require administrator approval.",
             "portal": "Open Entra admin center",
             "redirect": {
-              "body": "In Authentication, add a redirect URI for the Web platform. Paste the Z8 callback shown here exactly. Use Web, not Single-page application. You do not need to enable implicit grant.",
+              "body": "In Authentication, add a redirect URI for the Web platform. Paste the offdot.time callback shown here exactly. Use Web, not Single-page application. You do not need to enable implicit grant.",
               "link": "Redirect URI instructions",
               "title": "Add the Web redirect URI"
             },
-            "redirectError": "AADSTS50011: Check that the Web redirect URI matches the callback shown by Z8 exactly, including its hostname and path.",
+            "redirectError": "AADSTS50011: Check that the Web redirect URI matches the callback shown by offdot.time exactly, including its hostname and path.",
             "register": {
-              "body": "Open Entra ID → App registrations → New registration. Name the app Z8 and choose Accounts in this organizational directory only. Select your organization's directory first. If you cannot register apps, ask your Entra administrator to create one for you.",
+              "body": "Open Entra ID → App registrations → New registration. Name the app offdot.time and choose Accounts in this organizational directory only. Select your organization's directory first. If you cannot register apps, ask your Entra administrator to create one for you.",
               "title": "Register an application"
             },
             "secret": {
-              "body": "Go to Certificates & secrets → Client secrets → New client secret. Paste its Value into Z8, not its Secret ID. The Value is shown only once. Record the expiry and replace the credential before it expires. Share the Value only through your organization's secure channel.",
+              "body": "Go to Certificates & secrets → Client secrets → New client secret. Paste its Value into offdot.time, not its Secret ID. The Value is shown only once. Record the expiry and replace the credential before it expires. Share the Value only through your organization's secure channel.",
               "link": "Client secret instructions",
               "title": "Create a client secret"
             },
             "secretError": "Invalid client secret: Use the secret's Value, not its ID. Check that it belongs to this application and has not expired. Create a new secret if you no longer have the Value.",
-            "secretHelp": "Certificates & secrets → Client secrets. Paste the Value, not the Secret ID. Z8 will not display it again.",
+            "secretHelp": "Certificates & secrets → Client secrets. Paste the Value, not the Secret ID. offdot.time will not display it again.",
             "secretValue": "Client secret Value",
             "start": "Set up Microsoft Entra ID",
             "tenantError": "Wrong tenant: Copy Directory (tenant) ID from the same app registration as the client ID. This guided setup uses a specific tenant, not common or organizations.",
@@ -823,7 +823,7 @@
             },
             "description": "Use your provider's documentation to create a confidential Web application with the authorization code flow.",
             "redirect": {
-              "body": "Add the Z8 callback shown here to the application's allowed redirect URIs. Copy it exactly, including the organization hostname and path.",
+              "body": "Add the offdot.time callback shown here to the application's allowed redirect URIs. Copy it exactly, including the organization hostname and path.",
               "title": "Register the callback URL"
             },
             "register": {
@@ -837,7 +837,7 @@
           "handoff": {
             "copy": "Copy IT checklist",
             "description": "Copy the setup instructions and your organization's callback URL. The checklist never includes credentials.",
-            "return": "Return the tenant ID (for Entra) and application client ID to the Z8 administrator. Transfer the client secret Value separately through a secure channel; do not paste it into this checklist.",
+            "return": "Return the tenant ID (for Entra) and application client ID to the offdot.time administrator. Transfer the client secret Value separately through a secure channel; do not paste it into this checklist.",
             "title": "Need help from your IT administrator?"
           },
           "manual": "Other provider / manual OIDC",

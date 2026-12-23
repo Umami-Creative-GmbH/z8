@@ -198,7 +198,7 @@ function Companion({
 		try {
 			await invoke("open_webapp", { section, language });
 		} catch (error) {
-			toast.error(t("Could not open Z8"), { description: String(error) });
+			toast.error(t("Could not open offdot.time"), { description: String(error) });
 		}
 	};
 	const onBreak = clock.isOnBreak && !clock.isClockedIn;

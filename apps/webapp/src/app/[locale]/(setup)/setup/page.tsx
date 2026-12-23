@@ -13,8 +13,8 @@ import { SETUP_COOKIE_NAME } from "@/lib/setup/http";
 import { getTranslate } from "@/tolgee/server";
 
 export const metadata: Metadata = {
-	title: "Setup | Z8",
-	description: "Configure your Z8 instance.",
+	title: "Setup | offdot.time",
+	description: "Configure your offdot.time instance.",
 	referrer: "no-referrer",
 	robots: { index: false, follow: false },
 };

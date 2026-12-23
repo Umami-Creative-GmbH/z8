@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { HOSTED_APP_URL } from "../hosted-domain";
 import type { PublicApiEndpoint } from "./endpoint";
 import { PROBLEM_CONTENT_TYPE, PROBLEM_TYPES } from "./problem";
 import { API_KEY_SCOPES } from "./scopes";
@@ -127,17 +128,17 @@ export function buildOpenApiDocument(endpoints: readonly PublicApiEndpoint[]) {
 	return {
 		openapi: "3.1.0",
 		info: {
-			title: "Z8 Public API",
+			title: "offdot.time Public API",
 			version: "1.0.0",
 			description: [
 				"Read your organization's data from your own systems with an organization API key.",
-				"Use the base URL of your own Z8 installation. Download /api/v1/openapi.json from that installation to retain its API target when importing this document into a client.",
+				"Use the base URL of your own offdot.time installation. Download /api/v1/openapi.json from that installation to retain its API target when importing this document into a client.",
 				"",
 				"Send the key as `Authorization: Bearer <key>`. A key acts as its organization, limited to its key scopes.",
 				"Errors are `application/problem+json` (RFC 9457). Within `/api/v1`, changes only add fields or endpoints.",
 			].join("\n"),
 		},
-		servers: [{ url: "https://ui.z8-time.app", description: "Z8" }],
+		servers: [{ url: HOSTED_APP_URL, description: "offdot.time" }],
 		security: [{ apiKey: [] }],
 		tags: [...new Set(endpoints.map((endpoint) => endpoint.tag))].map((name) => ({ name })),
 		paths,

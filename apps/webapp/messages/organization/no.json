@@ -399,7 +399,7 @@
       "stateOrRegion": "Delstat eller region (valgfritt)",
       "title": "Organisasjonsprofil",
       "tooLong": "Denne verdien er for lang. Gjør den kortere og prøv igjen.",
-      "vatHint": "Kun enkel formatkontroll. Z8 verifiserer ikke MVA-registrering mot en ekstern tjeneste.",
+      "vatHint": "Kun enkel formatkontroll. offdot.time verifiserer ikke MVA-registrering mot en ekstern tjeneste.",
       "vatId": "MVA-nummer (valgfritt)"
     },
     "recover": {

@@ -189,7 +189,7 @@
         "date": "Datum",
         "employee": "Zaposlenik",
         "employeesTable": "Zaposlenici",
-        "footer": "Generirao Z8",
+        "footer": "Generirao offdot.time",
         "generatedAt": "Generirano",
         "hours": "Sati",
         "invoicedHours": "Fakturirani sati",
@@ -463,7 +463,7 @@
       },
       "error": "Pogreška",
       "export": {
-        "footer": "Generirao Z8",
+        "footer": "Generirao offdot.time",
         "generatedAt": "Generirano",
         "note": "Cijeli kilometri dovršenog rada, pribrojani u mjesecu u kojem je rad započeo (lokalno vrijeme u kojem je zabilježeno).",
         "period": "Razdoblje",

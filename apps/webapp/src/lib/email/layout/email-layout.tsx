@@ -71,7 +71,9 @@ export function EmailLayout({
 			{preview ? <Preview>{preview}</Preview> : null}
 			<Body style={styles.main}>
 				<Container style={styles.container}>
-					<Text style={styles.brand}>Z8</Text>
+					<Text style={styles.brand}>
+						offdot<span style={styles.brandDot}>.</span>time
+					</Text>
 					<Heading as="h1" style={styles.heading}>
 						{title}
 					</Heading>
@@ -95,7 +97,7 @@ export function EmailLayout({
 					{note ? <Text style={styles.small}>{note}</Text> : null}
 					<Hr style={styles.hr} />
 					<Text style={styles.footer}>
-						{t("emails.layout.footer", "This email was sent by Z8.")}
+						{t("emails.layout.footer", "This email was sent by offdot.time.")}
 					</Text>
 				</Container>
 			</Body>
@@ -138,15 +140,17 @@ function withLineBreaks(text: string): ReactNode {
 	));
 }
 
-const BRAND_BLUE = "#2563eb";
-const TEXT = "#1f2937";
-const MUTED = "#6b7280";
+const BRAND_ACCENT = "#7057FF";
+const TEXT = "#131416";
+const MUTED = "#515459";
+const PAPER = "#F7F7F3";
+const BORDER = "#E2E2DC";
 
 const styles = {
 	main: {
-		backgroundColor: "#f6f9fc",
+		backgroundColor: PAPER,
 		fontFamily:
-			'-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Ubuntu,sans-serif',
+			'"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Ubuntu,sans-serif',
 	},
 	container: {
 		backgroundColor: "#ffffff",
@@ -156,12 +160,15 @@ const styles = {
 		maxWidth: "600px",
 	},
 	brand: {
-		color: BRAND_BLUE,
+		color: TEXT,
 		fontSize: "20px",
 		fontWeight: "700",
-		letterSpacing: "0.5px",
+		letterSpacing: "-0.3px",
 		padding: "0 40px",
 		margin: "0 0 8px",
+	},
+	brandDot: {
+		color: BRAND_ACCENT,
 	},
 	heading: {
 		color: TEXT,
@@ -179,8 +186,8 @@ const styles = {
 		margin: "0 0 16px",
 	},
 	details: {
-		backgroundColor: "#f8fafc",
-		border: "1px solid #e2e8f0",
+		backgroundColor: PAPER,
+		border: `1px solid ${BORDER}`,
 		borderRadius: "8px",
 		margin: "8px 40px 24px",
 		padding: "8px 20px",
@@ -205,7 +212,7 @@ const styles = {
 		margin: "24px 0 16px",
 	},
 	button: {
-		backgroundColor: BRAND_BLUE,
+		backgroundColor: BRAND_ACCENT,
 		borderRadius: "6px",
 		color: "#ffffff",
 		display: "inline-block",
@@ -223,11 +230,11 @@ const styles = {
 		wordBreak: "break-all" as const,
 	},
 	link: {
-		color: BRAND_BLUE,
+		color: BRAND_ACCENT,
 		textDecoration: "underline",
 	},
 	hr: {
-		borderColor: "#e6ebf1",
+		borderColor: BORDER,
 		margin: "24px 40px",
 	},
 	footer: {

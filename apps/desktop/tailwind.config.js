@@ -6,7 +6,7 @@ export default {
       colors: {
         // Match webapp theme colors
         primary: {
-          DEFAULT: "hsl(221.2 83.2% 53.3%)",
+          DEFAULT: "#7057ff",
           foreground: "hsl(210 40% 98%)",
         },
         secondary: {
@@ -27,7 +27,7 @@ export default {
         },
         border: "hsl(214.3 31.8% 91.4%)",
         input: "hsl(214.3 31.8% 91.4%)",
-        ring: "hsl(221.2 83.2% 53.3%)",
+        ring: "#7057ff",
         background: "hsl(0 0% 100%)",
         foreground: "hsl(222.2 84% 4.9%)",
         card: {

@@ -189,7 +189,7 @@
         "date": "Dato",
         "employee": "Ansatt",
         "employeesTable": "Ansatte",
-        "footer": "Generert av Z8",
+        "footer": "Generert av offdot.time",
         "generatedAt": "Generert den",
         "hours": "Timer",
         "invoicedHours": "Fakturerte timer",
@@ -463,7 +463,7 @@
       },
       "error": "Feil",
       "export": {
-        "footer": "Generert av Z8",
+        "footer": "Generert av offdot.time",
         "generatedAt": "Generert den",
         "note": "Hele kilometer med fullført arbeid, talt i måneden arbeidet startet i (lokal tid der det ble registrert).",
         "period": "Periode",

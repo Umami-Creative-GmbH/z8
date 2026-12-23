@@ -399,7 +399,7 @@
       "stateOrRegion": "Delstat eller region (valfritt)",
       "title": "Organisationsprofil",
       "tooLong": "Det här värdet är för långt. Förkorta det och försök igen.",
-      "vatHint": "Endast grundläggande formatkontroll. Z8 verifierar inte momsregistreringen mot en extern tjänst.",
+      "vatHint": "Endast grundläggande formatkontroll. offdot.time verifierar inte momsregistreringen mot en extern tjänst.",
       "vatId": "Momsregistreringsnummer (valfritt)"
     },
     "recover": {

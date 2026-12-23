@@ -4,6 +4,7 @@ import {
 	getPlatformOrganizationAliasLabel,
 	getPlatformRootDomain,
 } from "@/lib/domain/platform-domain";
+import { HOSTED_DOMAIN } from "@/lib/hosted-domain";
 
 export function getAuthAllowedHosts(): string[] {
 	const configuredHosts = getConfiguredMainOrigins().map((origin) => new URL(origin).host);
@@ -14,7 +15,7 @@ export function getAuthAllowedHosts(): string[] {
 			...configuredHosts,
 			platformRoot,
 			`*.${platformRoot}`,
-			"ui.z8-time.app",
+			HOSTED_DOMAIN,
 			"localhost:3000",
 		]),
 	);

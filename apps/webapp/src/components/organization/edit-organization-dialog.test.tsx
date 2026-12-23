@@ -119,6 +119,24 @@ describe("EditOrganizationDialog", () => {
 		expect(mocks.updateOrganizationDetails).not.toHaveBeenCalled();
 	});
 
+	it("blocks a change to a reserved slug, but not other changes under one it already has", async () => {
+		mocks.updateOrganizationDetails.mockResolvedValue({ success: true, data: undefined });
+		const reserved = { ...organization, slug: "docs" } as Organization;
+		render(<EditOrganizationDialog organization={reserved} open onOpenChange={vi.fn()} />);
+
+		fireEvent.change(slugInput(), { target: { value: "api" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+		expect(
+			await screen.findByText("This slug is reserved. Please choose a different one."),
+		).toBeTruthy();
+		expect(mocks.updateOrganizationDetails).not.toHaveBeenCalled();
+
+		fireEvent.change(slugInput(), { target: { value: "docs" } });
+		fireEvent.change(nameInput(), { target: { value: "Acme Corp" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+		await waitFor(() => expect(mocks.updateOrganizationDetails).toHaveBeenCalledTimes(1));
+	});
+
 	it("keeps the entered values when the update fails", async () => {
 		mocks.updateOrganizationDetails.mockResolvedValue({
 			success: false,

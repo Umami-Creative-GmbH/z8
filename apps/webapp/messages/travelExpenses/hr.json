@@ -128,7 +128,7 @@
       "back": "Natrag na financije troškova",
       "bulk": {
         "action": "Označi kao nadoknađeno",
-        "description": "Svaki odabrani trošak nadoknađuje se u cijelosti, u vlastitoj valuti, s ovim datumom plaćanja i referencom. Z8 ne prenosi novac.",
+        "description": "Svaki odabrani trošak nadoknađuje se u cijelosti, u vlastitoj valuti, s ovim datumom plaćanja i referencom. offdot.time ne prenosi novac.",
         "failed": "Troškove nije bilo moguće označiti kao nadoknađene. Pokušajte ponovno.",
         "nothing": "Ovdje ništa ne čeka potpunu nadoknadu. Plaćanje nije evidentirano.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Prikaži sve odobrene troškove",
         "title": "{count, plural, one {# odobreni trošak čeka povrat koji nijedan službenik za troškove ne pokriva} few {# odobrena troška čekaju povrat koje nijedan službenik za troškove ne pokriva} other {# odobrenih troškova čeka povrat koje nijedan službenik za troškove ne pokriva}}"
       },
-      "description": "Odobreni troškovi i nepodmirena dugovanja prema zaposlenicima. Evidentiranjem povrata troškova dokumentira se isplata izvršena izvan sustava Z8; novac se ne prenosi.",
+      "description": "Odobreni troškovi i nepodmirena dugovanja prema zaposlenicima. Evidentiranjem povrata troškova dokumentira se isplata izvršena izvan sustava offdot.time; novac se ne prenosi.",
       "earlierClaim": "Raniji {type} zahtjev",
       "employeePaid": "Plaća zaposlenik {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Povijest izvoza",
         "loading": "Učitavanje izvoza…",
         "markReimbursed": "Označi kao nadoknađeno",
-        "markReimbursedDescription": "Svako izvješće o troškovima u ovom izvozu nadoknađuje se u cijelosti, u vlastitoj valuti, s ovim datumom plaćanja i referencom. Prilagodbe se uračunavaju u izvješće koje ispravljaju. Z8 ne prenosi nikakav novac.",
+        "markReimbursedDescription": "Svako izvješće o troškovima u ovom izvozu nadoknađuje se u cijelosti, u vlastitoj valuti, s ovim datumom plaćanja i referencom. Prilagodbe se uračunavaju u izvješće koje ispravljaju. offdot.time ne prenosi nikakav novac.",
         "notPayment": "Nije isplata: izvozom se ništa ne označava kao nadoknađeno.",
         "requested": "Zatraženo {date} od strane {name}",
         "retry": "Pokušaj ponovno",
@@ -1133,7 +1133,7 @@
         "date": "Datum plaćanja",
         "label": "Evidentirajte povrat troškova",
         "note": "Napomena (neobavezno)",
-        "notice": "Evidentirajte novac koji je već isplaćen zaposleniku. Z8 ne vrši prijenos novca.",
+        "notice": "Evidentirajte novac koji je već isplaćen zaposleniku. offdot.time ne vrši prijenos novca.",
         "reference": "Referenca plaćanja",
         "referenceHint": "Primjerice, referenca bankovnog prijenosa ili obračuna plaće.",
         "submit": "Evidentiraj povrat troškova"
@@ -1141,14 +1141,14 @@
       "history": "Evidentirana plaćanja",
       "loading": "Učitavanje stanja povrata troškova…",
       "ownerAwaitingReimbursement": "Financije ovdje evidentiraju svako plaćanje. Kada vam sve dugovano bude isplaćeno, ovaj će se trošak prikazati kao Nadoknađeno.",
-      "ownerOverpaid": "Isplaćeno je više nego što je sada odobreno. Financijska služba ovdje evidentira kada je razlika vraćena; Z8 ne prenosi novac.",
+      "ownerOverpaid": "Isplaćeno je više nego što je sada odobreno. Financijska služba ovdje evidentira kada je razlika vraćena; offdot.time ne prenosi novac.",
       "recorded": "Povrat troškova evidentiran.",
       "recordedAlready": "Ovo plaćanje je već evidentirano.",
       "recovered": "Vraćeno",
       "recoveryForm": {
         "amount": "Vraćeni iznos ({currency})",
         "date": "Datum povrata",
-        "explanation": "Zaposleniku je isplaćeno više nego što je sada odobreno. Evidentirajte novac koji je već vratio kako bi se pokrila preplata; izvorni povrat ostaje zabilježen i ništa se ne prebija s drugim izvješćima. Z8 ne prenosi nikakav novac.",
+        "explanation": "Zaposleniku je isplaćeno više nego što je sada odobreno. Evidentirajte novac koji je već vratio kako bi se pokrila preplata; izvorni povrat ostaje zabilježen i ništa se ne prebija s drugim izvješćima. offdot.time ne prenosi nikakav novac.",
         "label": "Evidentiraj povrat",
         "submit": "Evidentiraj povrat"
       },

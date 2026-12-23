@@ -1,4 +1,5 @@
 import type { Viewport } from "next";
+import { DM_Mono, DM_Sans } from "next/font/google";
 import { setRequestLocale } from "next-intl/server";
 import { type ReactNode, Suspense } from "react";
 import { BProgressBar } from "@/components/bprogress/bprogress";
@@ -60,11 +61,25 @@ export const viewport: Viewport = {
 const TOASTER_OFFSET = { bottom: "calc(24px + env(safe-area-inset-bottom))" };
 const TOASTER_MOBILE_OFFSET = { bottom: "calc(16px + env(safe-area-inset-bottom))" };
 
+const dmSans = DM_Sans({
+	subsets: ["latin"],
+	weight: ["400", "500", "600", "700"],
+	variable: "--font-dm-sans",
+	display: "swap",
+});
+
+const dmMono = DM_Mono({
+	subsets: ["latin"],
+	weight: ["400", "500"],
+	variable: "--font-dm-mono",
+	display: "swap",
+});
+
 // Keep global metadata static to avoid loading legacy root locale messages on every page.
 const DEFAULT_META = {
-	title: "z8 - time app",
-	description: "z8 - time app",
-	keywords: "z8, time, app, productivity",
+	title: "offdot.time",
+	description: "offdot.time — Employee time tracking and workforce management",
+	keywords: "offdot.time, offdot, time tracking, workforce management",
 };
 
 function TranslatedMeta() {
@@ -173,42 +188,47 @@ export default async function LocaleLayout({ children, params }: Props) {
 	setRequestLocale(locale);
 
 	return (
-		<html lang={locale} suppressHydrationWarning>
+		<html
+			className={`${dmSans.variable} ${dmMono.variable}`}
+			lang={locale}
+			suppressHydrationWarning
+		>
 			<head>
 				<meta charSet="UTF-8" />
-				<meta content="Umami Creative GmbH" name="author" />
-				<meta content="#000000" name="theme-color" />
+				<meta content="offdot. GmbH" name="author" />
+				<meta content="#131416" name="theme-color" />
 				<meta content="light dark" name="color-scheme" />
-				{/* `?v=2`: the service worker serves icons cache-first, so a new query string is what makes existing installs fetch the redesigned files. */}
-				<link href="/favicon.ico?v=2" rel="icon" sizes="any" type="image/x-icon" />
+				{/* `?v=3`: the service worker serves icons cache-first, so a new query string is what makes existing installs fetch the redesigned files. */}
+				<link href="/favicon.svg?v=3" rel="icon" type="image/svg+xml" />
+				<link href="/favicon.ico?v=3" rel="icon" sizes="any" type="image/x-icon" />
 				<link
-					href="/apple-touch-icon.png?v=2"
+					href="/apple-touch-icon.png?v=3"
 					rel="apple-touch-icon"
 					sizes="180x180"
 				/>
 				<link
-					href="/favicon-32x32.png?v=2"
+					href="/favicon-32x32.png?v=3"
 					rel="icon"
 					sizes="32x32"
 					type="image/png"
 				/>
 				<link
-					href="/favicon-16x16.png?v=2"
+					href="/favicon-16x16.png?v=3"
 					rel="icon"
 					sizes="16x16"
 					type="image/png"
 				/>
 				<link href="/site.webmanifest" rel="manifest" />
-				<link color="#000000" href="/safari-pinned-tab.svg" rel="mask-icon" />
-				<meta content="#3860c6" name="msapplication-TileColor" />
-				<meta content="z8" name="apple-mobile-web-app-title" />
-				<meta content="z8" name="application-name" />
+				<link color="#7057FF" href="/safari-pinned-tab.svg?v=3" rel="mask-icon" />
+				<meta content="#7057FF" name="msapplication-TileColor" />
+				<meta content="offdot.time" name="apple-mobile-web-app-title" />
+				<meta content="offdot.time" name="application-name" />
 				<meta content="yes" name="mobile-web-app-capable" />
 				<meta content="yes" name="apple-mobile-web-app-capable" />
 				<meta content="default" name="apple-mobile-web-app-status-bar-style" />
 				<TranslatedMeta />
 			</head>
-			<body>
+			<body className="font-sans antialiased">
 				<AppProviders locale={locale}>{children}</AppProviders>
 			</body>
 		</html>

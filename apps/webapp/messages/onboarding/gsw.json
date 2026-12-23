@@ -114,7 +114,7 @@
       "genderDesc": "Das hilft, dein Erlebnis zu personalisieren.",
       "genderOptional": "Gschlecht (Optional)",
       "helpImproveProduct": "Helfe Sie eus, die App z'verbessere",
-      "helpImproveProductDesc": "Teile Sie Nutzigsdate, demit mir Z8 zueverlässiger und nützlicher mache chönd. Sie chönd das spöter in Ihre Profileistellige ändere.",
+      "helpImproveProductDesc": "Teile Sie Nutzigsdate, demit mir offdot.time zueverlässiger und nützlicher mache chönd. Sie chönd das spöter in Ihre Profileistellige ändere.",
       "lastName": "Nachname",
       "lastNamePlaceholder": "Doe",
       "personalInfo": "Persönliche Informationen",
@@ -125,8 +125,8 @@
       "saveContinue": "Speichern und weiter",
       "skip": "Vorläufig überspringen",
       "skipError": "Profil-Iirichtig hät nöd chönne übersprunge werde",
-      "stepDescription": "Fügen Sie Ihre persönlichen Daten hinzu und wählen Sie, wie Z8 die Zeit anzeigt. Sie können dies später in Ihren Profileinstellungen ändern.",
-      "stepLabel": "Ihr Z8-Profil",
+      "stepDescription": "Fügen Sie Ihre persönlichen Daten hinzu und wählen Sie, wie offdot.time die Zeit anzeigt. Sie können dies später in Ihren Profileinstellungen ändern.",
+      "stepLabel": "Ihr offdot.time-Profil",
       "success": "Profil erfolgreich aktualisiert!",
       "timeFormat": "Ziitformat",
       "timeFormat12h": "12-Stunde (8:00 AM)",
@@ -214,7 +214,7 @@
       "sessionPending": "Warten auf Ihre Sitzung…",
       "sessionUnavailable": "Ihre Sitzung ist nicht verfügbar. Bitte melden Sie sich erneut an oder versuchen Sie es noch einmal.",
       "subtitle": "Mir hälfed dir bi de schnälle Iirichtig. Das duuret nur es paar Minute.",
-      "title": "Willkomme bi Z8!"
+      "title": "Willkomme bi offdot.time!"
     },
     "wellness": {
       "cadence": "Eine Erinnerung alle {minutes} Minuten, während Sie eingestempelt sind.",

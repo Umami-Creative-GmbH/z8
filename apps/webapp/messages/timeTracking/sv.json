@@ -355,8 +355,8 @@
         "back": "Tillbaka",
         "conflict": "Den här åtgärden kunde inte kontrolleras på den här kiosken. Kontrollera din status med din chef innan du stämplar igen.",
         "title": "Kontrollerar om din åtgärd registrerades",
-        "unavailable": "Z8 kan inte nås just nu. Kiosken fortsätter att kontrollera.",
-        "wait": "Stämpla inte igen. Kiosken fortsätter att kontrollera och visar resultatet så snart Z8 svarar, även om du kommer tillbaka senare."
+        "unavailable": "offdot.time kan inte nås just nu. Kiosken fortsätter att kontrollera.",
+        "wait": "Stämpla inte igen. Kiosken fortsätter att kontrollera och visar resultatet så snart offdot.time svarar, även om du kommer tillbaka senare."
       },
       "unreachableDescription": "Kiosken kan inte nå servern. Kontrollera nätverksanslutningen; stämpling fungerar endast online.",
       "unreachableTitle": "Kiosk offline",

@@ -355,8 +355,8 @@
         "back": "Voltar",
         "conflict": "Não foi possível verificar esta ação neste quiosque. Verifique sua situação com seu gestor antes de registrar o ponto novamente.",
         "title": "Verificando se sua ação foi registrada",
-        "unavailable": "Não foi possível acessar o Z8 no momento. O quiosque continuará tentando.",
-        "wait": "Não registre o ponto novamente. O quiosque continuará verificando e mostrará o resultado assim que o Z8 responder, mesmo se você voltar mais tarde."
+        "unavailable": "Não foi possível acessar o offdot.time no momento. O quiosque continuará tentando.",
+        "wait": "Não registre o ponto novamente. O quiosque continuará verificando e mostrará o resultado assim que o offdot.time responder, mesmo se você voltar mais tarde."
       },
       "unreachableDescription": "O quiosque não consegue se conectar ao servidor. Verifique a conexão de rede; o registro de ponto funciona apenas online.",
       "unreachableTitle": "Quiosque offline",

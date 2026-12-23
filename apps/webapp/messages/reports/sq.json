@@ -189,7 +189,7 @@
         "date": "Data",
         "employee": "Punonjësi",
         "employeesTable": "Punonjësit",
-        "footer": "Gjeneruar nga Z8",
+        "footer": "Gjeneruar nga offdot.time",
         "generatedAt": "Gjeneruar më",
         "hours": "Orët",
         "invoicedHours": "Orë të faturuara",
@@ -463,7 +463,7 @@
       },
       "error": "Gabim",
       "export": {
-        "footer": "Gjeneruar nga Z8",
+        "footer": "Gjeneruar nga offdot.time",
         "generatedAt": "Gjeneruar më",
         "note": "Kilometra të plotë të punës së përfunduar, të llogaritur në muajin kur filloi puna (koha lokale ku u regjistrua).",
         "period": "Periudha",

@@ -32,8 +32,8 @@ export const docsScopes: DocsScopeConfig[] = [
       'Role-based product guides for employees, managers, and workspace administrators',
     url: '/docs/guide',
     audience: 'Employees, managers, and workspace administrators',
-    accentClassName: 'from-blue-500/16 via-sky-500/8 to-transparent dark:from-blue-400/20 dark:via-sky-400/10',
-    iconClassName: 'text-blue-600 dark:text-blue-300',
+    accentClassName: 'from-[#7057FF]/16 via-[#7057FF]/8 to-transparent dark:from-[#7057FF]/22 dark:via-[#7057FF]/10',
+    iconClassName: 'text-[#7057FF]',
     icon: IconBook,
     quickLinks: [
       { label: 'Getting Started', url: '/docs/guide/getting-started' },
@@ -48,7 +48,7 @@ export const docsScopes: DocsScopeConfig[] = [
     description:
       'Desktop app installation, tray workflows, offline behavior, and troubleshooting',
     url: '/docs/desktop',
-    audience: 'Teams using the Z8 desktop timer on Windows, macOS, and Linux',
+    audience: 'Teams using the offdot.time desktop app on Windows, macOS, and Linux',
     accentClassName: 'from-violet-500/16 via-indigo-500/8 to-transparent dark:from-violet-400/20 dark:via-indigo-400/10',
     iconClassName: 'text-violet-600 dark:text-violet-300',
     icon: IconMonitor,

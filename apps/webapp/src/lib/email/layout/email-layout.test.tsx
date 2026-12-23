@@ -52,7 +52,7 @@ describe("renderNotificationEmail", () => {
 		expect(html).toContain("First line");
 		expect(html).toContain("Second &amp; last line");
 		expect(html).toMatch(/First line<br\s*\/?>Second/);
-		expect(html).toContain("Open Z8");
+		expect(html).toContain("Open offdot.time");
 	});
 
 	it("shows detail rows when a notification carries them", async () => {

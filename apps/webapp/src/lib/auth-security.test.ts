@@ -316,7 +316,7 @@ function assertScimCredentialTokenFlow(
 describe("SSO trusted origins", () => {
 	it("does not trust an issuer supplied by the SSO registration request", async () => {
 		const origins = await getSSOTrustedOrigins(
-			new Request("https://ui.z8-time.app/api/auth/sso/register", {
+			new Request("https://time.offdot.eu/api/auth/sso/register", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
@@ -346,7 +346,7 @@ describe("SSO trusted origins", () => {
 		"/api/auth/sign-in/sso",
 	])("trusts the built-in Entra origins on SSO discovery path %s", async (pathname) => {
 		const origins = await getSSOTrustedOrigins(
-			new Request(`https://ui.z8-time.app${pathname}`),
+			new Request(`https://time.offdot.eu${pathname}`),
 			pathname,
 			noConfiguredOrigins,
 		);
@@ -361,7 +361,7 @@ describe("SSO trusted origins", () => {
 		"/api/auth/ssomething",
 	])("keeps built-in IdP origins off non-SSO path %s", async (pathname) => {
 		const origins = await getSSOTrustedOrigins(
-			new Request(`https://ui.z8-time.app${pathname}`),
+			new Request(`https://time.offdot.eu${pathname}`),
 			pathname,
 			noConfiguredOrigins,
 		);

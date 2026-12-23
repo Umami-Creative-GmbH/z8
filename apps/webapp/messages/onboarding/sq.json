@@ -114,7 +114,7 @@
       "genderDesc": "Kjo ndihmon në personalizimin e përvojës suaj.",
       "genderOptional": "Gjinia (Opsionale)",
       "helpImproveProduct": "Na ndihmoni ta përmirësojmë këtë aplikacion",
-      "helpImproveProductDesc": "Ndani të dhëna mbi përdorimin në mënyrë që ta bëjmë Z8 më të besueshëm dhe më të dobishëm. Mund ta ndryshoni këtë më vonë te cilësimet e profilit tuaj.",
+      "helpImproveProductDesc": "Ndani të dhëna mbi përdorimin në mënyrë që ta bëjmë offdot.time më të besueshëm dhe më të dobishëm. Mund ta ndryshoni këtë më vonë te cilësimet e profilit tuaj.",
       "lastName": "Mbiemri",
       "lastNamePlaceholder": "Doe",
       "personalInfo": "Të dhënat personale",
@@ -125,8 +125,8 @@
       "saveContinue": "Ruaj dhe vazhdo",
       "skip": "Kaloje për tani",
       "skipError": "Kapërcimi i konfigurimit të profilit dështoi",
-      "stepDescription": "Shtoni të dhënat tuaja personale dhe zgjidhni mënyrën se si Z8 shfaq kohën. Mund t'i ndryshoni këto më vonë te cilësimet e profilit tuaj.",
-      "stepLabel": "Profili juaj në Z8",
+      "stepDescription": "Shtoni të dhënat tuaja personale dhe zgjidhni mënyrën se si offdot.time shfaq kohën. Mund t'i ndryshoni këto më vonë te cilësimet e profilit tuaj.",
+      "stepLabel": "Profili juaj në offdot.time",
       "success": "Profili u përditësua me sukses!",
       "timeFormat": "Formati i orës",
       "timeFormat12h": "12-orësh (8:00 AM)",
@@ -214,7 +214,7 @@
       "sessionPending": "Po pritet seanca juaj…",
       "sessionUnavailable": "Seanca juaj nuk është e disponueshme. Ju lutemi identifikohuni përsëri ose riprovoni.",
       "subtitle": "Le të fillojmë me një konfigurim të shpejtë. Kjo do të marrë vetëm disa minuta.",
-      "title": "Mirë se vini në Z8!"
+      "title": "Mirë se vini në offdot.time!"
     },
     "wellness": {
       "cadence": "Një kujtesë çdo {minutes} minuta ndërsa jeni regjistruar në punë.",

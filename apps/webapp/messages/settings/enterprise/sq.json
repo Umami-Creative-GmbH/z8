@@ -539,18 +539,18 @@
             "skip": "Kalo te {step}"
           },
           "activeNotice": "Hyrja e ndërmarrjes është aktive për {domain}. Mund të rishikoni çdo hap më poshtë.",
-          "description": "Lejojini punonjësit të hyjnë në Z8 me llogarinë e tyre të punës nga ofruesi i identitetit të kompanisë suaj. Progresi juaj ruhet pas çdo hapi, kështu që mund të ndaloni dhe të ktheheni në çdo moment.",
+          "description": "Lejojini punonjësit të hyjnë në offdot.time me llogarinë e tyre të punës nga ofruesi i identitetit të kompanisë suaj. Progresi juaj ruhet pas çdo hapi, kështu që mund të ndaloni dhe të ktheheni në çdo moment.",
           "domain": {
             "continue": "Vazhdoni për të testuar hyrjen",
             "copyName": "Kopjo emrin",
             "copyValue": "Kopjo vlerën",
             "create": "Krijo regjistrim DNS",
-            "createHelp": "Z8 gjeneron një vlerë unike që ju ta publikoni. Nëse tashmë keni krijuar një te Ofruesit e SSO-së, mund të kaloni te hapi i fundit.",
+            "createHelp": "offdot.time gjeneron një vlerë unike që ju ta publikoni. Nëse tashmë keni krijuar një te Ofruesit e SSO-së, mund të kaloni te hapi i fundit.",
             "description": "Shtoni një regjistrim DNS për të vërtetuar se kompania juaj kontrollon këtë domen. Vetëm domenet e verifikuara mund të përdorin hyrjen e ndërmarrjes.",
             "fallbackName": "domeni juaj",
             "fullNameHint": "Nëse ofruesi juaj i DNS-së kërkon emrin e plotë, përdorni {fullName}.",
             "nav": "Verifiko domenin",
-            "needsConnection": "Lidhni fillimisht ofruesin tuaj të identitetit. Z8 krijon regjistrimin DNS për atë lidhje.",
+            "needsConnection": "Lidhni fillimisht ofruesin tuaj të identitetit. offdot.time krijon regjistrimin DNS për atë lidhje.",
             "notVerified": "Ende i paverifikuar",
             "publishHelp": "Hyni te ofruesi juaj i DNS-së, si p.sh. Cloudflare, GoDaddy ose IONOS, dhe shtoni një regjistrim të ri TXT ekzaktësisht siç tregohet. Nëse dikush tjetër e menaxhon domenin tuaj, dërgojini këto vlera.",
             "recordName": "Emri (quhet gjithashtu host)",
@@ -558,13 +558,13 @@
             "recordValue": "Vlera (quhet gjithashtu përmbajtje)",
             "stepCreate": "Krijoni regjistrimin DNS",
             "stepPublish": "Shtojeni aty ku menaxhohet domeni juaj",
-            "stepVerify": "Lëreni Z8 të kontrollojë regjistrimin",
+            "stepVerify": "Lëreni offdot.time të kontrollojë regjistrimin",
             "title": "Verifikoni që zotëroni {domain}",
             "toast": {
-              "notFound": "Z8 nuk mundi ta gjente ende regjistrimin DNS. Kontrolloni emrin dhe vlerën, pastaj provoni përsëri pas disa minutash.",
+              "notFound": "offdot.time nuk mundi ta gjente ende regjistrimin DNS. Kontrolloni emrin dhe vlerën, pastaj provoni përsëri pas disa minutash.",
               "verified": "Domeni u verifikua"
             },
-            "verifiedHelp": "Z8 e gjeti regjistrimin tuaj DNS. Mund ta lini në vend.",
+            "verifiedHelp": "offdot.time e gjeti regjistrimin tuaj DNS. Mund ta lini në vend.",
             "verify": "Verifiko domenin",
             "verifyHelp": "Regjistrimet e reja zakonisht shfaqen brenda pak minutash, por mund të kërkojnë deri në 48 orë. Mund ta lini këtë faqe dhe ta kontrolloni përsëri më vonë."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Ecuria e konfigurimit",
           "provider": {
             "changeWarning": "Ky ofrues është tashmë i lidhur. Ndryshimi i ID-së së ofruesit ose domenit të emailit do të thotë se do t'ju duhet të lidheni dhe të verifikoni përsëri.",
-            "description": "Tregoni Z8 se cilin shërbim përdor kompania juaj për llogaritë e punës dhe cilin domen emaili kanë punonjësit tuaj.",
+            "description": "Tregoni offdot.time se cilin shërbim përdor kompania juaj për llogaritë e punës dhe cilin domen emaili kanë punonjësit tuaj.",
             "domainHelp": "Punonjësit, adresa e emailit të të cilëve përfundon me këtë domen, do të hyjnë përmes ofruesit tuaj.",
             "domainInvalid": "Vendosni vetëm pjesën pas @, për shembull example.com.",
             "domainLabel": "Domain-i i email-it të punës",
@@ -593,7 +593,7 @@
             "prepTester": "Një llogari pune të një kolegu, ose një llogari testuese, për të provuar hyrjen",
             "prepTitle": "Përpara se të filloni",
             "presetLegend": "Cilin ofrues identiteti përdor kompania juaj?",
-            "protocolLegend": "Si duhet të lidhet Z8?",
+            "protocolLegend": "Si duhet të lidhet offdot.time?",
             "providerIdHelp": "Një emër i shkurtër për këtë lidhje, i përdorur në lidhjet e hyrjes. Shkronja të vogla, numra dhe viza lidhëse, për shembull acme-okta.",
             "providerIdInvalid": "Përdorni vetëm shkronja të vogla, numra dhe viza lidhëse, pa vizë lidhëse në fillim ose në fund.",
             "saml": "SAML 2.0",
@@ -622,7 +622,7 @@
             "title": "Shqyrto dhe aktivizo"
           },
           "scim": {
-            "description": "Lejoni {provider} të krijojë, përditësojë dhe çaktivizojë llogaritë Z8 për ju duke përdorur SCIM. Mund ta kapërceni këtë dhe ta konfiguroni më vonë.",
+            "description": "Lejoni {provider} të krijojë, përditësojë dhe çaktivizojë llogaritë offdot.time për ju duke përdorur SCIM. Mund ta kapërceni këtë dhe ta konfiguroni më vonë.",
             "nav": "Sinkronizo përdoruesit",
             "roleHelp": "Zgjidhni një shabllon roli përpara se të krijoni lidhjen. Llogaritë e reja fillojnë me këtë rol.",
             "roleLabel": "Roli për personat e krijuar nga ofruesi juaj",
@@ -639,18 +639,18 @@
             "connectedHelp": "Për të ndryshuar detajet e lidhjes, hiqni këtë ofrues te Ofruesit e SSO-së dhe lidheni përsëri këtu.",
             "continue": "Vazhdo te verifikimi i domenit",
             "copyAcs": "Kopjo URL-në e ACS-së",
-            "description": "Krijoni një aplikacion për Z8 në {provider}, pastaj ngjitni këtu detajet që ju jep.",
+            "description": "Krijoni një aplikacion për offdot.time në {provider}, pastaj ngjitni këtu detajet që ju jep.",
             "issuerHelp": "Adresa e uebit që identifikon ofruesin tuaj. Ajo listohet te cilësimet e aplikacionit dhe fillon me https://.",
             "issuerRequired": "Vendosni URL-në e lëshuesit nga ofruesi juaj.",
             "manageLink": "Hap ofruesit e SSO-së",
             "metadataRequired": "Ngjitni XML-në e metadatave nga ofruesi juaj.",
             "nav": "Lidh",
-            "needsProvider": "Zgjidhni fillimisht ofruesin tuaj të identitetit dhe domenin e emailit, në mënyrë që Z8 të mund të përgatisë detajet e lidhjes.",
-            "partOne": "Krijoni një aplikacion për Z8 në {provider}",
+            "needsProvider": "Zgjidhni fillimisht ofruesin tuaj të identitetit dhe domenin e emailit, në mënyrë që offdot.time të mund të përgatisë detajet e lidhjes.",
+            "partOne": "Krijoni një aplikacion për offdot.time në {provider}",
             "partTwo": "Ngjitni detajet nga {provider}",
             "samlIntro": "Krijoni një aplikacion SAML në {provider} dhe vendosni këtë adresë si shërbimin e saj të konsumimit të pohimit (ACS) ose URL-në e përgjigjes. Më pas shkarkoni XML-në e metadatave të aplikacionit.",
             "save": "Lidh ofruesin",
-            "title": "Lidh {provider} me Z8"
+            "title": "Lidh {provider} me offdot.time"
           },
           "ssoTest": {
             "description": "Përpara se të aktivizoni ndonjë gjë, konfirmoni që një punonjës mund të identifikohet me të vërtetë përmes {provider}.",
@@ -662,7 +662,7 @@
             "goToDomain": "Verifiko domenin",
             "howPrivate": "Hapni një dritare private ose incognito të shfletuesit. Mbajeni hapur këtë dritare, në mënyrë që të qëndroni të identifikuar si administrator nëse diçka shkon keq.",
             "howRecord": "Kthehuni këtu dhe regjistroni nëse funksionoi.",
-            "howSignIn": "Shkoni te faqja e hyrjes në Z8 dhe identifikohuni me një adresë emaili pune që përfundon me @{domain}.",
+            "howSignIn": "Shkoni te faqja e hyrjes në offdot.time dhe identifikohuni me një adresë emaili pune që përfundon me @{domain}.",
             "howTitle": "Si të kryeni testimin",
             "nav": "Testo identifikimin",
             "needsConnection": "Lidhni ofruesin tuaj të identitetit përpara se të testoni identifikimin.",
@@ -672,7 +672,7 @@
             "recordFail": "Identifikimi dështoi",
             "recordPass": "Identifikimi funksionoi",
             "recordTitle": "Regjistro rezultatin",
-            "selfReported": "Z8 nuk mund ta monitorojë këtë test, prandaj rezultati ruhet ashtu siç e raportoni ju. Ruajtja e ofruesit dhe verifikimi i DNS-së nuk vërtetojnë që identifikimi funksionon.",
+            "selfReported": "offdot.time nuk mund ta monitorojë këtë test, prandaj rezultati ruhet ashtu siç e raportoni ju. Ruajtja e ofruesit dhe verifikimi i DNS-së nuk vërtetojnë që identifikimi funksionon.",
             "title": "Testoni identifikimin me një llogari reale"
           },
           "status": {
@@ -766,7 +766,7 @@
           "addDescription": "Ndiqni udhëzimet e konfigurimit të ofruesit tuaj, më pas lidheni atë me organizatën tuaj.",
           "afterSave": "Pas ruajtjes, verifikoni domenin e email-it tuaj me regjistrimin DNS TXT në Z8. Testoni hyrjen me një përdorues të synuar duke e mbajtur të hapur sesionin aktual të administratorit. Te Konfigurimi i udhëhequr, ruani të njëjtin ID ofruesi dhe domen email-i të shfaqur në listën e ofruesve, më pas regjistroni manualisht rezultatin e vëzhguar të hyrjes përpara se të merrni parasysh «Kërko SSO». Ruajtja dhe verifikimi i DNS-së nuk provojnë një hyrje të suksesshme.",
           "afterSaveTitle": "Pas ruajtjes së ofruesit tuaj",
-          "callback": "URL-ja e callback-ut të Z8",
+          "callback": "URL-ja e callback-ut të offdot.time",
           "connectionHelp": "Kopjoni këto vlera nga cilësimet e aplikacionit të ofruesit tuaj.",
           "connectionSettings": "Cilësimet e lidhjes",
           "copied": "U kopjua në kujtesën e fragmenteve",
@@ -782,30 +782,30 @@
             "description": "Lidhni drejtorinë e Microsoft të organizatës suaj me një aplikacion OpenID Connect me një qiramarrës të vetëm (single-tenant).",
             "generatedIssuer": "URL-ja e lëshuesit · e gjeneruar nga ID-ja juaj e qiramarrësit",
             "ids": {
-              "body": "Te Përmbledhja (Overview) e aplikacionit, kopjoni Directory (tenant) ID dhe Application (client) ID në Z8. Object ID është një vlerë tjetër. Z8 ndërton për ju URL-në e lëshuesit specifike për qiramarrësin tuaj.",
+              "body": "Te Përmbledhja (Overview) e aplikacionit, kopjoni Directory (tenant) ID dhe Application (client) ID në Z8. Object ID është një vlerë tjetër. offdot.time ndërton për ju URL-në e lëshuesit specifike për qiramarrësin tuaj.",
               "link": "Udhëzimet e regjistrimit të aplikacionit",
               "title": "Kopjoni ID-të e qiramarrësit dhe të aplikacionit"
             },
-            "introduction": "Krijoni një regjistrim aplikacioni Web, kopjoni ID-të e qiramarrësit dhe të aplikacionit, dhe shtoni një sekret klienti (client secret). Z8 gjeneron URL-në e lëshuesit dhe ju udhëzon në çdo hap.",
-            "permissions": "Z8 përdor openid, email dhe profile për hyrje. Disa lidhje kërkojnë gjithashtu offline_access për token-at e rifreskimit. Nuk keni nevojë për leje në mbarë drejtorinë për Microsoft Graph. Politika e pëlqimit të qiramarrësit tuaj mund të kërkojë gjithsesi miratimin e administratorit.",
+            "introduction": "Krijoni një regjistrim aplikacioni Web, kopjoni ID-të e qiramarrësit dhe të aplikacionit, dhe shtoni një sekret klienti (client secret). offdot.time gjeneron URL-në e lëshuesit dhe ju udhëzon në çdo hap.",
+            "permissions": "offdot.time përdor openid, email dhe profile për hyrje. Disa lidhje kërkojnë gjithashtu offline_access për token-at e rifreskimit. Nuk keni nevojë për leje në mbarë drejtorinë për Microsoft Graph. Politika e pëlqimit të qiramarrësit tuaj mund të kërkojë gjithsesi miratimin e administratorit.",
             "portal": "Hapni qendrën e administrimit Entra",
             "redirect": {
-              "body": "Te Authentication, shtoni një URI ridrejtimi për platformën Web. Ngjisni saktësisht callback-un e Z8 të shfaqur këtu. Përdorni Web, jo Single-page application. Nuk keni nevojë të aktivizoni implicit grant.",
+              "body": "Te Authentication, shtoni një URI ridrejtimi për platformën Web. Ngjisni saktësisht callback-un e offdot.time të shfaqur këtu. Përdorni Web, jo Single-page application. Nuk keni nevojë të aktivizoni implicit grant.",
               "link": "Udhëzimet për URI-n e ridrejtimit",
               "title": "Shtoni URI-n e ridrejtimit në Web"
             },
-            "redirectError": "AADSTS50011: Kontrolloni që URI-ja e ridrejtimit Web të përputhet saktësisht me callback-un e shfaqur nga Z8, duke përfshirë emrin e host-it dhe shtegun e tij.",
+            "redirectError": "AADSTS50011: Kontrolloni që URI-ja e ridrejtimit Web të përputhet saktësisht me callback-un e shfaqur nga offdot.time, duke përfshirë emrin e host-it dhe shtegun e tij.",
             "register": {
-              "body": "Hapni Entra ID → App registrations → New registration. Emërtojeni aplikacionin Z8 dhe zgjidhni Accounts in this organizational directory only. Zgjidhni fillimisht drejtorinë e organizatës suaj. Nëse nuk mund të regjistroni aplikacione, kërkojini administratorit tuaj të Entra të krijojë një për ju.",
+              "body": "Hapni Entra ID → App registrations → New registration. Emërtojeni aplikacionin offdot.time dhe zgjidhni Accounts in this organizational directory only. Zgjidhni fillimisht drejtorinë e organizatës suaj. Nëse nuk mund të regjistroni aplikacione, kërkojini administratorit tuaj të Entra të krijojë një për ju.",
               "title": "Regjistroni një aplikacion"
             },
             "secret": {
-              "body": "Shkoni te Certifikatat dhe sekretet → Sekretet e klientit → Sekreti i ri i klientit. Ngjisni Vlerën e tij në Z8, jo ID-në e sekretit. Vlera shfaqet vetëm një herë. Regjistroni skadimin dhe zëvendësoni kredencialin para se të skadojë. Ndajeni Vlerën vetëm përmes kanalit të sigurt të organizatës suaj.",
+              "body": "Shkoni te Certifikatat dhe sekretet → Sekretet e klientit → Sekreti i ri i klientit. Ngjisni Vlerën e tij në offdot.time, jo ID-në e sekretit. Vlera shfaqet vetëm një herë. Regjistroni skadimin dhe zëvendësoni kredencialin para se të skadojë. Ndajeni Vlerën vetëm përmes kanalit të sigurt të organizatës suaj.",
               "link": "Udhëzimet për sekretin e klientit",
               "title": "Krijo një sekret klienti"
             },
             "secretError": "Sekret klienti i pavlefshëm: Përdorni Vlerën e sekretit, jo ID-në e tij. Kontrolloni që i përket këtij aplikacioni dhe nuk ka skaduar. Krijoni një sekret të ri nëse nuk e keni më Vlerën.",
-            "secretHelp": "Certifikatat dhe sekretet → Sekretet e klientit. Ngjisni Vlerën, jo ID-në e sekretit. Z8 nuk do ta shfaqë më atë.",
+            "secretHelp": "Certifikatat dhe sekretet → Sekretet e klientit. Ngjisni Vlerën, jo ID-në e sekretit. offdot.time nuk do ta shfaqë më atë.",
             "secretValue": "Vlera e sekretit të klientit",
             "start": "Konfiguro Microsoft Entra ID",
             "tenantError": "Qiramarrës i gabuar: Kopjoni ID-në e direktorisë (qiramarrësit) nga i njëjti regjistrim aplikacioni si ID-ja e klientit. Ky konfigurim i udhëhequr përdor një qiramarrës specifik, jo të përbashkët (common) ose organizata (organizations).",
@@ -823,7 +823,7 @@
             },
             "description": "Përdorni dokumentacionin e ofruesit tuaj për të krijuar një aplikacion Web konfidencial me rrjedhën e kodit të autorizimit.",
             "redirect": {
-              "body": "Shtoni thirrjen kthyese të Z8 të shfaqur këtu te URI-të e lejuara të ridrejtimit të aplikacionit. Kopjojeni saktësisht, duke përfshirë emrin e hostit dhe rrugën e organizatës.",
+              "body": "Shtoni thirrjen kthyese të offdot.time të shfaqur këtu te URI-të e lejuara të ridrejtimit të aplikacionit. Kopjojeni saktësisht, duke përfshirë emrin e hostit dhe rrugën e organizatës.",
               "title": "Regjistro URL-në e thirrjes kthyese"
             },
             "register": {

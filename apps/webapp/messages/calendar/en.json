@@ -262,7 +262,7 @@
       "balance": "available vacation",
       "chooseCategory": "Choose a category…",
       "commitImport": "Queue reviewed historical absence import",
-      "confirmCategory": "Confirmed Z8 category",
+      "confirmCategory": "Confirmed offdot.time category",
       "contextFailed": "Could not load historical absence review. Refresh to try again.",
       "current": "previously taken days",
       "dated": "Newly dated days",

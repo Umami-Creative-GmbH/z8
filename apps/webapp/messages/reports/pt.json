@@ -189,7 +189,7 @@
         "date": "Data",
         "employee": "Funcionário",
         "employeesTable": "Funcionários",
-        "footer": "Gerado por Z8",
+        "footer": "Gerado por offdot.time",
         "generatedAt": "Gerado em",
         "hours": "Horas",
         "invoicedHours": "Horas faturadas",
@@ -463,7 +463,7 @@
       },
       "error": "Erro",
       "export": {
-        "footer": "Gerado por Z8",
+        "footer": "Gerado por offdot.time",
         "generatedAt": "Gerado em",
         "note": "Quilômetros inteiros de trabalho concluído, contabilizados no mês em que o trabalho foi iniciado (horário local onde foi registrado).",
         "period": "Período",

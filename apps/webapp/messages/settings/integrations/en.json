@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Customize how absence events appear in external calendars.",
-        "descriptionPlaceholder": "Absence recorded in Z8",
+        "descriptionPlaceholder": "Absence recorded in offdot.time",
         "descriptionTemplate": "Event Description (optional)",
         "title": "Event Customization",
         "titleHelp": "Available variables: {categoryName}, {employeeName}, {status}",
@@ -59,7 +59,7 @@
         "token": "Bearer Token"
       },
       "mapping": {
-        "description": "Match Clockin employees to existing Z8 employees. Automatic email matches are preselected.",
+        "description": "Match Clockin employees to existing offdot.time employees. Automatic email matches are preselected.",
         "mapEmployee": "Map",
         "noEmail": "No email in Clockin",
         "skipEmployee": "Skip this employee",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Data Type",
-        "description": "Here is a summary of the data found in your Clockodo account. Existing Z8 data is shown for comparison.",
+        "description": "Here is a summary of the data found in your Clockodo account. Existing offdot.time data is shown for comparison.",
         "inClockodo": "In Clockodo",
-        "inZ8": "Already in Z8",
+        "inZ8": "Already in offdot.time",
         "next": "Map Users",
         "title": "Data Preview"
       },
@@ -154,14 +154,14 @@
         "clockodoCustomer": "Clockodo Customer",
         "clockodoProject": "Clockodo Project",
         "continue": "Continue",
-        "description": "Map Clockodo projects to existing Z8 projects. Imported time entries keep their project and Clockodo's billable value. Entries on unmapped projects, or on projects without a customer, are imported as non-billable. No projects are created.",
+        "description": "Map Clockodo projects to existing offdot.time projects. Imported time entries keep their project and Clockodo's billable value. Entries on unmapped projects, or on projects without a customer, are imported as non-billable. No projects are created.",
         "mappedCount": "{mapped} of {total} projects mapped",
         "noCustomer": "This project has no customer, so its imported time is non-billable.",
         "noZ8Projects": "This organization has no projects yet. Create projects first to import Clockodo time with its project and billable value.",
         "title": "Map Projects",
         "unmapped": "Not mapped (no project)",
-        "z8Project": "Z8 Project",
-        "z8ProjectFor": "Z8 project for {project}"
+        "z8Project": "offdot.time Project",
+        "z8ProjectFor": "offdot.time project for {project}"
       },
       "review": {
         "startedToast": "Import review scan started. Review is required before records are committed."
@@ -193,7 +193,7 @@
         "autoMatched": "{count} auto-matched",
         "clockodoUser": "Clockodo User",
         "continue": "Continue",
-        "description": "Map Clockodo users to existing Z8 employees or choose to create new accounts. Users matched by email are auto-mapped.",
+        "description": "Map Clockodo users to existing offdot.time employees or choose to create new accounts. Users matched by email are auto-mapped.",
         "email": "Email",
         "mappedTo": "Mapped To",
         "newEmployees": "{count} new",
@@ -264,7 +264,7 @@
         "description": "Create and verify your organization's own Slack app without interrupting live Slack delivery. Switching happens separately after verification passes.",
         "emptyPrompt": "Generate a dedicated Slack app manifest with organization-scoped verification URLs. Your current Slack connection continues delivering throughout setup.",
         "errors": {
-          "appClaimed": "This Slack app is already claimed by another Z8 organization.",
+          "appClaimed": "This Slack app is already claimed by another offdot.time organization.",
           "candidateNotFound": "Candidate Slack setup was not found. Reload and prepare the app again.",
           "credentialsMissing": "Stored credentials could not be found. Re-enter and verify your bot token and signing secret.",
           "credentialsNotConfigured": "Save and verify your Slack credentials before sending a test message.",
@@ -278,7 +278,7 @@
           "privateTestFailed": "Could not send the synthetic private test message.",
           "refreshFailed": "Could not refresh Slack verification status.",
           "saveCredentialsFailed": "Failed to verify and save Slack credentials.",
-          "workspaceClaimed": "This Slack workspace is already connected to another Z8 organization."
+          "workspaceClaimed": "This Slack workspace is already connected to another offdot.time organization."
         },
         "manifestDownloaded": "Slack app manifest downloaded.",
         "prepareButton": "Generate Slack app manifest",

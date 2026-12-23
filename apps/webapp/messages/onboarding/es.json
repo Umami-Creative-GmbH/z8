@@ -114,7 +114,7 @@
       "genderDesc": "Esto ayuda a personalizar tu experiencia.",
       "genderOptional": "Género (opcional)",
       "helpImproveProduct": "Ayúdanos a mejorar esta aplicación",
-      "helpImproveProductDesc": "Comparte información de uso para que podamos hacer que Z8 sea más fiable y útil. Puedes cambiar esto más tarde en la configuración de tu perfil.",
+      "helpImproveProductDesc": "Comparte información de uso para que podamos hacer que offdot.time sea más fiable y útil. Puedes cambiar esto más tarde en la configuración de tu perfil.",
       "lastName": "Apellido",
       "lastNamePlaceholder": "Pérez",
       "personalInfo": "Información Personal",
@@ -125,8 +125,8 @@
       "saveContinue": "Guardar y continuar",
       "skip": "Omitir por ahora",
       "skipError": "No se pudo omitir la configuración del perfil",
-      "stepDescription": "Agrega tus datos personales y elige cómo Z8 muestra la hora. Puedes cambiar esto más adelante en la configuración de tu perfil.",
-      "stepLabel": "Tu perfil de Z8",
+      "stepDescription": "Agrega tus datos personales y elige cómo offdot.time muestra la hora. Puedes cambiar esto más adelante en la configuración de tu perfil.",
+      "stepLabel": "Tu perfil de offdot.time",
       "success": "¡Perfil actualizado con éxito!",
       "timeFormat": "Formato de hora",
       "timeFormat12h": "12 horas (8:00 a. m.)",
@@ -214,7 +214,7 @@
       "sessionPending": "Esperando tu sesión…",
       "sessionUnavailable": "Tu sesión no está disponible. Vuelve a iniciar sesión o inténtalo de nuevo.",
       "subtitle": "Empecemos con una configuración rápida. Esto solo tomará unos minutos.",
-      "title": "¡Bienvenido a Z8!"
+      "title": "¡Bienvenido a offdot.time!"
     },
     "wellness": {
       "cadence": "Un recordatorio cada {minutes} minutos mientras hayas fichado la entrada.",

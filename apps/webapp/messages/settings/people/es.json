@@ -199,7 +199,7 @@
         "revoke": "Revocar tarjeta",
         "revoked": "Tarjeta de quiosco revocada",
         "revokedOn": "No hay ninguna tarjeta de quiosco activa. La última se revocó el {date}.",
-        "saveNow": "Guarde el PDF ahora: Z8 no puede volver a mostrar esta tarjeta. Puede volver a imprimir una copia guardada. Si pierde el archivo o la tarjeta, sustitúyala."
+        "saveNow": "Guarde el PDF ahora: offdot.time no puede volver a mostrar esta tarjeta. Puede volver a imprimir una copia guardada. Si pierde el archivo o la tarjeta, sustitúyala."
       },
       "kioskFob": {
         "confirmRemoveText": "El llavero deja de funcionar en los quioscos de inmediato y se puede volver a registrar. El PIN del quiosco y la credencial de quiosco del empleado siguen funcionando.",

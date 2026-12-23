@@ -13,7 +13,7 @@ import {
 
 const customerStatus = z
 	.enum(["active", "inactive"])
-	.describe("`inactive` once the customer was removed in Z8; its projects and work keep it.");
+	.describe("`inactive` once the customer was removed in offdot.time; its projects and work keep it.");
 
 export const customerSchema = z
 	.object({

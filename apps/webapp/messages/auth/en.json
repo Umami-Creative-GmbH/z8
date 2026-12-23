@@ -159,9 +159,9 @@
         "browser": "The sign-in page could not be opened. Please try again.",
         "expired": "Sign-in did not complete or has expired. Please try again.",
         "rateLimited": "Too many sign-in attempts. Please wait a moment and try again.",
-        "unavailable": "Z8 could not be reached. Check your connection and try again."
+        "unavailable": "offdot.time could not be reached. Check your connection and try again."
       },
-      "title": "Sign in to Z8",
+      "title": "Sign in to offdot.time",
       "waiting": "Waiting for sign-in…"
     },
     "terms": {

@@ -6,36 +6,36 @@
         "amountLabel": "Fällige Betrag",
         "body": "D Rächnig {invoiceNumber} für {organizationName} isch parat.",
         "dueDateLabel": "Fälligkeitsdatum",
-        "subject": "Dini Z8-Rächnig {invoiceNumber} isch parat",
+        "subject": "Dini offdot.time-Rächnig {invoiceNumber} isch parat",
         "title": "Dini Rächnig isch parat"
       },
       "paymentFailed": {
         "action": "Zahlungsmethode aktualisieren",
         "body": "Wir konnten {invoiceAmount} für {organizationName} nicht einziehen.",
         "retry": "Bitte aktualisieren Sie Ihre Zahlungsmethode vor dem nächsten Versuch am {paymentRetryDate}, um einen Unterbruch des Dienstes zu vermeiden.",
-        "subject": "Handlungsbedarf: Z8-Zahlung fehlgeschlagen",
+        "subject": "Handlungsbedarf: offdot.time-Zahlung fehlgeschlagen",
         "title": "Ihre Zahlung ist fehlgeschlagen"
       },
       "subscriptionPaused": {
         "action": "Abrechnung verwalten",
         "body": "Das {planName}-Abonnement für {organizationName} ist pausiert.",
         "limits": "Zeiterfassungsdaten bleiben verfügbar, aber kostenpflichtige Planfunktionen sind möglicherweise eingeschränkt, bis die Abrechnung wieder aufgenommen wird.",
-        "subject": "Ihr Z8-Abonnement ist pausiert",
+        "subject": "Ihr offdot.time-Abonnement ist pausiert",
         "title": "Ihr Abonnement ist pausiert"
       },
       "subscriptionResumed": {
         "action": "Abrechnungsdetails anzeigen",
-        "active": "Ihre kostenpflichtigen Z8-Funktionen sind wieder aktiv.",
+        "active": "Ihre kostenpflichtigen offdot.time-Funktionen sind wieder aktiv.",
         "body": "Das {planName}-Abonnement für {organizationName} wurde am {resumeDate} wieder aufgenommen.",
-        "subject": "Ihr Z8-Abonnement wurde wieder aktiviert",
+        "subject": "Ihr offdot.time-Abonnement wurde wieder aktiviert",
         "title": "Ihr Abonnement wurde wieder aktiviert"
       },
       "trialEnding": {
         "action": "Abrechnungseinstellungen überprüfen",
         "body": "Ihre {planName}-Testversion für {organizationName} endet am {trialEndsAt}.",
-        "paymentMethod": "Um Z8 ohne Unterbruch weiterzunutzen, fügen Sie in den Abrechnungseinstellungen eine Zahlungsmethode hinzu.",
-        "subject": "{daysRemaining, plural, one {Ihre Z8-Testversion endet in # Tag} other {Ihre Z8-Testversion endet in # Tagen}}",
-        "subjectSoon": "Ihre Z8-Testversion endet bald",
+        "paymentMethod": "Um offdot.time ohne Unterbruch weiterzunutzen, fügen Sie in den Abrechnungseinstellungen eine Zahlungsmethode hinzu.",
+        "subject": "{daysRemaining, plural, one {Ihre offdot.time-Testversion endet in # Tag} other {Ihre offdot.time-Testversion endet in # Tagen}}",
+        "subjectSoon": "Ihre offdot.time-Testversion endet bald",
         "title": "Ihre Testversion läuft ab"
       },
       "values": {
@@ -90,11 +90,11 @@
     },
     "exportReady": {
       "action": "Export-Verlauf öffne",
-      "body": "Din Dateexport für {organizationName} isch abgschlosse. Du chasch en us em Export-Verlauf in Z8 abelade.",
+      "body": "Din Dateexport für {organizationName} isch abgschlosse. Du chasch en us em Export-Verlauf in offdot.time abelade.",
       "categories": "Enthalteni Date",
       "expiresAt": "Verfüegbar bis",
       "fileSize": "Dateigrösse",
-      "note": "Mäld di als Organisations-Admin bi Z8 aa, zum d Datei abezlade. Jede Download startet mit eme neue, sichere Link. Nach em Datum obedra wird d Exportdatei automatisch glöscht.",
+      "note": "Mäld di als Organisations-Admin bi offdot.time aa, zum d Datei abezlade. Jede Download startet mit eme neue, sichere Link. Nach em Datum obedra wird d Exportdatei automatisch glöscht.",
       "title": "Din Dateexport isch parat"
     },
     "invitation": {
@@ -115,7 +115,7 @@
     },
     "layout": {
       "actionFallback": "Wänn de Button nöd funktioniert, mach dä Link uf:",
-      "footer": "Die E-Mail isch vo Z8 gschickt worde."
+      "footer": "Die E-Mail isch vo offdot.time gschickt worde."
     },
     "mfa": {
       "codesChanged": "Widerherstelligs-Code brucht oder ersetzt",
@@ -129,7 +129,7 @@
       "suspended": "D Aaforderig isch zurzit usgsetzt. S erneute Aktiviere stellt di zuegwiseni Frischt wider här."
     },
     "notification": {
-      "openAction": "Z8 öffne"
+      "openAction": "offdot.time öffne"
     },
     "organizationDeletion": {
       "action": "Organisation widerherstelle",
@@ -180,16 +180,16 @@
       "ipAddress": "IP-Adrässe",
       "notYou": "Wenn du die Änderig nöd gmacht häsch, sichere jetzt dis Konto: ändere dis Passwort und überprüef dini Sicherheitsiistellige.",
       "passwordChanged": {
-        "description": "S Passwort vo dim Z8-Konto isch gänderet worde.",
+        "description": "S Passwort vo dim offdot.time-Konto isch gänderet worde.",
         "title": "Passwort gänderet"
       },
       "time": "Ziit",
       "twoFactorDisabled": {
-        "description": "Zwei-Faktor-Authentifizierig isch für dis Z8-Konto deaktiviert worde.",
+        "description": "Zwei-Faktor-Authentifizierig isch für dis offdot.time-Konto deaktiviert worde.",
         "title": "Zwei-Faktor-Authentifizierig deaktiviert"
       },
       "twoFactorEnabled": {
-        "description": "Zwei-Faktor-Authentifizierig isch für dis Z8-Konto aktiviert worde.",
+        "description": "Zwei-Faktor-Authentifizierig isch für dis offdot.time-Konto aktiviert worde.",
         "title": "Zwei-Faktor-Authentifizierig aktiviert"
       }
     },
@@ -215,7 +215,7 @@
       "verifyEmail": "Bestätig dini E-Mail-Adrässe"
     },
     "vacationLeaveNotice": {
-      "action": "Ferie beaatraage in Z8",
+      "action": "Ferie beaatraage in offdot.time",
       "contact": "Falls dich öppis dra hinderet, die Täg rächtzitig z neh, red bitte vor em Fristablauf mit {organization}.",
       "correction": "Die Mittäilig korrigiert en früeneri Mittäilig, wo {previousDeadline} als Frist aagää hät. Das Datum isch falsch gsi; d Frist isch {deadline}.",
       "daysValue": "{days, plural, one {# Tag} other {# Täg}}",
@@ -234,7 +234,7 @@
     },
     "verification": {
       "action": "E-Mail-Adrässe bestätige",
-      "body": "Willkomme bi Z8! Bitte bestätig dini E-Mail-Adrässe mit em Button unte, um dini Registrierig abzschlüsse.",
+      "body": "Willkomme bi offdot.time! Bitte bestätig dini E-Mail-Adrässe mit em Button unte, um dini Registrierig abzschlüsse.",
       "note": "Wenn du kei Konto erstellt häsch, chasch die E-Mail ignoriere. De Link lauft in 1 Stund ab.",
       "title": "Bestätig dini E-Mail-Adrässe"
     }

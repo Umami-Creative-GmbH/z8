@@ -47,6 +47,7 @@ import {
 	formatPlainDate,
 	localeDefaultTimeFormat,
 } from "@/lib/datetime/temporal-format";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 import { createLogger } from "@/lib/logger";
 import { shiftDateBounds } from "@/lib/scheduling/shift-date";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
@@ -258,7 +259,7 @@ async function processTenantDigest(tenant: DigestTenant): Promise<number> {
 		}
 	}
 
-	const appUrl = env.APP_URL || "https://z8-time.app";
+	const appUrl = env.APP_URL || HOSTED_APP_URL;
 	const complianceScopes = complianceExceptionInboxScopesFor({
 		organizationId: tenant.organizationId,
 		userIds: conversations.map((conv) => conv.userId),

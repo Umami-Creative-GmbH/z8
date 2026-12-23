@@ -1,7 +1,6 @@
 import {
 	IconSettings,
 	IconWifiOff,
-	IconClock,
 	IconExternalLink,
 } from "@tabler/icons-react";
 import { OrganizationSelector } from "./OrganizationSelector";
@@ -30,10 +29,17 @@ export function CompanionHeader({
 			<div className="app-header-left">
 				<div className="app-header-brand">
 					<div className="app-logo">
-						<IconClock size={18} aria-hidden="true" />
+						<svg aria-hidden="true" height="18" viewBox="0 0 97 140" width="13" xmlns="http://www.w3.org/2000/svg">
+							<g transform="translate(4 4) scale(1)">
+								<circle cx="13.5" cy="116" fill="#7057FF" r="13.5" />
+								<g transform="translate(30 0) scale(1)">
+									<path d="M13 12H34V40H58V58H34V94Q34 110 49 110H59V129H45Q13 129 13 97V58H0V40H13Z" fill="currentColor" fillRule="evenodd" />
+								</g>
+							</g>
+						</svg>
 					</div>
 					<div>
-						<h1 className="app-title">z8 Timer</h1>
+						<h1 className="app-title">offdot.time</h1>
 						<div className="app-subtitle">{t("Time tracking")}</div>
 					</div>
 				</div>

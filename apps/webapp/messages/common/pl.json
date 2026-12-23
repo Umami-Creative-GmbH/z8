@@ -207,7 +207,7 @@
     "add": "Dodaj",
     "adding": "Dodawanie...",
     "all": "Wszystkie",
-    "appName": "Z8",
+    "appName": "offdot.time",
     "assign": "Przypisz",
     "back": "Wstecz",
     "backToDashboard": "Powrót do panelu",
@@ -255,7 +255,7 @@
     "deployment": {
       "skew": {
         "description": "Odśwież stronę, aby kontynuować. Twoja ostatnia czynność nie została zapisana.",
-        "title": "Zaktualizowano Z8"
+        "title": "Zaktualizowano offdot.time"
       }
     },
     "description": "Opis",
@@ -376,7 +376,7 @@
       "agreementStale": "Zmiana zmodyfikowana od czasu porozumienia",
       "agreementStaleFrame": "Zmiana lub przedział czasu uległy zmianie od momentu wyrażenia zgody",
       "finding": {
-        "frameUnrecorded": "W Z8 nie zarejestrowano przedziału czasu (dni i godzin odniesienia) dla tych warunków pracy na wezwanie, dlatego system nie może sprawdzić względem niego wezwań. Zarejestruj przedział ustalony przez pracodawcę.",
+        "frameUnrecorded": "W offdot.time nie zarejestrowano przedziału czasu (dni i godzin odniesienia) dla tych warunków pracy na wezwanie, dlatego system nie może sprawdzić względem niego wezwań. Zarejestruj przedział ustalony przez pracodawcę.",
         "nearBand": "W tygodniu wezwano na {used}, zbliżając się do limitu przedziału wezwań wynoszącego {limit}",
         "other": "Reguła pracy na wezwanie jest zagrożona",
         "outsideFrame": "{duration} tego wezwania wykracza poza przedział czasu pracy na wezwanie. Pracownik może je odrzucić; jego przepracowanie wymaga dobrowolnej zgody pracownika.",
@@ -388,9 +388,9 @@
         "underBand": "W tygodniu wezwano na {used}, poniżej przedziału wezwań wynoszącego {limit}"
       },
       "findingsTitle": "Weryfikacja ostatnich i kolejnych czterech tygodni",
-      "frameNotChecked": "W Z8 nie zarejestrowano przedziału czasu (dni i godzin odniesienia) dla całości lub części tego okresu, dlatego Z8 nie może sprawdzić wezwań pod tym kątem.",
+      "frameNotChecked": "W offdot.time nie zarejestrowano przedziału czasu (dni i godzin odniesienia) dla całości lub części tego okresu, dlatego offdot.time nie może sprawdzić wezwań pod tym kątem.",
       "frame": {
-        "notRecorded": "Niezarejestrowane w Z8",
+        "notRecorded": "Niezarejestrowane w offdot.time",
         "timezone": "Godziny w strefie {timezone}",
         "title": "Przedział czasu dla wezwań (dni i godziny odniesienia)"
       },
@@ -471,7 +471,7 @@
         "notPublished": "Ta zmiana nie została jeszcze opublikowana. Opublikuj ją przed udokumentowaniem zgody pracownika.",
         "reason": "Dobrowolna zgoda pracownika (§ 12 ust. 3 TzBfG)",
         "reasonRequired": "Opisz, w jaki sposób pracownik wyraził zgodę na krótkie wyprzedzenie.",
-        "scope": "Wezwania z krótkim wyprzedzeniem, wezwania poza przedziałem czasu pracy na wezwanie, wezwania poniżej minimum, tygodnie poza zakresem wezwań oraz warunki pracy na wezwanie bez zarejestrowanego przedziału czasu w Z8, w ciągu ostatnich czterech i kolejnych ośmiu tygodni. Rejestracja czasu pracy nigdy nie jest blokowana.",
+        "scope": "Wezwania z krótkim wyprzedzeniem, wezwania poza przedziałem czasu pracy na wezwanie, wezwania poniżej minimum, tygodnie poza zakresem wezwań oraz warunki pracy na wezwanie bez zarejestrowanego przedziału czasu w offdot.time, w ciągu ostatnich czterech i kolejnych ośmiu tygodni. Rejestracja czasu pracy nigdy nie jest blokowana.",
         "stale": "Zmiana została zmodyfikowana po udokumentowaniu zgody. Udokumentuj ją ponownie, jeśli nadal obowiązuje.",
         "termsFrom": "Warunki od {from}",
         "termsPeriod": "Warunki: {period}",
@@ -522,7 +522,7 @@
       "version": "Informacja o rejestrowaniu pozycji, wersja {version}",
       "viewers": "Możesz zobaczyć swoje własne pozycje. Właściciele i administratorzy organizacji oraz osoby z wyraźnie przyznanymi uprawnieniami mogą je przeglądać dla pojedynczego okresu pracy, a każde takie wyświetlenie jest rejestrowane w widocznym dla Ciebie dzienniku. Bycie Twoim menedżerem nie daje dostępu. Rada zakładowa nigdy nie widzi poszczególnych pozycji.",
       "viewersTitle": "Kto może widzieć pozycje",
-      "what": "Gdy rejestrujesz wejście, wyjście, rozpoczęcie lub zakończenie przerwy w aplikacji internetowej Z8 na swoim urządzeniu, pozycja Twojego urządzenia jest zapisywana wraz z tym zdarzeniem: szerokość i długość geograficzna, dokładność pozycji oraz czas jej ustalenia przez urządzenie. Nie są rejestrowane adres, wysokość ani prędkość, a pomiędzy zdarzeniami rejestracji czasu nic nie jest rejestrowane.",
+      "what": "Gdy rejestrujesz wejście, wyjście, rozpoczęcie lub zakończenie przerwy w aplikacji internetowej offdot.time na swoim urządzeniu, pozycja Twojego urządzenia jest zapisywana wraz z tym zdarzeniem: szerokość i długość geograficzna, dokładność pozycji oraz czas jej ustalenia przez urządzenie. Nie są rejestrowane adres, wysokość ani prędkość, a pomiędzy zdarzeniami rejestracji czasu nic nie jest rejestrowane.",
       "whatTitle": "Co jest rejestrowane",
       "withdraw": "Pozycje są rejestrowane tylko wtedy, gdy wyrażasz na to zgodę. Możesz wycofać zgodę w dowolnym momencie w sekcji Ustawienia, Znaczniki pozycji. Wycofanie zgody zatrzymuje rejestrowanie i natychmiast usuwa wszystkie zarejestrowane pozycje. To, czy wyrazisz zgodę, nie ma żadnego wpływu na Twoje zdarzenia rejestracji czasu pracy.",
       "withdrawTitle": "Twój wybór"
@@ -802,7 +802,7 @@
     "generated": "Wygenerowano (UTC)",
     "noProject": "Brak projektu",
     "noRate": "Brak obowiązującej stawki",
-    "notice": "Tylko zestawienie weryfikacyjne. Nie jest to faktura ani nota uznaniowa w ramach samofakturowania (Gutschrift): Z8 nigdy nie wystawia faktur. Zawiera ono listę prac zarejestrowanych w Z8 oraz ich wycenę według uzgodnionych stawek wykonawcy, co pozwala na sprawdzenie zgodności z fakturą.",
+    "notice": "Tylko zestawienie weryfikacyjne. Nie jest to faktura ani nota uznaniowa w ramach samofakturowania (Gutschrift): offdot.time nigdy nie wystawia faktur. Zawiera ono listę prac zarejestrowanych w offdot.time oraz ich wycenę według uzgodnionych stawek wykonawcy, co pozwala na sprawdzenie zgodności z fakturą.",
     "organization": "Organizacja",
     "page": "Strona",
     "period": "Okres",
@@ -1080,7 +1080,7 @@
       "reportFailed": "Nie udało się zapisać zgłoszenia. Spróbuj ponownie lub niezwłocznie skontaktuj się z odpowiedzialnym weryfikatorem.",
       "reportHelp": "Zgłoś bieżący brak możliwości prowadzenia pojazdów. Uprawnienia dla wszystkich kategorii zostaną natychmiast zawieszone. Nie musisz podawać powodów osobistych.",
       "reporting": "Zapisywanie zgłoszenia…",
-      "resolutionConfirmation": "Potwierdzam, że wszelkie przeszkody dotyczące osoby, dokumentu oraz zgłoszone zostały usunięte, zweryfikowano niezbędne dowody pomocnicze poza Z8 i wyraźnie ponownie upoważniam wybrane kategorie.",
+      "resolutionConfirmation": "Potwierdzam, że wszelkie przeszkody dotyczące osoby, dokumentu oraz zgłoszone zostały usunięte, zweryfikowano niezbędne dowody pomocnicze poza offdot.time i wyraźnie ponownie upoważniam wybrane kategorie.",
       "selectClasses": "Kategorie do przywrócenia z ostatniej pierwotnej weryfikacji",
       "title": "Brak możliwości prowadzenia pojazdu?",
       "unresolvedReport": "Przeszkoda dotycząca osoby zgłoszona przez pracownika nadal wymaga rozwiązania."
@@ -1495,7 +1495,7 @@
       "savedOff": "Wymóg lokalnego MFA został wyłączony",
       "savedOn": "Zapisano wymóg lokalnego MFA",
       "saving": "Zapisywanie…",
-      "sso": "Zweryfikowane logowanie za pośrednictwem bieżącego dostawcy SSO tej organizacji wykracza poza lokalną regułę bazową MFA. Organizacja wymusza MFA u swojego dostawcy tożsamości; Z8 nie weryfikuje zapewnień MFA od dostawcy IdP. Wymóg SSO pozostaje odrębną opcją i nie ma lokalnego mechanizmu awaryjnego.",
+      "sso": "Zweryfikowane logowanie za pośrednictwem bieżącego dostawcy SSO tej organizacji wykracza poza lokalną regułę bazową MFA. Organizacja wymusza MFA u swojego dostawcy tożsamości; offdot.time nie weryfikuje zapewnień MFA od dostawcy IdP. Wymóg SSO pozostaje odrębną opcją i nie ma lokalnego mechanizmu awaryjnego.",
       "ssoLink": "Zarządzaj dostawcami SSO",
       "ssoTitle": "Członkowie logujący się za pomocą SSO",
       "stateOff": "Niewymagane",
@@ -1619,7 +1619,7 @@
       "viewAll": "Wyświetl wszystkie powiadomienia"
     },
     "channels": {
-      "viewInZ8": "Wyświetl w Z8"
+      "viewInZ8": "Wyświetl w offdot.time"
     },
     "content": {
       "absenceCancellation": {
@@ -1851,8 +1851,8 @@
         "title": "Stawka Wykonawcy zewnętrznego wymaga weryfikacji"
       },
       "kioskCommandRefused": {
-        "forwardedMessage": "Zdarzenie: {action, select, clock_in {rozpoczęcie pracy} clock_out {zakończenie pracy} start_break {rozpoczęcie przerwy} resume_break {powrót z przerwy} other {rejestracja czasu}} pracownika {employeeName} o {time} na terminalu {kioskName} nie zostało zarejestrowane: {reason, select, wrong_pin {błędny kod PIN} pin_locked {kod PIN terminala został zablokowany po zbyt wielu nieudanych próbach} no_pin {brak kodu PIN terminala do weryfikacji} pin_unchecked {nie można było sprawdzić kodu PIN} kiosk_retired {terminal został wycofany lub ponownie sparowany przed ponownym połączeniem} contact_unverifiable {system Z8 nie mógł potwierdzić ostatniego połączenia z terminalem} outside_window {czas był poza oknem akceptowanym przez Z8} clock_untrusted {zegar terminala nie był wystarczająco wiarygodny} not_assigned {pracownik nie jest przypisany do lokalizacji terminala} not_adopted {organizacja nie akceptuje rejestracji offline z terminali} month_closed {miesiąc jest zamknięty} holiday {ten dzień jest świętem bez rejestracji czasu pracy} conflict {występuje konflikt z innym zarejestrowanym czasem} other {system Z8 nie mógł go zaakceptować}}. Zarejestruj czas dla pracownika lub sprawdź to z nim.",
-        "message": "Twoje zdarzenie: {action, select, clock_in {rozpoczęcie pracy} clock_out {zakończenie pracy} start_break {rozpoczęcie przerwy} resume_break {powrót z przerwy} other {rejestracja czasu}} o {time} na terminalu {kioskName} nie zostało zarejestrowane: {reason, select, wrong_pin {błędny kod PIN} pin_locked {kod PIN terminala został zablokowany po zbyt wielu nieudanych próbach} no_pin {brak kodu PIN terminala do weryfikacji} pin_unchecked {nie można było sprawdzić kodu PIN} kiosk_retired {terminal został wycofany lub ponownie sparowany przed ponownym połączeniem} contact_unverifiable {system Z8 nie mógł potwierdzić ostatniego połączenia z terminalem} outside_window {czas był poza oknem akceptowanym przez Z8} clock_untrusted {zegar terminala nie był wystarczająco wiarygodny} not_assigned {pracownik nie jest przypisany do lokalizacji terminala} not_adopted {organizacja nie akceptuje rejestracji offline z terminali} month_closed {miesiąc jest zamknięty} holiday {ten dzień jest świętem bez rejestracji czasu pracy} conflict {występuje konflikt z innym zarejestrowanym czasem} other {system Z8 nie mógł go zaakceptować}}. Zarejestruj swój czas ponownie lub poproś przełożonego o skorygowanie go.",
+        "forwardedMessage": "Zdarzenie: {action, select, clock_in {rozpoczęcie pracy} clock_out {zakończenie pracy} start_break {rozpoczęcie przerwy} resume_break {powrót z przerwy} other {rejestracja czasu}} pracownika {employeeName} o {time} na terminalu {kioskName} nie zostało zarejestrowane: {reason, select, wrong_pin {błędny kod PIN} pin_locked {kod PIN terminala został zablokowany po zbyt wielu nieudanych próbach} no_pin {brak kodu PIN terminala do weryfikacji} pin_unchecked {nie można było sprawdzić kodu PIN} kiosk_retired {terminal został wycofany lub ponownie sparowany przed ponownym połączeniem} contact_unverifiable {system offdot.time nie mógł potwierdzić ostatniego połączenia z terminalem} outside_window {czas był poza oknem akceptowanym przez offdot.time} clock_untrusted {zegar terminala nie był wystarczająco wiarygodny} not_assigned {pracownik nie jest przypisany do lokalizacji terminala} not_adopted {organizacja nie akceptuje rejestracji offline z terminali} month_closed {miesiąc jest zamknięty} holiday {ten dzień jest świętem bez rejestracji czasu pracy} conflict {występuje konflikt z innym zarejestrowanym czasem} other {system offdot.time nie mógł go zaakceptować}}. Zarejestruj czas dla pracownika lub sprawdź to z nim.",
+        "message": "Twoje zdarzenie: {action, select, clock_in {rozpoczęcie pracy} clock_out {zakończenie pracy} start_break {rozpoczęcie przerwy} resume_break {powrót z przerwy} other {rejestracja czasu}} o {time} na terminalu {kioskName} nie zostało zarejestrowane: {reason, select, wrong_pin {błędny kod PIN} pin_locked {kod PIN terminala został zablokowany po zbyt wielu nieudanych próbach} no_pin {brak kodu PIN terminala do weryfikacji} pin_unchecked {nie można było sprawdzić kodu PIN} kiosk_retired {terminal został wycofany lub ponownie sparowany przed ponownym połączeniem} contact_unverifiable {system offdot.time nie mógł potwierdzić ostatniego połączenia z terminalem} outside_window {czas był poza oknem akceptowanym przez offdot.time} clock_untrusted {zegar terminala nie był wystarczająco wiarygodny} not_assigned {pracownik nie jest przypisany do lokalizacji terminala} not_adopted {organizacja nie akceptuje rejestracji offline z terminali} month_closed {miesiąc jest zamknięty} holiday {ten dzień jest świętem bez rejestracji czasu pracy} conflict {występuje konflikt z innym zarejestrowanym czasem} other {system offdot.time nie mógł go zaakceptować}}. Zarejestruj swój czas ponownie lub poproś przełożonego o skorygowanie go.",
         "title": "Rejestracja w terminalu nie została zapisana"
       },
       "kioskFobRegistered": {
@@ -2327,7 +2327,7 @@
       "attention": {
         "title": "Coś wymaga Twojej uwagi"
       },
-      "body": "Otwórz Z8, aby zobaczyć szczegóły.",
+      "body": "Otwórz offdot.time, aby zobaczyć szczegóły.",
       "document": {
         "title": "Wiadomości dotyczące Twoich dokumentów"
       },
@@ -2335,7 +2335,7 @@
         "title": "Wiadomości dotyczące projektu"
       },
       "reminder": {
-        "title": "Przypomnienie od Z8"
+        "title": "Przypomnienie od offdot.time"
       },
       "requestUpdate": {
         "title": "Twój wniosek został zaktualizowany"
@@ -2540,7 +2540,7 @@
       "accessExpenseOfficers": "Osoby odpowiedzialne za wydatki (Twoje zatwierdzone raporty kosztów podróży i powiązane rachunki):",
       "accessExpenseRead": "odczyt zatwierdzonych raportów",
       "accessExpenseReimburse": "rejestrowanie zwrotów kosztów",
-      "accessIntro": "Oprócz Ciebie następujące osoby w {organization} mają dostęp do Twoich danych w Z8 (stan na moment utworzenia tego eksportu):",
+      "accessIntro": "Oprócz Ciebie następujące osoby w {organization} mają dostęp do Twoich danych w offdot.time (stan na moment utworzenia tego eksportu):",
       "accessManagerDirect": "{name} (Twój przełożony)",
       "accessManagers": "Menedżerowie (Twój czas pracy, nieobecności, grafiki i wnioski, zgodnie z zakresem ich uprawnień):",
       "accessManagerTeam": "{name} (uprawnienia dla Twojego zespołu)",
@@ -2615,7 +2615,7 @@
             "derivedDays": "Dni dodatkowego urlopu przysługujące na dany rok z tytułu zarejestrowanego statusu.",
             "differenceDays": "Dni będące przedmiotem decyzji działu HR.",
             "earningYear": "Zamknięty rok urlopowy, do którego należy dodatkowy urlop.",
-            "reasonCode": "Powód nieprzywrócenia dni: granted_outside_z8 (już przyznane lub zrekompensowane poza Z8), status_not_confirmed (status niepotwierdzony w tym okresie) lub earlier_entry_corrected (korekta wcześniejszego wpisu); puste w przypadku przywrócenia.",
+            "reasonCode": "Powód nieprzywrócenia dni: granted_outside_z8 (już przyznane lub zrekompensowane poza offdot.time), status_not_confirmed (status niepotwierdzony w tym okresie) lub earlier_entry_corrected (korekta wcześniejszego wpisu); puste w przypadku przywrócenia.",
             "restoredDays": "Przywrócone dni; 0, gdy nie przywrócono żadnych.",
             "restoredIntoYear": "Rok urlopowy, w którym można wykorzystać przywrócone dni; puste, gdy nie przywrócono żadnych.",
             "summary": "Decyzje działu HR dotyczące dodatkowego urlopu (§ 208 SGB IX) za rok urlopowy, który był już zamknięty w momencie rejestracji statusu: czy dodatkowe dni zostały przywrócone do tego roku urlopowego."
@@ -3389,7 +3389,7 @@
             "endedAt": "Kiedy zakończono z powodu odejścia z organizacji; puste, jeśli do tego nie doszło.",
             "liftedAt": "Kiedy administrator przywrócił Cię do weryfikacji; puste, jeśli tego nie zrobiono.",
             "reason": "Powód pominięcia podany przez administratora.",
-            "summary": "Sytuacje, w których organizacja pominęła Cię podczas kontroli przed uruchomieniem w trakcie konfigurowania Z8, oraz ich powody. Nie wpływają one na nic innego."
+            "summary": "Sytuacje, w których organizacja pominęła Cię podczas kontroli przed uruchomieniem w trakcie konfigurowania offdot.time, oraz ich powody. Nie wpływają one na nic innego."
           },
           "groups": {
             "addedAt": "Kiedy dodano Cię do grupy.",
@@ -4280,7 +4280,7 @@
     "description": "Otrzymuj przypomnienia i powiadomienia o zatwierdzeniach w aplikacji.",
     "dismiss": "Odrzuć sugestię aplikacji",
     "getApp": "Pobierz aplikację",
-    "title": "Z8 na Twój telefon"
+    "title": "offdot.time na Twój telefon"
   },
   "table": {
     "clearFilters": "Wyczyść filtry",

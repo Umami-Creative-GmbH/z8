@@ -248,7 +248,7 @@
         "regenerating": "Genererer på nytt…",
         "registration": "Registrering",
         "registrationHelp": "Tillat nye personer å opprette en konto her. Når dette er slått av, kan bare personer med en invitasjon registrere seg.",
-        "routingInstruction": "For et underdomene legger du til en CNAME-oppføring som peker {domain} til {target}. For et rotdomene legger du til en A-oppføring som peker til IP-adressen for Z8-lastbalanserer. Slå av CDN-proxy for denne oppføringen.",
+        "routingInstruction": "For et underdomene legger du til en CNAME-oppføring som peker {domain} til {target}. For et rotdomene legger du til en A-oppføring som peker til IP-adressen for offdot.time-lastbalanserer. Slå av CDN-proxy for denne oppføringen.",
         "saveConfiguration": "Lagre konfigurasjon",
         "secretKey": "Hemmelig nøkkel",
         "secretKeyPlaceholder": "Angi hemmelig nøkkel",
@@ -539,18 +539,18 @@
             "skip": "Hopp til {step}"
           },
           "activeNotice": "Bedriftspålogging er aktiv for {domain}. Du kan gå gjennom hvert trinn nedenfor.",
-          "description": "La ansatte logge på Z8 med jobbkontoen sin fra bedriftens identitetsleverandør. Fremdriften din lagres etter hvert trinn, så du kan stoppe og komme tilbake når som helst.",
+          "description": "La ansatte logge på offdot.time med jobbkontoen sin fra bedriftens identitetsleverandør. Fremdriften din lagres etter hvert trinn, så du kan stoppe og komme tilbake når som helst.",
           "domain": {
             "continue": "Fortsett for å teste pålogging",
             "copyName": "Kopier navn",
             "copyValue": "Kopier verdi",
             "create": "Opprett DNS-oppføring",
-            "createHelp": "Z8 genererer en unik verdi du må publisere. Hvis du allerede har opprettet en under SSO-leverandører, kan du hoppe til det siste trinnet.",
+            "createHelp": "offdot.time genererer en unik verdi du må publisere. Hvis du allerede har opprettet en under SSO-leverandører, kan du hoppe til det siste trinnet.",
             "description": "Legg til én DNS-oppføring for å bevise at bedriften din kontrollerer dette domenet. Bare bekreftede domener kan bruke bedriftspålogging.",
             "fallbackName": "domenet ditt",
             "fullNameHint": "Hvis DNS-leverandøren din ber om det fullstendige navnet, bruker du {fullName}.",
             "nav": "Bekreft domene",
-            "needsConnection": "Koble til identitetsleverandøren din først. Z8 oppretter DNS-oppføringen for den tilkoblingen.",
+            "needsConnection": "Koble til identitetsleverandøren din først. offdot.time oppretter DNS-oppføringen for den tilkoblingen.",
             "notVerified": "Ikke bekreftet ennå",
             "publishHelp": "Logg på DNS-leverandøren din, for eksempel Cloudflare, GoDaddy eller IONOS, og legg til en ny TXT-oppføring nøyaktig slik den vises. Hvis noen andre administrerer domenet ditt, sender du disse verdiene til dem.",
             "recordName": "Navn (også kalt vert)",
@@ -558,13 +558,13 @@
             "recordValue": "Verdi (også kalt innhold)",
             "stepCreate": "Opprett DNS-oppføringen",
             "stepPublish": "Legg den til der domenet ditt administreres",
-            "stepVerify": "La Z8 sjekke oppføringen",
+            "stepVerify": "La offdot.time sjekke oppføringen",
             "title": "Bekreft at du eier {domain}",
             "toast": {
-              "notFound": "Z8 fant ikke DNS-oppføringen ennå. Sjekk navnet og verdien, og prøv igjen om noen minutter.",
+              "notFound": "offdot.time fant ikke DNS-oppføringen ennå. Sjekk navnet og verdien, og prøv igjen om noen minutter.",
               "verified": "Domene bekreftet"
             },
-            "verifiedHelp": "Z8 fant DNS-oppføringen din. Du kan la den bli stående.",
+            "verifiedHelp": "offdot.time fant DNS-oppføringen din. Du kan la den bli stående.",
             "verify": "Bekreft domene",
             "verifyHelp": "Nye oppføringer vises vanligvis innen noen få minutter, men det kan ta opptil 48 timer. Du kan forlate denne siden og sjekke igjen senere."
           },
@@ -579,7 +579,7 @@
           "progressLabel": "Fremdrift for oppsett",
           "provider": {
             "changeWarning": "Denne leverandøren er allerede tilkoblet. Hvis du endrer leverandør-ID eller e-postdomene, må du koble til og bekrefte på nytt.",
-            "description": "Fortell Z8 hvilken tjeneste bedriften din bruker for jobbkontoer, og hvilket e-postdomene de ansatte har.",
+            "description": "Fortell offdot.time hvilken tjeneste bedriften din bruker for jobbkontoer, og hvilket e-postdomene de ansatte har.",
             "domainHelp": "Ansatte med en e-postadresse som slutter på dette domenet, vil logge på via din leverandør.",
             "domainInvalid": "Angi bare delen etter @, for eksempel example.com.",
             "domainLabel": "Domene for jobb-e-post",
@@ -593,7 +593,7 @@
             "prepTester": "En kollegas jobbkonto, eller en testkonto, for å prøve å logge på",
             "prepTitle": "Før du begynner",
             "presetLegend": "Hvilken identitetsleverandør bruker bedriften din?",
-            "protocolLegend": "Hvordan skal Z8 koble til?",
+            "protocolLegend": "Hvordan skal offdot.time koble til?",
             "providerIdHelp": "Et kort navn for denne tilkoblingen som brukes i påloggingslenker. Små bokstaver, tall og bindestreker, for eksempel acme-okta.",
             "providerIdInvalid": "Bruk bare små bokstaver, tall og bindestreker, uten bindestrek på starten eller slutten.",
             "saml": "SAML 2.0",
@@ -622,11 +622,11 @@
             "title": "Gjennomgå og aktiver"
           },
           "scim": {
-            "description": "La {provider} opprette, oppdatere og deaktivere Z8-kontoer for deg ved hjelp av SCIM. Du kan hoppe over dette og konfigurere det senere.",
+            "description": "La {provider} opprette, oppdatere og deaktivere offdot.time-kontoer for deg ved hjelp av SCIM. Du kan hoppe over dette og konfigurere det senere.",
             "nav": "Synkroniser brukere",
             "roleHelp": "Velg en rollemal før du oppretter tilkoblingen. Nye kontoer starter med denne rollen.",
             "roleLabel": "Rolle for personer opprettet av leverandøren din",
-            "skipHelp": "Hopp over dette trinnet hvis leverandøren din ikke støtter SCIM, eller hvis du foretrekker å legge til personer i Z8 selv. Ansatte kan fortsatt logge på med enterprise-pålogging.",
+            "skipHelp": "Hopp over dette trinnet hvis leverandøren din ikke støtter SCIM, eller hvis du foretrekker å legge til personer i offdot.time selv. Ansatte kan fortsatt logge på med enterprise-pålogging.",
             "title": "Synkroniser brukere automatisk"
           },
           "sso": {
@@ -639,18 +639,18 @@
             "connectedHelp": "Hvis du vil endre tilkoblingsdetaljene, fjerner du denne leverandøren under SSO-leverandører og kobler den til på nytt her.",
             "continue": "Fortsett til domeneverifisering",
             "copyAcs": "Kopier ACS-URL",
-            "description": "Opprett en app for Z8 i {provider}, og lim deretter inn detaljene du får derfra her.",
+            "description": "Opprett en app for offdot.time i {provider}, og lim deretter inn detaljene du får derfra her.",
             "issuerHelp": "Nettadressen som identifiserer leverandøren din. Den er oppført i appens innstillinger og starter med https://.",
             "issuerRequired": "Angi utsteder-URL fra leverandøren din.",
             "manageLink": "Åpne SSO-leverandører",
             "metadataRequired": "Lim inn metadata-XML fra leverandøren din.",
             "nav": "Koble til",
-            "needsProvider": "Velg identitetsleverandør og e-postdomene først, slik at Z8 kan klargjøre tilkoblingsdetaljene.",
-            "partOne": "Opprett en app for Z8 i {provider}",
+            "needsProvider": "Velg identitetsleverandør og e-postdomene først, slik at offdot.time kan klargjøre tilkoblingsdetaljene.",
+            "partOne": "Opprett en app for offdot.time i {provider}",
             "partTwo": "Lim inn detaljene fra {provider}",
             "samlIntro": "Opprett en SAML-app i {provider} og oppgi denne adressen som Assertion Consumer Service- (ACS) eller svar-URL. Last deretter ned appens metadata-XML.",
             "save": "Koble til leverandør",
-            "title": "Koble {provider} til Z8"
+            "title": "Koble {provider} til offdot.time"
           },
           "ssoTest": {
             "description": "Før du aktiverer noe, må du bekrefte at en ansatt faktisk kan logge på via {provider}.",
@@ -662,7 +662,7 @@
             "goToDomain": "Verifiser domene",
             "howPrivate": "Åpne et privat vindu eller et inkognitovindu i nettleseren. Hold dette vinduet åpent, slik at du forblir pålogget som administrator hvis noe går galt.",
             "howRecord": "Gå tilbake hit og noter om det fungerte.",
-            "howSignIn": "Gå til påloggingssiden for Z8 og logg på med en jobb-e-postadresse som slutter på @{domain}.",
+            "howSignIn": "Gå til påloggingssiden for offdot.time og logg på med en jobb-e-postadresse som slutter på @{domain}.",
             "howTitle": "Slik tester du",
             "nav": "Test pålogging",
             "needsConnection": "Koble til identitetsleverandøren din før du tester pålogging.",
@@ -672,7 +672,7 @@
             "recordFail": "Pålogging mislyktes",
             "recordPass": "Pålogging fungerte",
             "recordTitle": "Registrer resultatet",
-            "selfReported": "Z8 kan ikke observere denne testen, så resultatet lagres slik du rapporterer det. Å lagre leverandøren og verifisere DNS beviser ikke at pålogging fungerer.",
+            "selfReported": "offdot.time kan ikke observere denne testen, så resultatet lagres slik du rapporterer det. Å lagre leverandøren og verifisere DNS beviser ikke at pålogging fungerer.",
             "title": "Test pålogging med en ekte konto"
           },
           "status": {
@@ -766,7 +766,7 @@
           "addDescription": "Følg leverandørens oppsettinstruksjoner, og koble den deretter til organisasjonen din.",
           "afterSave": "Etter lagring må du verifisere e-postdomenet ditt med DNS TXT-oppføringen i Z8. Test innlogging med en tiltenkt bruker mens du holder den gjeldende administratorøkten åpen. I Veiledet oppsett lagrer du samme leverandør-ID og e-postdomene som vises i leverandørlisten, og registrerer deretter det observerte innloggingsresultatet manuelt før du vurderer Krev SSO. Lagring og DNS-verifisering beviser ikke en vellykket innlogging.",
           "afterSaveTitle": "Etter at du har lagret leverandøren",
-          "callback": "Z8-tilbakekallings-URL",
+          "callback": "offdot.time-tilbakekallings-URL",
           "connectionHelp": "Kopier disse verdiene fra leverandørens applikasjonsinnstillinger.",
           "connectionSettings": "Tilkoblingsinnstillinger",
           "copied": "Kopiert til utklippstavlen",
@@ -782,30 +782,30 @@
             "description": "Koble til organisasjonens Microsoft-katalog med en single-tenant OpenID Connect-applikasjon.",
             "generatedIssuer": "Utsteder-URL · generert fra leier-ID-en din",
             "ids": {
-              "body": "Under appens Oversikt kopierer du Katalog-ID (leier) og Program-ID (klient) inn i Z8. Objekt-ID er en annen verdi. Z8 bygger den leierspesifikke utsteder-URL-en for deg.",
+              "body": "Under appens Oversikt kopierer du Katalog-ID (leier) og Program-ID (klient) inn i Z8. Objekt-ID er en annen verdi. offdot.time bygger den leierspesifikke utsteder-URL-en for deg.",
               "link": "Instruksjoner for appregistrering",
               "title": "Kopier leier- og program-ID-ene"
             },
-            "introduction": "Opprett en registrering for webapp, kopier leier- og program-ID-ene dine, og legg til en klienthemmelighet. Z8 genererer utsteder-URL-en og veileder deg gjennom hvert trinn.",
-            "permissions": "Z8 bruker openid, email og profile for innlogging. Enkelte tilkoblinger ber også om offline_access for fornyelsestokener. Du trenger ikke katalogomfattende Microsoft Graph-tillatelser. Leierens samtykkeretningslinjer kan likevel kreve administratorgodkjenning.",
+            "introduction": "Opprett en registrering for webapp, kopier leier- og program-ID-ene dine, og legg til en klienthemmelighet. offdot.time genererer utsteder-URL-en og veileder deg gjennom hvert trinn.",
+            "permissions": "offdot.time bruker openid, email og profile for innlogging. Enkelte tilkoblinger ber også om offline_access for fornyelsestokener. Du trenger ikke katalogomfattende Microsoft Graph-tillatelser. Leierens samtykkeretningslinjer kan likevel kreve administratorgodkjenning.",
             "portal": "Åpne administrasjonssenteret for Entra",
             "redirect": {
-              "body": "I Godkjenning legger du til en omdirigerings-URI for Web-plattformen. Lim inn Z8-tilbakekallingen som vises her, helt nøyaktig. Bruk Web, ikke Enkeltsideapplikasjon. Du trenger ikke å aktivere implisitt tildeling.",
+              "body": "I Godkjenning legger du til en omdirigerings-URI for Web-plattformen. Lim inn offdot.time-tilbakekallingen som vises her, helt nøyaktig. Bruk Web, ikke Enkeltsideapplikasjon. Du trenger ikke å aktivere implisitt tildeling.",
               "link": "Instruksjoner for omdirigerings-URI",
               "title": "Legg til omdirigerings-URI for web"
             },
-            "redirectError": "AADSTS50011: Kontroller at omdirigerings-URI-en for web samsvarer nøyaktig med tilbakekallingen som vises av Z8, inkludert vertsnavn og bane.",
+            "redirectError": "AADSTS50011: Kontroller at omdirigerings-URI-en for web samsvarer nøyaktig med tilbakekallingen som vises av offdot.time, inkludert vertsnavn og bane.",
             "register": {
-              "body": "Åpne Entra ID → Appregistreringer → Ny registrering. Gi appen navnet Z8 og velg Bare kontoer i denne organisasjonskatalogen. Velg organisasjonens katalog først. Hvis du ikke kan registrere apper, ber du Entra-administratoren din om å opprette en for deg.",
+              "body": "Åpne Entra ID → Appregistreringer → Ny registrering. Gi appen navnet offdot.time og velg Bare kontoer i denne organisasjonskatalogen. Velg organisasjonens katalog først. Hvis du ikke kan registrere apper, ber du Entra-administratoren din om å opprette en for deg.",
               "title": "Registrer en applikasjon"
             },
             "secret": {
-              "body": "Gå til Sertifikater og hemmeligheter → Klienthemmeligheter → Ny klienthemmelighet. Lim inn Verdien i Z8, ikke Hemmelighets-ID-en. Verdien vises bare én gang. Noter utløpsdatoen og erstatt påloggingsinformasjonen før den utløper. Del Verdien kun gjennom organisasjonens sikre kanal.",
+              "body": "Gå til Sertifikater og hemmeligheter → Klienthemmeligheter → Ny klienthemmelighet. Lim inn Verdien i offdot.time, ikke Hemmelighets-ID-en. Verdien vises bare én gang. Noter utløpsdatoen og erstatt påloggingsinformasjonen før den utløper. Del Verdien kun gjennom organisasjonens sikre kanal.",
               "link": "Instruksjoner for klienthemmelighet",
               "title": "Opprett en klienthemmelighet"
             },
             "secretError": "Ugyldig klienthemmelighet: Bruk hemmelighetens Verdi, ikke ID-en. Kontroller at den tilhører denne applikasjonen og ikke er utløpt. Opprett en ny hemmelighet hvis du ikke lenger har Verdien.",
-            "secretHelp": "Sertifikater og hemmeligheter → Klienthemmeligheter. Lim inn Verdien, ikke Hemmelighets-ID-en. Z8 vil ikke vise den igjen.",
+            "secretHelp": "Sertifikater og hemmeligheter → Klienthemmeligheter. Lim inn Verdien, ikke Hemmelighets-ID-en. offdot.time vil ikke vise den igjen.",
             "secretValue": "Verdi for klienthemmelighet",
             "start": "Konfigurer Microsoft Entra ID",
             "tenantError": "Feil leier: Kopier Katalog-ID (leier) fra samme appregistrering som klient-ID-en. Dette veiledede oppsettet bruker en spesifikk leier, ikke common eller organizations.",
@@ -823,7 +823,7 @@
             },
             "description": "Bruk leverandørens dokumentasjon til å opprette en konfidensiell nettapplikasjon med autorisasjonskodeflyten.",
             "redirect": {
-              "body": "Legg til Z8-tilbakekallingen vist her i applikasjonens tillatte omdirigerings-URI-er. Kopier den nøyaktig, inkludert organisasjonens vertsnavn og bane.",
+              "body": "Legg til offdot.time-tilbakekallingen vist her i applikasjonens tillatte omdirigerings-URI-er. Kopier den nøyaktig, inkludert organisasjonens vertsnavn og bane.",
               "title": "Registrer URL-en for tilbakekall"
             },
             "register": {
@@ -837,7 +837,7 @@
           "handoff": {
             "copy": "Kopier IT-sjekkliste",
             "description": "Kopier oppsettsinstruksjonene og organisasjonens tilbakekallings-URL. Sjekklisten inneholder aldri påloggingsinformasjon.",
-            "return": "Returner leier-ID-en (for Entra) og applikasjonens klient-ID til Z8-administratoren. Overfør klienthemmelighetens Verdi separat via en sikker kanal; ikke lim den inn i denne sjekklisten.",
+            "return": "Returner leier-ID-en (for Entra) og applikasjonens klient-ID til offdot.time-administratoren. Overfør klienthemmelighetens Verdi separat via en sikker kanal; ikke lim den inn i denne sjekklisten.",
             "title": "Trenger du hjelp fra IT-administratoren din?"
           },
           "manual": "Annen leverandør / manuell OIDC",

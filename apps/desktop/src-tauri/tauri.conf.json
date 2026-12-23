@@ -1,6 +1,6 @@
 {
 	"$schema": "https://schema.tauri.app/config/2",
-	"productName": "z8 Timer",
+	"productName": "offdot.time",
 	"version": "0.2.0",
 	"identifier": "com.z8.timer",
 	"build": {
@@ -13,7 +13,7 @@
 		"withGlobalTauri": true,
 		"windows": [
 			{
-				"title": "z8 Timer",
+				"title": "offdot.time",
 				"width": 400,
 				"height": 540,
 				"minWidth": 350,

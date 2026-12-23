@@ -6,7 +6,7 @@
       "approving": "Godkjenner...",
       "reject": "Avvis",
       "rejecting": "Avviser...",
-      "viewInZ8": "Vis i Z8"
+      "viewInZ8": "Vis i offdot.time"
     },
     "durationDays": "{count, plural, one {# dag} other {# dager}}",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Alle er tilgjengelige i dag",
     "noOneClockedIn": "Ingen har stemplet inn ennå",
     "noPendingApprovals": "Ingen ventende godkjenninger",
-    "openDashboard": "Åpne Z8-dashbord",
+    "openDashboard": "Åpne offdot.time-dashbord",
     "openShifts": "Ledige vakter",
     "pendingApprovals": "Ventende godkjenninger",
     "pendingExceptionRequests": "{count, plural, one {# ventende unntaksforespørsel avventer gjennomgang} other {# ventende unntaksforespørsler avventer gjennomgang}}",

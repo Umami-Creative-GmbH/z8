@@ -128,7 +128,7 @@
       "back": "Tillbaka till utläggsekonomi",
       "bulk": {
         "action": "Markera som ersatt",
-        "description": "Varje valt utlägg ersätts i sin helhet, i sin egen valuta, med detta betalningsdatum och denna referens. Z8 överför inga pengar.",
+        "description": "Varje valt utlägg ersätts i sin helhet, i sin egen valuta, med detta betalningsdatum och denna referens. offdot.time överför inga pengar.",
         "failed": "Utläggen kunde inte markeras som ersatta. Försök igen.",
         "nothing": "Inget här väntar på full ersättning. Ingen betalning registreras.",
         "outcome": {
@@ -165,7 +165,7 @@
         "showAll": "Visa alla godkända utlägg",
         "title": "{count, plural, one {# godkänt utlägg väntar på ersättning som ingen utläggsansvarig täcker} other {# godkända utlägg väntar på ersättning som ingen utläggsansvarig täcker}}"
       },
-      "description": "Godkända utlägg och vad som fortfarande ska betalas till anställda. Registrering av en återbetalning dokumenterar en betalning som gjorts utanför Z8; inga pengar överförs.",
+      "description": "Godkända utlägg och vad som fortfarande ska betalas till anställda. Registrering av en återbetalning dokumenterar en betalning som gjorts utanför offdot.time; inga pengar överförs.",
       "earlierClaim": "Tidigare {type}-utlägg",
       "employeePaid": "Betalt av anställd {amount}",
       "empty": {
@@ -218,7 +218,7 @@
         "history": "Exporthistorik",
         "loading": "Läser in exporter…",
         "markReimbursed": "Markera som ersatt",
-        "markReimbursedDescription": "Varje utläggsrapport i denna export ersätts i sin helhet, i sin egen valuta, med detta betalningsdatum och denna referens. Justeringar räknas till rapporten de korrigerar. Z8 överför inga pengar.",
+        "markReimbursedDescription": "Varje utläggsrapport i denna export ersätts i sin helhet, i sin egen valuta, med detta betalningsdatum och denna referens. Justeringar räknas till rapporten de korrigerar. offdot.time överför inga pengar.",
         "notPayment": "Inte en betalning: export markerar ingenting som återbetalt.",
         "requested": "Begärdes {date} av {name}",
         "retry": "Försök igen",
@@ -1133,7 +1133,7 @@
         "date": "Betalningsdatum",
         "label": "Registrera en ersättning",
         "note": "Anteckning (valfritt)",
-        "notice": "Registrera pengar som redan har betalats till den anställde. Z8 överför inga pengar.",
+        "notice": "Registrera pengar som redan har betalats till den anställde. offdot.time överför inga pengar.",
         "reference": "Betalningsreferens",
         "referenceHint": "Till exempel referensen för banköverföringen eller lönekörningen.",
         "submit": "Registrera ersättning"
@@ -1141,14 +1141,14 @@
       "history": "Registrerade betalningar",
       "loading": "Läser in ersättningssaldo…",
       "ownerAwaitingReimbursement": "Ekonomiavdelningen registrerar varje betalning här. När allt som du ska få har betalats ut visas denna utgift som Utbetald.",
-      "ownerOverpaid": "Mer betalades ut än vad som nu är godkänt. Ekonomiavdelningen registrerar här när mellanskillnaden har återbetalats; Z8 överför inga pengar.",
+      "ownerOverpaid": "Mer betalades ut än vad som nu är godkänt. Ekonomiavdelningen registrerar här när mellanskillnaden har återbetalats; offdot.time överför inga pengar.",
       "recorded": "Ersättning registrerad.",
       "recordedAlready": "Denna betalning har redan registrerats.",
       "recovered": "Återvunnet",
       "recoveryForm": {
         "amount": "Återbetalat belopp ({currency})",
         "date": "Återbetalningsdatum",
-        "explanation": "Den anställde fick mer utbetalt än vad som nu är godkänt. Registrera pengar som de redan har betalat tillbaka för att täcka överbetalningen; den ursprungliga utbetalningen kvarstår som registrerad och ingenting kvittas mot andra rapporter. Z8 överför inga pengar.",
+        "explanation": "Den anställde fick mer utbetalt än vad som nu är godkänt. Registrera pengar som de redan har betalat tillbaka för att täcka överbetalningen; den ursprungliga utbetalningen kvarstår som registrerad och ingenting kvittas mot andra rapporter. offdot.time överför inga pengar.",
         "label": "Registrera en återbetalning",
         "submit": "Registrera återbetalning"
       },

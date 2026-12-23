@@ -650,7 +650,7 @@
           "afterEnd": "Görevlendirme {date} tarihinde sona erdikten sonra kişi vardiya çizelgesinde yüklenici olarak kalır. Bu tarihten sonraki vardiyaları ve çalışmaları da gençleri koruma mevzuatı kapsamında değerlendirilmez.",
           "beforeStart": "Görevlendirme {date} tarihinde başlamadan önce kişi vardiya çizelgesinde yüklenici olarak yer alır. Bu tarihten önceki vardiyaları ve çalışmaları da gençleri koruma mevzuatı kapsamında değerlendirilmez.",
           "confirm": "Değerlendirmeyi kaydet",
-          "description": "Z8, Harici Yüklenicileri gençleri koruma sınırlarına göre değerlendirmez. JArbSchG, hizmetleri bir çalışanınkine benzeyen reşit olmayan kişileri yine de kapsar (§ 1 Fıkra 1 No. 3 JArbSchG). Her görevlendirmeyi kontrol edin ve değerlendirmenizi kaydedin. Kişinin görevlendirmeleri veya doğum tarihi değiştiğinde ya da görevlendirme sona erdikten sonra kişi vardiya çizelgesinde yüklenici olarak yer aldığında bu alan tekrar açılır.",
+          "description": "offdot.time, Harici Yüklenicileri gençleri koruma sınırlarına göre değerlendirmez. JArbSchG, hizmetleri bir çalışanınkine benzeyen reşit olmayan kişileri yine de kapsar (§ 1 Fıkra 1 No. 3 JArbSchG). Her görevlendirmeyi kontrol edin ve değerlendirmenizi kaydedin. Kişinin görevlendirmeleri veya doğum tarihi değiştiğinde ya da görevlendirme sona erdikten sonra kişi vardiya çizelgesinde yüklenici olarak yer aldığında bu alan tekrar açılır.",
           "documented": "Değerlendirme kaydedildi",
           "empty": "İncelenmesi gereken 18 yaş altı yüklenici yok.",
           "hint": "Çalışma bir çalışanınkine benziyorsa (talimatlara bağlı, organizasyonunuza entegre, kendi müşterileri veya ticari riski yok), gençleri koruma mevzuatı geçerlidir: Yasal sınırlarda “Reşit olmayan yüklenicilere gençleri koruma mevzuatını (JArbSchG) uygula” seçeneğini açın veya reşit olmayan kişiyi doğrudan çalışan olarak istihdam edin.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "İş günü sınırı ({limit} gün): haftada ortalama 5 iş gününden az, düzensiz bir düzen veya 5 günlük haftalarla ya da önceki iş günleriyle birlikte bu tür bir çalışma. Her çalışma dönemi kendi iş günleriyle sayılır; önceki işverenler de dahil edilir.",
-        "breakdown": "Z8 çalışması ve planlanan vardiyalar: {own}; önceki işverenler: {prior}.",
+        "breakdown": "offdot.time çalışması ve planlanan vardiyalar: {own}; önceki işverenler: {prior}.",
         "calendarDays": "{count, plural, other {# takvim günü} }",
         "declaration": {
           "edit": "{date} tarihli bildirimi düzenle · {number} · {start} tarihinden itibaren istihdam",
@@ -891,7 +891,7 @@
         "teamDefault": "Birincil Ekip Varsayılanı"
       },
       "statutory": {
-        "baselinesDescription": "Z8 bu sınırları ve yürürlük tarihlerini güncel tutar. Her gün, o gün yürürlükte olan değerlere göre değerlendirilir; kuruluşlar bunları değiştiremez.",
+        "baselinesDescription": "offdot.time bu sınırları ve yürürlük tarihlerini güncel tutar. Her gün, o gün yürürlükte olan değerlere göre değerlendirilir; kuruluşlar bunları değiştiremez.",
         "baselinesTitle": "Almanya yasal temel kuralları",
         "column": {
           "area": "Alan",

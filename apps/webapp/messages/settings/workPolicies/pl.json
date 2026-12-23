@@ -650,7 +650,7 @@
           "afterEnd": "Po zakończeniu zlecenia w dniu {date} osoba ta pozostaje w grafiku jako zleceniobiorca. Jej zmiany i praca po tym dniu również nie podlegają przepisom o ochronie pracy młodocianych.",
           "beforeStart": "Przed rozpoczęciem zlecenia w dniu {date} osoba ta figuruje w grafiku jako zleceniobiorca. Jej zmiany i praca przed tym dniem również nie podlegają przepisom o ochronie pracy młodocianych.",
           "confirm": "Zarejestruj ocenę",
-          "description": "Z8 nie ocenia zewnętrznych zleceniobiorców pod kątem limitów ochrony pracy młodocianych. Ustawa JArbSchG obejmuje jednak małoletnich, których usługi przypominają pracę pracownika (§ 1 ust. 1 pkt 3 JArbSchG). Sprawdź każde zlecenie i zarejestruj swoją ocenę. Weryfikacja otworzy się ponownie, jeśli zmienią się zlecenia lub data urodzenia danej osoby, bądź jeśli osoba ta znajdzie się w grafiku jako zleceniobiorca po zakończeniu zlecenia.",
+          "description": "offdot.time nie ocenia zewnętrznych zleceniobiorców pod kątem limitów ochrony pracy młodocianych. Ustawa JArbSchG obejmuje jednak małoletnich, których usługi przypominają pracę pracownika (§ 1 ust. 1 pkt 3 JArbSchG). Sprawdź każde zlecenie i zarejestruj swoją ocenę. Weryfikacja otworzy się ponownie, jeśli zmienią się zlecenia lub data urodzenia danej osoby, bądź jeśli osoba ta znajdzie się w grafiku jako zleceniobiorca po zakończeniu zlecenia.",
           "documented": "Ocena zarejestrowana",
           "empty": "Żaden zleceniobiorca poniżej 18. roku życia nie wymaga weryfikacji.",
           "hint": "Jeśli praca przypomina pracę pracownika (związanie poleceniami, włączenie w strukturę organizacji, brak własnych klientów i ryzyka gospodarczego), zastosowanie mają przepisy o ochronie pracy młodocianych: włącz opcję „Stosuj ochronę pracy młodocianych (JArbSchG) do małoletnich zleceniobiorców” w ustawowych limitach lub zatrudnij małoletniego w ramach stosunku pracy.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Limit dni roboczych ({limit} dni): średnio mniej niż 5 dni roboczych w tygodniu, nieregularny tryb pracy lub taka praca łączona z tygodniami 5-dniowymi bądź wcześniejszymi dniami roboczymi. Każdy okres zatrudnienia liczy się wraz z dniami roboczymi; uwzględniani są poprzedni pracodawcy.",
-        "breakdown": "Praca Z8 i zaplanowane zmiany: {own}; poprzedni pracodawcy: {prior}.",
+        "breakdown": "Praca offdot.time i zaplanowane zmiany: {own}; poprzedni pracodawcy: {prior}.",
         "calendarDays": "{count, plural, one {# dzień kalendarzowy} few {# dni kalendarzowe} many {# dni kalendarzowych} other {# dnia kalendarzowego}}",
         "declaration": {
           "edit": "Edytuj deklarację z dn. {date} · {number} · Zatrudnienie od {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Domyślne dla zespołu głównego"
       },
       "statutory": {
-        "baselinesDescription": "Z8 zarządza tymi limitami oraz datami ich wejścia w życie. Każdy dzień jest oceniany na podstawie wartości obowiązujących w danym dniu; organizacje nie mogą ich modyfikować.",
+        "baselinesDescription": "offdot.time zarządza tymi limitami oraz datami ich wejścia w życie. Każdy dzień jest oceniany na podstawie wartości obowiązujących w danym dniu; organizacje nie mogą ich modyfikować.",
         "baselinesTitle": "Niemieckie normy ustawowe",
         "column": {
           "area": "Obszar",

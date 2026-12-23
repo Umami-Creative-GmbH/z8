@@ -159,7 +159,7 @@ describe("Public API discovery in API Keys", () => {
 
 		expect(screen.getByRole("heading", { name: "No API Keys" })).toBeTruthy();
 		const reference = screen.getByRole("link", { name: "API Reference" });
-		expect(reference.getAttribute("href")).toBe("https://docs.z8-time.app/docs/api-reference");
+		expect(reference.getAttribute("href")).toBe("https://docs.time.offdot.eu/docs/api-reference");
 		for (let i = 0; i < 30 && document.activeElement !== reference; i++) await user.tab();
 		expect(document.activeElement).toBe(reference);
 	});
@@ -182,7 +182,7 @@ describe("Public API discovery in API Keys", () => {
 			),
 		).toBeTruthy();
 		const reference = screen.getByRole("link", { name: "API Reference" });
-		expect(reference.getAttribute("href")).toBe("https://docs.z8-time.app/docs/api-reference");
+		expect(reference.getAttribute("href")).toBe("https://docs.time.offdot.eu/docs/api-reference");
 		expect(reference.getAttribute("target")).toBe("_blank");
 		expect(reference.getAttribute("rel")).toBe("noreferrer");
 		for (let i = 0; i < 30 && document.activeElement !== reference; i++) await user.tab();

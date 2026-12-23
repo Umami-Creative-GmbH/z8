@@ -398,7 +398,7 @@
         "sendTest": "Invia test"
       },
       "defaultFallback": "Fallback predefinito",
-      "defaultFallbackDescription": "Se questo modello utilizza l'impostazione predefinita di sistema, Z8 invia il testo e l'oggetto della piattaforma:",
+      "defaultFallbackDescription": "Se questo modello utilizza l'impostazione predefinita di sistema, offdot.time invia il testo e l'oggetto della piattaforma:",
       "description": "Gestisci le email di sistema e di fatturazione della piattaforma. Questi modelli vengono inviati solo con il trasporto email di sistema e non sono limitati a un'organizzazione.",
       "editBodyBeforeSaving": "Modifica il corpo dell'email prima di salvare un primo modello personalizzato.",
       "empty": "Nessun modello email di sistema della piattaforma disponibile.",

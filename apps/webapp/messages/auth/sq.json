@@ -159,9 +159,9 @@
         "browser": "Faqja e hyrjes nuk mund të hapej. Ju lutemi provoni përsëri.",
         "expired": "Hyrja nuk u përfundua ose ka skaduar. Ju lutemi provoni përsëri.",
         "rateLimited": "Shumë tentativa hyrjeje. Ju lutemi prisni një moment dhe provoni përsëri.",
-        "unavailable": "Lidhja me Z8 dështoi. Kontrolloni lidhjen tuaj dhe provoni përsëri."
+        "unavailable": "Lidhja me offdot.time dështoi. Kontrolloni lidhjen tuaj dhe provoni përsëri."
       },
-      "title": "Identifikohuni në Z8",
+      "title": "Identifikohuni në offdot.time",
       "waiting": "Po pritet identifikimi…"
     },
     "terms": {

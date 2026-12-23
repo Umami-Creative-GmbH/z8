@@ -46,7 +46,7 @@ describe("email sender", () => {
 			organizationId: "org_123",
 			data: {
 				userName: "Alex",
-				resetUrl: "https://app.z8-time.app/reset-password?token=test",
+				resetUrl: "https://time.offdot.eu/reset-password?token=test",
 			},
 		});
 
@@ -55,7 +55,7 @@ describe("email sender", () => {
 			templateKey: "password-reset",
 			data: {
 				userName: "Alex",
-				resetUrl: "https://app.z8-time.app/reset-password?token=test",
+				resetUrl: "https://time.offdot.eu/reset-password?token=test",
 			},
 			subjectOverride: "Fallback reset subject",
 		});
@@ -85,8 +85,8 @@ describe("email sender", () => {
 				userName: "Alex",
 				eventType: "password_changed",
 				timestamp: "2026-04-30 10:00",
-				securitySettingsUrl: "https://app.z8-time.app/settings/security",
-				appUrl: "https://app.z8-time.app",
+				securitySettingsUrl: "https://time.offdot.eu/settings/security",
+				appUrl: "https://time.offdot.eu",
 			},
 		});
 

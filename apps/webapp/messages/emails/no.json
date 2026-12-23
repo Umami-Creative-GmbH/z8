@@ -6,36 +6,36 @@
         "amountLabel": "Beløp å betale",
         "body": "Faktura {invoiceNumber} for {organizationName} er klar.",
         "dueDateLabel": "Forfallsdato",
-        "subject": "Din Z8-faktura {invoiceNumber} er klar",
+        "subject": "Din offdot.time-faktura {invoiceNumber} er klar",
         "title": "Fakturaen din er klar"
       },
       "paymentFailed": {
         "action": "Oppdater betalingsmåte",
         "body": "Vi kunne ikke belaste {invoiceAmount} for {organizationName}.",
         "retry": "Oppdater betalingsmåten din før neste forsøk den {paymentRetryDate} for å unngå avbrudd i tjenesten.",
-        "subject": "Handling kreves: Z8-betaling mislyktes",
+        "subject": "Handling kreves: offdot.time-betaling mislyktes",
         "title": "Betalingen din mislyktes"
       },
       "subscriptionPaused": {
         "action": "Administrer fakturering",
         "body": "{planName}-abonnementet for {organizationName} er satt på pause.",
         "limits": "Tidsregistreringsdata forblir tilgjengelig, men funksjoner i betalte abonnementer kan være begrenset inntil faktureringen gjenopptas.",
-        "subject": "Z8-abonnementet ditt er satt på pause",
+        "subject": "offdot.time-abonnementet ditt er satt på pause",
         "title": "Abonnementet ditt er satt på pause"
       },
       "subscriptionResumed": {
         "action": "Se faktureringsdetaljer",
-        "active": "Dine betalte Z8-funksjoner er aktive igjen.",
+        "active": "Dine betalte offdot.time-funksjoner er aktive igjen.",
         "body": "{planName}-abonnementet for {organizationName} ble gjenopptatt {resumeDate}.",
-        "subject": "Z8-abonnementet ditt har blitt gjenopptatt",
+        "subject": "offdot.time-abonnementet ditt har blitt gjenopptatt",
         "title": "Abonnementet ditt har blitt gjenopptatt"
       },
       "trialEnding": {
         "action": "Gå gjennom faktureringsinnstillinger",
         "body": "Prøveperioden din for {planName} for {organizationName} utløper {trialEndsAt}.",
-        "paymentMethod": "Legg til en betalingsmåte i faktureringsinnstillingene for å fortsette å bruke Z8 uten avbrudd.",
-        "subject": "{daysRemaining, plural, one {Z8-prøveperioden din utløper om # dag} other {Z8-prøveperioden din utløper om # dager}}",
-        "subjectSoon": "Z8-prøveperioden din utløper snart",
+        "paymentMethod": "Legg til en betalingsmåte i faktureringsinnstillingene for å fortsette å bruke offdot.time uten avbrudd.",
+        "subject": "{daysRemaining, plural, one {offdot.time-prøveperioden din utløper om # dag} other {offdot.time-prøveperioden din utløper om # dager}}",
+        "subjectSoon": "offdot.time-prøveperioden din utløper snart",
         "title": "Prøveperioden din utløper"
       },
       "values": {
@@ -94,7 +94,7 @@
       "categories": "Inkluderte data",
       "expiresAt": "Tilgjengelig til",
       "fileSize": "Filstørrelse",
-      "note": "Logg inn på Z8 som organisasjonsadministrator for å laste ned filen. Hver nedlasting starter med en ny, sikker lenke. Etter datoen ovenfor slettes eksportfilen automatisk.",
+      "note": "Logg inn på offdot.time som organisasjonsadministrator for å laste ned filen. Hver nedlasting starter med en ny, sikker lenke. Etter datoen ovenfor slettes eksportfilen automatisk.",
       "title": "Dataeksporten din er klar"
     },
     "invitation": {
@@ -129,7 +129,7 @@
       "suspended": "Kravet er for øyeblikket suspendert. Hvis du aktiverer det på nytt, gjenopprettes den tildelte fristen."
     },
     "notification": {
-      "openAction": "Åpne Z8"
+      "openAction": "Åpne offdot.time"
     },
     "organizationDeletion": {
       "action": "Gjenopprett organisasjon",
@@ -180,16 +180,16 @@
       "ipAddress": "IP-adresse",
       "notYou": "Hvis du ikke har gjort denne endringen, bør du sikre kontoen din nå: endre passordet ditt og se over sikkerhetsinnstillingene dine.",
       "passwordChanged": {
-        "description": "Passordet for Z8-kontoen din ble endret.",
+        "description": "Passordet for offdot.time-kontoen din ble endret.",
         "title": "Passord endret"
       },
       "time": "Tidspunkt",
       "twoFactorDisabled": {
-        "description": "Tofaktorautentisering ble slått av for Z8-kontoen din.",
+        "description": "Tofaktorautentisering ble slått av for offdot.time-kontoen din.",
         "title": "Tofaktorautentisering deaktivert"
       },
       "twoFactorEnabled": {
-        "description": "Tofaktorautentisering ble slått på for Z8-kontoen din.",
+        "description": "Tofaktorautentisering ble slått på for offdot.time-kontoen din.",
         "title": "Tofaktorautentisering aktivert"
       }
     },
@@ -215,7 +215,7 @@
       "verifyEmail": "Bekreft e-postadressen din"
     },
     "vacationLeaveNotice": {
-      "action": "Be om ferie i Z8",
+      "action": "Be om ferie i offdot.time",
       "contact": "Hvis noe hindrer deg i å ta ut disse dagene i tide, ber vi deg ta kontakt med {organization} før fristen.",
       "correction": "Dette varselet korrigerer et tidligere varsel der fristen var satt til {previousDeadline}. Den datoen var feil; fristen er {deadline}.",
       "daysValue": "{days, plural, one {# dag} other {# dager}}",
@@ -234,7 +234,7 @@
     },
     "verification": {
       "action": "Bekreft e-postadresse",
-      "body": "Velkommen til Z8! Bekreft e-postadressen din med knappen nedenfor for å fullføre registreringen.",
+      "body": "Velkommen til offdot.time! Bekreft e-postadressen din med knappen nedenfor for å fullføre registreringen.",
       "note": "Hvis du ikke opprettet en konto, kan du ignorere denne e-posten. Lenken utløper om 1 time.",
       "title": "Bekreft e-postadressen din"
     }

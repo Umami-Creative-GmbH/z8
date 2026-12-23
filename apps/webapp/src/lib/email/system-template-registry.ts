@@ -1,4 +1,5 @@
 import type { PlatformSystemEmailTemplateKey } from "@/db/schema";
+import { HOSTED_APP_URL } from "@/lib/hosted-domain";
 
 export type PlatformSystemEmailTemplateCategory = "billing";
 
@@ -22,7 +23,7 @@ export interface PlatformSystemEmailTemplateDefinition<
 	renderDefault(data: TData): Promise<string>;
 }
 
-const billingUrl = "https://app.z8-time.app/settings/billing";
+const billingUrl = `${HOSTED_APP_URL}/settings/billing`;
 
 const variableExamples: Record<string, string> = {
 	billingUrl,
@@ -65,7 +66,7 @@ export const PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY = [
 		category: "billing",
 		label: "Trial ending",
 		description: "Notifies an organization that its trial is about to end.",
-		defaultSubject: "Your Z8 trial ends in {{daysRemaining}} days",
+		defaultSubject: "Your offdot.time trial ends in {{daysRemaining}} days",
 		variables: [
 			variable("organizationName", "Organization name", "Name of the organization in trial."),
 			variable("planName", "Plan name", "Name of the plan selected for the trial."),
@@ -86,7 +87,7 @@ export const PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY = [
 					`Your ${escapeHtml(data.planName)} trial for ${escapeHtml(data.organizationName)} ends in ${escapeHtml(data.daysRemaining)} days.`,
 				),
 				paragraph(
-					`To keep Z8 running without interruption after ${escapeHtml(data.trialEndsAt)}, add a payment method in billing settings.`,
+					`To keep offdot.time running without interruption after ${escapeHtml(data.trialEndsAt)}, add a payment method in billing settings.`,
 				),
 				paragraph(`<a href="${escapeHtml(data.billingUrl)}">Review billing settings</a>`),
 			].join("");
@@ -97,7 +98,7 @@ export const PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY = [
 		category: "billing",
 		label: "Subscription paused",
 		description: "Notifies an organization that its subscription has been paused.",
-		defaultSubject: "Your Z8 subscription is paused",
+		defaultSubject: "Your offdot.time subscription is paused",
 		variables: [
 			variable("organizationName", "Organization name", "Name of the affected organization."),
 			variable("planName", "Plan name", "Name of the paused plan."),
@@ -127,7 +128,7 @@ export const PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY = [
 		category: "billing",
 		label: "Subscription resumed",
 		description: "Confirms that an organization's subscription has resumed.",
-		defaultSubject: "Your Z8 subscription has resumed",
+		defaultSubject: "Your offdot.time subscription has resumed",
 		variables: [
 			variable("organizationName", "Organization name", "Name of the affected organization."),
 			variable("planName", "Plan name", "Name of the resumed plan."),
@@ -145,7 +146,7 @@ export const PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY = [
 				paragraph(
 					`The ${escapeHtml(data.planName)} subscription for ${escapeHtml(data.organizationName)} resumed on ${escapeHtml(data.resumeDate)}.`,
 				),
-				paragraph("Your paid Z8 features are active again."),
+				paragraph("Your paid offdot.time features are active again."),
 				paragraph(`<a href="${escapeHtml(data.billingUrl)}">View billing details</a>`),
 			].join("");
 		},
@@ -155,7 +156,7 @@ export const PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY = [
 		category: "billing",
 		label: "Invoice ready",
 		description: "Notifies an organization that a billing invoice is available.",
-		defaultSubject: "Your Z8 invoice {{invoiceNumber}} is ready",
+		defaultSubject: "Your offdot.time invoice {{invoiceNumber}} is ready",
 		variables: [
 			variable("organizationName", "Organization name", "Name of the billed organization."),
 			variable("invoiceNumber", "Invoice number", "Invoice identifier."),
@@ -187,7 +188,7 @@ export const PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY = [
 		category: "billing",
 		label: "Payment failed",
 		description: "Notifies an organization that a subscription payment failed.",
-		defaultSubject: "Action needed: Z8 payment failed",
+		defaultSubject: "Action needed: offdot.time payment failed",
 		variables: [
 			variable("organizationName", "Organization name", "Name of the affected organization."),
 			variable("invoiceAmount", "Invoice amount", "Amount that could not be collected."),

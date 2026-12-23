@@ -7,7 +7,7 @@ export function verifyReleaseHandoff(workflow, group, publishJob, expect) {
 	expect(update.includes("startsWith(github.ref, 'refs/tags/v')"), "Release update must gate release tags");
 	expect(!update.includes("always()"), "Failed/partial publishing must never update production");
 	expect(update.includes("ssh-key: ${{ secrets.Z8_INFRA_WRITE_KEY }}"), "Infra checkout must use dedicated write key");
-	expect(update.includes("repository: Umami-Creative-GmbH/z8-infra"), "Release writes must target infra");
+	expect(update.includes("repository: Umami-Creative-GmbH/offdot.time.infra"), "Release writes must target infra");
 	expect(update.includes(`--group ${group}`), "Release update must select only its group");
 	expect(update.includes("--source-sha") && update.includes("--source-run"), "Release update must pass provenance");
 	expect(update.includes("scripts/ci/update-infra-release.py"), "Release update must use shared retry helper");

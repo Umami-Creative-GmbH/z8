@@ -6,7 +6,7 @@
       "approving": "Se aprobă...",
       "reject": "Respinge",
       "rejecting": "Se respinge...",
-      "viewInZ8": "Vizualizează în Z8"
+      "viewInZ8": "Vizualizează în offdot.time"
     },
     "durationDays": "{count, plural, one {# zi} other {# zile}}",
     "facts": {
@@ -75,7 +75,7 @@
     "everyoneAvailable": "Toată lumea este disponibilă astăzi",
     "noOneClockedIn": "Nimeni nu este pontat încă",
     "noPendingApprovals": "Nicio aprobare în așteptare",
-    "openDashboard": "Deschideți tabloul de bord Z8",
+    "openDashboard": "Deschideți tabloul de bord offdot.time",
     "openShifts": "Ture deschise",
     "pendingApprovals": "Aprobări în așteptare",
     "pendingExceptionRequests": "{count, plural, one {# cerere de excepție în așteptarea revizuirii} other {# cereri de excepție în așteptarea revizuirii}}",

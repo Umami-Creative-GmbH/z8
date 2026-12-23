@@ -3,7 +3,7 @@
     "calendar": {
       "customization": {
         "description": "Devamsızlık etkinliklerinin harici takvimlerde nasıl görüneceğini özelleştirin.",
-        "descriptionPlaceholder": "Z8'de kaydedilen devamsızlık",
+        "descriptionPlaceholder": "offdot.time'de kaydedilen devamsızlık",
         "descriptionTemplate": "Etkinlik Açıklaması (isteğe bağlı)",
         "title": "Etkinlik Özelleştirme",
         "titleHelp": "Kullanılabilir değişkenler: {categoryName}, {employeeName}, {status}",
@@ -59,7 +59,7 @@
         "token": "Taşıyıcı (Bearer) Belirteci"
       },
       "mapping": {
-        "description": "Clockin çalışanlarını mevcut Z8 çalışanlarıyla eşleştirin. Otomatik e-posta eşleşmeleri önceden seçilmiştir.",
+        "description": "Clockin çalışanlarını mevcut offdot.time çalışanlarıyla eşleştirin. Otomatik e-posta eşleşmeleri önceden seçilmiştir.",
         "mapEmployee": "Eşleştir",
         "noEmail": "Clockin'de e-posta yok",
         "skipEmployee": "Bu çalışanı atla",
@@ -144,9 +144,9 @@
       },
       "preview": {
         "dataType": "Veri Türü",
-        "description": "Clockodo hesabınızda bulunan verilerin özeti aşağıdadır. Mevcut Z8 verileri karşılaştırma için gösterilmektedir.",
+        "description": "Clockodo hesabınızda bulunan verilerin özeti aşağıdadır. Mevcut offdot.time verileri karşılaştırma için gösterilmektedir.",
         "inClockodo": "Clockodo'da",
-        "inZ8": "Z8'de Mevcut",
+        "inZ8": "offdot.time'de Mevcut",
         "next": "Kullanıcıları Eşleştir",
         "title": "Veri Önizlemesi"
       },
@@ -154,14 +154,14 @@
         "clockodoCustomer": "Clockodo Müşterisi",
         "clockodoProject": "Clockodo Projesi",
         "continue": "Devam Et",
-        "description": "Clockodo projelerini mevcut Z8 projeleriyle eşleyin. İçe aktarılan zaman kayıtları projelerini ve Clockodo'nun faturalandırılabilir değerini korur. Eşlenmemiş projelerdeki veya müşterisi olmayan projelerdeki kayıtlar faturalandırılamaz olarak içe aktarılır. Hiçbir proje oluşturulmaz.",
+        "description": "Clockodo projelerini mevcut offdot.time projeleriyle eşleyin. İçe aktarılan zaman kayıtları projelerini ve Clockodo'nun faturalandırılabilir değerini korur. Eşlenmemiş projelerdeki veya müşterisi olmayan projelerdeki kayıtlar faturalandırılamaz olarak içe aktarılır. Hiçbir proje oluşturulmaz.",
         "mappedCount": "{total} projeden {mapped} tanesi eşlendi",
         "noCustomer": "Bu projenin müşterisi yok, bu nedenle içe aktarılan süre faturalandırılamaz.",
         "noZ8Projects": "Bu kuruluşta henüz hiç proje yok. Clockodo çalışma sürelerini projesi ve faturalandırılabilir değeriyle içe aktarmak için önce proje oluşturun.",
         "title": "Projeleri Eşle",
         "unmapped": "Eşlenmedi (proje yok)",
-        "z8Project": "Z8 Projesi",
-        "z8ProjectFor": "{project} için Z8 projesi"
+        "z8Project": "offdot.time Projesi",
+        "z8ProjectFor": "{project} için offdot.time projesi"
       },
       "review": {
         "startedToast": "İnceleme taraması başlatıldı. Kayıtlar işlenmeden önce inceleme gereklidir."
@@ -193,7 +193,7 @@
         "autoMatched": "{count} otomatik eşleşti",
         "clockodoUser": "Clockodo Kullanıcısı",
         "continue": "Devam Et",
-        "description": "Clockodo kullanıcılarını mevcut Z8 çalışanlarıyla eşleştirin veya yeni hesaplar oluşturmayı seçin. E-posta ile eşleşen kullanıcılar otomatik olarak eşleştirilir.",
+        "description": "Clockodo kullanıcılarını mevcut offdot.time çalışanlarıyla eşleştirin veya yeni hesaplar oluşturmayı seçin. E-posta ile eşleşen kullanıcılar otomatik olarak eşleştirilir.",
         "email": "E-posta",
         "mappedTo": "Eşleştirilen",
         "newEmployees": "{count} yeni",
@@ -264,7 +264,7 @@
         "description": "Canlı Slack teslimatını kesintiye uğratmadan kuruluşunuzun kendi Slack uygulamasını oluşturun ve doğrulayın. Geçiş işlemi doğrulama başarılı olduktan sonra ayrı olarak gerçekleştirilir.",
         "emptyPrompt": "Kuruluş kapsamlı doğrulama URL'lerine sahip özel bir Slack uygulama manifestosu oluşturun. Mevcut Slack bağlantınız kurulum boyunca iletime devam eder.",
         "errors": {
-          "appClaimed": "Bu Slack uygulaması başka bir Z8 kuruluşu tarafından zaten sahiplenilmiş.",
+          "appClaimed": "Bu Slack uygulaması başka bir offdot.time kuruluşu tarafından zaten sahiplenilmiş.",
           "candidateNotFound": "Aday Slack kurulumu bulunamadı. Sayfayı yeniden yükleyin ve uygulamayı tekrar hazırlayın.",
           "credentialsMissing": "Saklanan kimlik bilgileri bulunamadı. Bot belirtecinizi ve imzalama gizli anahtarınızı yeniden girip doğrulayın.",
           "credentialsNotConfigured": "Test mesajı göndermeden önce Slack kimlik bilgilerinizi kaydedin ve doğrulayın.",
@@ -278,7 +278,7 @@
           "privateTestFailed": "Sentetik özel test mesajı gönderilemedi.",
           "refreshFailed": "Slack doğrulama durumu yenilenemedi.",
           "saveCredentialsFailed": "Slack kimlik bilgileri doğrulanamadı ve kaydedilemedi.",
-          "workspaceClaimed": "Bu Slack çalışma alanı zaten başka bir Z8 kuruluşuna bağlı."
+          "workspaceClaimed": "Bu Slack çalışma alanı zaten başka bir offdot.time kuruluşuna bağlı."
         },
         "manifestDownloaded": "Slack uygulaması manifesti indirildi.",
         "prepareButton": "Slack uygulama manifesti oluştur",

@@ -650,7 +650,7 @@
           "afterEnd": "Nakon što angažman završi {date}, osoba ostaje na rasporedu kao vanjski saradnik. Njihove smjene i rad nakon tog dana također se ne procjenjuju prema zaštiti mladih na radu.",
           "beforeStart": "Prije nego što angažman počne {date}, osoba je na rasporedu kao vanjski saradnik. Njihove smjene i rad prije tog dana također se ne procjenjuju prema zaštiti mladih na radu.",
           "confirm": "Evidentiraj procjenu",
-          "description": "Z8 ne procjenjuje vanjske saradnike prema ograničenjima zaštite mladih na radu. JArbSchG i dalje pokriva maloljetnike čije usluge nalikuju radu zaposlenika (§ 1 st. 1 br. 3 JArbSchG). Provjerite svaki angažman i evidentirajte svoju procjenu. Ponovo se otvara kada se promijene angažmani osobe ili rođendan, ili kada osoba ostane na rasporedu kao saradnik nakon završetka angažmana.",
+          "description": "offdot.time ne procjenjuje vanjske saradnike prema ograničenjima zaštite mladih na radu. JArbSchG i dalje pokriva maloljetnike čije usluge nalikuju radu zaposlenika (§ 1 st. 1 br. 3 JArbSchG). Provjerite svaki angažman i evidentirajte svoju procjenu. Ponovo se otvara kada se promijene angažmani osobe ili rođendan, ili kada osoba ostane na rasporedu kao saradnik nakon završetka angažmana.",
           "documented": "Procjena evidentirana",
           "empty": "Nijedan saradnik mlađi od 18 godina ne zahtijeva pregled.",
           "hint": "Ako rad nalikuje radu zaposlenika (vezan uputama, integrisan u vašu organizaciju, bez vlastitih klijenata ili poslovnog rizika), primjenjuje se zaštita mladih na radu: uključite „Primijeni zaštitu mladih na radu (JArbSchG) na maloljetne saradnike” u zakonskim ograničenjima ili umjesto toga zaposlite maloljetnika.",
@@ -804,7 +804,7 @@
       },
       "shortTerm": {
         "applicableWorkDayLimit": "Ograničenje radnih dana ({limit} dana): prosječno manje od 5 radnih dana sedmično, neredovan raspored ili takav rad u kombinaciji s 5-dnevnim radnim sedmicama ili prethodnim radnim danima. Svaki angažman se računa sa svojim radnim danima; uključeni su i prethodni poslodavci.",
-        "breakdown": "Z8 rad i planirane smjene: {own}; prethodni poslodavci: {prior}.",
+        "breakdown": "offdot.time rad i planirane smjene: {own}; prethodni poslodavci: {prior}.",
         "calendarDays": "{count, plural, one {# kalendarski dan} few {# kalendarska dana} other {# kalendarskih dana}}",
         "declaration": {
           "edit": "Uredi izjavu od {date} · {number} · Radni odnos od {start}",
@@ -891,7 +891,7 @@
         "teamDefault": "Zadano za primarni tim"
       },
       "statutory": {
-        "baselinesDescription": "Z8 održava ove granice i datume njihovog stupanja na snagu. Svaki dan se procjenjuje prema vrijednostima koje su na snazi tog dana; organizacije ih ne mogu mijenjati.",
+        "baselinesDescription": "offdot.time održava ove granice i datume njihovog stupanja na snagu. Svaki dan se procjenjuje prema vrijednostima koje su na snazi tog dana; organizacije ih ne mogu mijenjati.",
         "baselinesTitle": "Njemačke zakonske osnovice",
         "column": {
           "area": "Područje",

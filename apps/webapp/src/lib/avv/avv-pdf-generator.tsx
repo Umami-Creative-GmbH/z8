@@ -143,7 +143,7 @@ export async function exportAvvToPDF(
 					<Text style={styles.partyLabel}>
 						Auftragnehmer (Auftragsverarbeiter):
 					</Text>
-					<Text>Umami Creative GmbH</Text>
+					<Text>offdot. GmbH</Text>
 					<Text>Bismarckstraße 9</Text>
 					<Text>91054 Erlangen, Bayern</Text>
 					<Text>Deutschland</Text>
@@ -159,7 +159,7 @@ export async function exportAvvToPDF(
 				<Text style={styles.paragraph}>
 					Der Auftragnehmer verarbeitet personenbezogene Daten im Auftrag des
 					Auftraggebers im Rahmen der Bereitstellung der SaaS-Plattform
-					&quot;Z8&quot; für Zeiterfassung und Mitarbeiterverwaltung. Die
+					&quot;offdot.time&quot; für Zeiterfassung und Mitarbeiterverwaltung. Die
 					Verarbeitung erfolgt ausschließlich auf dokumentierte Weisung des
 					Auftraggebers.
 				</Text>

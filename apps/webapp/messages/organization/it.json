@@ -399,7 +399,7 @@
       "stateOrRegion": "Stato o regione (facoltativo)",
       "title": "Profilo dell'organizzazione",
       "tooLong": "Questo valore è troppo lungo. Accorcialo e riprova.",
-      "vatHint": "Solo controllo del formato di base. Z8 non verifica la registrazione della partita IVA con un servizio esterno.",
+      "vatHint": "Solo controllo del formato di base. offdot.time non verifica la registrazione della partita IVA con un servizio esterno.",
       "vatId": "Partita IVA (facoltativo)"
     },
     "recover": {
