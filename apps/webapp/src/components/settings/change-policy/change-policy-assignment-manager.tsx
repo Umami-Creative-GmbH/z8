@@ -483,7 +483,7 @@ export function ChangePolicyAssignmentManager({
 
 	if (error) {
 		return (
-			<Card>
+			<Card className="max-w-xl">
 				<CardContent className="flex flex-col items-center gap-4 py-8 text-center">
 					<p role="alert" className="text-destructive">
 						{t("settings.changePolicies.assignmentsLoadError", "Failed to load policy assignments")}
