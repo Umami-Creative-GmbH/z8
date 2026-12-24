@@ -433,7 +433,7 @@ export function EmployeeDetailPageClient({
 							{isOrgAdmin && <ReactivationChecklistCard employeeId={employeeId} />}
 							{equipment ? (
 								<EmployeeEquipment
-									key={`${organizationId}:${employeeId}`}
+									key={`${organizationId}:${employeeId}:equipment`}
 									data={equipment}
 									employeeId={employeeId}
 								/>
