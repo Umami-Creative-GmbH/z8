@@ -35,6 +35,7 @@ import {
 import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { Textarea } from "@/components/ui/textarea";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
@@ -48,7 +49,7 @@ import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { formatCents, formatMonth, SHORT_TERM_REFUSALS } from "./short-term-format";
 import { shortTermMonitorQueryKey } from "./short-term-query-keys";
-import { type Translate, useFormattingLocale, VerificationStatusBadge } from "./short-term-shared";
+import { type Translate, VerificationStatusBadge } from "./short-term-shared";
 
 type PriorKind = ShortTermPriorEmployment["kind"];
 
