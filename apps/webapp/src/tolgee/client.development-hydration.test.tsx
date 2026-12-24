@@ -68,9 +68,7 @@ it("hydrates delayed onboarding labels after the development provider mounts", a
 		expect(host.querySelector("button")).toBe(button);
 		expect(renders.length).toBeGreaterThan(1);
 		expect(
-			renders.every(
-				(labels) => labels[0] === "Toggle theme" && labels[1] === "Font size",
-			),
+			renders.every((labels) => labels[0] === "Toggle theme" && labels[1] === "Font size"),
 		).toBe(true);
 	} finally {
 		await act(async () => root?.unmount());

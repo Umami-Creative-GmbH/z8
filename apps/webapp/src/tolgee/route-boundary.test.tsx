@@ -1,14 +1,7 @@
 /* @vitest-environment jsdom */
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import {
-	act,
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +27,7 @@ vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
 vi.mock("@/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 // Keep the real dialog and translations; organization persistence is a server action boundary.
 vi.mock("@/app/[locale]/(app)/create-organization-action", () => ({
- createOrganizationWithTracking: vi.fn(),
+	createOrganizationWithTracking: vi.fn(),
 }));
 vi.mock("@/app/[locale]/(app)/organization-actions", () => ({
 	checkSlugAvailability: vi.fn(),
@@ -50,8 +43,7 @@ function Labels() {
 	return (
 		<p>
 			{t("nav.reports")}|{t("reports.title")}|{t("reports:reports.title")}|
-			{t("organization.noEmployeeRecord")}|
-			{t("organization.createDialog.title")}
+			{t("organization.noEmployeeRecord")}|{t("organization.createDialog.title")}
 		</p>
 	);
 }
@@ -88,16 +80,10 @@ describe("real Tolgee feature delivery", () => {
 			</TolgeeNextProvider>,
 		);
 		expect(screen.getByText("Mitarbeiterprofil erforderlich")).toBeTruthy();
-		fireEvent.click(
-			screen.getByRole("button", { name: "Organisation erstellen" }),
-		);
+		fireEvent.click(screen.getByRole("button", { name: "Organisation erstellen" }));
 		expect(await screen.findByRole("dialog")).toBeTruthy();
-		expect(
-			screen.getByRole("heading", { name: "Organisation erstellen" }),
-		).toBeTruthy();
-		expect(document.body.textContent).not.toContain(
-			"organization.createDialog",
-		);
+		expect(screen.getByRole("heading", { name: "Organisation erstellen" })).toBeTruthy();
+		expect(document.body.textContent).not.toContain("organization.createDialog");
 	});
 	it("does not reveal an old-locale streamed feature under the destination root", async () => {
 		const shell = await loadShellTranslations("tr");
@@ -144,10 +130,7 @@ describe("real Tolgee feature delivery", () => {
 						<Capture />
 						<FeatureTranslationProvider slice={parent}>
 							{feature && (
-								<FeatureTranslationProvider
-									key={feature.namespaces.join()}
-									slice={feature}
-								>
+								<FeatureTranslationProvider key={feature.namespaces.join()} slice={feature}>
 									<Labels />
 								</FeatureTranslationProvider>
 							)}
@@ -173,22 +156,16 @@ describe("real Tolgee feature delivery", () => {
 		expect(query).toBe(originalQuery);
 		expect(original.isRunning()).toBe(true);
 
-		expect(
-			hasCatalogNamespaces(original, ["reports", "calendar", "settings/rules"]),
-		).toBe(true);
+		expect(hasCatalogNamespaces(original, ["reports", "calendar", "settings/rules"])).toBe(true);
 		expect(getCatalogSlice(original)?.namespaces).toEqual(
 			expect.arrayContaining(["reports", "calendar", "settings/rules"]),
 		);
 		expect(getCatalogSlice(original)?.keyOwners).toEqual(owners);
-		expect(original.t("reports:reports.title")).not.toBe(
-			"reports:reports.title",
+		expect(original.t("reports:reports.title")).not.toBe("reports:reports.title");
+		expect(original.t("calendar:absences.title")).not.toBe("calendar:absences.title");
+		expect(original.t("settings/rules:settings.approvalPolicies.title")).not.toBe(
+			"settings/rules:settings.approvalPolicies.title",
 		);
-		expect(original.t("calendar:absences.title")).not.toBe(
-			"calendar:absences.title",
-		);
-		expect(
-			original.t("settings/rules:settings.approvalPolicies.title"),
-		).not.toBe("settings/rules:settings.approvalPolicies.title");
 		events.mockClear();
 		act(() => {
 			applyCatalogRecords(original, { ...reports });
@@ -201,9 +178,7 @@ describe("real Tolgee feature delivery", () => {
 		function Dialog() {
 			const ready = useNamespaces(["travelExpenses"]);
 			const { t } = useTranslate();
-			return (
-				<p>{ready.isLoaded ? t("travelExpenses.title") : "Loading dialog"}</p>
-			);
+			return <p>{ready.isLoaded ? t("travelExpenses.title") : "Loading dialog"}</p>;
 		}
 		const en = await loadShellTranslations("en");
 		const es = await loadShellTranslations("es");
@@ -222,9 +197,7 @@ describe("real Tolgee feature delivery", () => {
 			</TolgeeNextProvider>,
 		);
 		expect(view.container.textContent).not.toContain("reports.title");
-		await waitFor(() =>
-			expect(view.container.textContent).not.toContain("Loading dialog"),
-		);
+		await waitFor(() => expect(view.container.textContent).not.toContain("Loading dialog"));
 		expect(view.container.textContent).not.toContain("travelExpenses.title");
 	});
 });
