@@ -30,6 +30,7 @@ import { getPlatformAnalyticsData } from "@/lib/platform-analytics/service";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { getTranslate } from "@/tolgee/server";
+import { FairUseNoticeSection } from "./fair-use-notice";
 import { OverviewHeading, OverviewReadFailure, OverviewSnapshot } from "./overview-state";
 
 interface StatCardProps {
@@ -335,6 +336,10 @@ async function AdminDashboardContent() {
 		<OverviewSnapshot userId={scope.userId} sessionId={scope.sessionId} readId={randomUUID()}>
 			<div className="min-w-0 space-y-8">
 				<OverviewHeading />
+
+				<Suspense fallback={null}>
+					<FairUseNoticeSection />
+				</Suspense>
 
 				{/* Stats Grid */}
 				<section aria-labelledby="platform-overview-metrics" className="space-y-3">
