@@ -186,13 +186,13 @@ export function OrganizationMfaSettings({
 				timezone={initial.timezone}
 				policyEnabled={initial.enabled}
 			/>
-			<aside className="page-measure flex items-start gap-3 rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
+			<aside className="flex items-start gap-3 rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
 				<IconInfoCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
 				<div className="space-y-2">
 					<p className="font-medium text-foreground">
 						{t("mfa.policy.ssoTitle", "Members who sign in with SSO")}
 					</p>
-					<p>
+					<p className="max-w-3xl">
 						{t(
 							"mfa.policy.sso",
 							"Verified sign-in through this organization's current SSO provider is outside the local MFA baseline. The organization enforces MFA at its identity provider; Z8 does not verify IdP MFA assurance. Require SSO remains separate and has no local fallback.",
@@ -214,7 +214,7 @@ function MfaPolicyHeader({ initial }: { initial: OrganizationMfaCoverage }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	return (
-		<CardHeader className="border-b py-5">
+		<CardHeader>
 			<CardTitle as="h2" id="mfa-policy-title" className="text-base">
 				{t("mfa.policy.title", "Organization authentication")}
 			</CardTitle>
@@ -306,15 +306,14 @@ function MfaPolicyForm({
 	return (
 		<ClientForm
 			noValidate
-			className="page-measure"
 			aria-labelledby="mfa-policy-title"
 			onSubmit={() => {
 				void form.handleSubmit();
 			}}
 		>
-			<Card className="gap-0 py-0">
+			<Card layout="split">
 				<MfaPolicyHeader initial={initial} />
-				<CardContent className="divide-y">
+				<CardContent className="divide-y [&>*:first-child]:pt-0">
 					<form.Field name="enabled">
 						{(field) => (
 							<div className="flex items-start justify-between gap-6 py-5">
@@ -455,7 +454,7 @@ function MfaPolicyForm({
 						}}
 					</form.Subscribe>
 				</CardContent>
-				<CardFooter className="flex-col items-stretch gap-4 border-t bg-muted/30 py-4 sm:flex-row sm:items-center sm:justify-between">
+				<CardFooter className="mx-6 flex-col items-stretch gap-4 border-t px-0 sm:flex-row sm:items-center sm:justify-between">
 					<p className="flex min-w-0 items-start gap-2 text-sm text-muted-foreground">
 						<IconShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
 						<span>

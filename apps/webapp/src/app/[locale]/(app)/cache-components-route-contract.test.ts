@@ -696,7 +696,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/vacation/employees/page.tsx",
 		fallbackComponent: "EmployeeAllowancesLoading",
 		contentComponent: "EmployeeAllowancesContent",
-		fallbackFrameClass: "page-frame flex min-w-0 flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-standard flex min-w-0 flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading employee vacation allowances",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -734,7 +734,105 @@ interface PageWidthContract {
 }
 
 /** Routes on a new page width (#2395). Add a route here when it moves. */
-const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [];
+const SETTINGS_ROOT = "src/app/[locale]/(app)/settings";
+
+const EMPLOYEE_DETAIL_STATES: readonly [PageWidthSource, ...PageWidthSource[]] = [
+	...[
+		"EmployeeDetailPageClient",
+		"EmployeeDetailMissing",
+		"EmployeeDetailLoadError",
+		"EmployeeDetailLoading",
+	].map((component) => ({
+		file: `${SETTINGS_ROOT}/employees/[employeeId]/employee-detail-page-client.tsx`,
+		component,
+	})),
+	{
+		file: `${SETTINGS_ROOT}/employees/[employeeId]/employee-personal-details-page.tsx`,
+		component: "EmployeePersonalDetailsPage",
+	},
+] as [PageWidthSource, ...PageWidthSource[]];
+
+const EMPLOYEE_LIST_STATES: readonly PageWidthSource[] = [
+	"EmployeesPageClient",
+	"EmployeeAdministration",
+].map((component) => ({
+	file: `${SETTINGS_ROOT}/employees/employees-page-client.tsx`,
+	component,
+}));
+
+const TEAM_DETAIL_STATES: readonly [PageWidthSource, ...PageWidthSource[]] = [
+	{
+		file: `${SETTINGS_ROOT}/teams/[teamId]/team-detail-page-client.tsx`,
+		component: "TeamDetailPageClient",
+	},
+	{
+		file: `${SETTINGS_ROOT}/teams/[teamId]/team-detail-page-client.tsx`,
+		component: "TeamDetailLoading",
+	},
+];
+
+const TEAMS_PAGE: PageWidthSource = {
+	file: `${SETTINGS_ROOT}/teams/page.tsx`,
+	component: "TeamsPage",
+};
+const ALLOWANCES_VIEW: PageWidthSource = {
+	file: `${SETTINGS_ROOT}/vacation/employees/employee-allowances-view.tsx`,
+	component: "EmployeeAllowancesView",
+};
+const IDENTITY_SETUP: PageWidthSource = {
+	file: `${SETTINGS_ROOT}/enterprise/identity-setup/page.tsx`,
+	component: "IdentitySettingsContent",
+};
+
+const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [
+	{
+		width: "page-standard",
+		fallback: { file: `${SETTINGS_ROOT}/layout.tsx`, component: "SettingsLayout" },
+		loaded: [
+			...EMPLOYEE_DETAIL_STATES,
+			...EMPLOYEE_LIST_STATES,
+			TEAMS_PAGE,
+			...TEAM_DETAIL_STATES,
+			IDENTITY_SETUP,
+			ALLOWANCES_VIEW,
+		],
+	},
+	{
+		width: "page-standard",
+		// Next also shows it before an employee opened from the list.
+		fallback: { file: `${SETTINGS_ROOT}/employees/loading.tsx`, component: "EmployeesLoading" },
+		loaded: [...EMPLOYEE_DETAIL_STATES, ...EMPLOYEE_LIST_STATES],
+	},
+	{
+		width: "page-standard",
+		fallback: {
+			file: `${SETTINGS_ROOT}/employees/[employeeId]/page.tsx`,
+			component: "EmployeeDetailPage",
+		},
+		loaded: EMPLOYEE_DETAIL_STATES,
+	},
+	{
+		width: "page-standard",
+		fallback: { file: `${SETTINGS_ROOT}/teams/[teamId]/page.tsx`, component: "TeamDetailPage" },
+		loaded: TEAM_DETAIL_STATES,
+	},
+	{
+		width: "page-standard",
+		fallback: {
+			file: `${SETTINGS_ROOT}/enterprise/identity-setup/page.tsx`,
+			component: "EnterpriseIdentitySetupPage",
+		},
+		loaded: [IDENTITY_SETUP],
+	},
+	{
+		width: "page-standard",
+		fallback: {
+			file: `${SETTINGS_ROOT}/vacation/employees/page.tsx`,
+			component: "EmployeeAllowancesLoading",
+		},
+		loaded: [ALLOWANCES_VIEW],
+	},
+];
 
 type QualityReviewedShellRoute = Extract<
 	(typeof SHELL_WORK_QUEUE)[number],
@@ -1190,7 +1288,9 @@ function pageWidthsOf(source: string, component: string): string[] {
 			/(?<![\w/.-])page-(?:standard|wide|canvas|frame-full|frame|measure)(?![\w-])/g,
 		),
 	].map(([frame]) => frame);
-	const sharedFrames = [...body.matchAll(/<(?:SettingsTabbedPage|SettingsPageSkeleton)\b/g)]
+	const sharedFrames = [
+		...body.matchAll(/<(?:SettingsTabbedPage|SettingsPageSkeleton|SettingsContentLoading)\b/g),
+	]
 		.map(({ index }) => body.slice(index, findJsxOpeningTagEnd(body, index)))
 		.filter((openingTag) => !/^<SettingsPageSkeleton\b[\s\S]*\sframed=\{false\}/.test(openingTag))
 		.map((openingTag) =>

@@ -184,7 +184,7 @@ export function LeavingDatePanel({ organizationId, employeeId }: LeavingDatePane
 	const showsReason = activeMode === "correct_past_date" || activeMode === "historical_backfill";
 
 	return (
-		<Card data-testid="leaving-date-panel">
+		<Card layout="split" data-testid="leaving-date-panel">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-base">
 					<IconCalendarMinus className="size-5" aria-hidden="true" />
@@ -228,7 +228,7 @@ export function LeavingDatePanel({ organizationId, employeeId }: LeavingDatePane
 										setSubmitError(null);
 										field.handleChange(val as LeavingDateMode);
 									}}
-									className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+									className="grid gap-2 @2xl/main:grid-cols-2"
 								>
 									{availableModes.includes("will_leave") && (
 										<label

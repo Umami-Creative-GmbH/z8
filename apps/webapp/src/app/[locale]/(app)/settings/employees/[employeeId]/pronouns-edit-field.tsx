@@ -83,7 +83,7 @@ export function PronounsEditField({
 							</SelectContent>
 						</Select>
 						{!isPreset ? (
-							<div className="space-y-2">
+							<div className="max-w-md space-y-2">
 								<label htmlFor="employee-pronouns-custom" className="text-xs text-muted-foreground">
 									{customLabel}
 								</label>

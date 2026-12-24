@@ -160,7 +160,7 @@ export function ContractorCompensationCard({
 		);
 	}
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>{header}</CardHeader>
 			<CardContent>{body}</CardContent>
 		</Card>

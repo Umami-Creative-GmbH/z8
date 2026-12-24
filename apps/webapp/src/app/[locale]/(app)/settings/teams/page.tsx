@@ -28,7 +28,7 @@ export default async function TeamsPage() {
 
 	// TeamsTab renders the page heading so its Create Team action sits beside the title.
 	return (
-		<div className="page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<TeamsTab
 				teams={teamSurface.teams}
 				members={scopedMembers}

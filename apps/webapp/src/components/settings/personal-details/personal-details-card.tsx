@@ -106,7 +106,7 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconUserShield className="size-5 text-primary" aria-hidden="true" />

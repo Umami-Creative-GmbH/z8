@@ -304,7 +304,7 @@ export function RateHistoryCard({
 	}
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>{header}</CardHeader>
 			<CardContent className="space-y-4">
 				{changeForm}

@@ -82,7 +82,7 @@ export function ScopedManagerPolicyCard({
 	});
 
 	return (
-		<Card id="employment-history">
+		<Card layout="split" id="employment-history">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconGavel className="size-5" aria-hidden="true" />
@@ -105,7 +105,7 @@ export function ScopedManagerPolicyCard({
 					</p>
 				) : (
 					<form
-						className="grid gap-4 sm:grid-cols-3 sm:items-end"
+						className="grid gap-4 @2xl/main:grid-cols-3 @2xl/main:items-end"
 						onSubmit={(event) => {
 							event.preventDefault();
 							event.stopPropagation();

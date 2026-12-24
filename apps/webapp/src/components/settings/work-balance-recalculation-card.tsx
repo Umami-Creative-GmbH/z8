@@ -41,7 +41,7 @@ export function WorkBalanceRecalculationCard({
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader className="space-y-2">
 				<div className="flex items-start gap-3">
 					<div className="mt-0.5 rounded-md border bg-muted p-2 text-muted-foreground">

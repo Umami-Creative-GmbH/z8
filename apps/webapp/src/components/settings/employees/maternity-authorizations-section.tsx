@@ -325,7 +325,7 @@ function RecordAuthorizationForm({
 					</TFormItem>
 				)}
 			</form.Field>
-			<div className="grid gap-3 sm:grid-cols-3">
+			<div className="grid gap-3 @2xl/main:grid-cols-3">
 				{dates.map(({ name, label }) => (
 					<form.Field key={name} name={name}>
 						{(field) => (

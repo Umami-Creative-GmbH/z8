@@ -143,7 +143,7 @@ export function SSOProviderManagement({
 
 	return (
 		<div className="space-y-6">
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>{t("settings.enterprise.sso.title", "Identity Providers")}</CardTitle>
 					<CardDescription>
@@ -185,7 +185,7 @@ export function SSOProviderManagement({
 				</CardContent>
 			</Card>
 
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>
 						{t("settings.enterprise.sso.guide.getStarted", "Connect your team's sign-in")}
@@ -197,7 +197,7 @@ export function SSOProviderManagement({
 						)}
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
+				<CardContent className="grid min-w-0 items-start gap-6 @2xl/main:grid-cols-2">
 					<div className="space-y-4 rounded-lg border bg-primary/5 p-5">
 						<h3 className="font-semibold">Microsoft Entra ID</h3>
 						<p className="text-sm leading-relaxed text-muted-foreground">

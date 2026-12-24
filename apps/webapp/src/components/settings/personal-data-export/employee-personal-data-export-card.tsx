@@ -128,7 +128,7 @@ export function EmployeePersonalDataExportCard({
 	});
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconDatabaseExport className="size-5" aria-hidden="true" />

@@ -84,6 +84,14 @@ describe("SettingsContentLoading", () => {
 		expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
 	});
 
+	it("fills the standard page width for the routes that have it", () => {
+		const { container } = render(<SettingsContentLoading width="standard" />);
+
+		const status = screen.getByRole("status", { name: "Einstellungen werden geladen" });
+		expect(status.className).toContain("page-standard");
+		expect(container.querySelector(".page-frame, .page-measure")).toBeNull();
+	});
+
 	it("defines localized loading labels in every common catalog", () => {
 		const keys = [
 			"application",

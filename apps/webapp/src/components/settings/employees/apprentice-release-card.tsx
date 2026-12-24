@@ -151,7 +151,7 @@ export function ApprenticeReleaseCard(props: ApprenticeReleaseCardProps) {
 	if (!data || (!data.isApprentice && data.releases.length === 0)) return null;
 
 	return (
-		<Card>
+		<Card layout={props.view === "employee" ? "split" : "default"}>
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconSchool className="size-5" aria-hidden="true" />
@@ -409,7 +409,7 @@ function ReleaseInputField({
 
 function ReleaseFieldHint({ id, children }: { id: string; children: string }) {
 	return (
-		<p id={id} className="text-muted-foreground text-xs sm:col-span-2">
+		<p id={id} className="text-muted-foreground text-xs @2xl/main:col-span-2">
 			{children}
 		</p>
 	);
@@ -460,7 +460,7 @@ function RecordReleaseForm({
 
 	return (
 		<form
-			className="grid gap-3 rounded-md border p-3 sm:grid-cols-2"
+			className="grid gap-3 rounded-md border p-3 @2xl/main:grid-cols-2"
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
@@ -636,7 +636,7 @@ function RecordReleaseForm({
 						{kind === "exam_day" ? (
 							<form.Field name="includePreExamDay">
 								{(field) => (
-									<div className="flex items-center gap-2 sm:col-span-2">
+									<div className="flex items-center gap-2 @2xl/main:col-span-2">
 										<Checkbox
 											id="apprentice-release-pre-exam"
 											checked={field.state.value}
@@ -659,14 +659,14 @@ function RecordReleaseForm({
 				{(field) => (
 					<ReleaseInputField
 						id="apprentice-release-note"
-						className="space-y-1.5 sm:col-span-2"
+						className="space-y-1.5 @2xl/main:col-span-2"
 						label={t("settings.apprenticeRelease.fields.note", "Note (optional)")}
 						value={field.state.value}
 						onChange={field.handleChange}
 					/>
 				)}
 			</form.Field>
-			<div className="sm:col-span-2">
+			<div className="@2xl/main:col-span-2">
 				<Button type="submit" disabled={mutation.isPending}>
 					{mutation.isPending ? (
 						<IconLoader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />

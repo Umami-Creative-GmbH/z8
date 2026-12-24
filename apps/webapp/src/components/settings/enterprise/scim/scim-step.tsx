@@ -97,7 +97,7 @@ export function ScimStep({
 						"SCIM verification updates after your identity provider sends a test user or group change.",
 					)}
 				</p>
-				<dl className="mt-4 grid min-w-0 gap-3 text-sm sm:grid-cols-3">
+				<dl className="mt-4 grid min-w-0 gap-3 text-sm @2xl/main:grid-cols-3">
 					<div>
 						<dt className="text-muted-foreground">
 							{t("settings.enterprise.identity.scim.endpoint", "Endpoint")}

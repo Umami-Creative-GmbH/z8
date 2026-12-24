@@ -300,7 +300,7 @@ function PriorEmploymentForm({
 					year,
 				})}
 			</p>
-			<div className="grid gap-3 sm:grid-cols-2">
+			<div className="grid gap-3 @2xl/main:grid-cols-2">
 				<form.Field name="kind">
 					{(field) => (
 						<TFormItem>
@@ -366,7 +366,7 @@ function PriorEmploymentForm({
 				</form.Field>
 				<form.Field name="sourceEmployer">
 					{(field) => (
-						<TFormItem className="sm:col-span-2">
+						<TFormItem className="@2xl/main:col-span-2">
 							<TFormLabel>
 								{t(
 									"settings.contracts.shortTerm.prior.sourceEmployer",
@@ -394,7 +394,7 @@ function PriorEmploymentForm({
 					}}
 				>
 					{(field) => (
-						<TFormItem className="sm:col-span-2">
+						<TFormItem className="@2xl/main:col-span-2">
 							<TFormLabel hasError={fieldHasError(field)}>
 								{t("settings.contracts.shortTerm.prior.note", "Evidence")}
 							</TFormLabel>
@@ -770,7 +770,7 @@ export function ShortTermMonitorCard({
 	const shownYear = year ?? thisYear;
 
 	return (
-		<Card id="short-term">
+		<Card layout="split" id="short-term">
 			<CardHeader>
 				<div className="flex flex-wrap items-start justify-between gap-3">
 					<div className="space-y-1.5">

@@ -101,8 +101,8 @@ export default function SettingsLayout({
 					<SettingsNavigation />
 				</Suspense>
 				<main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-					{/* Empty on the settings hub and suspended-billing recovery, where neither the menu nor breadcrumbs render. */}
-					<div className="mx-auto flex w-full max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 empty:hidden lg:px-6">
+					{/* Starts at the left edge and gutters every page width shares. Empty on the settings hub and suspended-billing recovery, where neither the menu nor breadcrumbs render. */}
+					<div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 empty:hidden lg:px-6">
 						<Suspense fallback={<SettingsMobileNavigationLoading />}>
 							<SettingsMobileNavigation />
 						</Suspense>
@@ -110,7 +110,7 @@ export default function SettingsLayout({
 							<SettingsBreadcrumbsRegion />
 						</Suspense>
 					</div>
-					<Suspense fallback={<SettingsContentLoading />}>
+					<Suspense fallback={<SettingsContentLoading width="standard" />}>
 						<div className="min-w-0 flex-1 overflow-auto overflow-x-hidden">{children}</div>
 					</Suspense>
 				</main>

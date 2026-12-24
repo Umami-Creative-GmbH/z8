@@ -5,7 +5,14 @@ import { useTranslate } from "@tolgee/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	type CardLayout,
+	CardTitle,
+} from "@/components/ui/card";
 import type { EmergencyContactsView } from "@/lib/organization/emergency-contacts/types";
 import { EmergencyContactsForm } from "./emergency-contacts-form";
 
@@ -15,7 +22,14 @@ import { EmergencyContactsForm } from "./emergency-contacts-form";
  * them: the employee, org admins, the employee's managers and the team leads of
  * their teams. The employee and org admins change them here directly.
  */
-export function EmergencyContactsCard({ view }: { view: EmergencyContactsView }) {
+export function EmergencyContactsCard({
+	view,
+	layout,
+}: {
+	view: EmergencyContactsView;
+	/** The card's layout; pages on the standard width pass `split`. */
+	layout?: CardLayout;
+}) {
 	const { t } = useTranslate();
 	const router = useRouter();
 	const [editing, setEditing] = useState(false);
@@ -23,7 +37,7 @@ export function EmergencyContactsCard({ view }: { view: EmergencyContactsView })
 	const empty = view.emergencyContacts.length === 0 && view.privatePhoneNumber === null;
 
 	return (
-		<Card>
+		<Card layout={layout}>
 			<CardHeader>
 				<div className="flex flex-wrap items-start justify-between gap-2">
 					<div className="space-y-1.5">

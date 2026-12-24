@@ -30,6 +30,7 @@ async function IdentitySettingsContent() {
 	return (
 		<SettingsTabbedPage
 			key={organizationId}
+			width="standard"
 			title={t("settings.navigation.identityAccess.title", "Identity & Access")}
 			defaultTab="setup"
 			tabs={[
@@ -40,7 +41,6 @@ async function IdentitySettingsContent() {
 						"mfa.policy.tabDescription",
 						"Require verified local authentication with controlled enrollment deadlines",
 					),
-					// The member table needs the full frame; the policy form bounds itself.
 					panel: <OrganizationMfaPolicyPanel organizationId={organizationId} />,
 				},
 				{
@@ -50,7 +50,6 @@ async function IdentitySettingsContent() {
 						"settings.enterpriseIdentitySetup.description",
 						"Guide SSO, SCIM provisioning, domain restrictions, invite policy, and default roles for this organization.",
 					),
-					// The wizard bounds its own step column; its step list needs the room beside it.
 					panel: (
 						<IdentitySetupWizard
 							callbackBaseUrl={callbackBaseUrl}
@@ -67,7 +66,6 @@ async function IdentitySettingsContent() {
 						"settings.navigation.identityAccess.ssoDescription",
 						"Manage single sign-on providers for your organization",
 					),
-					measure: true,
 					panel: (
 						<SSOProviderManagement initialProviders={providers} callbackBaseUrl={callbackBaseUrl} />
 					),
@@ -79,7 +77,6 @@ async function IdentitySettingsContent() {
 						"settings.navigation.identityAccess.socialDescription",
 						"Configure the social login providers available to your organization",
 					),
-					measure: true,
 					panel: (
 						<SocialOAuthManagement
 							initialConfigs={socialOAuthConfigs}
@@ -96,6 +93,7 @@ export default function EnterpriseIdentitySetupPage() {
 		<Suspense
 			fallback={
 				<SettingsPageSkeleton
+					width="standard"
 					label={{
 						labelKey: "settings.loading",
 						labelDefault: "Loading settings",

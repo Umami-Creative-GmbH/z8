@@ -18,9 +18,9 @@ import { useTeamDetailPage } from "./use-team-detail-page";
 /** Same frame and geometry as the loaded page: heading, then the info and members columns. */
 function TeamDetailLoading() {
 	return (
-		<div className="page-frame">
+		<div className="page-standard">
 			<LoadingRegion
-				className="page-measure space-y-6"
+				className="space-y-6"
 				label={{ labelKey: "common.loadingRegions.team", labelDefault: "Loading team" }}
 			>
 				<div className="space-y-2">
@@ -28,9 +28,9 @@ function TeamDetailLoading() {
 					<Skeleton className="h-8 w-56" aria-hidden="true" />
 					<Skeleton className="h-5 w-72 max-w-full" aria-hidden="true" />
 				</div>
-				<div className="grid gap-4 lg:grid-cols-3">
+				<div className="grid gap-4 @5xl/main:grid-cols-3">
 					<Skeleton className="h-64 w-full" aria-hidden="true" />
-					<Skeleton className="h-64 w-full lg:col-span-2" aria-hidden="true" />
+					<Skeleton className="h-64 w-full @5xl/main:col-span-2" aria-hidden="true" />
 				</div>
 			</LoadingRegion>
 		</div>
@@ -64,21 +64,19 @@ export function TeamDetailPageClient({ params }: { params: Promise<{ teamId: str
 	// A failed load explains what failed and offers a retry instead of spinning forever.
 	if (!team && teamLoadFailed) {
 		return (
-			<div className="page-frame">
-				<div className="page-measure space-y-6">
-					<TeamPageHeader canManageSettings={false} onDelete={() => {}} />
-					<div
-						role="alert"
-						className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4"
-					>
-						<p className="text-sm">
-							{teamLoadError?.message ||
-								t("settings.teams.detail.errors.loadTeam", "Failed to load team")}
-						</p>
-						<Button variant="outline" onClick={() => void refetchTeam()} disabled={isFetchingTeam}>
-							{t("common.retry", "Try again")}
-						</Button>
-					</div>
+			<div className="page-standard space-y-6">
+				<TeamPageHeader canManageSettings={false} onDelete={() => {}} />
+				<div
+					role="alert"
+					className="max-w-xl space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4"
+				>
+					<p className="text-sm">
+						{teamLoadError?.message ||
+							t("settings.teams.detail.errors.loadTeam", "Failed to load team")}
+					</p>
+					<Button variant="outline" onClick={() => void refetchTeam()} disabled={isFetchingTeam}>
+						{t("common.retry", "Try again")}
+					</Button>
 				</div>
 			</div>
 		);
@@ -97,15 +95,15 @@ export function TeamDetailPageClient({ params }: { params: Promise<{ teamId: str
 		: undefined;
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
+		<div className="page-standard">
+			<div className="space-y-6">
 				<TeamPageHeader
 					teamName={team.name}
 					canManageSettings={canManageSettings}
 					onDelete={() => dispatch({ type: "setShowDeleteDialog", value: true })}
 				/>
 
-				<div className="grid gap-4 lg:grid-cols-3">
+				<div className="grid gap-4 @5xl/main:grid-cols-3">
 					<TeamInfoCard
 						team={team}
 						managerOptions={managerOptions}

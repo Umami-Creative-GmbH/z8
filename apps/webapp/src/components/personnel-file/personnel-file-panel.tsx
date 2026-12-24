@@ -22,6 +22,7 @@ import { DataTableToolbar } from "@/components/data-table-server/data-table-tool
 import { useOrganization } from "@/components/providers/organization-context-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Select,
 	SelectContent,
@@ -51,9 +52,12 @@ const ALL_CATEGORIES = "all";
 export function PersonnelFilePanel({
 	capability,
 	initialCategory = null,
+	layout = "plain",
 }: {
 	capability: PersonnelFilePanelCapability;
 	initialCategory?: DocumentCategory | null;
+	/** `split` puts the title and help text beside the documents, in a split card. */
+	layout?: "plain" | "split";
 }) {
 	const { t } = useTranslate();
 	const labels = usePersonnelFileLabels();
@@ -157,77 +161,94 @@ export function PersonnelFilePanel({
 		});
 	}
 
-	return (
-		<section
-			aria-label={t("settings.personnelFiles.panel.title", "Personnel file")}
-			className="min-w-0 space-y-4"
-		>
-			<div className="space-y-4">
-				<div className="space-y-1.5">
-					<h2 className="text-lg font-semibold tracking-tight">
-						{t("settings.personnelFiles.panel.title", "Personnel file")}
-					</h2>
-					<p className="max-w-3xl text-sm text-muted-foreground">
-						{t(
-							"settings.personnelFiles.panel.description",
-							"Contracts, payslips, certificates and other documents of this employee. Shared documents are visible to the employee.",
-						)}
-					</p>
-				</div>
-				<DataTableToolbar
-					filterControls={
-						<Select
-							value={category ?? ALL_CATEGORIES}
-							onValueChange={(value) =>
-								setCategory(value === ALL_CATEGORIES ? null : (value as DocumentCategory))
-							}
-						>
-							<SelectTrigger
-								className="w-44"
-								aria-label={t("settings.personnelFiles.panel.filter", "Filter by category")}
-							>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value={ALL_CATEGORIES}>
-									{t("settings.personnelFiles.panel.allCategories", "All categories")}
-								</SelectItem>
-								{capability.categories.map((option) => (
-									<SelectItem key={option} value={option}>
-										{labels.categories[option]}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+	const title = t("settings.personnelFiles.panel.title", "Personnel file");
+	const description = t(
+		"settings.personnelFiles.panel.description",
+		"Contracts, payslips, certificates and other documents of this employee. Shared documents are visible to the employee.",
+	);
+	const toolbar = (
+		<DataTableToolbar
+			filterControls={
+				<Select
+					value={category ?? ALL_CATEGORIES}
+					onValueChange={(value) =>
+						setCategory(value === ALL_CATEGORIES ? null : (value as DocumentCategory))
 					}
-					actions={
-						unavailable ? null : (
-							<>
-								<Button type="button" onClick={() => setUploading(true)}>
-									<IconUpload aria-hidden="true" className="size-4" />
-									{t("settings.personnelFiles.panel.upload", "Upload document")}
-								</Button>
-								<DownloadPersonnelFile employeeId={employeeId} />
-							</>
-						)
-					}
+				>
+					<SelectTrigger
+						className="w-44"
+						aria-label={t("settings.personnelFiles.panel.filter", "Filter by category")}
+					>
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value={ALL_CATEGORIES}>
+							{t("settings.personnelFiles.panel.allCategories", "All categories")}
+						</SelectItem>
+						{capability.categories.map((option) => (
+							<SelectItem key={option} value={option}>
+								{labels.categories[option]}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			}
+			actions={
+				unavailable ? null : (
+					<>
+						<Button type="button" onClick={() => setUploading(true)}>
+							<IconUpload aria-hidden="true" className="size-4" />
+							{t("settings.personnelFiles.panel.upload", "Upload document")}
+						</Button>
+						<DownloadPersonnelFile employeeId={employeeId} />
+					</>
+				)
+			}
+		/>
+	);
+	const records = (
+		<PersonnelFileRecords
+			query={query}
+			category={category}
+			actions={(document) => (
+				<PersonnelFileDocumentActions
+					document={document}
+					unlinkingId={unlinkReservation.isPending(document.id) ? document.id : unlinkingId}
+					onUnlink={unlink}
+					onLink={setLinking}
+					onSkill={setNamingSkill}
+					onEdit={setEditing}
+					onDelete={setDeleting}
 				/>
-			</div>
-			<PersonnelFileRecords
-				query={query}
-				category={category}
-				actions={(document) => (
-					<PersonnelFileDocumentActions
-						document={document}
-						unlinkingId={unlinkReservation.isPending(document.id) ? document.id : unlinkingId}
-						onUnlink={unlink}
-						onLink={setLinking}
-						onSkill={setNamingSkill}
-						onEdit={setEditing}
-						onDelete={setDeleting}
-					/>
-				)}
-			/>
+			)}
+		/>
+	);
+
+	return (
+		<section aria-label={title} className="min-w-0 space-y-4">
+			{layout === "split" ? (
+				<Card layout="split">
+					<CardHeader>
+						<CardTitle as="h2">{title}</CardTitle>
+						<CardDescription>{description}</CardDescription>
+					</CardHeader>
+					<CardContent className="space-y-4">
+						{toolbar}
+						{records}
+					</CardContent>
+				</Card>
+			) : (
+				<>
+					<div className="space-y-4">
+						<div className="space-y-1.5">
+							<h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+							<p className="max-w-3xl text-sm text-muted-foreground">{description}</p>
+						</div>
+						{toolbar}
+					</div>
+					{records}
+				</>
+			)}
 
 			<DocumentDialog
 				mode="upload"

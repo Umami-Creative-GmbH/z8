@@ -203,7 +203,7 @@ function TimelineRow({
 		entry.workPolicy?.name ?? (entry.workPolicyId && policyNameById.get(entry.workPolicyId));
 	return (
 		<div className="rounded-lg border p-4">
-			<div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+			<div className="flex flex-col gap-3 @2xl/main:flex-row @2xl/main:items-start @2xl/main:justify-between">
 				<div className="space-y-2">
 					<div className="flex flex-wrap items-center gap-2">
 						<span className={cn("font-medium", current && "text-primary")}>

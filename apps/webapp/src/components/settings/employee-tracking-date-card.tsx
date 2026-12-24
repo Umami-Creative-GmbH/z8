@@ -56,7 +56,7 @@ export function EmployeeTrackingDateCard({ employeeId }: { employeeId: string })
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.employees.tracking.title", "Employee tracking start")}</CardTitle>
 				<CardDescription>
@@ -120,7 +120,7 @@ function EmployeeTrackingDateDetails({
 	];
 	return (
 		<>
-			<dl className="grid gap-4 text-sm sm:grid-cols-2">
+			<dl className="grid gap-4 text-sm @2xl/main:grid-cols-2">
 				{entries.map(([label, value]) => (
 					<div key={label}>
 						<dt className="text-muted-foreground">{label}</dt>
@@ -289,6 +289,7 @@ function EmployeeTrackingDateForm({
 								disabled={busy}
 								aria-describedby={`${id}-explanation`}
 								aria-invalid={field.state.meta.errors.length > 0}
+								className="max-w-md"
 								onChange={(event) => {
 									field.handleChange(event.target.value);
 									setReview(null);

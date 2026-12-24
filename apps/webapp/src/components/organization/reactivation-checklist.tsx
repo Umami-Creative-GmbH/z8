@@ -535,8 +535,8 @@ function ReactivationChecklistCardBody({
 	});
 
 	return (
-		<Card id="reactivation-checklist">
-			<CardHeader className="flex flex-row items-start justify-between gap-4">
+		<Card layout="split" id="reactivation-checklist">
+			<CardHeader className="flex flex-row items-start justify-between gap-4 @5xl/main:flex-col @5xl/main:justify-start">
 				<div className="space-y-1.5">
 					<CardTitle className="flex items-center gap-2">
 						<IconChecklist aria-hidden="true" className="size-5" />

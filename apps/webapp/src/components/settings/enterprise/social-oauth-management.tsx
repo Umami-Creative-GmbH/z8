@@ -247,41 +247,45 @@ export function SocialOAuthManagement({
 				</CardContent>
 			</Card>
 
-			<section className="rounded-lg border p-4">
-				<h3 className="font-medium mb-2">
-					{t("settings.enterprise.socialOAuth.howItWorks", "How it Works")}
-				</h3>
-				<ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
-					<li>
-						{t(
-							"settings.enterprise.socialOAuth.instructions.createApp",
-							"Create an OAuth app in the provider's developer console",
-						)}
-					</li>
-					<li>
-						{t("settings.enterprise.configureCallbackUrl", "Configure the callback URL:")}{" "}
-						<code className="break-all rounded bg-muted px-1">{callbackUrl}</code>
-					</li>
-					<li>
-						{t(
-							"settings.enterprise.socialOAuth.instructions.copyCredentials",
-							"Copy the Client ID and Client Secret",
-						)}
-					</li>
-					<li>
-						{t(
-							"settings.enterprise.socialOAuth.instructions.addProvider",
-							"Add the provider here with your credentials",
-						)}
-					</li>
-					<li>
-						{t(
-							"settings.enterprise.socialOAuth.instructions.customDomain",
-							"Users signing in via your custom domain will use your OAuth app",
-						)}
-					</li>
-				</ol>
-			</section>
+			<Card layout="split">
+				<CardHeader>
+					<CardTitle as="h3">
+						{t("settings.enterprise.socialOAuth.howItWorks", "How it Works")}
+					</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
+						<li>
+							{t(
+								"settings.enterprise.socialOAuth.instructions.createApp",
+								"Create an OAuth app in the provider's developer console",
+							)}
+						</li>
+						<li>
+							{t("settings.enterprise.configureCallbackUrl", "Configure the callback URL:")}{" "}
+							<code className="break-all rounded bg-muted px-1">{callbackUrl}</code>
+						</li>
+						<li>
+							{t(
+								"settings.enterprise.socialOAuth.instructions.copyCredentials",
+								"Copy the Client ID and Client Secret",
+							)}
+						</li>
+						<li>
+							{t(
+								"settings.enterprise.socialOAuth.instructions.addProvider",
+								"Add the provider here with your credentials",
+							)}
+						</li>
+						<li>
+							{t(
+								"settings.enterprise.socialOAuth.instructions.customDomain",
+								"Users signing in via your custom domain will use your OAuth app",
+							)}
+						</li>
+					</ol>
+				</CardContent>
+			</Card>
 
 			<SocialOAuthDialog
 				open={isAddDialogOpen}

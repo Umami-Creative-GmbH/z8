@@ -21,6 +21,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { isTotalsOnly } from "@/lib/absences/severe-disability/balance-view";
 import type { VacationBalanceConfiguration, VacationBalanceView } from "@/lib/absences/types";
 import type { VacationAdjustmentSums } from "@/lib/absences/vacation-adjustments";
+import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import type { getTranslate } from "@/tolgee/server";
 
@@ -97,7 +98,7 @@ export function EmployeeAllowancesView({
 	}
 
 	return (
-		<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<PageHeader
 				title={t("settings.vacation.employees.title", "Employee Allowances")}
 				description={t(
@@ -239,7 +240,7 @@ function EmployeeAllowancesTable({
 				<TableHeader>
 					<TableRow>
 						{columns.map(([key, fallback, className]) => (
-							<TableHead key={key} className={className}>
+							<TableHead key={key} className={cn("whitespace-normal", className)}>
 								{t(key, fallback)}
 							</TableHead>
 						))}
@@ -306,11 +307,11 @@ function EmployeeAllowanceRow({
 					</div>
 				</div>
 			</TableCell>
-			<TableCell>
+			<TableCell className="min-w-40 whitespace-normal">
 				<EmployeeVacationPolicy employee={employee} policyAssignment={policyAssignment} t={t} />
 			</TableCell>
-			<TableCell>{employee.team?.name || "—"}</TableCell>
-			<TableCell>
+			<TableCell className="min-w-32 whitespace-normal">{employee.team?.name || "—"}</TableCell>
+			<TableCell className="min-w-32 whitespace-normal">
 				<EmployeeManagers managers={employee.managers} t={t} />
 			</TableCell>
 			<TableCell className="text-right tabular-nums">
@@ -394,7 +395,9 @@ function EmployeeVacationPolicy({
 	}
 	const name = employee.vacationPolicy?.name ?? policyAssignment?.policy?.name;
 	return name ? (
-		<Badge variant="outline">{name}</Badge>
+		<Badge variant="outline" className="shrink whitespace-normal">
+			{name}
+		</Badge>
 	) : (
 		<span className="text-muted-foreground text-sm">
 			{t("settings.vacation.employees.defaultPolicy", "Default")}

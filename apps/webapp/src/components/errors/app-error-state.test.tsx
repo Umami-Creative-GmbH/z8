@@ -46,6 +46,22 @@ describe("AppErrorState", () => {
 		expect(screen.getByRole("link", { name: /sign in/i }).getAttribute("href")).toBe("/sign-in");
 		expect(screen.queryByRole("link", { name: /dashboard|settings/i })).toBeNull();
 	});
+	it("sits at the left edge of the standard page width when the routes it covers have it", () => {
+		const { container } = render(
+			<AppErrorState
+				variant="error"
+				width="standard"
+				titleKey="settings.error.title"
+				titleDefault="Something went wrong"
+				descriptionKey="settings.error.description"
+				descriptionDefault="Please try again."
+			/>,
+		);
+
+		const page = container.firstElementChild;
+		expect(page?.className).toContain("page-standard");
+		expect(page?.className).not.toContain("center");
+	});
 	it("renders 404 actions and optional support details", () => {
 		render(
 			<AppErrorState
