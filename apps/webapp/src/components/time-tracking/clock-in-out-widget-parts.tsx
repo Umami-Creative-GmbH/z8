@@ -10,6 +10,7 @@ import type { TFnType } from "@tolgee/react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { formatDurationWithSeconds } from "@/lib/time-tracking/time-utils";
 import type { WorkLocationType } from "@/lib/time-tracking/work-location";
 import {
@@ -30,10 +31,8 @@ export function ActiveSessionSummary({
 	t: TFnType;
 	timeFormat?: TimeFormat;
 }) {
-	const timeFormatter = Intl.DateTimeFormat(
-		undefined,
-		getTimeFormatDateTimeOptions(timeFormat),
-	);
+	const locale = useFormattingLocale();
+	const timeFormatter = Intl.DateTimeFormat(locale, getTimeFormatDateTimeOptions(timeFormat));
 
 	return (
 		<div className="flex flex-col gap-2">

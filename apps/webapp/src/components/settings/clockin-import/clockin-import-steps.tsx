@@ -21,6 +21,7 @@ import {
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { Link } from "@/navigation";
 import type { ClockinImportController } from "./clockin-import-controller";
 
@@ -438,10 +439,11 @@ function ClockinReviewStep({
 }
 
 function PreviewStat({ label, value }: { label: string; value: number }) {
+	const locale = useFormattingLocale();
 	return (
 		<div className="rounded-lg border p-4">
 			<p className="text-sm text-muted-foreground">{label}</p>
-			<p className="font-semibold text-2xl tabular-nums">{value.toLocaleString()}</p>
+			<p className="font-semibold text-2xl tabular-nums">{value.toLocaleString(locale)}</p>
 		</div>
 	);
 }

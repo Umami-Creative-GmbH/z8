@@ -354,7 +354,7 @@ export function formatComplianceReportAsHtml(report: ComplianceReport): string {
 
   <div class="summary">
     <div class="stat-card">
-      <div class="stat-value">${report.summary.totalEvents.toLocaleString()}</div>
+      <div class="stat-value">${report.summary.totalEvents.toLocaleString("en")}</div>
       <div class="stat-label">Total Events</div>
     </div>
     <div class="stat-card">

@@ -70,23 +70,15 @@ export function toEmploymentHistoryPayload(value: FormValues): UpsertEmploymentH
 	};
 }
 
-const currencyFormatters = new Map<string, Intl.NumberFormat>();
-
-function getCurrencyFormatter(currency: string) {
-	const cachedFormatter = currencyFormatters.get(currency);
-	if (cachedFormatter) return cachedFormatter;
-	const formatter = Intl.NumberFormat(undefined, { style: "currency", currency });
-	currencyFormatters.set(currency, formatter);
-	return formatter;
-}
-
 export function formatDate(value: Date | string | null | undefined, locale = "en") {
 	const instant = toInstant(value);
 	return instant ? formatPlainDate(plainDateAt(instant, "UTC"), locale, "dateMedium") : null;
 }
 
-export function formatCurrency(amount: number | null, currency: string) {
-	return amount === null ? null : getCurrencyFormatter(currency).format(amount);
+export function formatCurrency(amount: number | null, currency: string, locale: string) {
+	return amount === null
+		? null
+		: new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
 }
 
 export function formatWeeklyHours(minutes: number) {

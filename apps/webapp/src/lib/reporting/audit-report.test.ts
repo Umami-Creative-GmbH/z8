@@ -55,6 +55,13 @@ describe("Audit Report Generator", () => {
 
 		const html = formatComplianceReportAsHtml(mockReport);
 
+		// The report is English text, so its numbers are too, whatever the server's language is.
+		expect(
+			formatComplianceReportAsHtml({
+				...mockReport,
+				summary: { ...mockReport.summary, totalEvents: 12345 },
+			}),
+		).toContain("12,345");
 		expect(html).toContain("<!DOCTYPE html>");
 		expect(html).toContain("Audit Compliance Report");
 		expect(html).toContain("100");

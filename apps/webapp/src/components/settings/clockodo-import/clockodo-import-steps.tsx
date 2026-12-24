@@ -412,14 +412,13 @@ function ClockodoPreviewRow({
 	clockodo: number;
 	z8: number;
 }) {
+	const locale = useLocale();
 	return (
 		<tr>
 			<td className="py-2">{label}</td>
-			<td className="py-2 text-right tabular-nums">
-				{clockodo.toLocaleString()}
-			</td>
+			<td className="py-2 text-right tabular-nums">{clockodo.toLocaleString(locale)}</td>
 			<td className="py-2 text-right tabular-nums text-muted-foreground">
-				{z8.toLocaleString()}
+				{z8.toLocaleString(locale)}
 			</td>
 		</tr>
 	);

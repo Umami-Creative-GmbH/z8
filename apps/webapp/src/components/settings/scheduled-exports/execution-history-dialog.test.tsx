@@ -8,12 +8,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ExecutionHistoryDialog } from "./execution-history-dialog";
 
 const mocks = vi.hoisted(() => ({
+	locale: "en",
 	getExecutionHistoryAction: vi.fn(),
 	translate: (_key: string, fallback: string) => fallback,
 }));
 
 vi.mock("next-intl", () => ({
-	useLocale: () => "en",
+	useLocale: () => mocks.locale,
 }));
 
 vi.mock("@tolgee/react", () => ({
@@ -83,6 +84,24 @@ function renderDialog() {
 describe("ExecutionHistoryDialog", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.locale = "en";
+	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ locale: "de", records: "12.345" },
+		{ locale: "en", records: "12,345" },
+	])("shows the record count in the page language ($locale)", async ({ locale, records }) => {
+		mocks.locale = locale;
+		const result = historyResult("run");
+		mocks.getExecutionHistoryAction.mockResolvedValue({
+			...result,
+			data: result.data.map((entry) => ({ ...entry, recordCount: 12345 })),
+		});
+
+		renderDialog();
+
+		expect(await screen.findByText(records)).toBeTruthy();
 	});
 
 	it("shows the failed email count next to the sent count", async () => {
