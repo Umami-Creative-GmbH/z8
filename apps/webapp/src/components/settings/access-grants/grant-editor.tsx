@@ -214,16 +214,24 @@ export function TeamSwitches({
 	onTeamIdsChange,
 	disabled,
 	testIdPrefix,
+	fitTeams = false,
 }: {
 	teams: GrantTeamOption[];
 	teamIds: string[];
 	onTeamIdsChange: (teamIds: string[]) => void;
 	disabled: boolean;
 	testIdPrefix: string;
+	/** Fits as many team columns as long names allow, instead of always two. */
+	fitTeams?: boolean;
 }) {
 	return (
 		<div
-			className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-2"
+			className={cn(
+				"grid gap-2",
+				fitTeams
+					? "grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))]"
+					: "sm:grid-cols-2",
+			)}
 			data-testid={`${testIdPrefix}-grid`}
 		>
 			{teams.map((team) => {
@@ -276,6 +284,7 @@ export function GrantScopeFields({
 	employeeOptions,
 	disabled,
 	testIdPrefix,
+	fitTeams = false,
 	copy,
 }: {
 	scope: GrantScope;
@@ -288,6 +297,8 @@ export function GrantScopeFields({
 	employeeOptions: SelectableEmployee[];
 	disabled: boolean;
 	testIdPrefix: string;
+	/** Fits as many team columns as long names allow, instead of always two. */
+	fitTeams?: boolean;
 	copy: GrantScopeCopy;
 }) {
 	return (
@@ -329,6 +340,7 @@ export function GrantScopeFields({
 								onTeamIdsChange={onTeamIdsChange}
 								disabled={disabled}
 								testIdPrefix={testIdPrefix}
+								fitTeams={fitTeams}
 							/>
 						)}
 					</fieldset>

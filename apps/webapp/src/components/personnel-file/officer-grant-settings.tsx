@@ -262,6 +262,7 @@ function OfficerGrantEditor({ data }: { data: PersonnelFileOfficerAdminData }) {
 							</form.Field>
 
 							<GrantScopeFields
+								fitTeams
 								scope={values.scope}
 								onScopeChange={(scope) => {
 									form.setFieldValue("scope", scope);
