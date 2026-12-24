@@ -1,11 +1,7 @@
 // Mailer only: the email copy and its catalog never reach a route or the client.
 import "server-only";
 
-import {
-	FAIR_USE_CONTACT_EMAIL,
-	FAIR_USE_POLICY_URL,
-	FAIR_USE_PRICING_URL,
-} from "@/lib/fair-use/policy";
+import { FAIR_USE_CONTACT_EMAIL, FAIR_USE_POLICY_URL } from "@/lib/fair-use/policy";
 import type { EmailTranslate } from "../email-i18n";
 import { EmailLayout, EmailText } from "../layout/email-layout";
 
@@ -84,8 +80,6 @@ export function FairUseNoticeEmail({
 				{t("emails.fairUse.contact", "Questions or a license: {email}", {
 					email: FAIR_USE_CONTACT_EMAIL,
 				})}
-				<br />
-				{t("emails.fairUse.pricing", "Prices: {url}", { url: FAIR_USE_PRICING_URL })}
 				<br />
 				{t("emails.fairUse.policy", "Fair Usage Policy: {url}", { url: FAIR_USE_POLICY_URL })}
 			</EmailText>
