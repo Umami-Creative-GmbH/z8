@@ -77,7 +77,7 @@ export function PayrollScopeControls({
 				</div>
 			</div>
 
-			<div className="grid grid-cols-2 gap-2 @xl/main:flex">
+			<div className="grid grid-cols-2 gap-2 @max-md/main:flex @max-md/main:flex-wrap @max-md/main:*:grow @xl/main:flex">
 				<ScopeSheet
 					description={t(
 						"payroll.scope.specificTeamsDescription",
