@@ -25,12 +25,9 @@ import { TolgeeNextProvider, useNamespaces } from "./client";
 import { FeatureTranslationProvider } from "./feature-provider";
 import { loadCatalogSlice, loadShellTranslations } from "./load-translations";
 
-// Match createTestTolgee: keep the real SDK without a browser-extension process
-// whose retry timers can outlive this file's jsdom environment.
-vi.mock("@tolgee/web", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@tolgee/web")>();
-	return { ...actual, Tolgee: actual.TolgeeCore };
-});
+vi.mock("@tolgee/web", async (importOriginal) =>
+	(await import("@/test/tolgee-web-without-extension")).tolgeeWebWithoutExtension(importOriginal),
+);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));

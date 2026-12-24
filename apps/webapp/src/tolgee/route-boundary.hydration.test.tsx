@@ -16,6 +16,9 @@ import {
 } from "./load-translations";
 import { TolgeeBase } from "./shared";
 
+vi.mock("@tolgee/web", async (importOriginal) =>
+	(await import("@/test/tolgee-web-without-extension")).tolgeeWebWithoutExtension(importOriginal),
+);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));

@@ -18,6 +18,9 @@ import { loadCatalogSlice } from "./load-translations";
 import { APP_NAMESPACES, type Namespace } from "./shared";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("@tolgee/web", async (importOriginal) =>
+	(await import("@/test/tolgee-web-without-extension")).tolgeeWebWithoutExtension(importOriginal),
+);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
@@ -44,6 +47,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("TolgeeNextProvider with real Tolgee", () => {
+	it("starts no browser-extension handshake, whose timers would outlive jsdom", async () => {
+		const postMessage = vi.spyOn(window, "postMessage");
+		render(
+			<TolgeeNextProvider
+				slice={{ locale: "fr", namespaces: [], keyOwners: {}, records: { fr: {} } }}
+			>
+				<Probe />
+			</TolgeeNextProvider>,
+		);
+		await waitFor(() => expect(current.isRunning()).toBe(true));
+		// The plugin announces itself a microtask after the instance starts running.
+		await act(async () => {});
+		expect(postMessage).not.toHaveBeenCalled();
+		postMessage.mockRestore();
+	});
 	it("keeps the instance and cumulative dictionary during same-locale navigation", () => {
 		let query: QueryClient | undefined;
 		function QueryIdentity() {
