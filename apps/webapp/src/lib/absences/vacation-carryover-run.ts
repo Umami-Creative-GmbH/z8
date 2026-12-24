@@ -43,9 +43,16 @@ export async function claimVacationCarryoverRun(
 	return claimed ? { organizationId, fromYear, claimId: claimed.claimId } : null;
 }
 
+/** Ends the whole run of the organization, not only the current employee. */
+export class VacationCarryoverClaimLostError extends Error {
+	constructor() {
+		super("Another run took over the annual carryover");
+	}
+}
+
 /**
  * Throws, so that the transaction rolls back, when another run took the claim over. Until the
- * transaction ends, no other run can take it.
+ * transaction ends, no other run can take it. Call it after locking the employee.
  */
 export async function requireVacationCarryoverClaim(
 	tx: Pick<typeof db, "select">,
@@ -56,7 +63,7 @@ export async function requireVacationCarryoverClaim(
 		.from(vacationCarryoverRun)
 		.where(heldBy(claim))
 		.for("share");
-	if (!held) throw new Error("Another run took over the annual carryover");
+	if (!held) throw new VacationCarryoverClaimLostError();
 }
 
 /** Records that the claimed carryover finished, so no later run repeats it. */

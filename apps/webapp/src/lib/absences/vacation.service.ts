@@ -44,7 +44,11 @@ import {
 	commitAnnualVacationCarryover,
 	expireCommittedVacationCarryover,
 } from "./vacation-carryover";
-import { requireVacationCarryoverClaim, type VacationCarryoverClaim } from "./vacation-carryover-run";
+import {
+	requireVacationCarryoverClaim,
+	type VacationCarryoverClaim,
+	VacationCarryoverClaimLostError,
+} from "./vacation-carryover-run";
 import { designatedForPolicyTerms } from "./earning-year-leave-store";
 import { vacationPolicyCalculationsEnabled } from "./vacation-policy-rollout";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
@@ -206,9 +210,8 @@ export async function calculateAnnualCarryover(
 	/** The scheduled run's claim; amounts are only written while the run still holds it (#2412). */
 	claim?: VacationCarryoverClaim,
 ): Promise<CarryoverSummary> {
-	// A committed transfer is final there, so a run that lost its claim cannot change it.
 	if (await vacationPolicyCalculationsEnabled(db, organizationId, fromYear))
-		return commitAnnualVacationCarryover(organizationId, fromYear, performedBy, timezone);
+		return commitAnnualVacationCarryover(organizationId, fromYear, performedBy, timezone, claim);
 	const toYear = fromYear + 1;
 	const results: CarryoverResult[] = [];
 	const errors: Array<{ employeeId: string; error: string }> = [];
@@ -383,6 +386,7 @@ export async function calculateAnnualCarryover(
 				expiryDate,
 			});
 		} catch (error) {
+			if (error instanceof VacationCarryoverClaimLostError) throw error;
 			const errorMessage = error instanceof Error ? error.message : "Unknown error";
 			logger.error({ employeeId: emp.id, error: errorMessage }, "Failed to process carryover");
 			errors.push({ employeeId: emp.id, error: errorMessage });

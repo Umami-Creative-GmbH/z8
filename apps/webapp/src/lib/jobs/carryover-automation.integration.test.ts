@@ -181,27 +181,28 @@ describe("scheduled annual carryover (PostgreSQL)", () => {
 		expect(await recordedYears()).toEqual([2027]);
 	});
 
-	it("writes nothing more in a stuck run once another run took over its claim", async () => {
-		await usePolicyCalculations(false);
-		lock = await holdEmployeeLock(fixture.pool, fixture.employeeId);
-		const stuck = runAt("2028-01-01T00:00:00Z");
-		await lock.waitForWaiters(1, [stuck]);
-		await fixture.pool.query(
-			`update vacation_carryover_run set started_at = now() - interval '61 minutes'
-			 where organization_id = $1`,
-			[fixture.organizationId],
-		);
-		const successor = runAt("2028-01-02T00:00:00Z");
-		await lock.waitForWaiters(2, [stuck, successor]);
-		await lock.release();
+	it.each([true, false])(
+		"stops a stuck run once another run took over its claim (policy calculations: %s)",
+		async (enabled) => {
+			await usePolicyCalculations(enabled);
+			lock = await holdEmployeeLock(fixture.pool, fixture.employeeId);
+			const stuck = runAt("2028-01-01T00:00:00Z");
+			await lock.waitForWaiters(1, [stuck]);
+			await fixture.pool.query(
+				`update vacation_carryover_run set started_at = now() - interval '61 minutes'
+				 where organization_id = $1`,
+				[fixture.organizationId],
+			);
+			const successor = runAt("2028-01-02T00:00:00Z");
+			await lock.waitForWaiters(2, [stuck, successor]);
+			await lock.release();
 
-		expect((await stuck)?.carryover?.errors).toContainEqual(
-			expect.objectContaining({ employeeId: fixture.employeeId }),
-		);
-		expect(await successor).toMatchObject({ carryover: { employeesProcessed: 2, errors: [] } });
-		expect(await carryoverInto2028()).toEqual([24]);
-		expect(await recordedYears()).toEqual([2027]);
-	});
+			expect(await stuck).toMatchObject({ error: "Another run took over the annual carryover" });
+			expect(await successor).toMatchObject({ carryover: { errors: [] } });
+			expect(await carryoverInto2028()).toEqual([24]);
+			expect(await recordedYears()).toEqual([2027]);
+		},
+	);
 
 	it("leaves the carryover to a run that is still working, so a later HR change stays", async () => {
 		await usePolicyCalculations(false);
