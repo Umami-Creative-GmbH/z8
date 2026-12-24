@@ -4,6 +4,7 @@ import {
 } from "next/experimental/testing/server";
 import { describe, expect, it } from "vitest";
 import nextConfig from "../../next.config";
+import { UNKNOWN_FILE_REWRITE } from "./unknown-file-rewrite";
 
 async function rewrittenPath(path: string): Promise<string | null> {
 	const response = await unstable_getResponseFromNextConfig({
@@ -15,6 +16,14 @@ async function rewrittenPath(path: string): Promise<string | null> {
 }
 
 describe("unknown file rewrite (#2394)", () => {
+	// The testing helper above ignores the phase; only `afterFiles` runs after real files and
+	// before `/[locale]`. Next treats a plain array as `afterFiles`.
+	it("runs after real files and before the locale route", async () => {
+		const rewrites = await nextConfig.rewrites?.();
+		const afterFiles = Array.isArray(rewrites) ? rewrites : rewrites?.afterFiles;
+		expect(afterFiles).toContainEqual(UNKNOWN_FILE_REWRITE);
+	});
+
 	it.each([
 		"/foo.txt",
 		"/foo.php",
