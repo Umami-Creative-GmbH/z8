@@ -60,7 +60,10 @@ type FilterProps = {
 	onFiltersChange: (filters: AssignmentFilters) => void;
 };
 
-/** The status views with their counts under the other filters. */
+/**
+ * The status views with their counts under the other filters. They stack where the
+ * page is too narrow for one row, as beside both navigation columns (#2429).
+ */
 function StatusToggle({ data, filters, onFiltersChange }: FilterProps) {
 	const { t } = useTranslate();
 	const counts = statusCounts(data.assignments, filters, data.today);
@@ -74,6 +77,7 @@ function StatusToggle({ data, filters, onFiltersChange }: FilterProps) {
 		<ToggleGroup
 			type="single"
 			variant="outline"
+			className="@max-[22rem]/main:w-full @max-[22rem]/main:flex-col @max-[22rem]/main:items-stretch"
 			value={filters.status}
 			onValueChange={(value: string) => {
 				const status = TOGGLE_VIEWS.find((entry) => entry === value);
@@ -85,7 +89,7 @@ function StatusToggle({ data, filters, onFiltersChange }: FilterProps) {
 				<ToggleGroupItem
 					key={status}
 					value={status}
-					className="gap-1.5 whitespace-nowrap px-3"
+					className="gap-1.5 whitespace-nowrap px-3 @max-[22rem]/main:first:rounded-t-md @max-[22rem]/main:first:rounded-b-none @max-[22rem]/main:last:rounded-t-none @max-[22rem]/main:last:rounded-b-md @max-[22rem]/main:data-[variant=outline]:not-first:border-t-0 @max-[22rem]/main:data-[variant=outline]:border-l"
 				>
 					{statusLabel[status]}
 					{status !== "all" ? (
@@ -131,7 +135,7 @@ function FilterBar({
 			<DataTableToolbar
 				filterControls={
 					<>
-						<div className="relative w-full min-w-48 sm:max-w-xs sm:flex-1">
+						<div className="relative w-full min-w-[min(12rem,100%)] sm:max-w-xs sm:flex-1">
 							<IconSearch
 								className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
 								aria-hidden="true"

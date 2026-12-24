@@ -8,7 +8,10 @@ import { renderToString } from "react-dom/server";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hasOrganizationRole } from "@/lib/auth/organization-role";
+import type { EmergencyContactsView } from "@/lib/organization/emergency-contacts/types";
 import type { EmployeeReadSnapshot } from "@/lib/organization/employee-read-types";
+import type { EquipmentView } from "@/lib/organization/equipment/contracts";
+import type { PersonalDetailsView } from "@/lib/organization/personal-details/types";
 import {
 	meetsSettingsAccess,
 	type SettingsAccess,
@@ -285,6 +288,26 @@ vi.mock("@/components/personnel-file/personnel-file-panel", () => ({
 	),
 }));
 
+/** A section holding an unsaved draft, which only a remount clears. */
+const draftSection = vi.hoisted(() => async (label: string) => {
+	const { useState } = await import("react");
+	return function DraftSection() {
+		const [draft, setDraft] = useState("");
+		return (
+			<input aria-label={label} value={draft} onChange={(event) => setDraft(event.target.value)} />
+		);
+	};
+});
+vi.mock("@/components/settings/personal-details/personal-details-card", async () => ({
+	PersonalDetailsCard: await draftSection("Personal details draft"),
+}));
+vi.mock("@/components/settings/emergency-contacts/emergency-contacts-card", async () => ({
+	EmergencyContactsCard: await draftSection("Emergency contacts draft"),
+}));
+vi.mock("@/components/equipment/equipment-workspace", async () => ({
+	EmployeeEquipment: await draftSection("Equipment draft"),
+}));
+
 const approvedMembership = {
 	id: "member-2",
 	role: "member",
@@ -535,6 +558,58 @@ describe("employee detail heading", () => {
 		renderDetail();
 		expect(await screen.findByText("Alex Morgan")).toBeTruthy();
 		expect(detailHeaderProps.employeeName).toBe("Alex Morgan");
+	});
+});
+
+describe("employee detail overview sections (#2425)", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		window.location.hash = "";
+	});
+
+	it("resets every section for another employee, without a duplicate key warning", async () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		try {
+			useEmployeeMock.mockImplementation(({ employeeId }: { employeeId: string }) =>
+				employeeHookResult({ ...realEmployee, id: employeeId } as EmployeeDetail),
+			);
+			const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+			const page = (employeeId: string) => (
+				<QueryClientProvider client={queryClient}>
+					<EmployeeDetailPageClient
+						params={resolvedParams(employeeId)}
+						currentUserId="owner-user"
+						settingsAccess="owner"
+						organizationId="org-1"
+						personalDetails={{} as PersonalDetailsView}
+						emergencyContacts={{} as EmergencyContactsView}
+						equipment={{} as EquipmentView}
+					/>
+				</QueryClientProvider>
+			);
+			const drafts = () =>
+				screen
+					.getAllByRole<HTMLInputElement>("textbox", { name: /draft$/ })
+					.map((input) => input.value);
+
+			const duplicateKeyWarnings = () =>
+				consoleError.mock.calls.filter(([message]) =>
+					String(message).includes("Encountered two children with the same key"),
+				);
+
+			const { rerender } = render(page("employee-2"));
+			for (const input of await screen.findAllByRole("textbox", { name: /draft$/ })) {
+				fireEvent.change(input, { target: { value: "Unsaved" } });
+			}
+			expect(drafts()).toEqual(["Unsaved", "Unsaved", "Unsaved"]);
+			expect(duplicateKeyWarnings()).toEqual([]);
+
+			rerender(page("employee-3"));
+			await waitFor(() => expect(drafts()).toEqual(["", "", ""]));
+			expect(duplicateKeyWarnings()).toEqual([]);
+		} finally {
+			consoleError.mockRestore();
+		}
 	});
 });
 

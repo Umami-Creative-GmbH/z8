@@ -27,6 +27,7 @@ import {
 	type ChildView,
 	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
 } from "@/lib/organization/personal-details/types";
+import { FORM_ACTIONS } from "./action-row";
 import { childGenderLabel, fieldRefusalMessage } from "./personal-details-copy";
 import { usePersonalDetailsSubmit } from "./use-personal-details-submit";
 
@@ -221,7 +222,7 @@ export function ChildForm({
 			}}
 			className="space-y-4 rounded-lg border p-4"
 		>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @lg/main:grid-cols-2">
 				{textField("firstName", t("settings.personalDetails.children.firstName", "First name"), {
 					required: true,
 					autoComplete: "off",
@@ -291,7 +292,7 @@ export function ChildForm({
 						}}
 					>
 						{(field) => (
-							<TFormItem className="sm:col-span-2">
+							<TFormItem className="@lg/main:col-span-2">
 								<TFormLabel hasError={fieldHasError(field) || !!serverErrors.reason}>
 									{t("settings.profile.personalDetails.request.reason", "Note (optional)")}
 								</TFormLabel>
@@ -317,7 +318,7 @@ export function ChildForm({
 			) : null}
 			<form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
 				{([canSubmit, isSubmitting]) => (
-					<div className="flex flex-wrap justify-end gap-2">
+					<div className={FORM_ACTIONS}>
 						<Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
 							{t("common.cancel", "Cancel")}
 						</Button>
