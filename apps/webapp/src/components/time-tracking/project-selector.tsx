@@ -12,6 +12,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { type AssignedProject, useAssignedProjects } from "@/lib/query/use-assigned-projects";
 import { cn } from "@/lib/utils";
 import { ClockChoiceReadError } from "./clock-choice-read-error";
@@ -167,12 +168,13 @@ function ProjectOption({
 	unknownLabel: string;
 	compact?: boolean;
 }) {
+	const locale = useFormattingLocale();
 	if (!project) {
 		return <span>{unknownLabel}</span>;
 	}
 
 	const budgetBadge = getBudgetBadge(project);
-	const deadlineBadge = getDeadlineBadge(project);
+	const deadlineBadge = getDeadlineBadge(project, locale);
 	const hasBadges = budgetBadge || deadlineBadge;
 
 	return (
@@ -200,8 +202,9 @@ function ProjectOption({
 
 function ProjectDetails({ project }: { project: AssignedProject }) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	const budgetBadge = getBudgetBadge(project);
-	const deadlineBadge = getDeadlineBadge(project);
+	const deadlineBadge = getDeadlineBadge(project, locale);
 
 	if (!budgetBadge && !deadlineBadge) return null;
 
@@ -245,7 +248,10 @@ function getBudgetBadge(project: AssignedProject): { text: string; color: string
 	return { text: `${pct}% · ${hrs}h ${suffix}`, color };
 }
 
-function getDeadlineBadge(project: AssignedProject): { text: string; color: string } | null {
+function getDeadlineBadge(
+	project: AssignedProject,
+	locale: string,
+): { text: string; color: string } | null {
 	if (!project.deadline) return null;
 
 	const dt = DateTime.fromISO(project.deadline);
@@ -257,7 +263,7 @@ function getDeadlineBadge(project: AssignedProject): { text: string; color: stri
 	else if (diffDays <= 7) color = "text-amber-600 dark:text-amber-400";
 	else if (diffDays <= 14) color = "text-yellow-600 dark:text-yellow-400";
 
-	const dateStr = dt.toLocaleString({ month: "short", day: "numeric" });
+	const dateStr = dt.toLocaleString({ month: "short", day: "numeric" }, { locale });
 	const daysStr =
 		diffDays < 0
 			? `${Math.abs(diffDays)}d overdue`

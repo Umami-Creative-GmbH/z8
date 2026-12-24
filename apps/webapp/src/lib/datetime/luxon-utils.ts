@@ -65,35 +65,6 @@ export function utc(year: number, month: number, day: number = 1): DateTime {
 // ============================================================================
 
 /**
- * Format DateTime for display (uses date-fns format for now - will migrate later)
- * For now, this converts to Date and uses existing format functions
- */
-export function formatDate(dt: DateTime, _locale: string = "en-US"): string {
-	return dt.toLocaleString(DateTime.DATE_MED);
-}
-
-/**
- * Format date range for display
- * @param start Start DateTime
- * @param end End DateTime
- * @param locale Locale for formatting
- */
-export function formatDateRange(start: DateTime, end: DateTime, _locale: string = "en-US"): string {
-	const startStr = start.toLocaleString({ month: "short", day: "numeric" });
-	const endStr = end.toLocaleString({
-		month: "short",
-		day: "numeric",
-		year: "numeric",
-	});
-
-	if (start.hasSame(end, "day")) {
-		return endStr;
-	}
-
-	return `${startStr} - ${endStr}`;
-}
-
-/**
  * Format time for display (HH:mm format)
  */
 export function formatTime(dt: DateTime, _locale: string = "en-US"): string {
@@ -138,10 +109,11 @@ export function format(dt: DateTime | Date, pattern: string): string {
 /**
  * Format relative time (e.g., "2 hours ago", "in 3 days")
  * @param dt DateTime or Date to format
+ * @param locale The reader's app language
  */
-export function formatRelative(dt: DateTime | Date): string {
+export function formatRelative(dt: DateTime | Date, locale: string): string {
 	const dateTime = dt instanceof Date ? fromJSDate(dt) : dt;
-	return dateTime.toRelative() || "";
+	return dateTime.toRelative({ locale }) || "";
 }
 
 /**

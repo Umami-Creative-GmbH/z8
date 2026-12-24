@@ -1,10 +1,11 @@
 /* @vitest-environment jsdom */
 
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { TolgeeProvider } from "@tolgee/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as authSchema from "@/db/auth-schema";
 import type { SettingsAccess } from "@/lib/organization-action/settings-access-level";
-import { render } from "@/test/render-with-translations";
+import { createTestTolgee, render } from "@/test/render-with-translations";
 
 const mocks = vi.hoisted(() => ({
 	deleteOrganization: vi.fn(),
@@ -66,6 +67,21 @@ async function openDeleteDialogAndConfirm() {
 
 describe("OrganizationDangerZoneCard by settings access", () => {
 	afterEach(cleanup);
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", date: /^23\. Nov\. 2026/ },
+		{ language: "en", date: /^Nov 23, 2026/ },
+	])("shows the permanent deletion date in the page language ($language)", ({ language, date }) => {
+		const tolgee = createTestTolgee(language);
+		render(
+			<TolgeeProvider tolgee={tolgee}>
+				<OrganizationDangerZoneCard organization={deletedOrganization} settingsAccess="owner" />
+			</TolgeeProvider>,
+		);
+
+		expect(screen.getByText(date)).toBeTruthy();
+	});
 
 	it.each(["owner", "orgAdmin"] as const)("shows the delete control to an %s", (access) => {
 		renderCard(access);

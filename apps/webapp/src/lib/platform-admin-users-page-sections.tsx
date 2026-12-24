@@ -42,6 +42,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import type { PlatformUser, UserSession } from "@/lib/effect/services/platform-admin.service";
 
 const USER_LOADING_ROW_KEYS = ["loading-1", "loading-2", "loading-3", "loading-4", "loading-5"];
@@ -233,6 +234,7 @@ function PlatformAdminUserTableRow({
 	onOpenBan: (user: PlatformUser) => void;
 }) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 
 	return (
 		<TableRow>
@@ -278,7 +280,7 @@ function PlatformAdminUserTableRow({
 						{user.banExpires && (
 							<div className="text-xs text-muted-foreground mt-1">
 								{t("admin:admin.users.badges.banExpiresUntil", "Until {date}", {
-									date: DateTime.fromJSDate(user.banExpires).toLocaleString(DateTime.DATE_SHORT),
+									date: DateTime.fromJSDate(user.banExpires).toLocaleString(DateTime.DATE_SHORT, { locale }),
 								})}
 							</div>
 						)}
@@ -290,7 +292,9 @@ function PlatformAdminUserTableRow({
 					</Badge>
 				)}
 			</TableCell>
-			<TableCell>{DateTime.fromJSDate(user.createdAt).toLocaleString(DateTime.DATE_MED)}</TableCell>
+			<TableCell>
+				{DateTime.fromJSDate(user.createdAt).toLocaleString(DateTime.DATE_MED, { locale })}
+			</TableCell>
 			<TableCell className="text-right">
 				<div className="flex justify-end gap-2">
 					<Button
@@ -545,6 +549,7 @@ function PlatformAdminSessionRow({
 	onRevokeSession: (sessionId: string) => void;
 }) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 
 	return (
 		<div className="flex items-center justify-between p-3 rounded-lg border">
@@ -556,7 +561,7 @@ function PlatformAdminSessionRow({
 				</div>
 				<div className="text-xs text-muted-foreground">
 					{session.ipAddress ?? t("admin:admin.users.sessionsDialog.unknownIp", "Unknown IP")} •
-					Created {DateTime.fromJSDate(session.createdAt).toRelative()}
+					Created {DateTime.fromJSDate(session.createdAt).toRelative({ locale })}
 				</div>
 			</div>
 			<Button

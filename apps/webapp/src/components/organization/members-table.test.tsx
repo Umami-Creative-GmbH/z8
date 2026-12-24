@@ -17,6 +17,8 @@ import { queryKeys } from "@/lib/query";
 import { resolveInvitationTargetTeamUpdate } from "./edit-invitation-target-team-dialog.utils";
 import { MembersTable } from "./members-table";
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({
 		t: (_key: string, fallback?: string, values?: Record<string, unknown>) =>
@@ -24,7 +26,7 @@ vi.mock("@tolgee/react", () => ({
 				values?.[name] === undefined ? match : String(values[name]),
 			),
 	}),
-	useTolgee: () => ({ getLanguage: () => "en" }),
+	useTolgee: () => ({ getLanguage: () => page.language }),
 }));
 
 const {
@@ -217,11 +219,31 @@ function renderMembersTable(
 
 describe("MembersTable invitation target teams", () => {
 	beforeEach(() => {
+		page.language = "en";
 		vi.clearAllMocks();
 		resendInvitationMock.mockResolvedValue({ success: true });
 		deactivateEmployeeMock.mockResolvedValue({ success: true });
 		reactivateEmployeeMock.mockResolvedValue({ success: true });
 		removeEmployeeAccessMock.mockResolvedValue({ success: true });
+	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", sent: "vor 2 Stunden", expires: "in 3 Tagen" },
+		{ language: "en", sent: "2 hours ago", expires: "in 3 days" },
+	])("shows invitation times in the page language ($language)", ({ language, sent, expires }) => {
+		page.language = language;
+		const hour = 60 * 60 * 1000;
+		renderMembersTable("invitations", [
+			{
+				...invitation,
+				createdAt: new Date(Date.now() - 2 * hour - 1000),
+				expiresAt: new Date(Date.now() + 73 * hour),
+			},
+		]);
+
+		expect(screen.getByText(sent)).toBeTruthy();
+		expect(screen.getByText(expires)).toBeTruthy();
 	});
 
 	it("opens active members by default and pending invitations when requested", () => {
