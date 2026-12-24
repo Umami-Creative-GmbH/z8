@@ -248,7 +248,7 @@ export function WorkRepairPanel({
 
 				{units.length > 0 ? (
 					<form
-						className="space-y-3"
+						className="max-w-4xl space-y-3"
 						onSubmit={(event) => {
 							event.preventDefault();
 							form.handleSubmit();

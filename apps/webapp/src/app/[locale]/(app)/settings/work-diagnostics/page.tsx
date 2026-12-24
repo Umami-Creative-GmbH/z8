@@ -38,7 +38,7 @@ type WorkDiagnosticsPageProps = {
 
 export default function WorkDiagnosticsPage(props: WorkDiagnosticsPageProps) {
 	return (
-		<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<Suspense fallback={<WorkDiagnosticsHeaderLoading />}>
 				<WorkDiagnosticsHeader />
 			</Suspense>

@@ -122,7 +122,7 @@ export function TravelExpenseApproverSettingsCard() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.travelExpenses.approver.title", "Expense report review")}

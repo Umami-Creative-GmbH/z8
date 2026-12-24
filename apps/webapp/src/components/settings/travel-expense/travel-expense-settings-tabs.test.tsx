@@ -103,9 +103,8 @@ afterEach(() => {
 });
 
 describe("travel expense settings tabs (#689)", () => {
-	it("opens Review without a tab in the URL inside the shared measured tabbed frame", () => {
-		const { container } = mount();
-		expect(container.querySelector(".page-frame .page-measure")).toBeTruthy();
+	it("opens Review without a tab in the URL in the shared tabbed page", () => {
+		mount();
 		expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 		expect(screen.getByRole("heading", { level: 1, name: "Travel Expense Policies" })).toBeTruthy();
 		const tablist = screen.getByRole("tablist", { name: "Travel Expense Policies" });

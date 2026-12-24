@@ -181,7 +181,7 @@ function OrganizationAssignmentCard({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<AssignmentLevelCardHeader
 				icon={IconBuilding}
 				title={t("settings.workCategories.orgLevel", "Organization Default")}
@@ -264,7 +264,7 @@ function TeamAssignmentsCard({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<AssignmentLevelCardHeader
 				icon={IconUsers}
 				title={t("settings.workCategories.teamLevel", "Team Level")}
@@ -326,7 +326,7 @@ function EmployeeAssignmentsCard({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<AssignmentLevelCardHeader
 				icon={IconUser}
 				title={t("settings.workCategories.employeeLevel", "Employee Overrides")}
@@ -455,7 +455,7 @@ export function WorkCategoryAssignmentManager({
 	const deletion = useWorkCategoryAssignmentDeletion(organizationId);
 
 	if (isLoading) {
-		return <AssignmentManagerSkeleton />;
+		return <AssignmentManagerSkeleton layout="split" />;
 	}
 
 	if (error) {

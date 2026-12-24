@@ -83,11 +83,11 @@ export function SurchargeModelList({
 	}
 
 	return (
-		<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+		<div className="card-grid [--card-grid-min:24rem]">
 			{activeModels.map((model) => (
 				<Card key={model.id} className="relative min-w-0">
 					<CardHeader>
-						<div className="flex items-start justify-between">
+						<div className="flex min-w-0 items-start justify-between">
 							<div className="flex-1 min-w-0">
 								<CardTitle className="text-lg truncate" title={model.name}>
 									{model.name}

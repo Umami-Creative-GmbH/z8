@@ -27,7 +27,7 @@ export function CalculationDetailsRow({
 			<TableCell />
 			<TableCell colSpan={7} className="whitespace-normal">
 				<div className="grid gap-4 py-2 text-sm">
-					<div className="grid gap-2 md:grid-cols-3">
+					<div className="grid gap-2 @3xl/main:grid-cols-3">
 						<div>
 							<div className="font-medium">
 								{t("settings.surcharges.reports.details.workPeriod", "Work period")}
@@ -68,7 +68,7 @@ export function CalculationDetailsRow({
 											<span className="font-medium">{rule.ruleName}</span>
 											<Badge variant="secondary">{rule.ruleType}</Badge>
 										</div>
-										<div className="mt-2 grid gap-2 text-muted-foreground text-sm md:grid-cols-3">
+										<div className="mt-2 grid gap-2 text-muted-foreground text-sm @3xl/main:grid-cols-3">
 											<div>
 												{t("settings.surcharges.reports.details.qualifying", "Qualifying")}:{" "}
 												{formatMinutes(rule.qualifyingMinutes)}

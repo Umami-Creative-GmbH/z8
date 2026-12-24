@@ -532,7 +532,7 @@ export function VerifierSettings() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle as="h2">
 					{t(

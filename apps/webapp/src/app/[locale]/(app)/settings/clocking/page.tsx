@@ -42,6 +42,7 @@ async function ClockingSettingsContent() {
 		<SettingsTabbedPage
 			key={organizationId}
 			title={t("settings.navigation.clocking.title", "Clocking")}
+			width="standard"
 			defaultTab="tracking"
 			tabs={[
 				{
@@ -51,7 +52,6 @@ async function ClockingSettingsContent() {
 						"settings.navigation.clocking.trackingDescription",
 						"Set the start date used for your organization’s time tracking",
 					),
-					measure: true,
 					panel: (
 						<OrganizationTrackingCard
 							settings={trackingSettings}
@@ -67,7 +67,6 @@ async function ClockingSettingsContent() {
 						"settings.navigation.clocking.automaticDescription",
 						"Configure automatic clock-out for uninterrupted work",
 					),
-					measure: true,
 					panel: (
 						<OrganizationAutoClockOutCard
 							settings={autoClockOutSettings}
@@ -85,7 +84,6 @@ async function ClockingSettingsContent() {
 						"settings.navigation.clocking.remindersDescription",
 						"Configure reminders for clock-ins, clock-outs and breaks",
 					),
-					measure: true,
 					panel: (
 						<OrganizationClockingRemindersCard
 							settings={clockingReminderSettings}
@@ -103,7 +101,6 @@ async function ClockingSettingsContent() {
 						"settings.navigation.clocking.submissionsDescription",
 						"Configure when employees submit their work periods for review",
 					),
-					measure: true,
 					panel: (
 						<OrganizationPeriodSubmissionsCard
 							settings={periodSubmissionSettings}
@@ -120,6 +117,7 @@ export default function ClockingSettingsPage() {
 		<Suspense
 			fallback={
 				<SettingsPageSkeleton
+					width="standard"
 					label={{
 						labelKey: "settings.loading",
 						labelDefault: "Loading settings",

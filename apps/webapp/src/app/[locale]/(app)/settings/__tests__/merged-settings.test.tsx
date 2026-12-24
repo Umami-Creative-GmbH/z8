@@ -565,7 +565,6 @@ describe("merged organization settings", () => {
 	it("combines vehicle settings, usage, and assignments on SettingsTabbedPage", async () => {
 		const page = await content(VehiclesPage);
 		expect(page.key).toBe("org-1");
-		expect(page.props.measure).toBe(true);
 		expect(page.props.defaultTab).toBe("vehicles");
 		expect(tabs(page)).toEqual(["vehicles", "use", "assignments"]);
 	});

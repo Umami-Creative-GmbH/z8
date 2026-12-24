@@ -63,7 +63,7 @@ export function TravelExpensePolicyManagement() {
 	if (!data || data.length === 0) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.travelExpenses.legacy.title", "Earlier policy records")}

@@ -46,7 +46,7 @@ async function ProjectSettingsPageContent() {
 
 	if (!meetsSettingsAccess(settingsAccess, "orgAdmin")) {
 		return (
-			<div className="page-frame flex flex-1 flex-col">
+			<div className="page-standard flex flex-1 flex-col">
 				<ProjectManagement organizationId={organizationId} canManageProjectManagers={false} />
 			</div>
 		);
@@ -62,6 +62,7 @@ async function ProjectSettingsPageContent() {
 				"settings.projects.description",
 				"Manage projects, budgets, deadlines, and time assignments",
 			)}
+			width="standard"
 			defaultTab="projects"
 			tabs={[
 				{
@@ -94,7 +95,7 @@ async function ProjectSettingsPageContent() {
 function ProjectSettingsPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame flex flex-1 flex-col gap-4"
+			className="page-standard flex flex-1 flex-col gap-4"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.projectSettings",

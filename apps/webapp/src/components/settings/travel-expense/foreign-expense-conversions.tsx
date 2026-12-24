@@ -568,7 +568,7 @@ export function ForeignExpenseConversionsCard() {
 	const [editing, setEditing] = useState<ForeignDraftItem | null>(null);
 	const { data, isLoading, isError, isFetching, refetch } = useQuery(foreignDraftExpensesQuery);
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.travelExpenses.rates.title", "Foreign-currency expenses in drafts")}

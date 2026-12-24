@@ -45,6 +45,7 @@ async function ShiftTemplatesPageContent() {
 		<SettingsTabbedPage
 			key={accessContext.organizationId}
 			title={t("settings.navigation.shiftPlanning.title", "Shift Planning")}
+			width="standard"
 			defaultTab={accessContext.canAccessShiftTemplates ? "templates" : "coverage"}
 			tabs={[
 				...(accessContext.canAccessShiftTemplates
@@ -102,7 +103,7 @@ async function ShiftTemplatesPageContent() {
 function ShiftTemplatesPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame flex min-w-0 flex-1 flex-col gap-6"
+			className="page-standard flex min-w-0 flex-1 flex-col gap-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.shiftTemplateSettings",

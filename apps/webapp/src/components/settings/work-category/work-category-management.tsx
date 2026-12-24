@@ -43,7 +43,7 @@ export function WorkCategoryManagement({
 	};
 
 	return (
-		<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<PageHeader
 				title={t("settings.workCategories.title", "Work Categories")}
 				description={t(

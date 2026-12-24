@@ -157,7 +157,7 @@ export function EquipmentOfficers({ data }: { data: EquipmentOfficerView }) {
 		"Add equipment officer",
 	);
 	return (
-		<Card role="region" aria-labelledby="equipment-officers-title">
+		<Card layout="split" role="region" aria-labelledby="equipment-officers-title">
 			<CardHeader>
 				<CardTitle>
 					<h2 id="equipment-officers-title">

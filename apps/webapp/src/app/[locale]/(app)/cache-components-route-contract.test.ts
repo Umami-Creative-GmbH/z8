@@ -270,7 +270,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/shifts/page.tsx",
 		fallbackComponent: "ShiftTemplatesPageLoading",
 		contentComponent: "ShiftTemplatesPageContent",
-		fallbackFrameClass: "page-frame flex min-w-0 flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-standard flex min-w-0 flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading shift template settings",
 	},
 	{
@@ -287,7 +287,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/surcharges/page.tsx",
 		fallbackComponent: "SurchargeSettingsPageLoading",
 		contentComponent: "SurchargeSettingsPageContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-4",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-4",
 		fallbackAriaLabel: "Loading surcharge settings",
 	},
 	{
@@ -309,7 +309,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/work-policies/page.tsx",
 		fallbackComponent: "WorkPoliciesPageLoading",
 		contentComponent: "WorkPoliciesPageContent",
-		fallbackFrameClass: "page-frame flex min-w-0 flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-standard flex min-w-0 flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading work policy settings",
 	},
 	{
@@ -323,7 +323,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/projects/page.tsx",
 		fallbackComponent: "ProjectSettingsPageLoading",
 		contentComponent: "ProjectSettingsPageContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-4",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-4",
 		fallbackAriaLabel: "Loading project settings",
 	},
 	{
@@ -364,14 +364,14 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/travel-expenses/page.tsx",
 		fallbackComponent: "TravelExpenseSettingsPageLoading",
 		contentComponent: "TravelExpenseSettingsPageContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-4",
+		fallbackFrameClass: "page-standard flex-1 space-y-6",
 		fallbackAriaLabel: "Loading travel expense settings",
 	},
 	{
 		file: "src/app/[locale]/(app)/settings/customers/page.tsx",
 		fallbackComponent: "CustomerSettingsPageLoading",
 		contentComponent: "CustomerSettingsPageContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-4",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-4",
 		fallbackAriaLabel: "Loading customer settings",
 	},
 	{
@@ -577,7 +577,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/demo/page.tsx",
 		fallbackComponent: "DemoSettingsLoading",
 		contentComponent: "DemoSettingsContent",
-		fallbackFrameClass: "page-frame",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading demo data settings",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -877,6 +877,83 @@ const ENTERPRISE_AND_EXPORT_CONTRACTS: readonly PageWidthContract[] = [
 	),
 ];
 
+/** Operational settings: clocking, shifts, vehicles, equipment and the rest (#2400). */
+const OPERATIONAL_SETTINGS_CONTRACTS: readonly PageWidthContract[] = [
+	settingsRoute(
+		["calendar/page.tsx", "CalendarSettingsPageLoading"],
+		["calendar/page.tsx", "CalendarSettingsPageContent"],
+	),
+	settingsRoute(
+		["clocking/page.tsx", "ClockingSettingsPage"],
+		["clocking/page.tsx", "ClockingSettingsContent"],
+	),
+	settingsRoute(
+		["customers/page.tsx", "CustomerSettingsPageLoading"],
+		["src/components/settings/customer-management.tsx", "CustomerManagement"],
+	),
+	settingsRoute(["demo/page.tsx", "DemoSettingsLoading"], ["demo/page.tsx", "DemoSettingsContent"]),
+	settingsRoute(
+		["driving-licence/page.tsx", "DrivingLicenceSettingsLoading"],
+		["src/components/driving-licence/settings-tabs.tsx", "DrivingLicenceSettingsTabs"],
+	),
+	settingsRoute(
+		["equipment/page.tsx", "EquipmentSettingsLoading"],
+		["equipment/page.tsx", "EquipmentSettingsContent"],
+	),
+	settingsRoute(
+		["kiosks/page.tsx", "KioskSettingsPageLoading"],
+		["kiosks/page.tsx", "KioskSettingsPageContent"],
+	),
+	settingsRoute(
+		["personnel-files/page.tsx", "PersonnelFileSettingsPageLoading"],
+		["personnel-files/page.tsx", "PersonnelFileSettingsPageContent"],
+	),
+	settingsRoute(
+		["position-capture/page.tsx", "PositionCaptureSettingsPageLoading"],
+		["position-capture/page.tsx", "PositionCaptureSettingsPageContent"],
+	),
+	settingsRoute(
+		["position-stamps/page.tsx", "PositionStampsPageLoading"],
+		["position-stamps/page.tsx", "PositionStampsPageContent"],
+	),
+	settingsRoute(
+		["projects/page.tsx", "ProjectSettingsPageLoading"],
+		["projects/page.tsx", "ProjectSettingsPageContent"],
+		// Project managers without project settings access see only their projects' tasks.
+		["src/components/settings/project-task-management.tsx", "ProjectTaskManagement"],
+	),
+	settingsRoute(
+		["shifts/page.tsx", "ShiftTemplatesPageLoading"],
+		["shifts/page.tsx", "ShiftTemplatesPageContent"],
+	),
+	settingsRoute(
+		["surcharges/page.tsx", "SurchargeSettingsPageLoading"],
+		["src/components/settings/surcharge-management.tsx", "SurchargeManagement"],
+	),
+	settingsRoute(
+		["travel-expenses/page.tsx", "TravelExpenseSettingsPageLoading"],
+		[
+			"src/components/settings/travel-expense/travel-expense-settings-tabs.tsx",
+			"TravelExpenseSettingsTabs",
+		],
+	),
+	settingsRoute(
+		["vehicles/page.tsx", "VehicleSettingsPageLoading"],
+		["vehicles/page.tsx", "VehicleSettingsPageContent"],
+	),
+	settingsRoute(
+		["work-categories/page.tsx", "WorkCategoriesSettingsLoading"],
+		[
+			"src/components/settings/work-category/work-category-management.tsx",
+			"WorkCategoryManagement",
+		],
+	),
+	settingsRoute(
+		["work-policies/page.tsx", "WorkPoliciesPageLoading"],
+		["src/components/settings/work-policy/work-policy-settings-tabs.tsx", "WorkPolicySettingsTabs"],
+	),
+];
+
 /** People and organization settings: each route's fallback and the components that replace it (#2398). */
 const PEOPLE_SETTINGS_ROUTES: readonly PageWidthContract[] = [
 	{
@@ -981,6 +1058,7 @@ const APP_ROUTES = "src/app/[locale]/(app)";
 
 const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [
 	...ENTERPRISE_AND_EXPORT_CONTRACTS,
+	...OPERATIONAL_SETTINGS_CONTRACTS,
 	...PEOPLE_SETTINGS_ROUTES,
 	{
 		width: "page-wide",
@@ -1042,6 +1120,9 @@ const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [
 			IDENTITY_SETUP,
 			ALLOWANCES_VIEW,
 			...ENTERPRISE_AND_EXPORT_CONTRACTS.flatMap(({ loaded }) => loaded),
+			...OPERATIONAL_SETTINGS_CONTRACTS.flatMap(({ loaded }) => loaded),
+			// Its header and body stream separately inside one frame.
+			{ file: `${SETTINGS_ROOT}/work-diagnostics/page.tsx`, component: "WorkDiagnosticsPage" },
 			// It has no fallback of its own.
 			{ file: `${SETTINGS_ROOT}/report-share-links/page.tsx`, component: "ReportShareLinksPage" },
 		],
