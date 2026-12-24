@@ -9,6 +9,7 @@ import { AbsenceRequestSubmitted } from "./templates/absence-request-submitted";
 import { EmailVerification, type EmailVerificationData } from "./templates/email-verification";
 import { ExportFailed, type ExportFailedData } from "./templates/export-failed";
 import { ExportReady, type ExportReadyData } from "./templates/export-ready";
+import { FairUseNoticeEmail, type FairUseNoticeEmailData } from "./templates/fair-use-notice";
 import { NotificationEmail, type NotificationEmailProps } from "./templates/notification-email";
 import {
 	OrganizationDeletion,
@@ -192,4 +193,11 @@ export async function renderExportReady(data: ExportReadyData, translator?: Emai
 
 export async function renderExportFailed(data: ExportFailedData, translator?: EmailTranslator) {
 	return render(ExportFailed({ ...data, ...(await translatorOrEnglish(translator)) }));
+}
+
+export async function renderFairUseNotice(
+	data: FairUseNoticeEmailData,
+	translator?: EmailTranslator,
+) {
+	return render(FairUseNoticeEmail({ ...data, ...(await translatorOrEnglish(translator)) }));
 }

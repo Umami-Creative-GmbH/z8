@@ -902,6 +902,19 @@ test("the worker gets the main address and license for the usage report (#2382)"
 	}
 });
 
+test("the webapp gets the license, which turns the fair use notice off (#2383)", async () => {
+	const [compose, webapp] = (
+		await Promise.all([readRepoFile("deploy/compose/docker-compose.yml"), readRepoFile("deploy/k8s/webapp.yaml")])
+	).map((manifest) => manifest.replace(/\r\n/g, "\n"));
+	const composeWebapp = compose.split("\n  webapp:\n")[1].split(/\n  [\w-]+:\n/)[0];
+
+	assert.match(composeWebapp, /^ {6}LICENSE_TYPE: \$\{LICENSE_TYPE:/m);
+	assert.match(
+		webapp,
+		/- name: LICENSE_TYPE\n\s+valueFrom:\n\s+configMapKeyRef:\n\s+name: z8-config\n\s+key: license-type\n/,
+	);
+});
+
 test("Kustomize never applies placeholder authentication secrets", async () => {
 	const [kustomization, secretTemplate] = await Promise.all([
 		fs.readFile(new URL("../../deploy/k8s/kustomization.yaml", import.meta.url), "utf8"),

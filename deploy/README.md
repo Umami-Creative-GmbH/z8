@@ -523,6 +523,7 @@ The worker container handles both one-off jobs and scheduled cron tasks using Bu
 | `cron:break-enforcement` | Every minute | Check break compliance |
 | `cron:project-deadlines` | Hourly | Project deadline notifications |
 | `cron:telemetry` | Daily at 00:00 UTC | Telemetry collection |
+| `cron:fair-use-check` | Hourly, counts once per UTC day | Tell platform administrators when the [fair use limit](#fair-use-limit) is exceeded |
 
 ### Daily Usage Report
 
@@ -555,6 +556,23 @@ so a copy reports as the original installation.
 
 The worker logs a refused report once and sends the next one a day later. The
 private key never leaves the installation.
+
+### Fair Use Limit
+
+Up to 25 active users are free of charge. `cron:fair-use-check` counts the active
+users once per UTC day and stores only the total in the database. The usage report
+sends the same number for the day. The check itself sends nothing to us, so it also
+runs with `TELEMETRY_ENABLED=false`.
+
+After more than 7 consecutive days above the limit, platform administrators see a
+notice in the platform administration. They get one email when it starts and one
+when the grace period of 30 days starts 7 days later, through the system mail
+settings. Without mail settings they only see the notice. The worker also logs a warning
+once per day. Nothing is blocked. The
+notice ends with the first daily count of 25 or fewer.
+
+With an enterprise license, set `LICENSE_TYPE=enterprise` on the webapp and the
+worker. Then there is no notice.
 
 Monitor jobs via Bull Board at http://localhost:3100 (admin/admin by default).
 
@@ -607,7 +625,7 @@ See `deploy/.env.template` for the full list. Key variables:
 | `WORKER_CONCURRENCY` | No | Worker parallel jobs (default: 5) |
 | `ENABLE_CRON_JOBS` | No | Enable repeatable cron (default: true) |
 | `TELEMETRY_ENABLED` | No | Send the [daily usage report](#daily-usage-report) (`true` or `false`, default: `true`); `false` disables it before identity/key generation or network access |
-| `LICENSE_TYPE` | No | Your license for this installation (`community` or `enterprise`, default: `community`). Set `enterprise` on the worker if you have an enterprise license. It is only your own statement and unlocks nothing |
+| `LICENSE_TYPE` | No | Your license for this installation (`community` or `enterprise`, default: `community`). Set `enterprise` on the webapp and the worker if you have an enterprise license. It turns off the [fair use notice](#fair-use-limit). It is only your own statement and unlocks nothing |
 
 `BETTER_AUTH_SECRET` and `SCIM_CREDENTIAL_HASH_SECRET` are both required by the webapp and worker. Configure them as independent values of at least 32 characters; never derive or fall back from one to the other.
 

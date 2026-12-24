@@ -10,6 +10,15 @@ vi.mock("@/lib/jobs/auto-clock-out", () => {
 	autoClockOut.imported();
 	return { runAutoClockOutMaintenance: autoClockOut.run };
 });
+const fairUseCheck = vi.hoisted(() => ({
+	run: vi.fn(async () => ({
+		applicable: true,
+		noticeActive: false,
+		emailsSent: 0,
+		emailsFailed: 0,
+	})),
+}));
+vi.mock("@/lib/jobs/fair-use-check", () => ({ runFairUseCheck: fairUseCheck.run }));
 const cleanup = vi.hoisted(() => ({
 	imported: vi.fn(),
 	run: vi.fn(async () => ({ deletedCount: 4 })),
@@ -587,5 +596,16 @@ describe("personal details changed emails cron (#2069)", () => {
 			}),
 		).toEqual({ due: 2, sent: 1, unavailable: 0, failed: 1 });
 		expect(personalDetailsChangedEmails.run).toHaveBeenCalledOnce();
+	});
+});
+
+describe("fair use check cron (#2383)", () => {
+	it("runs hourly and with telemetry turned off", async () => {
+		mockEnv.TELEMETRY_ENABLED = "false";
+		const job = CRON_JOBS["cron:fair-use-check"];
+		expect(job.schedule).toBe("0 * * * *");
+
+		await expect(job.processor()).resolves.toMatchObject({ applicable: true });
+		expect(fairUseCheck.run).toHaveBeenCalledExactlyOnceWith();
 	});
 });
