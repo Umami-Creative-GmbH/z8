@@ -9,6 +9,9 @@ import { expect, it, vi } from "vitest";
 import { TolgeeNextProvider } from "./client";
 
 vi.hoisted(() => vi.stubEnv("NODE_ENV", "development"));
+vi.mock("@tolgee/web", async (importOriginal) =>
+	(await import("@/test/tolgee-web-without-extension")).tolgeeWebWithoutExtension(importOriginal),
+);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 it("hydrates delayed onboarding labels after the development provider mounts", async () => {
@@ -65,9 +68,7 @@ it("hydrates delayed onboarding labels after the development provider mounts", a
 		expect(host.querySelector("button")).toBe(button);
 		expect(renders.length).toBeGreaterThan(1);
 		expect(
-			renders.every(
-				(labels) => labels[0] === "Toggle theme" && labels[1] === "Font size",
-			),
+			renders.every((labels) => labels[0] === "Toggle theme" && labels[1] === "Font size"),
 		).toBe(true);
 	} finally {
 		await act(async () => root?.unmount());
