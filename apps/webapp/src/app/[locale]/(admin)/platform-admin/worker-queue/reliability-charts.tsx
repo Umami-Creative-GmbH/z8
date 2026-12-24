@@ -83,21 +83,21 @@ export function WorkerReliabilityCharts({ reliability }: { reliability: WorkerRe
 	const outcomeChartConfig = {
 		completed: {
 			label: completedLabel,
-			color: "hsl(var(--chart-1))",
+			color: "var(--chart-1)",
 		},
 		failed: {
 			label: failedLabel,
-			color: "hsl(var(--destructive))",
+			color: "var(--destructive)",
 		},
 		successRate: {
 			label: successRateLabel,
-			color: "hsl(var(--chart-2))",
+			color: "var(--chart-2)",
 		},
 	} satisfies ChartConfig;
 	const durationChartConfig = {
 		averageDurationMs: {
 			label: averageDurationLabel,
-			color: "hsl(var(--chart-1))",
+			color: "var(--chart-1)",
 		},
 	} satisfies ChartConfig;
 	const outcomeData = reliability.outcomeSeries.map((point) => ({

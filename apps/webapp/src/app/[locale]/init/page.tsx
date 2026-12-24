@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 import InitPageClient from "./page-client";
 
@@ -15,6 +16,7 @@ export default function InitPage({
 }) {
 	return (
 		<RouteTranslationBoundary route="/init" params={params}>
+			<RequestBrandColors />
 			<InitPageClient />
 		</RouteTranslationBoundary>
 	);

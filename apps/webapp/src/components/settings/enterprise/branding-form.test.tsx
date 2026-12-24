@@ -58,6 +58,26 @@ describe("BrandingForm", () => {
 		);
 		expect(toast.success).not.toHaveBeenCalled();
 	});
+
+	it("previews saved images straight from storage", () => {
+		const logoUrl = "https://files.acme.test/logo.webp";
+		const backgroundImageUrl = "https://files.acme.test/background.webp";
+		render(
+			<BrandingForm
+				organizationId="org_1"
+				initialBranding={{
+					logoUrl,
+					backgroundImageUrl,
+					appName: null,
+					primaryColor: null,
+					accentColor: null,
+				}}
+			/>,
+		);
+		expect(screen.getByAltText("Logo preview").getAttribute("src")).toBe(logoUrl);
+		expect(screen.getByAltText("Background preview").getAttribute("src")).toBe(backgroundImageUrl);
+	});
+
 	it("updates pristine branding on refresh and retains edited branding", async () => {
 		const branding = {
 			logoUrl: null,
@@ -78,5 +98,66 @@ describe("BrandingForm", () => {
 		expect(screen.getByLabelText("App Name")).toHaveProperty("value", "Unsaved");
 	});
 
+	it("flags an invalid stored color at once and saves only after a reset", async () => {
+		const user = userEvent.setup();
+		vi.mocked(updateBrandingAction).mockResolvedValue({ success: true, data: undefined });
+		render(
+			<BrandingForm
+				organizationId="org_1"
+				initialBranding={{
+					logoUrl: null,
+					backgroundImageUrl: null,
+					appName: null,
+					primaryColor: "blue",
+					accentColor: null,
+				}}
+			/>,
+		);
+		const hexInput = screen.getByLabelText("Primary color hex value");
+		expect(screen.getByRole("alert").textContent).toContain("Enter a hex color");
+		expect(hexInput.getAttribute("aria-invalid")).toBe("true");
+		expect(screen.getByLabelText("Primary Color")).toHaveProperty("value", "#3b82f6");
 
+		await user.click(screen.getByRole("button", { name: "Save Branding Settings" }));
+		expect(updateBrandingAction).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole("button", { name: "Reset" }));
+		expect(screen.queryByRole("alert")).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Save Branding Settings" }));
+		await waitFor(() =>
+			expect(updateBrandingAction).toHaveBeenCalledWith(
+				expect.objectContaining({ primaryColor: null }),
+			),
+		);
+	});
+
+	it("blocks saving while a typed color is not a hex color", async () => {
+		const user = userEvent.setup();
+		vi.mocked(updateBrandingAction).mockResolvedValue({ success: true, data: undefined });
+		render(
+			<BrandingForm
+				organizationId="org_1"
+				initialBranding={{
+					logoUrl: null,
+					backgroundImageUrl: null,
+					appName: null,
+					primaryColor: null,
+					accentColor: null,
+				}}
+			/>,
+		);
+		const hexInput = screen.getByLabelText("Accent color hex value");
+		await user.type(hexInput, "#f0");
+		await user.click(screen.getByRole("button", { name: "Save Branding Settings" }));
+		expect(screen.getByRole("alert")).toBeTruthy();
+		expect(updateBrandingAction).not.toHaveBeenCalled();
+
+		await user.type(hexInput, "0");
+		await user.click(screen.getByRole("button", { name: "Save Branding Settings" }));
+		await waitFor(() =>
+			expect(updateBrandingAction).toHaveBeenCalledWith(
+				expect.objectContaining({ accentColor: "#f00" }),
+			),
+		);
+	});
 });

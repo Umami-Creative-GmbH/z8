@@ -12,6 +12,7 @@ import {
 	createAvatarStorageKey,
 	createOrganizationLogoStorageKey,
 } from "@/lib/storage/avatar-storage";
+import { createBrandingImageStorageKey, isBrandingImageType } from "@/lib/storage/branding-image";
 import {
 	getPublicUrl,
 	S3_PUBLIC_BUCKET,
@@ -186,17 +187,14 @@ export async function POST(request: NextRequest) {
 			.toBuffer();
 
 		// Generate final key/filename
-		const folderMap: Record<string, string> = {
-			"org-logo": "org-logos",
-			"branding-logo": "branding/logos",
-			"branding-background": "branding/backgrounds",
-		};
 		const finalKey =
 			uploadType === "avatar"
 				? createAvatarStorageKey(session.user.id)
 				: uploadType === "org-logo" && organizationId
 					? createOrganizationLogoStorageKey(organizationId)
-					: `${folderMap[uploadType] || "uploads"}/${organizationId}-${Date.now()}.webp`;
+					: isBrandingImageType(uploadType) && organizationId
+						? createBrandingImageStorageKey(uploadType, organizationId)
+						: `uploads/${organizationId}-${Date.now()}.webp`;
 
 		// Upload optimized image to S3
 		await s3Client.send(

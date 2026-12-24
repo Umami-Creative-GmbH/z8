@@ -7,6 +7,7 @@ import { cache, type ReactNode, Suspense } from "react";
 import { AppSkipLink } from "@/components/app-skip-link";
 import { BillingRecoveryHeader } from "@/components/billing/billing-recovery-header";
 import { TrialBanner } from "@/components/billing/trial-banner";
+import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
 import { PushPermissionProvider } from "@/components/notifications/push-permission-provider";
 import { OfflineBanner } from "@/components/offline";
 import { OrganizationDeletionBanner } from "@/components/organization/organization-deletion-banner";
@@ -185,6 +186,7 @@ export async function AuthenticatedAppContent({ children, params }: Authenticate
 					<OrganizationSettingsProvider initialContext={organizationContext}>
 						{/* Every avatar in the app resolves the person's picture the same way. */}
 						<AvatarDirectoryProvider organizationId={activeOrganizationId}>
+							<RequestBrandColors />
 							{recoveryChrome ? (
 								<div className="flex min-h-svh flex-1 flex-col bg-background">
 									<AppSkipLink />

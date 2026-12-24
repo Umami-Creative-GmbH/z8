@@ -15,21 +15,25 @@ import {
 	generateTelemetryNonce,
 	generateTelemetrySigningKey,
 	isLowercaseUuidV4,
+	isTelemetryDomain,
 	MAX_TELEMETRY_BODY_BYTES,
 	parseTelemetrySigningKey,
 	prepareTelemetryReport,
-	type TelemetryPayloadV2,
+	type TelemetryPayload,
 	TelemetryProtocolError,
 } from "@/lib/telemetry-protocol";
+import vectorFile from "./telemetry-protocol-vectors.json";
 
 const NOW = Temporal.Instant.from("2026-07-18T12:00:00Z");
 const DEPLOYMENT_ID = "123e4567-e89b-42d3-a456-426614174000";
 
-function validPayload(): TelemetryPayloadV2 {
+function validPayload(): TelemetryPayload {
 	return {
-		version: "2.0",
+		version: "2.1",
 		deployment_id: DEPLOYMENT_ID,
 		timestamp: "2026-07-18T12:00:00Z",
+		public_key: vectorFile.key.publicKey,
+		domain: "time.example.com",
 		metrics: {
 			active_users_24h: 7,
 			total_organizations: 2,
@@ -87,7 +91,7 @@ describe("prepareTelemetryReport", () => {
 			timestamp: "2026-07-18T12:00:00Z",
 			body: expectedBody,
 			bodyHash:
-				"f0c01ddce626b60e0a52821466e7f14f6ceef02add31d7f1cbad94bcc633409e",
+				"aa2326d32a204f5dd3c71bdc38d6a7b8e1e54a3a19914468a153905df3bd5c71",
 		});
 		expect(prepared.body).toBeInstanceOf(Buffer);
 		expect(prepared.bodyHash).toMatch(/^[0-9a-f]{64}$/);
@@ -126,7 +130,7 @@ describe("prepareTelemetryReport", () => {
 		}
 	});
 
-	it("requires an object payload with only v2 wire fields", () => {
+	it("requires an object payload with only wire fields", () => {
 		expectProtocolError(null);
 		expectProtocolError("payload");
 		expectProtocolError({ ...validPayload(), unexpected: true });
@@ -143,9 +147,39 @@ describe("prepareTelemetryReport", () => {
 		expectProtocolError(nonEnumerableField);
 	});
 
-	it("rejects version 1.0", () => {
-		expectProtocolError({ ...validPayload(), version: "1.0" });
+	it.each(["1.0", "2.0"])("rejects version %s", (version) => {
+		expectProtocolError({ ...validPayload(), version });
 	});
+
+	it("requires the domain field even when no domain is known", () => {
+		const withoutDomain: Partial<TelemetryPayload> = validPayload();
+		delete withoutDomain.domain;
+		expectProtocolError(withoutDomain);
+
+		const prepared = prepareTelemetryReport({ ...validPayload(), domain: null }, NOW);
+		expect(JSON.parse(prepared.body.toString("utf8"))).toHaveProperty("domain", null);
+	});
+
+	it.each(vectorFile.domains.accepted)("accepts the domain %s", (domain) => {
+		expect(isTelemetryDomain(domain)).toBe(true);
+		const { body } = prepareTelemetryReport({ ...validPayload(), domain }, NOW);
+		expect(JSON.parse(body.toString("utf8")).domain).toBe(domain);
+	});
+
+	it.each([...vectorFile.domains.refused, "Time.Example.com", `${"a".repeat(64)}.de`])(
+		"refuses the domain %j",
+		(domain) => {
+			expect(isTelemetryDomain(domain)).toBe(false);
+			expectProtocolError({ ...validPayload(), domain });
+		},
+	);
+
+	it.each(["", "not base64", "MCowBQYDK2VwAyEA", `${vectorFile.key.publicKey}\n`])(
+		"refuses the public key %j",
+		(public_key) => {
+			expectProtocolError({ ...validPayload(), public_key });
+		},
+	);
 
 	it("rejects non-v4 and uppercase deployment IDs", () => {
 		expectProtocolError({
@@ -398,6 +432,47 @@ describe("buildTelemetrySignedContent", () => {
 	});
 });
 
+// The vectors come from the receiver's repository (docs/telemetry-protocol-vectors.json).
+// Ed25519 is deterministic, so our requests must match them byte for byte.
+describe("protocol 2.1 test vectors", () => {
+	const signingKey = parseTelemetrySigningKey(
+		JSON.stringify({
+			version: 1,
+			private_key_pkcs8_pem: createPrivateKey({
+				key: Buffer.from(vectorFile.key.pkcs8DerBase64, "base64"),
+				format: "der",
+				type: "pkcs8",
+			}).export({ format: "pem", type: "pkcs8" }),
+			public_key_spki_base64: vectorFile.key.publicKey,
+		}),
+	);
+
+	it.each(vectorFile.vectors)("produces the signed request $name", (vector) => {
+		const report = prepareTelemetryReport(
+			JSON.parse(vector.body),
+			Temporal.Instant.from(vectorFile.now),
+		);
+
+		expect(report.body.toString("utf8")).toBe(vector.body);
+		expect(report.bodyHash).toBe(vector.bodySha256);
+		expect(
+			createTelemetryAuthHeaders({
+				report,
+				signingKey,
+				now: Temporal.Instant.from(vector.headers["X-Z8-Signed-At"]),
+				nonce: vector.headers["X-Z8-Nonce"],
+			}),
+		).toEqual(vector.headers);
+		expect(
+			buildTelemetrySignedContent({
+				deploymentId: vector.headers["X-Z8-Deployment-Id"],
+				signedAt: vector.headers["X-Z8-Signed-At"],
+				nonce: vector.headers["X-Z8-Nonce"],
+				bodyHash: report.bodyHash,
+			}),
+		).toBe(vector.signedContent);
+	});
+});
 describe("createTelemetryAuthHeaders", () => {
 	it("signs the exact content and returns only the required matching headers", () => {
 		const report = preparedReport();

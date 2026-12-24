@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OffdotTimeLogo } from "@/components/brand/offdot-time-logo";
+import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
 import { MfaRequirements } from "@/components/organization-mfa/requirements";
 import { MfaSignOut } from "@/components/organization-mfa/sign-out";
 import { MfaVerification } from "@/components/organization-mfa/verification";
@@ -146,6 +147,7 @@ export default function MfaPage({
 }) {
 	return (
 		<RouteTranslationBoundary route="/mfa" params={params}>
+			<RequestBrandColors />
 			<Suspense
 				fallback={
 					<LoadingRegion

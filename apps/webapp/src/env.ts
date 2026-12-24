@@ -144,6 +144,8 @@ const parsedEnv = createEnv({
 		ENABLE_CRON_JOBS: z.string().optional(),
 		RETIRE_LEGACY_ESCALATION_SCHEDULERS: z.enum(["true", "false"]).optional(),
 		TELEMETRY_ENABLED: z.enum(["true", "false"]).default("true"),
+		// The license the operator declares for this installation; see lib/installation.ts.
+		LICENSE_TYPE: z.enum(["community", "enterprise"]).default("community"),
 		WORKER_CONCURRENCY: z.string().optional(),
 		CRON_SECRET: z.string().min(1).optional(),
 
@@ -364,6 +366,7 @@ const parsedEnv = createEnv({
 		ENABLE_CRON_JOBS: process.env.ENABLE_CRON_JOBS,
 		RETIRE_LEGACY_ESCALATION_SCHEDULERS: process.env.RETIRE_LEGACY_ESCALATION_SCHEDULERS,
 		TELEMETRY_ENABLED: process.env.TELEMETRY_ENABLED,
+		LICENSE_TYPE: process.env.LICENSE_TYPE,
 		WORKER_CONCURRENCY: process.env.WORKER_CONCURRENCY,
 		CRON_SECRET: process.env.CRON_SECRET,
 		VAULT_ADDR: process.env.VAULT_ADDR,

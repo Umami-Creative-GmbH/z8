@@ -57,6 +57,9 @@ vi.mock("@/lib/effect/runtime", async () => {
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/enterprise-identity/sso-provider-api", () => mocks.sso);
 vi.mock("@/lib/domain", () => mocks.domain);
+vi.mock("@/lib/storage/s3-client", () => ({
+	getPublicUrl: (key: string) => `https://files.example.com/public/${key}`,
+}));
 vi.mock("@/lib/social-oauth", () => mocks.socialOAuth);
 vi.mock("@/lib/vault", () => mocks.vault);
 vi.mock("./identity-setup-record", () => ({
@@ -253,6 +256,76 @@ describe("enterprise settings actions", () => {
 			code: "AuthorizationError",
 		});
 		expectNothingTouched();
+	});
+
+	it("saves brand colors only as hex values and passes a reset through", async () => {
+		for (const primaryColor of ["blue", "#12345", "#fff}body{display:none"]) {
+			await expect(actions.updateBrandingAction({ primaryColor })).resolves.toMatchObject({
+				success: false,
+			});
+		}
+		expect(mocks.domain.updateOrganizationBranding).not.toHaveBeenCalled();
+
+		const saved = { primaryColor: "#0F62FE", accentColor: null };
+		await expect(actions.updateBrandingAction(saved)).resolves.toMatchObject({ success: true });
+		expect(mocks.domain.updateOrganizationBranding).toHaveBeenCalledWith("org-1", saved);
+	});
+
+	describe("branding images", () => {
+		const files = "https://files.example.com/public";
+		const logoUrl = `${files}/branding/logos/org-1-1798064347629.webp`;
+		const backgroundImageUrl = `${files}/branding/backgrounds/org-1-1798064347912.webp`;
+
+		beforeEach(() => {
+			mocks.domain.getOrganizationBranding.mockResolvedValue({
+				logoUrl: null,
+				backgroundImageUrl: null,
+			});
+		});
+
+		it("saves images the organization uploaded, and their removal", async () => {
+			for (const input of [
+				{ logoUrl, backgroundImageUrl },
+				{ logoUrl: null, backgroundImageUrl: null },
+			]) {
+				await expect(actions.updateBrandingAction(input)).resolves.toMatchObject({ success: true });
+				expect(mocks.domain.updateOrganizationBranding).toHaveBeenLastCalledWith("org-1", input);
+			}
+		});
+
+		it.each([
+			["another site", "https://tracker.example.net/branding/backgrounds/org-1-1.webp"],
+			["a site that only starts like the storage", "https://files.example.com.evil.test/a.webp"],
+			["another organization", `${files}/branding/backgrounds/org-2-1.webp`],
+			["an organization whose id only starts the same", `${files}/branding/backgrounds/org-1-2-1.webp`],
+			["another folder", logoUrl],
+			["a path that leaves the folder", `${files}/branding/backgrounds/org-1-/../x.webp`],
+			["a page of the app", "/api/auth/sign-out"],
+			["blank text", "   "],
+		])("refuses a background from %s", async (_case, url) => {
+			await expect(
+				actions.updateBrandingAction({ backgroundImageUrl: url }),
+			).resolves.toMatchObject({ success: false, code: "ValidationError" });
+			expect(mocks.domain.updateOrganizationBranding).not.toHaveBeenCalled();
+		});
+
+		it("refuses a logo from another site", async () => {
+			await expect(
+				actions.updateBrandingAction({ logoUrl: "https://tracker.example.net/logo.webp" }),
+			).resolves.toMatchObject({ success: false, code: "ValidationError" });
+			expect(mocks.domain.updateOrganizationBranding).not.toHaveBeenCalled();
+		});
+
+		it("keeps an image saved before the storage address changed", async () => {
+			const stored = "https://old-files.example.com/branding/logos/org-1-1.webp";
+			mocks.domain.getOrganizationBranding.mockResolvedValue({
+				logoUrl: stored,
+				backgroundImageUrl: null,
+			});
+			const input = { logoUrl: stored, backgroundImageUrl: null, appName: "Acme" };
+			await expect(actions.updateBrandingAction(input)).resolves.toMatchObject({ success: true });
+			expect(mocks.domain.updateOrganizationBranding).toHaveBeenCalledWith("org-1", input);
+		});
 	});
 
 	it("registers SAML metadata in Better Auth 1.7's IdP metadata envelope for the session's organization", async () => {

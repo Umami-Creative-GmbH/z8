@@ -28,6 +28,8 @@ data:
   worker-concurrency: "5"
   enable-cron-jobs: "true"
   telemetry-enabled: "true"
+  # "enterprise" if you have an enterprise license, otherwise "community"
+  license-type: "community"
 
   # Email
   email-from: "noreply@yourdomain.com"

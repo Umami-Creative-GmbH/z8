@@ -696,9 +696,13 @@ export const CRON_JOBS = {
 				await import("@/lib/telemetry");
 			const { deploymentId } = await getOrCreateTelemetryIdentity();
 			const metrics = await calculateTelemetryMetrics();
-			const success = await sendTelemetryReport(deploymentId, metrics);
-			if (!success) {
+			const outcome = await sendTelemetryReport(deploymentId, metrics);
+			if (outcome === "failed") {
 				throw new Error("Telemetry send failed");
+			}
+			// The sender has logged these. Throwing would log them twice more.
+			if (outcome !== "sent") {
+				return { success: false, message: `Telemetry report ${outcome}` };
 			}
 
 			return { success: true, message: "Telemetry sent" };

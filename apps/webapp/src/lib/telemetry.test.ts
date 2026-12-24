@@ -4,31 +4,24 @@ import { fileURLToPath } from "node:url";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { countDistinctSpy } = vi.hoisted(() => ({
-	countDistinctSpy: vi.fn(),
+const installation = vi.hoisted(() => ({
+	countActiveUsers: vi.fn(),
+	getInstallationDomain: vi.fn(),
+	getInstallationLicenseType: vi.fn(),
 }));
 
-vi.mock("drizzle-orm", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("drizzle-orm")>();
-	return {
-		...actual,
-		countDistinct: (column: Parameters<typeof actual.countDistinct>[0]) => {
-			countDistinctSpy(column);
-			return actual.countDistinct(column);
-		},
-	};
-});
+vi.mock("@/lib/installation", () => installation);
 vi.mock("@/db", () => ({ db: {} }));
 vi.mock("@/lib/logger", () => ({
 	createLogger: () => ({
 		debug: vi.fn(),
 		error: vi.fn(),
 		info: vi.fn(),
+		warn: vi.fn(),
 	}),
 }));
 
 import { db } from "@/db";
-import * as authSchema from "@/db/auth-schema";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import {
 	calculateTelemetryMetrics,
@@ -61,12 +54,11 @@ const METRICS: TelemetryMetrics = {
 };
 
 describe("calculateTelemetryMetrics", () => {
-	it("counts distinct active users while retaining the session creation count", async () => {
+	it("reports the installation's active user count and license type", async () => {
+		installation.countActiveUsers.mockResolvedValue(2);
+		installation.getInstallationLicenseType.mockReturnValue("enterprise");
 		const select = vi
 			.fn()
-			.mockReturnValueOnce({
-				from: () => ({ where: async () => [{ count: 2 }] }),
-			})
 			.mockReturnValueOnce({ from: async () => [{ count: 3 }] })
 			.mockReturnValueOnce({
 				from: () => ({ where: async () => [{ count: 11 }] }),
@@ -81,12 +73,8 @@ describe("calculateTelemetryMetrics", () => {
 			totalOrganizations: 3,
 			totalEmployees: 11,
 			sessionsCreated24h: 5,
-			licenseType: "community",
+			licenseType: "enterprise",
 		});
-		expect(countDistinctSpy).toHaveBeenCalledExactlyOnceWith(
-			authSchema.session.userId,
-		);
-		expect(select).toHaveBeenCalledTimes(4);
 	});
 });
 
@@ -210,7 +198,7 @@ describe("getOrCreateTelemetryIdentity", () => {
 		).toEqual(identity.signingKey);
 	});
 
-	it("concurrent initializations converge and log the public key once", async () => {
+	it("concurrent initializations converge and log the new identity once", async () => {
 		const store = new MemoryTelemetryConfigStore();
 		const info = vi.fn();
 
@@ -222,24 +210,19 @@ describe("getOrCreateTelemetryIdentity", () => {
 		expect(second).toEqual(first);
 		expect(info).toHaveBeenCalledOnce();
 		expect(info).toHaveBeenCalledWith(
-			{
-				deploymentId: first.deploymentId,
-				publicKeySpkiBase64: first.signingKey.public_key_spki_base64,
-			},
+			{ deploymentId: first.deploymentId },
 			"Generated telemetry signing identity",
 		);
 	});
 
-	it("logs the winner public key without exposing private material", async () => {
+	it("logs a new identity without exposing private material", async () => {
 		const store = new MemoryTelemetryConfigStore();
 		const info = vi.fn();
 
 		const identity = await getOrCreateTelemetryIdentity({ store, info });
 		const serializedLogs = JSON.stringify(info.mock.calls);
 
-		expect(serializedLogs).toContain(
-			identity.signingKey.public_key_spki_base64,
-		);
+		expect(serializedLogs).toContain(identity.deploymentId);
 		expect(serializedLogs).not.toContain(
 			identity.signingKey.private_key_pkcs8_pem,
 		);
@@ -349,6 +332,8 @@ function senderHarness(
 	const requests: Array<{ url: string; init: RequestInit }> = [];
 	const sleep = vi.fn(async (_milliseconds: number) => undefined);
 	const error = vi.fn();
+	const warn = vi.fn();
+	const getDomain = vi.fn((): string | null => "time.example.com");
 	let nowIndex = 0;
 	const fetch = vi.fn(
 		async (url: string | URL | Request, init?: RequestInit) => {
@@ -370,6 +355,8 @@ function senderHarness(
 		requests,
 		sleep,
 		error,
+		warn,
+		getDomain,
 		fetch,
 		now,
 		dependencies: {
@@ -377,6 +364,8 @@ function senderHarness(
 			sleep,
 			now,
 			error,
+			warn,
+			getDomain,
 			info: vi.fn(),
 			getIdentity: vi.fn(async () => ({
 				deploymentId: DEPLOYMENT_ID,
@@ -388,10 +377,12 @@ function senderHarness(
 	};
 }
 
-describe("signed telemetry v2 sender", () => {
-	it("sends exact v2 bytes and fresh, verifiable authentication on retry", async () => {
+describe("signed telemetry sender", () => {
+	it.each([
+		500, 503,
+	])("retries HTTP %s with the same bytes and fresh, verifiable authentication", async (status) => {
 		const harness = senderHarness([
-			jsonResponse(503, { code: "unavailable" }),
+			jsonResponse(status, { code: "unavailable" }),
 			jsonResponse(200, successBody({ idempotent: true })),
 		]);
 
@@ -401,7 +392,7 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				harness.dependencies,
 			),
-		).resolves.toBe(true);
+		).resolves.toBe("sent");
 		expect(harness.sleep).toHaveBeenCalledWith(1000);
 		expect(harness.dependencies.prepareReport).toHaveBeenCalledOnce();
 		expect(harness.dependencies.createAuthHeaders).toHaveBeenCalledTimes(2);
@@ -414,9 +405,11 @@ describe("signed telemetry v2 sender", () => {
 		expect(second?.init.body).toBe(first?.init.body);
 		const body = first?.init.body as Buffer;
 		expect(JSON.parse(body.toString("utf8"))).toEqual({
-			version: "2.0",
+			version: "2.1",
 			deployment_id: DEPLOYMENT_ID,
 			timestamp: "2026-07-18T10:00:00Z",
+			public_key: harness.signingKey.public_key_spki_base64,
+			domain: "time.example.com",
 			metrics: {
 				active_users_24h: 4,
 				total_organizations: 2,
@@ -478,64 +471,42 @@ describe("signed telemetry v2 sender", () => {
 		);
 	});
 
+	it("sends the domain that is configured at the time of the report", async () => {
+		const harness = senderHarness([
+			jsonResponse(200, successBody()),
+			jsonResponse(200, successBody()),
+		]);
+		harness.getDomain.mockReturnValueOnce(null).mockReturnValueOnce("new.example.com");
+
+		for (let run = 0; run < 2; run += 1) {
+			await sendTelemetryReportWithDependencies(DEPLOYMENT_ID, METRICS, harness.dependencies);
+		}
+
+		expect(
+			harness.requests.map(({ init }) => JSON.parse(String(init.body)).domain),
+		).toEqual([null, "new.example.com"]);
+	});
+
 	it.each([
-		["delta seconds", "5", "2026-07-18T10:00:00Z", 5000],
-		["invalid", "tomorrow-ish", "2026-07-18T10:00:00Z", 1000],
-		["non-HTTP date", "2026-07-18T10:00:07Z", "2026-07-18T10:00:00Z", 1000],
-		["missing", null, "2026-07-18T10:00:00Z", 1000],
-		["overflow", "999999999999999999999", "2026-07-18T10:00:00Z", 1000],
-	])("respects %s Retry-After", async (_name, retryAfter, attemptNow, expectedDelay) => {
-		const headers =
-			retryAfter === null ? undefined : { "Retry-After": retryAfter };
-		const harness = senderHarness(
-			[
-				jsonResponse(429, { code: "rate_limited" }, headers),
-				jsonResponse(200, successBody()),
-			],
-			["2026-07-18T09:59:59Z", attemptNow, "2026-07-18T10:00:08Z"],
-		);
+		"TELEMETRY_RATE_LIMITED",
+		"REGISTRATION_LIMIT_REACHED",
+	])("leaves %s to the next daily run without waiting", async (code) => {
+		const harness = senderHarness([
+			jsonResponse(429, { code }, { "Retry-After": "86400" }),
+			jsonResponse(200, successBody()),
+		]);
 
-		await sendTelemetryReportWithDependencies(
-			DEPLOYMENT_ID,
-			METRICS,
-			harness.dependencies,
+		await expect(
+			sendTelemetryReportWithDependencies(DEPLOYMENT_ID, METRICS, harness.dependencies),
+		).resolves.toBe("postponed");
+		expect(harness.fetch).toHaveBeenCalledOnce();
+		expect(harness.sleep).not.toHaveBeenCalled();
+		expect(harness.warn).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ code, status: 429 }),
+			"Telemetry report postponed to the next daily run",
 		);
-
-		expect(harness.sleep).toHaveBeenCalledWith(expectedDelay);
+		expect(harness.error).not.toHaveBeenCalled();
 	});
-
-	it("calculates an HTTP-date Retry-After from the response processing instant", async () => {
-		const harness = senderHarness(
-			[
-				jsonResponse(
-					429,
-					{ code: "rate_limited" },
-					{ "Retry-After": "Sat, 18 Jul 2026 10:00:07 GMT" },
-				),
-				jsonResponse(200, successBody()),
-			],
-			[
-				"2026-07-18T09:59:59Z",
-				"2026-07-18T10:00:00Z",
-				"2026-07-18T10:00:03Z",
-				"2026-07-18T10:00:08Z",
-			],
-		);
-
-		await sendTelemetryReportWithDependencies(
-			DEPLOYMENT_ID,
-			METRICS,
-			harness.dependencies,
-		);
-
-		expect(harness.sleep).toHaveBeenCalledWith(4000);
-		const sentHeaders = harness.requests.map(
-			({ init }) => new Headers(init.headers),
-		);
-		expect(sentHeaders[0]?.get("x-z8-signed-at")).toBe("2026-07-18T10:00:00Z");
-		expect(sentHeaders[1]?.get("x-z8-signed-at")).toBe("2026-07-18T10:00:08Z");
-	});
-
 	it.each([
 		["network rejection", new TypeError("fetch failed")],
 		[
@@ -556,7 +527,7 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				harness.dependencies,
 			),
-		).resolves.toBe(false);
+		).resolves.toBe("failed");
 		expect(harness.fetch).toHaveBeenCalledTimes(3);
 		expect(harness.sleep.mock.calls).toEqual([[1000], [2000]]);
 	});
@@ -573,7 +544,7 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				harness.dependencies,
 			),
-		).resolves.toBe(true);
+		).resolves.toBe("sent");
 		expect(harness.error).toHaveBeenCalledWith(
 			expect.objectContaining({ category: "timeout" }),
 			"Telemetry request failed",
@@ -597,7 +568,7 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				harness.dependencies,
 			),
-		).resolves.toBe(true);
+		).resolves.toBe("sent");
 		expect(harness.fetch).toHaveBeenCalledTimes(2);
 		expect(harness.sleep).toHaveBeenCalledWith(1000);
 	});
@@ -618,7 +589,7 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				harness.dependencies,
 			),
-		).resolves.toBe(true);
+		).resolves.toBe("sent");
 		expect(harness.fetch).toHaveBeenCalledTimes(2);
 		expect(harness.sleep).toHaveBeenCalledWith(1000);
 		const [firstBody, secondBody] = harness.requests.map(
@@ -644,14 +615,14 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				harness.dependencies,
 			),
-		).resolves.toBe(false);
+		).resolves.toBe("refused");
 		expect(harness.fetch).toHaveBeenCalledOnce();
 		expect(harness.sleep).not.toHaveBeenCalled();
 	});
 
 	it.each([
-		400, 401, 409, 413, 201, 204,
-	])("treats HTTP %s as terminal", async (status) => {
+		400, 401, 403, 409, 413, 201, 204,
+	])("logs a refusal with HTTP %s once and does not retry", async (status) => {
 		const harness = senderHarness([
 			jsonResponse(status, { code: "terminal" }),
 			jsonResponse(200, successBody()),
@@ -663,7 +634,11 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				harness.dependencies,
 			),
-		).resolves.toBe(false);
+		).resolves.toBe("refused");
+		expect(harness.error).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ category: "receiver", status }),
+			"Telemetry receiver refused report",
+		);
 		expect(harness.fetch).toHaveBeenCalledOnce();
 		expect(harness.sleep).not.toHaveBeenCalled();
 	});
@@ -679,7 +654,7 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				harness.dependencies,
 			),
-		).resolves.toBe(true);
+		).resolves.toBe("sent");
 	});
 
 	it.each([
@@ -711,7 +686,7 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				harness.dependencies,
 			),
-		).resolves.toBe(false);
+		).resolves.toBe("failed");
 	});
 
 	it("logs status 200 for a malformed success response", async () => {
@@ -802,7 +777,7 @@ describe("signed telemetry v2 sender", () => {
 				METRICS,
 				mismatch.dependencies,
 			),
-		).resolves.toBe(false);
+		).resolves.toBe("failed");
 		expect(mismatch.fetch).not.toHaveBeenCalled();
 
 		const invalid = senderHarness([jsonResponse(200, successBody())]);
@@ -812,7 +787,7 @@ describe("signed telemetry v2 sender", () => {
 				{ ...METRICS, totalEmployees: Number.NaN },
 				invalid.dependencies,
 			),
-		).resolves.toBe(false);
+		).resolves.toBe("failed");
 		expect(invalid.fetch).not.toHaveBeenCalled();
 	});
 
@@ -839,7 +814,7 @@ describe("signed telemetry v2 sender", () => {
 
 		await expect(
 			sendTelemetryReport("223e4567-e89b-42d3-a456-426614174000", METRICS),
-		).resolves.toBe(false);
+		).resolves.toBe("failed");
 		expect(fetchSpy).not.toHaveBeenCalled();
 		fetchSpy.mockRestore();
 	});

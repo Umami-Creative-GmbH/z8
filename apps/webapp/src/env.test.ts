@@ -251,6 +251,20 @@ describe("env", () => {
 		);
 	});
 
+	test("declares a community license unless the operator sets enterprise", async () => {
+		expect((await importEnv({ LICENSE_TYPE: undefined })).env.LICENSE_TYPE).toBe("community");
+		expect((await importEnv({ LICENSE_TYPE: "" })).env.LICENSE_TYPE).toBe("community");
+		expect((await importEnv({ LICENSE_TYPE: "enterprise" })).env.LICENSE_TYPE).toBe("enterprise");
+	});
+
+	test("rejects unknown license types", async () => {
+		vi.spyOn(process, "exit").mockImplementation((code) => {
+			throw new Error(`process.exit:${code}`);
+		});
+
+		await expect(importEnv({ LICENSE_TYPE: "Enterprise" })).rejects.toThrow("process.exit:1");
+	});
+
 	test("fails validation when the Scaleway provider is missing credentials", async () => {
 		vi.spyOn(process, "exit").mockImplementation((code) => {
 			throw new Error(`process.exit:${code}`);

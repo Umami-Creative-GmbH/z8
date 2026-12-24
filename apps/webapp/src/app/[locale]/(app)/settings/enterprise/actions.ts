@@ -33,6 +33,7 @@ import {
 	verifyDomainOwnership,
 	withUsableSsoProvider,
 } from "@/lib/domain";
+import { parseBrandColor } from "@/lib/domain/brand-colors";
 import { SSO_BUTTON_ICONS, SSO_BUTTON_LABEL_MAX_LENGTH } from "@/lib/domain/sso-button";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { selectVerifiedEnterpriseIdentityDomain } from "@/lib/enterprise-identity/enforcement";
@@ -64,6 +65,7 @@ import {
 	listOrgSocialOAuthConfigs,
 	updateSocialOAuthConfig,
 } from "@/lib/social-oauth";
+import { isUploadedBrandingImageUrl } from "@/lib/storage/branding-image";
 import { deleteOrgSecret, storeOrgSecret } from "@/lib/vault";
 import { enterpriseWork, notFound, refuse, withDatabase } from "./enterprise-work";
 import {
@@ -977,6 +979,16 @@ export const getBrandingAction = organizationAction(
 );
 
 const brandingText = z.string().max(2048).nullable().optional();
+const brandingColor = z
+	.string()
+	.refine((value) => parseBrandColor(value) !== null, "Enter a hex color such as #3b82f6")
+	.nullable()
+	.optional();
+
+const brandingImages = [
+	{ field: "logoUrl", type: "branding-logo" },
+	{ field: "backgroundImageUrl", type: "branding-background" },
+] as const;
 
 export const updateBrandingAction = organizationAction(
 	{
@@ -986,12 +998,21 @@ export const updateBrandingAction = organizationAction(
 			logoUrl: brandingText,
 			backgroundImageUrl: brandingText,
 			appName: z.string().max(255).nullable().optional(),
-			primaryColor: z.string().max(64).nullable().optional(),
-			accentColor: z.string().max(64).nullable().optional(),
+			primaryColor: brandingColor,
+			accentColor: brandingColor,
 		}),
 	},
 	({ organizationId, input }) =>
 		enterpriseWork("Unable to save the branding", async () => {
+			const stored = await getOrganizationBranding(organizationId);
+			for (const { field, type } of brandingImages) {
+				const url = input[field];
+				// A saved image stays valid when the public storage address changes later.
+				if (url == null || url === stored[field]) continue;
+				if (!isUploadedBrandingImageUrl(url, type, organizationId)) {
+					refuse("Branding images must be uploaded here");
+				}
+			}
 			await updateOrganizationBranding(organizationId, input);
 			revalidatePath("/settings/enterprise/domains");
 		}),

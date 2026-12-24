@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { AuthBackground } from "@/components/auth-background";
 import { AuthShellControls } from "@/components/auth-shell-controls";
+import { BrandColors } from "@/components/brand-colors/brand-colors";
 import { InfoFooter } from "@/components/info-footer";
 import { AuthContentLoading } from "@/components/shells/auth-content-loading";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -15,9 +16,11 @@ import { DomainAuthProvider } from "@/lib/auth/domain-auth-context";
 import {
 	classifyDomainHost,
 	type DomainAuthContext,
-	getDomainConfig,
-	getPlatformDomainConfig,
 } from "@/lib/domain";
+import {
+	getRequestDomainConfig,
+	getRequestPlatformDomainConfig,
+} from "@/lib/domain/request-domain-config";
 import { getCustomDomainFromHeaders } from "@/lib/domain/request-domain";
 import { getCookieConsentScript } from "@/lib/platform-settings";
 import { getDevelopmentTurnstileKeys } from "@/lib/turnstile/development-keys";
@@ -108,7 +111,7 @@ export async function AuthLayoutContent({
 
 	// Fetch domain config if on a platform or custom domain, otherwise use global config
 	let domainContext: DomainAuthContext | null = null;
-	const platformDomainContext = await getPlatformDomainConfig(host ?? "");
+	const platformDomainContext = await getRequestPlatformDomainConfig(host ?? "");
 	const globalTurnstileSiteKey =
 		getDevelopmentTurnstileKeys(host)?.siteKey ??
 		env.TURNSTILE_SITE_KEY ??
@@ -125,7 +128,7 @@ export async function AuthLayoutContent({
 	} else if (domainClassification?.type === "platformOrganization") {
 		notFound();
 	} else if (customDomain) {
-		domainContext = await getDomainConfig(customDomain);
+		domainContext = await getRequestDomainConfig(customDomain);
 	} else {
 		// Main domain: use global Turnstile config from env vars
 		domainContext = {
@@ -167,6 +170,7 @@ export async function AuthLayoutContent({
 
 	return (
 		<DomainAuthProvider domainContext={domainContext}>
+			<BrandColors branding={domainContext?.branding} />
 			{/* Cookie consent script - injected on auth pages only */}
 			{cookieConsentScriptProps.src ? (
 				<Script
@@ -194,7 +198,8 @@ export async function AuthLayoutContent({
 					<div className="w-full max-w-3xl">{children}</div>
 				</main>
 
-				<div className="pt-2 pb-2 drop-shadow-sm">
+				{/* Any image can sit behind the footer, so it gets the controls' dark backing. */}
+				<div className="mb-2 max-w-full self-center rounded-lg border border-white/20 bg-slate-950/85 px-4 py-2 shadow-lg shadow-slate-950/20 backdrop-blur-xl [&_*]:!text-white [&_a]:rounded-sm [&_a:hover]:underline [&_a:hover]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-white">
 					<InfoFooter />
 				</div>
 			</section>

@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { registerCustomDomain } from "./domain-service";
+import { registerCustomDomain, updateOrganizationBranding } from "./domain-service";
 
-const { env, findFirst, values } = vi.hoisted(() => ({
+const { env, findBranding, findFirst, set, values } = vi.hoisted(() => ({
 	env: { PLATFORM_DOMAIN: "Tenants.Example.Net.:443", MAIN_DOMAIN: "ui.example.org" },
+	findBranding: vi.fn(),
 	findFirst: vi.fn(),
+	set: vi.fn(),
 	values: vi.fn(),
 }));
 
@@ -11,7 +13,11 @@ vi.mock("@/lib/social-oauth", () => ({ getConfiguredProviders: vi.fn() }));
 vi.mock("@/env", () => ({ env }));
 vi.mock("@/db", () => ({
 	db: {
-		query: { organizationDomain: { findFirst } },
+		query: {
+			organizationDomain: { findFirst },
+			organizationBranding: { findFirst: findBranding },
+		},
+		update: () => ({ set }),
 		insert: () => ({ values }),
 	},
 }));
@@ -51,5 +57,42 @@ describe("custom domain registration", () => {
 				domainVerified: false,
 			}),
 		);
+	});
+});
+
+describe("organization branding update", () => {
+	const stored = {
+		logoUrl: "/logo.png",
+		backgroundImageUrl: "/background.png",
+		appName: "Acme",
+		primaryColor: "#0f62fe",
+		accentColor: "#ff0000",
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		findBranding.mockResolvedValue(stored);
+		set.mockReturnValue({ where: async () => undefined });
+	});
+
+	it("clears fields set to null", async () => {
+		const cleared = {
+			logoUrl: null,
+			backgroundImageUrl: null,
+			appName: null,
+			primaryColor: null,
+			accentColor: null,
+		};
+		await updateOrganizationBranding("org", cleared);
+		expect(set).toHaveBeenCalledWith(cleared);
+	});
+
+	it("keeps fields that are left out", async () => {
+		await updateOrganizationBranding("org", { primaryColor: "#123456", accentColor: null });
+		expect(set).toHaveBeenCalledWith({
+			...stored,
+			primaryColor: "#123456",
+			accentColor: null,
+		});
 	});
 });

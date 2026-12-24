@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { AuthBackgroundImage } from "@/components/auth-background-image";
 import { selectRandomAuthBackgroundImage } from "@/components/auth-background-images";
+import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
 import { FontSizeToggle } from "@/components/font-size-toggle";
 import { InfoFooter } from "@/components/info-footer";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -83,6 +84,7 @@ async function OnboardingLayoutContent({ children }: { children: React.ReactNode
 
 	return (
 		<div className="relative min-h-svh overflow-x-hidden bg-background">
+			<RequestBrandColors />
 			<AuthBackgroundImage initialImage={backgroundImage} />
 			<section
 				className={`relative z-10 flex min-h-svh flex-col px-4 sm:px-8 lg:px-10 ${pageSafeAreaPaddingClassName}`}

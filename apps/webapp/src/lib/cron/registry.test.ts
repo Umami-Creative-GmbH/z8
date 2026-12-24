@@ -319,7 +319,7 @@ describe("CRON_JOBS telemetry", () => {
 	it("defaults to enabled and sends telemetry", async () => {
 		getOrCreateTelemetryIdentity.mockResolvedValue({ deploymentId });
 		calculateTelemetryMetrics.mockResolvedValue(metrics);
-		sendTelemetryReport.mockResolvedValue(true);
+		sendTelemetryReport.mockResolvedValue("sent");
 
 		const result = await CRON_JOBS["cron:telemetry"].processor({
 			triggeredAt: "2026-06-01T00:00:00.000Z",
@@ -334,10 +334,29 @@ describe("CRON_JOBS telemetry", () => {
 		expect(result).toEqual({ success: true, message: "Telemetry sent" });
 	});
 
+	it.each([
+		["refused", "Telemetry report refused"],
+		["postponed", "Telemetry report postponed"],
+	])(
+		"finishes a %s report without throwing, so it is logged only once",
+		async (outcome, message) => {
+			getOrCreateTelemetryIdentity.mockResolvedValue({ deploymentId });
+			calculateTelemetryMetrics.mockResolvedValue(metrics);
+			sendTelemetryReport.mockResolvedValue(outcome);
+
+			await expect(
+				CRON_JOBS["cron:telemetry"].processor({
+					triggeredAt: "2026-06-01T00:00:00.000Z",
+				}),
+			).resolves.toEqual({ success: false, message });
+			expect(sendTelemetryReport).toHaveBeenCalledOnce();
+		},
+	);
+
 	it("throws when the sender reports failure", async () => {
 		getOrCreateTelemetryIdentity.mockResolvedValue({ deploymentId });
 		calculateTelemetryMetrics.mockResolvedValue(metrics);
-		sendTelemetryReport.mockResolvedValue(false);
+		sendTelemetryReport.mockResolvedValue("failed");
 
 		await expect(
 			CRON_JOBS["cron:telemetry"].processor({
