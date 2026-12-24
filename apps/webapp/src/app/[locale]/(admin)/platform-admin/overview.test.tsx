@@ -11,9 +11,12 @@ const state = vi.hoisted(() => ({
 	denied: false,
 	metricsFailed: false,
 	analyticsFailed: false,
+	fairUse: null as object | null | Error,
+	fairUseReads: 0,
 }));
 vi.mock("@/tolgee/server", () => ({
-	getTranslate: async () => (_key: string, fallback: string) => fallback,
+	getTranslate: async () => (_key: string, fallback: string, params?: Record<string, unknown>) =>
+		fallback.replace(/\{(\w+)\}/g, (_match, name) => String(params?.[name])),
 }));
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
@@ -52,6 +55,14 @@ vi.mock("@/db", () => ({
 		}),
 	},
 }));
+vi.mock("next-intl/server", () => ({ getLocale: async () => "en" }));
+vi.mock("@/lib/fair-use/notice", () => ({
+	getFairUseNotice: async () => {
+		state.fairUseReads++;
+		if (state.fairUse instanceof Error) throw state.fairUse;
+		return state.fairUse;
+	},
+}));
 vi.mock("@/lib/platform-analytics/service", () => ({
 	getPlatformAnalyticsData: async () => {
 		if (state.analyticsFailed) throw Error("read failed");
@@ -78,7 +89,17 @@ vi.mock("@/lib/effect/services/platform-admin.service", () => ({
 	},
 }));
 
+import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import Page from "./page";
+
+const fairUseNotice = (phase: string) => ({
+	activeUsers: 31,
+	countedOn: parsePlainDate("2027-01-20"),
+	limit: 25,
+	startedOn: parsePlainDate("2027-01-08"),
+	phase,
+	gracePeriodEndsOn: parsePlainDate("2027-02-13"),
+});
 
 async function openOverview() {
 	// Static prerender waits for async server children, unlike streamed insertion scripts in jsdom.
@@ -100,6 +121,8 @@ describe("platform overview composition", () => {
 		state.denied = false;
 		state.metricsFailed = false;
 		state.analyticsFailed = false;
+		state.fairUse = null;
+		state.fairUseReads = 0;
 		document.body.innerHTML = "";
 	});
 	it("names platform scope and groups the existing workflows by task", async () => {
@@ -175,5 +198,48 @@ describe("platform overview composition", () => {
 		expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Platform overview");
 		expect(screen.queryByRole("link")).toBeNull();
 		expect(state.read).toBe(0);
+	});
+	it.each([
+		["notification", "The grace period ends on Feb 13, 2027."],
+		["grace", "The grace period ends on Feb 13, 2027."],
+		["graceEnded", "The grace period ended on Feb 13, 2027."],
+	])(
+		"shows the fair use notice with count, limit, next steps and contact in phase %s",
+		async (phase, deadline) => {
+			state.fairUse = fairUseNotice(phase);
+			await openOverview();
+
+			const notice = screen.getByRole("region", { name: "Fair use limit exceeded" });
+			expect(notice.textContent).toContain("31 active users");
+			expect(notice.textContent).toContain("Jan 20, 2027");
+			expect(notice.textContent).toContain("Up to 25 active users");
+			expect(notice.textContent).toContain(deadline);
+			expect(notice.textContent).toContain("enterprise license");
+			expect(
+				within(notice)
+					.getAllByRole("link")
+					.map((link) => link.getAttribute("href")),
+			).toEqual([
+				"mailto:hello@time.offdot.eu",
+				"https://github.com/Umami-Creative-GmbH/offdot.time/blob/main/FairUsagePolicy.md",
+			]);
+		},
+	);
+	it("shows no fair use notice without an excess", async () => {
+		await openOverview();
+		expect(screen.queryByRole("region", { name: "Fair use limit exceeded" })).toBeNull();
+	});
+	it("keeps the overview usable when the fair use notice cannot be read", async () => {
+		state.fairUse = new Error("read failed");
+		await openOverview();
+		expect(screen.queryByRole("region", { name: "Fair use limit exceeded" })).toBeNull();
+		expect(screen.getByRole("link", { name: /Total Users 209/ })).toBeTruthy();
+	});
+	it("never reads the fair use notice for someone who is not a platform administrator", async () => {
+		state.fairUse = fairUseNotice("grace");
+		state.denied = true;
+		await openOverview();
+		expect(screen.queryByRole("region", { name: "Fair use limit exceeded" })).toBeNull();
+		expect(state.fairUseReads).toBe(0);
 	});
 });

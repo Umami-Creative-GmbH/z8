@@ -144,6 +144,7 @@ describe("worker queue action helpers", () => {
 	it("accepts visible cron jobs and rejects hidden or non-cron names", () => {
 		expect(isVisibleCronJobName("cron:export")).toBe(true);
 		expect(isVisibleCronJobName("cron:telemetry")).toBe(false);
+		expect(isVisibleCronJobName("cron:fair-use-check")).toBe(false);
 		expect(isVisibleCronJobName("cron:not-real")).toBe(false);
 		expect(isVisibleCronJobName("email:send")).toBe(false);
 		expect(isVisibleCronJobName("")).toBe(false);

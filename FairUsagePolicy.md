@@ -1,6 +1,6 @@
 # Fair Usage Policy for offdot.time
 
-**Last Updated**: December 23, 2026  
+**Last Updated**: December 24, 2026  
 **Effective Date**: February 1, 2026
 
 ## Overview
@@ -156,15 +156,15 @@ For questions about how your telemetry data is used, contact: **legal@time.offdo
 If your deployment's active user count exceeds 25 users for more than **7 consecutive days**, the following process will be initiated:
 
 #### Phase 1: Notification (Days 1-7)
-- Automated alert displayed in offdot.time admin dashboard
+- Automated alert displayed to platform administrators in the platform administration
 - Warning notification in logs
-- Email notification sent to organization administrators
+- Email notification sent to platform administrators
 - **Duration**: 7 days from first detection
 
 #### Phase 2: Grace Period (Days 8-37)
 - 30-day grace period for awareness and compliance
 - Continued full access to all features
-- Escalation email to organization contacts
+- Escalation email to platform administrators
 - Option to purchase enterprise license immediately
 - **Action required**: Contact sales or enable enterprise license
 
@@ -210,7 +210,7 @@ Enterprise licensing is available for organizations that:
 
 ### How to Obtain an Enterprise License
 
-1. **Contact Sales**: https://time.offdot.eu/pricing
+1. **Contact Sales**: hello@time.offdot.eu
 2. **Discuss Requirements**: Our team will understand your use case and scale
 3. **Custom Pricing**: We'll provide a transparent, customized quote
 4. **Flexible Licensing**: Options for annual, multi-year, or usage-based billing
@@ -284,7 +284,7 @@ The current policy is effective as of **February 1, 2026** and applies to all ne
 For questions about this Fair Usage Policy:
 
 - **Policy Questions**: https://time.offdot.eu/fair-usage-faq
-- **License Upgrade**: hello@time.offdot.eu | https://time.offdot.eu/pricing
+- **License Upgrade**: hello@time.offdot.eu
 - **Compliance Reports**: compliance@time.offdot.eu
 - **Privacy Concerns**: legal@time.offdot.eu
 

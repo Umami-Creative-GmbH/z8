@@ -5,6 +5,7 @@
  * Designed to run via cron (Vercel Cron, external scheduler, etc.)
  */
 
+import { Temporal } from "temporal-polyfill";
 import { db } from "@/db";
 import type { VacationBalanceConfiguration } from "@/lib/absences/types";
 import {
@@ -14,6 +15,13 @@ import {
 	expireCarryoverDays,
 } from "@/lib/absences/vacation.service";
 import { VACATION_AUTOMATION_ACTOR } from "@/lib/absences/vacation-automation-actor";
+import {
+	claimVacationCarryoverRun,
+	completeVacationCarryoverRun,
+	hasCompletedVacationCarryoverRun,
+	releaseVacationCarryoverRun,
+	type VacationCarryoverClaim,
+} from "@/lib/absences/vacation-carryover-run";
 import {
 	accrueDueVacationPeriods,
 	accrueVacationPeriods,
@@ -56,8 +64,39 @@ export interface AccrualJobResult {
 }
 
 /**
- * Run annual carryover for all organizations
- * Should be scheduled to run on January 1st
+ * Claims the scheduled carryover from last year for this run if it is still to do (#2412): in January
+ * of the organization's local calendar, until a finished run is recorded. Null when it is done or
+ * another run is working on it. A year still missing after January is only reported, because HR has
+ * worked with the new balances by then.
+ *
+ * An organization created during the current year has no carryover from last year. Running it would
+ * overwrite the carryover HR enters while setting the organization up.
+ */
+async function claimScheduledCarryover(
+	org: { id: string; createdAt: Date },
+	localDate: Temporal.PlainDate,
+	timezone: string,
+): Promise<VacationCarryoverClaim | null> {
+	const yearStart = localDate.with({ month: 1, day: 1 }).toZonedDateTime(timezone).toInstant();
+	if (Temporal.Instant.compare(instantFromDate(org.createdAt), yearStart) >= 0) return null;
+
+	const fromYear = localDate.year - 1;
+	if (localDate.month === 1) return claimVacationCarryoverRun(org.id, fromYear);
+	if (await hasCompletedVacationCarryoverRun(org.id, fromYear)) return null;
+
+	logger.error(
+		{ organizationId: org.id, fromYear },
+		"Annual carryover was missed: no finished run is recorded and January is over",
+	);
+	return null;
+}
+
+/**
+ * Run annual carryover for all organizations.
+ *
+ * The scheduled run (no argument) runs daily and carries last year over once per organization, on
+ * January 1 or, when that run was missed or failed, on a later day in January. An explicit
+ * `targetYear` always runs, without reading or writing the record of finished runs.
  */
 export async function runAnnualCarryover(
 	targetYear?: number,
@@ -80,15 +119,16 @@ export async function runAnnualCarryover(
 				try {
 					const timezone = org.timezone || "UTC";
 					const zonedCurrentDate = currentDate.toZonedDateTimeISO(timezone);
-					const isCalendarYearStart =
-						zonedCurrentDate.month === 1 && zonedCurrentDate.day === 1;
 					const organizationFromYear = fromYear ?? zonedCurrentDate.year - 1;
 					logger.info(
 						{ organizationId: org.id, organizationName: org.name },
 						"Processing organization",
 					);
 
-					if (!fromYear && !isCalendarYearStart) {
+					const claim = fromYear
+						? undefined
+						: await claimScheduledCarryover(org, zonedCurrentDate.toPlainDate(), timezone);
+					if (claim === null) {
 						logger.info(
 							{ organizationId: org.id },
 							"Carryover not due for organization",
@@ -98,12 +138,21 @@ export async function runAnnualCarryover(
 
 					// Resolve carryover terms independently for each employee in the service.
 					// Run carryover calculation
-					const carryoverResult = await calculateAnnualCarryover(
-						org.id,
-						organizationFromYear,
-						VACATION_AUTOMATION_ACTOR,
-						timezone,
-					);
+					let carryoverResult: CarryoverSummary;
+					try {
+						carryoverResult = await calculateAnnualCarryover(
+							org.id,
+							organizationFromYear,
+							VACATION_AUTOMATION_ACTOR,
+							timezone,
+							claim,
+						);
+					} catch (error) {
+						// The next daily run tries again.
+						if (claim) await releaseVacationCarryoverRun(claim);
+						throw error;
+					}
+					if (claim) await completeVacationCarryoverRun(claim);
 
 					return {
 						result: {
@@ -392,7 +441,7 @@ export async function runVacationAutomation(): Promise<{
 		accrual?: AccrualJobResult;
 	} = {};
 
-	// Run annual carryover daily; January 1 gating decides due orgs.
+	// Run annual carryover daily; the record of finished runs decides which organizations are due.
 	results.carryover = await runAnnualCarryover();
 
 	// Run expiry check daily

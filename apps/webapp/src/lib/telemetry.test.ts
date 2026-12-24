@@ -5,12 +5,14 @@ import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const installation = vi.hoisted(() => ({
-	countActiveUsers: vi.fn(),
 	getInstallationDomain: vi.fn(),
 	getInstallationLicenseType: vi.fn(),
 }));
 
+const getDailyActiveUsers = vi.hoisted(() => vi.fn());
+
 vi.mock("@/lib/installation", () => installation);
+vi.mock("@/lib/fair-use/notice", () => ({ getDailyActiveUsers }));
 vi.mock("@/db", () => ({ db: {} }));
 vi.mock("@/lib/logger", () => ({
 	createLogger: () => ({
@@ -55,7 +57,7 @@ const METRICS: TelemetryMetrics = {
 
 describe("calculateTelemetryMetrics", () => {
 	it("reports the installation's active user count and license type", async () => {
-		installation.countActiveUsers.mockResolvedValue(2);
+		getDailyActiveUsers.mockResolvedValue(2);
 		installation.getInstallationLicenseType.mockReturnValue("enterprise");
 		const select = vi
 			.fn()

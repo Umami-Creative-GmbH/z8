@@ -1,5 +1,6 @@
 import type { Viewport } from "next";
 import { DM_Mono, DM_Sans } from "next/font/google";
+import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { type ReactNode, Suspense } from "react";
 import { BProgressBar } from "@/components/bprogress/bprogress";
@@ -13,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { env } from "@/env";
 import { loadShellTranslations } from "@/tolgee/load-translations";
-import { DEFAULT_LANGUAGE } from "@/tolgee/shared";
+import { ALL_LANGUAGES, DEFAULT_LANGUAGE } from "@/tolgee/shared";
 import "../globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryProvider } from "@/lib/query/provider";
@@ -197,6 +198,9 @@ function AppProviders({
 
 export default async function LocaleLayout({ children, params }: Props) {
 	const { locale } = await params;
+	// Paths the proxy skips, such as /_nextfoo, can arrive here with any first segment.
+	// Reject it outside every Suspense boundary, so the status is a real 404 (#2394).
+	if (!ALL_LANGUAGES.includes(locale)) notFound();
 	setRequestLocale(locale);
 
 	return (
