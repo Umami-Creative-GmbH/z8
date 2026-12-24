@@ -883,9 +883,13 @@ function hasImportedConnectionCall(source: string): boolean {
 }
 
 function findJsxOpeningTagEnd(source: string, start: number): number | undefined {
+	// Type arguments, as in `<Page<Tab> title="…">`, do not end the tag.
+	const typedOpening = /<[A-Za-z][\w.]*<[^<>]*(?:<[^<>]*>[^<>]*)*>/y;
+	typedOpening.lastIndex = start;
+	const attributesStart = start + (typedOpening.exec(source)?.[0].length ?? 0);
 	let braceDepth = 0;
 
-	for (let index = start; index < source.length; index += 1) {
+	for (let index = attributesStart; index < source.length; index += 1) {
 		if (source[index] === "{") {
 			braceDepth += 1;
 		} else if (source[index] === "}") {
@@ -1376,6 +1380,12 @@ describe("page width alignment", () => {
 
 		expect(pageWidthsOf(page('width="standard"'), "Route")).toEqual(["page-standard"]);
 		expect(pageWidthsOf(page("measure"), "Route")).toEqual(["page-frame"]);
+		expect(
+			pageWidthsOf(
+				page('width="standard"').replace("SettingsTabbedPage", "SettingsTabbedPage<HubTab>"),
+				"Route",
+			),
+		).toEqual(["page-standard"]);
 	});
 
 	it("ignores a skeleton that renders inside the caller's frame", () => {

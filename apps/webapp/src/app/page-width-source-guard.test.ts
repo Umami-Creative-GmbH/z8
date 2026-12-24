@@ -188,6 +188,7 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/components/personnel-file/employee-file-workspace.tsx",
 	"src/components/personnel-file/payslip-batches-scope.tsx",
 	"src/components/personnel-file/personnel-files-workspace.tsx",
+	"src/components/settings/contracts/contracts-hub-client.tsx",
 	"src/components/settings/customer-management.tsx",
 	"src/components/settings/enterprise/domains-branding-tabs.tsx",
 	"src/components/settings/location-detail-skeleton.tsx",
@@ -238,28 +239,28 @@ function stripComments(source: string): string {
 
 const LEGACY_CLASS = /(?<![\w/.-])page-(?:frame-full|frame|measure)(?![\w-])/;
 const LEGACY_OPTION = /(?<![\w.$-])measure\s*\??\s*:/;
-const TABBED_PAGE_OR_SKELETON = /\b(?:SettingsTabbedPage|SettingsPageSkeleton)/;
 const TABBED_PAGE_OR_SKELETON_TAG = /^(?:SettingsTabbedPage|SettingsPageSkeleton)$/;
-const LEGACY_OPTION_ON_COMPONENT = /(?<![\w.$-])measure(?![\w(-])/;
+const LEGACY_OPTION_ON_COMPONENT = /\smeasure(?=[\s=]|$)/;
 
-/** The shared settings pieces render the old frame unless they opt in or render no frame. */
-function hasImplicitLegacyFrame(source: string): boolean {
-	return jsxElements(source).some(
-		({ tag, attributes }) =>
+/**
+ * An element that passes the old option, or a shared settings piece that renders the
+ * old frame because it neither opts in nor renders inside the caller's frame.
+ */
+function hasLegacyElement(source: string): boolean {
+	return jsxElements(source).some(({ tag, attributes }) => {
+		const ownAttributes = maskExpressions(attributes);
+		if (LEGACY_OPTION_ON_COMPONENT.test(ownAttributes.replace(/"[^"]*"/g, '""'))) return true;
+		return (
 			TABBED_PAGE_OR_SKELETON_TAG.test(tag) &&
-			!/\swidth="standard"/.test(withoutExpressions(attributes)) &&
-			!/\sframed=\{false\}/.test(attributes),
-	);
+			!/\swidth="standard"/.test(ownAttributes) &&
+			!/\sframed=\{false\}/.test(attributes)
+		);
+	});
 }
 
 function usesLegacyWidth({ source }: SourceFile): boolean {
 	const code = stripComments(source);
-	return (
-		LEGACY_CLASS.test(code) ||
-		LEGACY_OPTION.test(code) ||
-		hasImplicitLegacyFrame(source) ||
-		(TABBED_PAGE_OR_SKELETON.test(code) && LEGACY_OPTION_ON_COMPONENT.test(code))
-	);
+	return LEGACY_CLASS.test(code) || LEGACY_OPTION.test(code) || hasLegacyElement(source);
 }
 
 /** Differences between a recorded list and the files that really need an entry. */
@@ -359,18 +360,27 @@ function toClasses(value: string): string[] {
 
 function jsxElements(source: string): JsxElement[] {
 	const code = stripComments(source);
-	return [...code.matchAll(/<([A-Za-z][\w.]*)(?=[\s/>])/g)].map((match) => {
+	// Type arguments, as in `<Page<Tab> title="…">`, are part of the opening.
+	const opening = /<([A-Za-z][\w.]*)(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?(?=[\s/>])/g;
+	return [...code.matchAll(opening)].map((match) => {
 		const start = match.index + match[0].length;
 		let depth = 0;
+		let isQuoted = false;
 		let end = start;
 		for (; end < code.length; end += 1) {
 			const character = code[end];
+			if (depth === 0 && character === '"') isQuoted = !isQuoted;
+			if (isQuoted) continue;
 			if (character === "{") depth += 1;
 			else if (character === "}") depth -= 1;
 			else if (character === ">" && depth === 0) break;
 		}
 		const attributes = code.slice(start, end);
-		const className = attributes.match(/\bclassName=("[^"]*"|\{[\s\S]*)/)?.[1] ?? "";
+		const classNameStart = maskExpressions(attributes).search(/(?<=\sclassName=)["{]/);
+		const className =
+			classNameStart < 0
+				? ""
+				: (attributes.slice(classNameStart).match(/^(?:"[^"]*"|\{[\s\S]*)/)?.[0] ?? "");
 		return {
 			tag: match[1],
 			isReturned: /\breturn\s*\(?\s*(?:<>\s*)?$/.test(code.slice(0, match.index)),
@@ -380,16 +390,15 @@ function jsxElements(source: string): JsxElement[] {
 	});
 }
 
-/** Attributes without their `{...}` values, so nested elements do not count. */
-function withoutExpressions(attributes: string): string {
+/** Blanks what is inside `{...}` values, so nested elements do not count. Keeps positions. */
+function maskExpressions(attributes: string): string {
 	let depth = 0;
-	return [...attributes]
-		.filter((character) => {
-			if (character === "{") depth += 1;
-			if (character === "}") depth -= 1;
-			return depth === 0 && character !== "}";
-		})
-		.join("");
+	return attributes.replace(/[\s\S]/g, (character) => {
+		if (character === "}") depth -= 1;
+		const isNested = depth > 0;
+		if (character === "{") depth += 1;
+		return isNested ? " " : character;
+	});
 }
 
 /** Cuts a `{...}` attribute value at its closing brace. */
@@ -512,6 +521,8 @@ describe("page width guard rules", () => {
 		"<SettingsTabbedPage measure={isForm} tabs={tabs} />",
 		'<SettingsPageSkeleton measure label="Loading" />',
 		"<SettingsTabbedPage tabs={tabs} />",
+		"<SettingsTabbedPage<HubTab> tabs={tabs} />",
+		'<SettingsTabbedPage width="standard" measure tabs={tabs} />',
 		'<SettingsPageSkeleton label="Loading" />',
 		'<SettingsTabbedPage tabs={[{ panel: <Chart width="standard" /> }]} />',
 		'const tabs = [{ value: "a", measure: true }];',
@@ -526,7 +537,9 @@ describe("page width guard rules", () => {
 		"/** Used to be `page-frame`. */",
 		"// page-measure\nmeasure();\nnew ResizeObserver(measure);",
 		'<SettingsTabbedPage width="standard" tabs={tabs} />',
+		'<SettingsTabbedPage<HubTab> width="standard" tabs={tabs} />',
 		'<SettingsPageSkeleton label="Loading" framed={false} />',
+		'<SettingsPageSkeleton width="standard" label="Loading measure settings" /><p>We measure time</p>',
 	])("accepts %s", (source) => {
 		expect(usesLegacyWidth(file(source))).toBe(false);
 	});
@@ -586,6 +599,8 @@ describe("page width guard rules", () => {
 		'return (\n\t<div className="max-w-2xl p-6" />\n);',
 		'return <div className="flex flex-1 items-center justify-center" />;',
 		'return <main className="mx-auto w-2/3" />;',
+		'return <div title="a > b" className="page-standard mx-auto" />;',
+		'return <Frame header={<div className="flex" />} className="page-standard mx-auto" />;',
 		'return <div className="grid place-items-center" />;',
 	])("reports a page root that sizes or centers itself in %s", (source) => {
 		expect(hasSelfSizedPageRoot(routeFile("team/page.tsx", source))).toBe(true);
