@@ -92,14 +92,31 @@ function formatTimeForMaskedInput(
 	return `${displayHour.toString().padStart(2, "0")}:${match[2]}`;
 }
 
+/**
+ * The typed text as an `HH:mm` draft. A colon separates the hour from the minutes, so `8:00` and
+ * the `:00` left while replacing an hour stay as they are. Without one, the first two digits are
+ * the hour.
+ */
 function formatTypedTimeInput(value: string): string {
+	const colon = value.indexOf(":");
+	if (colon !== -1) {
+		const hour = value.slice(0, colon).replace(/\D/g, "");
+		const minutes = value.slice(colon).replace(/\D/g, "").slice(0, 2);
+		if (hour.length <= 2 && (hour || minutes)) return `${hour}:${minutes}`;
+	}
+
 	const digits = value.replace(/\D/g, "").slice(0, 4);
 
 	if (digits.length <= 2) {
-		return value.endsWith(":") && digits.length === 2 ? `${digits}:` : digits;
+		return digits;
 	}
 
 	return `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
+/** `8:00` as `08:00`; anything else unchanged. */
+function padHour(displayValue: string): string {
+	return /^\d:\d{2}$/.test(displayValue) ? `0${displayValue}` : displayValue;
 }
 
 function parseMaskedTime(
@@ -107,7 +124,7 @@ function parseMaskedTime(
 	timeFormat: TimeFormat,
 	period: Period,
 ): string | null {
-	const match = /^(\d{2}):(\d{2})$/.exec(value);
+	const match = /^(\d{1,2}):(\d{2})$/.exec(value);
 	if (!match) {
 		return null;
 	}
@@ -202,9 +219,9 @@ function TimeInput({
 		typeof displayValue === "string" &&
 		displayValue !== "" &&
 		pickerFormat === "12h"
-			? `${displayValue} ${period}`
+			? `${padHour(displayValue)} ${period}`
 			: typeof displayValue === "string"
-				? displayValue
+				? padHour(displayValue)
 				: "";
 
 	useLayoutEffect(() => {
@@ -295,6 +312,14 @@ function TimeInput({
 		emitChange(nextValue ?? "");
 	}
 
+	/** Two digits only after leaving the field; padding while typing would block replacing a digit. */
+	function handleBlur(event: React.FocusEvent<HTMLInputElement>) {
+		if (typeof displayValue === "string" && parseMaskedTime(displayValue, pickerFormat, period)) {
+			setDisplayValue(padHour(displayValue));
+		}
+		props.onBlur?.(event);
+	}
+
 	/** A pasted whole time replaces the field and sets the period; other text is masked like typing. */
 	function handlePaste(event: React.ClipboardEvent<HTMLInputElement>) {
 		props.onPaste?.(event);
@@ -342,6 +367,7 @@ function TimeInput({
 					className="min-w-0 flex-1 border-0 bg-transparent px-3 py-1 text-base outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed md:text-sm"
 					data-slot="time-input-field"
 					inputMode={props.inputMode ?? "numeric"}
+					onBlur={handleBlur}
 					onChange={(event) =>
 						handleMaskedValueChange(event.currentTarget.value)
 					}
