@@ -9,6 +9,8 @@ import {
 	ChartTooltip,
 	ChartTooltipContent,
 } from "@/components/ui/chart";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
+import { withBucketLabels } from "@/lib/platform-analytics/bucket-labels";
 import type { PlatformAnalyticsData, PlatformAnalyticsPoint } from "@/lib/platform-analytics/types";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
@@ -194,6 +196,8 @@ function AnalyticsChartCard({
 	t: Translate;
 	compact?: boolean;
 }) {
+	const points = withBucketLabels(series, useFormattingLocale());
+
 	return (
 		<Card className={cn("overflow-hidden", compact && "gap-4 border-muted/80 shadow-none")}>
 			<CardHeader>
@@ -225,7 +229,7 @@ function AnalyticsChartCard({
 						config={chartConfig}
 						className={cn("h-[260px] w-full", compact && "h-[180px]")}
 					>
-						<LineChart accessibilityLayer data={series} margin={{ left: 12, right: 12, top: 8 }}>
+						<LineChart accessibilityLayer data={points} margin={{ left: 12, right: 12, top: 8 }}>
 							<CartesianGrid vertical={false} />
 							<XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
 							<YAxis tickLine={false} axisLine={false} tickMargin={8} width={40} />

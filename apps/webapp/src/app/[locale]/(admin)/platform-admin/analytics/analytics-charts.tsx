@@ -9,6 +9,8 @@ import {
 	ChartTooltip,
 	ChartTooltipContent,
 } from "@/components/ui/chart";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
+import { withBucketLabels } from "@/lib/platform-analytics/bucket-labels";
 import type { PlatformAnalyticsData, PlatformAnalyticsPoint } from "@/lib/platform-analytics/types";
 import { cn } from "@/lib/utils";
 
@@ -148,6 +150,8 @@ function AnalyticsChartCard({
 	series: PlatformAnalyticsPoint[];
 	t: Translate;
 }) {
+	const points = withBucketLabels(series, useFormattingLocale());
+
 	return (
 		<section className="min-w-0 space-y-4 border-t pt-5">
 			<div className="space-y-1">
@@ -179,7 +183,7 @@ function AnalyticsChartCard({
 						className="overflow-x-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					>
 						<ChartContainer config={chartConfig} className="h-[300px] w-full min-w-[480px]">
-							<LineChart accessibilityLayer data={series} margin={{ left: 12, right: 12, top: 8 }}>
+							<LineChart accessibilityLayer data={points} margin={{ left: 12, right: 12, top: 8 }}>
 								<CartesianGrid vertical={false} />
 								<XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
 								<YAxis tickLine={false} axisLine={false} tickMargin={8} width={40} />
@@ -220,7 +224,7 @@ function AnalyticsChartCard({
 									</tr>
 								</thead>
 								<tbody>
-									{series.map((point) => (
+									{points.map((point) => (
 										<tr key={point.bucketKey} className="border-t">
 											<th scope="row" className="whitespace-nowrap p-2 font-normal">
 												{point.label}

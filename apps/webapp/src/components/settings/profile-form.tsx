@@ -63,6 +63,7 @@ import {
 } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { UserAvatar } from "@/components/user-avatar";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { useImageUpload } from "@/hooks/use-image-upload";
 import { useAvatarDirectory } from "@/lib/avatar/use-avatar-identity";
 import {
@@ -1076,6 +1077,7 @@ function ProfileBirthdayField({
 	t: TranslationFunction;
 	today: Date;
 }) {
+	const locale = useFormattingLocale();
 	return (
 		<div className="max-w-md space-y-2">
 			<Label htmlFor="birthday">{t("settings.profile.birthday.label", "Birthday")}</Label>
@@ -1091,7 +1093,7 @@ function ProfileBirthdayField({
 					>
 						<IconCalendar className="mr-2 size-4" aria-hidden="true" />
 						{selectedBirthday ? (
-							formatBirthdayDate(selectedBirthday)
+							formatBirthdayDate(selectedBirthday, locale)
 						) : (
 							<span>{t("settings.profile.birthday.placeholder", "Pick your birthday")}</span>
 						)}

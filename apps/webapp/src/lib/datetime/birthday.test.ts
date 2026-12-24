@@ -10,6 +10,8 @@ describe("birthday date helpers", () => {
 	it("formats selected local calendar dates without shifting them to UTC", () => {
 		Settings.defaultZone = "Europe/Berlin";
 
-		expect(formatBirthdayDate(new Date("1987-01-06T23:00:00.000Z"))).toBe("January 7, 1987");
+		const birthday = new Date("1987-01-06T23:00:00.000Z");
+		expect(formatBirthdayDate(birthday, "en")).toBe("January 7, 1987");
+		expect(formatBirthdayDate(birthday, "de")).toBe("7. Januar 1987");
 	});
 });

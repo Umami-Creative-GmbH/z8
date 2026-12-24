@@ -2,7 +2,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import type React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlatformAnalyticsData } from "@/lib/platform-analytics/types";
 
 const tMock = vi.fn((_key: string, fallback: string, params?: Record<string, string>) =>
@@ -12,7 +12,10 @@ const tMock = vi.fn((_key: string, fallback: string, params?: Record<string, str
 	),
 );
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({ t: tMock }),
 }));
 
@@ -39,6 +42,10 @@ vi.mock("@/navigation", () => ({
 
 import { PlatformAnalyticsCharts } from "./analytics-charts";
 
+afterEach(() => {
+	page.language = "en";
+});
+
 describe("PlatformAnalyticsCharts", () => {
 	it("keeps unavailable commercial values distinct from measured zero", () => {
 		const data = createAnalyticsData();
@@ -60,6 +67,20 @@ describe("PlatformAnalyticsCharts", () => {
 		expect(table.textContent).toContain("May 1");
 		expect(table.textContent).toContain("18");
 		expect(table.textContent).toContain("24");
+	});
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", labels: ["1. Mai", "Feb. 2026"] },
+		{ language: "en", labels: ["May 1", "Feb 2026"] },
+	])("labels day and month rows in the page language ($language)", ({ language, labels }) => {
+		page.language = language;
+		const data = createAnalyticsData();
+		const series = ["2026-05-01", "2026-02"].map((bucketKey) => ({ ...data.series[0], bucketKey }));
+		render(<PlatformAnalyticsCharts data={{ ...data, series }} />);
+
+		const table = screen.getByRole("table", { name: "Growth", hidden: true });
+		const rows = Array.from(table.querySelectorAll('th[scope="row"]'), (cell) => cell.textContent);
+		expect(rows).toEqual(labels);
 	});
 	it("loads visible labels through Tolgee translations", () => {
 		render(<PlatformAnalyticsCharts data={createAnalyticsData({ series: [] })} />);
@@ -143,7 +164,6 @@ function createAnalyticsData(
 	const series = [
 		{
 			bucketKey: "2026-05-01",
-			label: "May 1",
 			signups: 18,
 			organizations: 4,
 			activeUsers: 88,
@@ -155,7 +175,6 @@ function createAnalyticsData(
 		},
 		{
 			bucketKey: "2026-05-02",
-			label: "May 2",
 			signups: 24,
 			organizations: 7,
 			activeUsers: 40,
