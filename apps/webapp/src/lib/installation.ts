@@ -11,6 +11,7 @@ import { env } from "@/env";
 import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import { getConfiguredMainOrigins } from "@/lib/domain/platform-domain";
 import { isFormerEmployee } from "@/lib/employee-lifecycle/current-roster";
+import { HOSTED_DOMAIN } from "@/lib/hosted-domain";
 import { isTelemetryDomain, type TelemetryLicenseType } from "@/lib/telemetry-protocol";
 
 /**
@@ -31,6 +32,16 @@ export function getInstallationDomain(): string | null {
  */
 export function getInstallationLicenseType(): TelemetryLicenseType {
 	return env.LICENSE_TYPE === "enterprise" ? "enterprise" : "community";
+}
+
+/**
+ * Whether the free limit of the Fair Usage Policy applies here: not with an
+ * enterprise license, and not on the service Umami Creative hosts itself.
+ */
+export function isFairUseLimitApplicable(): boolean {
+	if (getInstallationLicenseType() === "enterprise") return false;
+	const domain = getInstallationDomain();
+	return domain !== HOSTED_DOMAIN && !domain?.endsWith(`.${HOSTED_DOMAIN}`);
 }
 
 /**

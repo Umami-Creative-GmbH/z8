@@ -9,8 +9,8 @@ import {
 	parseInstant,
 	systemClock,
 } from "@/lib/datetime/temporal-core";
+import { getDailyActiveUsers } from "@/lib/fair-use/notice";
 import {
-	countActiveUsers,
 	getInstallationDomain,
 	getInstallationLicenseType,
 } from "@/lib/installation";
@@ -243,14 +243,15 @@ export async function getOrCreateTelemetryIdentity(
 /**
  * Calculate the counts of a report from the database, without any user data
  */
-export async function calculateTelemetryMetrics(): Promise<TelemetryMetrics> {
+export async function calculateTelemetryMetrics(
+	now: Instant = systemClock.nowInstant(),
+): Promise<TelemetryMetrics> {
 	try {
-		const now = systemClock.nowInstant();
 		const twentyFourHoursAgo = telemetryCutoffDate(now);
 
 		const [activeUsers24h, orgsResult, employeesResult, newSessionsResult] =
 			await Promise.all([
-				countActiveUsers(now),
+				getDailyActiveUsers(now),
 
 				db.select({ count: count() }).from(authSchema.organization),
 

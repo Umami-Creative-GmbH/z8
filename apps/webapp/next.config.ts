@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { withPostHogConfig } from "@posthog/nextjs-config";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { UNKNOWN_FILE_REWRITE } from "./src/i18n/unknown-file-rewrite";
 import { REPORT_SHARE_REQUEST_PATH, SETUP_REQUEST_PATH } from "./src/lib/setup/telemetry";
 
 // Initialize before Next.js starts build or server workers.
@@ -71,6 +72,7 @@ const nextConfig: NextConfig = {
 				source: "/ingest/:path*",
 				destination: `${POSTHOG_HOST}/:path*`,
 			},
+			UNKNOWN_FILE_REWRITE,
 		];
 	},
 	skipTrailingSlashRedirect: true,
