@@ -1,5 +1,5 @@
 /**
- * #2412: migration 0388 records the carryover of organizations that already have one for the current
+ * #2412: migration 0389 records the carryover of organizations that already have one for the current
  * organization-local year. Runs the migration file again on the migrated schema, inside a transaction
  * that is rolled back, so other suites' rows stay as they are.
  */
@@ -14,7 +14,7 @@ import {
 import { integrationAdminPool } from "@/test/integration-database";
 
 const migration = readFileSync(
-	join(process.cwd(), "drizzle/0388_vacation_carryover_run.sql"),
+	join(process.cwd(), "drizzle/0389_vacation_carryover_run.sql"),
 	"utf8",
 );
 
@@ -79,7 +79,7 @@ const commitTransfer = (
 		[fixture.organizationId, fixture.employeeId, sourceYear],
 	);
 
-describe("0388 vacation carryover run migration", () => {
+describe("0389 vacation carryover run migration", () => {
 	vi.setConfig({ testTimeout: 60_000 });
 
 	it("records last year for a transfer from last year, even of zero days", async () => {

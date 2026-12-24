@@ -23,6 +23,7 @@ import type { ClosedMonthAutoCloseJobResult } from "@/lib/jobs/closed-month-auto
 import type { ContractChangeBatchRecoveryResult } from "@/lib/jobs/contract-change-batches";
 import type { DeputyCoverSummariesJobResult } from "@/lib/jobs/deputy-cover-summaries";
 import type { EmployeeDepartureMaintenanceResult } from "@/lib/jobs/employee-departures";
+import type { FairUseCheckResult } from "@/lib/jobs/fair-use-check";
 import type { PersonalDataExportSweepResult } from "@/lib/jobs/personal-data-export-sweep";
 import type { PersonalDetailsChangedEmailsJobResult } from "@/lib/jobs/personal-details-changed-emails";
 import type { PersonnelFileDocumentRequestRemindersJobResult } from "@/lib/jobs/personnel-file-document-request-reminders";
@@ -708,6 +709,17 @@ export const CRON_JOBS = {
 			return { success: true, message: "Telemetry sent" };
 		},
 		defaultJobOptions: { attempts: 1, priority: 9 },
+	},
+
+	"cron:fair-use-check": {
+		schedule: "0 * * * *", // Hourly; counts once per UTC day, normally at midnight like the usage report
+		description:
+			"Count active users once a day and tell platform administrators when the fair use limit is exceeded",
+		processor: async (): Promise<FairUseCheckResult> => {
+			const { runFairUseCheck } = await import("@/lib/jobs/fair-use-check");
+			return runFairUseCheck();
+		},
+		defaultJobOptions: { attempts: 2, priority: 9 },
 	},
 
 	"cron:scheduled-exports": {

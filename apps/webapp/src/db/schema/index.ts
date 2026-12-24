@@ -95,6 +95,8 @@ export * from "./equipment-photo";
 export * from "./equipment-reminders";
 export * from "./expense-officer";
 export * from "./export";
+// Fair use limit: daily counts and sent notices of the whole installation (#2383)
+export * from "./fair-use";
 export * from "./go-live";
 export * from "./holiday";
 // Identity management (role templates, lifecycle)

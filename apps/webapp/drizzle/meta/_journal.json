@@ -2722,7 +2722,14 @@
       "idx": 388,
       "version": "7",
       "when": 1818345600000,
-      "tag": "0388_vacation_carryover_run",
+      "tag": "0388_fair_use_notice",
+      "breakpoints": true
+    },
+    {
+      "idx": 389,
+      "version": "7",
+      "when": 1818432000000,
+      "tag": "0389_vacation_carryover_run",
       "breakpoints": true
     }
   ]

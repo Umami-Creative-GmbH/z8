@@ -2,7 +2,8 @@ import { type CronJobName, isCronJobName } from "@/lib/cron/registry";
 
 export const RECENT_EXECUTION_LIMIT = 50;
 
-const HIDDEN_WORKER_NAMES = new Set<CronJobName>(["cron:telemetry"]);
+// Another schedule would leave out days that the usage report and the fair use limit count.
+const HIDDEN_WORKER_NAMES = new Set<CronJobName>(["cron:telemetry", "cron:fair-use-check"]);
 
 export interface CronExecutionForMapping {
 	id: string;

@@ -189,6 +189,21 @@ describe("LocaleLayout", () => {
 		expect(await generateStaticParams()).toEqual([{ locale: "en" }]);
 	});
 
+	it.each(["foo.txt", "foo.php", "foo.bar", "xx", "EN", "toString"])(
+		"answers not found for the unsupported locale segment %s before loading translations (#2394)",
+		async (locale) => {
+			mockState.loadShellTranslations.mockClear();
+			mockState.setRequestLocale.mockClear();
+
+			await expect(
+				LocaleLayout({ children: <div>Content</div>, params: Promise.resolve({ locale }) }),
+			).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+
+			expect(mockState.setRequestLocale).not.toHaveBeenCalled();
+			expect(mockState.loadShellTranslations).not.toHaveBeenCalled();
+		},
+	);
+
 	it("lets the page draw edge to edge so safe-area insets reach the app (#846)", () => {
 		expect(viewport).toMatchObject({
 			width: "device-width",

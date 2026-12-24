@@ -135,6 +135,12 @@ spec:
                 configMapKeyRef:
                   name: z8-config
                   key: app-url
+            - name: LICENSE_TYPE
+              valueFrom:
+                configMapKeyRef:
+                  name: z8-config
+                  key: license-type
+                  optional: true
             # Email (optional)
             - name: EMAIL_PROVIDER
               valueFrom:
