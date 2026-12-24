@@ -47,11 +47,6 @@ import { apprenticeReleaseRefusals } from "./apprentice-release-refusals";
 
 type Translate = ReturnType<typeof useTranslate>["t"];
 
-/** A recorded `HH:MM` wall time in the reader's chosen time format (12- or 24-hour). */
-function wallTimeText(value: string, timeFormat: TimeFormat): string {
-	return formatTimeStringForPreference(value, timeFormat);
-}
-
 export type ApprenticeReleaseCardProps = { readonly organizationId: string } & (
 	| { readonly view: "employee"; readonly employeeId: string; readonly canManage: boolean }
 	| { readonly view: "self" }
@@ -80,13 +75,14 @@ function creditText(
 	release: ApprenticeReleaseCreditView,
 	t: Translate,
 	timeFormat: TimeFormat,
+	locale: string,
 ): string {
 	if (release.examStartTime !== null) {
 		return t(
 			"settings.apprenticeRelease.credit.exam",
 			"Exam from {start}: {minutes} min credited",
 			{
-				start: wallTimeText(release.examStartTime, timeFormat),
+				start: formatTimeStringForPreference(release.examStartTime, timeFormat, locale),
 				minutes: release.creditedMinutes,
 			},
 		);
@@ -100,8 +96,8 @@ function creditText(
 			"settings.apprenticeRelease.credit.schoolTime",
 			"School {start}–{end}: {minutes} min credited",
 			{
-				start: wallTimeText(release.schoolStartTime, timeFormat),
-				end: wallTimeText(release.schoolEndTime, timeFormat),
+				start: formatTimeStringForPreference(release.schoolStartTime, timeFormat, locale),
+				end: formatTimeStringForPreference(release.schoolEndTime, timeFormat, locale),
 				minutes: release.creditedMinutes,
 			},
 		);
@@ -189,7 +185,7 @@ export function ApprenticeReleaseCard(props: ApprenticeReleaseCardProps) {
 											)}
 										</span>
 									</div>
-									<p className="text-sm">{creditText(release, t, timeFormat)}</p>
+									<p className="text-sm">{creditText(release, t, timeFormat, locale)}</p>
 									{release.releaseKind === "vocational_school_block_week" &&
 									release.fullDays > 0 ? (
 										// #2023: full block days allow 2 h of training a week outside the § 8 totals.

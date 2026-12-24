@@ -9,6 +9,7 @@ import { calendarEventComponents } from "./calendar-event-components";
 import { CalendarTimeGridEvent } from "./calendar-work-event";
 
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => "en" }),
 	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
 }));
 

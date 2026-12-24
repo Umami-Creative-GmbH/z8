@@ -6,6 +6,7 @@ import type { ShiftTemplate } from "@/app/[locale]/(app)/scheduling/types";
 import { useTimeFormat } from "@/components/providers/user-preferences-provider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { formatTimeStringForPreference } from "@/lib/user-preferences/time-format";
 
 interface TemplateSidebarProps {
@@ -49,6 +50,7 @@ function handleDragStart(e: React.DragEvent, template: ShiftTemplate) {
 function TemplateCard({ template, onDragStart, onSelect }: TemplateCardProps) {
 	// The planner's chosen time format, as the shift list and dialog use it.
 	const timeFormat = useTimeFormat();
+	const locale = useFormattingLocale();
 	const duration = calculateDuration(template.startTime, template.endTime);
 
 	const backgroundColor = template.color || "#3b82f6";
@@ -74,8 +76,8 @@ function TemplateCard({ template, onDragStart, onSelect }: TemplateCardProps) {
 					<div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground tabular-nums">
 						<IconClock className="size-3" />
 						<span>
-							{formatTimeStringForPreference(template.startTime, timeFormat)} –{" "}
-							{formatTimeStringForPreference(template.endTime, timeFormat)}
+							{formatTimeStringForPreference(template.startTime, timeFormat, locale)} –{" "}
+							{formatTimeStringForPreference(template.endTime, timeFormat, locale)}
 						</span>
 						<span className="text-muted-foreground/60">({duration})</span>
 					</div>

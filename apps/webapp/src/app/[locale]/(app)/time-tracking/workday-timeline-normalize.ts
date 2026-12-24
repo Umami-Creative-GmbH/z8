@@ -137,8 +137,8 @@ export function normalizeWorkdayTimeline({
 				subtitle: shift.notes ?? undefined,
 				startTime,
 				endTime,
-				startLabel: formatTimeStringForPreference(shift.startTime, timeFormat),
-				endLabel: formatTimeStringForPreference(shift.endTime, timeFormat),
+				startLabel: formatTimeStringForPreference(shift.startTime, timeFormat, locale),
+				endLabel: formatTimeStringForPreference(shift.endTime, timeFormat, locale),
 				...statusBadge(shift.status),
 				status: shift.status,
 			};

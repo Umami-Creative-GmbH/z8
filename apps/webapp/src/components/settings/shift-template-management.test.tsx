@@ -12,7 +12,10 @@ const mocks = vi.hoisted(() => ({
 	updateShiftTemplate: vi.fn(),
 }));
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({
 		t: (_key: string, fallback?: string, values?: Record<string, string>) => {
 			let output = fallback ?? _key;
@@ -87,14 +90,16 @@ vi.mock("@/components/ui/time-input", () => ({
 	),
 }));
 
+import { UserPreferencesProvider } from "@/components/providers/user-preferences-provider";
 import { ShiftTemplateManagement } from "./shift-template-management";
 
-function renderManagement() {
+function renderManagement(timeFormat: "12h" | "24h" = "24h") {
 	const queryClient = new QueryClient({
 		defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
 	});
 	return render(
 		<QueryClientProvider client={queryClient}>
+			<UserPreferencesProvider timeFormat={timeFormat}>
 			<ShiftTemplateManagement
 				organizationId="org_123"
 				manageableSubareaIds={["subarea_allowed"]}
@@ -109,18 +114,47 @@ function renderManagement() {
 					},
 				]}
 			/>
+			</UserPreferencesProvider>
 		</QueryClientProvider>,
 	);
 }
 
 describe("ShiftTemplateManagement", () => {
 	beforeEach(() => {
+		page.language = "en";
 		vi.clearAllMocks();
 		mocks.getShiftTemplates.mockResolvedValue({ success: true, data: [] });
 		mocks.createShiftTemplate.mockResolvedValue({
 			success: true,
 			data: { id: "template_1" },
 		});
+	});
+
+	it.each([
+		{ language: "en", start: "9:00 AM", end: "5:30 PM" },
+		{ language: "tr", start: "ÖÖ 9:00", end: "ÖS 5:30" },
+	])("shows template times in the page language ($language)", async ({ language, start, end }) => {
+		page.language = language;
+		mocks.getShiftTemplates.mockResolvedValue({
+			success: true,
+			data: [
+				{
+					id: "template_1",
+					organizationId: "org_123",
+					name: "Early",
+					startTime: "09:00",
+					endTime: "17:30",
+					color: null,
+					subareaId: null,
+					isActive: true,
+				},
+			],
+		});
+		const { container } = renderManagement("12h");
+
+		await screen.findByText("Early");
+		expect(container.textContent).toContain(start);
+		expect(container.textContent).toContain(end);
 	});
 
 	it("keeps scoped subareas and the complete shift template payload intact", async () => {

@@ -33,12 +33,17 @@ export function formatMinuteOfDay(minute: number): string {
 }
 
 /**
- * A minute of the day in the reader's time format. The end of the day (1440) reads 24:00 in 24-hour
- * time and 12:00 AM (the midnight that ends the band) in 12-hour time.
+ * A minute of the day in the reader's time format and app language. The end of the day (1440) reads 24:00 in 24-hour
+ * time and midnight (12:00 AM in English) in 12-hour time.
  */
-export function formatMinuteOfDayForPreference(minute: number, timeFormat: TimeFormat): string {
+export function formatMinuteOfDayForPreference(
+	minute: number,
+	timeFormat: TimeFormat,
+	locale: string,
+): string {
 	return formatTimeStringForPreference(
 		formatMinuteOfDay(timeFormat === "12h" ? minute % MINUTES_PER_DAY : minute),
 		timeFormat,
+		locale,
 	);
 }

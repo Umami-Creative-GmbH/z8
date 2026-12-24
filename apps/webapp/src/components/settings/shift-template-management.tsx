@@ -26,6 +26,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TimeInput } from "@/components/ui/time-input";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
+import { formatTimeStringForPreference } from "@/lib/user-preferences/time-format";
 import {
 	getShiftTemplateFormDefaults,
 	useShiftTemplateSubareaOptions,
@@ -74,19 +76,9 @@ interface ShiftTemplateManagementProps {
 
 // Formats a template's wall-clock time in the viewer's 12h/24h preference.
 function useFormatTime() {
-	const { t } = useTranslate();
 	const timeFormat = useTimeFormat();
-	return (time: string) => {
-		const [hours, minutes] = time.split(":");
-		const hour = parseInt(hours, 10);
-		if (timeFormat === "24h") {
-			return `${String(hour).padStart(2, "0")}:${minutes}`;
-		}
-		const ampm =
-			hour >= 12 ? t("common:time.pm", "PM") : t("common:time.am", "AM");
-		const hour12 = hour % 12 || 12;
-		return `${hour12}:${minutes} ${ampm}`;
-	};
+	const locale = useFormattingLocale();
+	return (time: string) => formatTimeStringForPreference(time, timeFormat, locale);
 }
 
 // Helper to calculate and format duration with translations
