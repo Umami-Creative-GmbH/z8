@@ -102,7 +102,7 @@ function ApprovalKindRow({
 	t: ReturnType<typeof useTranslate>["t"];
 }) {
 	return (
-		<li className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+		<li className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 			<div className="min-w-0 space-y-0.5">
 				<p className="break-words text-sm font-medium">{getWorkflowLabel(item.workflowType, t)}</p>
 				<p className="text-xs text-muted-foreground">
@@ -130,7 +130,7 @@ export function ChatCapabilityDisclosureCard({
 	}
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-base">
 					<IconShieldCheck className="size-4 shrink-0" aria-hidden="true" />
@@ -169,7 +169,7 @@ export function ChatCapabilityDisclosureCard({
 					<h3 className="text-sm font-semibold">
 						{t("settings.capabilities.featuresHeading", "Channel features")}
 					</h3>
-					<ul className="grid gap-2 sm:grid-cols-2">
+					<ul className="grid gap-2 @xl/main:grid-cols-2">
 						{disclosure.capabilities.map((cap) => (
 							<li
 								key={cap.capability}

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { EmailTemplateVariableDefinition } from "@/lib/email/template-registry";
+import { cn } from "@/lib/utils";
 import { VariablePalette } from "./variable-palette";
 
 type EmailTemplateEditorDefinition = {
@@ -53,6 +54,11 @@ interface EmailTemplateEditorProps {
 	variables: EmailTemplateVariableDefinition[];
 	onInsertVariable: (name: string) => void;
 	onSubjectFocus?: () => void;
+	/**
+	 * The variables sit beside the editor when the page's `main` container has room,
+	 * instead of when the screen is wide. Only for pages that have one (#2395).
+	 */
+	inPageContainer?: boolean;
 }
 
 export interface EmailTemplateEditorHandle {
@@ -75,6 +81,7 @@ export function EmailTemplateEditor({
 	variables,
 	onInsertVariable,
 	onSubjectFocus,
+	inPageContainer = false,
 }: EmailTemplateEditorProps) {
 	const { t } = useTranslate();
 	const bodyEditorRef = useRef<EmailEditorRef>(null);
@@ -145,7 +152,14 @@ export function EmailTemplateEditor({
 						)}
 					</p>
 				</div>
-				<div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_260px]">
+				<div
+					className={cn(
+						"grid min-w-0 grid-cols-1 gap-4",
+						inPageContainer
+							? "@6xl/main:grid-cols-[minmax(0,1fr)_260px]"
+							: "xl:grid-cols-[minmax(0,1fr)_260px]",
+					)}
+				>
 					<fieldset
 						aria-labelledby="email-template-body-label"
 						aria-describedby="email-template-body-description"
@@ -177,7 +191,11 @@ export function EmailTemplateEditor({
 							}}
 						/>
 					</fieldset>
-					<VariablePalette variables={variables} onInsert={onInsertVariable} />
+					<VariablePalette
+						variables={variables}
+						onInsert={onInsertVariable}
+						inPageContainer={inPageContainer}
+					/>
 				</div>
 			</div>
 

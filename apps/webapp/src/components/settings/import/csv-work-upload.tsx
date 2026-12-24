@@ -33,7 +33,7 @@ export function CsvWorkUpload() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.import.csv.title", "CSV completed work")}</CardTitle>
 				<CardDescription>
@@ -70,6 +70,7 @@ export function CsvWorkUpload() {
 						<TFormControl>
 							<Input
 								type="file"
+								className="max-w-md"
 								accept=".csv,text/csv"
 								disabled={reading}
 								onChange={async (event) => {
@@ -106,6 +107,7 @@ export function CsvWorkUpload() {
 								</TFormLabel>
 								<TFormControl>
 									<Input
+										className="max-w-md"
 										value={field.state.value}
 										onChange={(event) => field.handleChange(event.target.value)}
 										placeholder="Europe/Berlin"

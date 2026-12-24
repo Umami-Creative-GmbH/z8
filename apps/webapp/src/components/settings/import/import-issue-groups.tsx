@@ -53,7 +53,7 @@ export function ImportIssueGroups({ blockingIssueRows, warningIssueRows }: Impor
 					)}
 				</p>
 			</div>
-			<div className="grid gap-3 md:grid-cols-3">
+			<div className="grid gap-3 @2xl/main:grid-cols-3">
 				{issueGroups.map((group) => (
 					<Card className="gap-4 py-5 shadow-none" key={group.titleKey}>
 						<CardHeader className="px-5">

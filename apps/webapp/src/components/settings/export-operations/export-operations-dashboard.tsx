@@ -40,7 +40,7 @@ export function ExportOperationsDashboard({ t, data }: ExportOperationsDashboard
 				</Alert>
 			) : null}
 
-			<dl className="grid gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-2 xl:grid-cols-4">
+			<dl className="grid gap-px overflow-hidden rounded-lg border bg-border @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
 				<SummaryCard
 					title={t("settings.exportOperations.summary.activeSchedules", "Active schedules")}
 					value={String(data.summary.activeSchedules)}
@@ -85,7 +85,7 @@ export function ExportOperationsDashboard({ t, data }: ExportOperationsDashboard
 				/>
 			</dl>
 
-			<div className="grid gap-6 xl:grid-cols-2">
+			<div className="grid gap-6 @5xl/main:grid-cols-2">
 				<AlertsCard t={t} alerts={data.alerts} error={data.errors.alerts} />
 				<UpcomingRunsCard t={t} runs={data.upcomingRuns} error={data.errors.upcomingRuns} />
 			</div>
@@ -222,11 +222,13 @@ function UpcomingRunsCard({
 						<TableBody>
 							{runs.map((run) => (
 								<TableRow key={run.id}>
-									<TableCell className="break-words">{run.name}</TableCell>
+									<TableCell className="min-w-40 whitespace-normal break-words">
+										{run.name}
+									</TableCell>
 									<TableCell>
 										<ExportOperationsDateTime value={run.scheduledFor} />
 									</TableCell>
-									<TableCell>
+									<TableCell className="whitespace-normal">
 										<Link className={settingsLinkClassName} href={run.href}>
 											{getSettingsLinkLabel(run.href, t)}
 										</Link>
@@ -294,7 +296,7 @@ function RecentActivityCard({
 						<TableBody>
 							{items.map((item) => (
 								<TableRow key={item.id}>
-									<TableCell>
+									<TableCell className="min-w-48 whitespace-normal">
 										<div className="min-w-0 space-y-1">
 											<p className="font-medium">{item.title}</p>
 											<p className="text-muted-foreground text-sm break-words">

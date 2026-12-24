@@ -139,7 +139,8 @@ export function WebhooksPageClient({
 								</Button>
 							</div>
 						) : (
-							<div className="space-y-4">
+							/* Narrow cards keep each switch and menu near its webhook name. */
+							<div className="card-grid [--card-grid-min:24rem]">
 								{webhooks.map((webhook) => (
 									<WebhookEndpointCard
 										key={webhook.id}

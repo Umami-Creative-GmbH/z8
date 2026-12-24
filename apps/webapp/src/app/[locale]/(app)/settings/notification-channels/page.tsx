@@ -100,6 +100,7 @@ async function ChatSettingsContent() {
 	return (
 		<SettingsTabbedPage
 			key={organizationId}
+			width="standard"
 			title={t("settings.navigation.chat-integrations.title", "Chat Integrations")}
 			defaultTab="slack"
 			tabs={[
@@ -110,7 +111,6 @@ async function ChatSettingsContent() {
 						"settings.notifications.slack.description",
 						"Configure Slack notifications for your organization.",
 					),
-					measure: true,
 					panel: (
 						<div className="min-w-0 space-y-6">
 							<ChatInstallationInventoryPanel
@@ -149,7 +149,6 @@ async function ChatSettingsContent() {
 						"settings.notifications.teams.description",
 						"Configure Microsoft Teams notifications for your organization.",
 					),
-					measure: true,
 					panel: (
 						<div className="min-w-0 space-y-6">
 							<ChatInstallationInventoryPanel
@@ -187,7 +186,6 @@ async function ChatSettingsContent() {
 						"settings.telegram.description",
 						"Configure Telegram bot integration for notifications and commands",
 					),
-					measure: true,
 					panel: (
 						<div className="min-w-0 space-y-6">
 							<ChatInstallationInventoryPanel
@@ -212,7 +210,6 @@ async function ChatSettingsContent() {
 						"settings.notifications.discord.description",
 						"Configure Discord notifications for your organization.",
 					),
-					measure: true,
 					panel: (
 						<div className="min-w-0 space-y-6">
 							<ChatInstallationInventoryPanel
@@ -244,6 +241,7 @@ export default function ChatSettingsPage() {
 		<Suspense
 			fallback={
 				<SettingsPageSkeleton
+					width="standard"
 					label={{
 						labelKey: "settings.loading",
 						labelDefault: "Loading settings",

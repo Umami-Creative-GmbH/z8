@@ -273,7 +273,7 @@ function SwitchImpactCard(props: PanelState) {
 		handleConfirm,
 	} = props;
 	return candidate ? (
-		<Card>
+		<Card layout="split">
 			<SwitchReviewHeader
 				title={t("settings.slackSwitch.title", "Review impact & switch Slack app")}
 				description={t(
@@ -329,7 +329,7 @@ function SwitchImpactCard(props: PanelState) {
 					</p>
 				) : null}
 
-				<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+				<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 					<p className="text-xs text-muted-foreground">
 						{preview.candidateReady
 							? t(
@@ -345,7 +345,7 @@ function SwitchImpactCard(props: PanelState) {
 						type="button"
 						disabled={!canSubmitSwitch}
 						onClick={handleConfirm}
-						className="w-full shrink-0 sm:w-auto"
+						className="w-full shrink-0 @xl/main:w-auto"
 					>
 						{confirmMutation.isPending ? (
 							<IconLoader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -363,7 +363,7 @@ function SwitchImpactCard(props: PanelState) {
 function RetiringInstallationsCard(props: PanelState) {
 	const { t, preview, hasRetiring } = props;
 	return hasRetiring ? (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-base">
 					<IconClock className="size-4 shrink-0" aria-hidden="true" />
@@ -380,7 +380,7 @@ function RetiringInstallationsCard(props: PanelState) {
 				<ul className="space-y-3">
 					{preview.retiringInstallations.map((retiring) => (
 						<li key={retiring.id} className="min-w-0 space-y-2 rounded-lg border bg-background p-3">
-							<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+							<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 								<div className="min-w-0">
 									<p className="break-words text-sm font-medium">
 										{retiring.externalSpaceName ??
@@ -454,7 +454,7 @@ function SwitchImpactSummary({
 			aria-labelledby={summaryHeadingId}
 			className="min-w-0 space-y-4 rounded-lg border bg-muted/20 p-4 focus:outline-none focus:ring-2 focus:ring-ring"
 		>
-			<div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-1 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<h3 id={summaryHeadingId} className="text-sm font-semibold">
 					{t("settings.slackSwitch.summaryHeading", "Switch impact summary")}
 				</h3>
@@ -475,7 +475,7 @@ function SwitchImpactSummary({
 				</div>
 			) : null}
 
-			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+			<div className="grid gap-3 @xl/main:grid-cols-2 @3xl/main:grid-cols-3">
 				<MetricTile
 					label={t("settings.slackSwitch.metrics.verifiedReachable", "Verified reachable")}
 					value={preview.employeeImpact.verifiedReachableEmployees}

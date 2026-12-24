@@ -166,6 +166,7 @@ export function PayrollAccessForm({
 	return (
 		<div className="space-y-6">
 			<GrantList
+				layout="split"
 				rows={initialGrants.map((grant) => ({
 					id: grant.id,
 					title: employeeNames.get(grant.payrollEmployeeId) ?? grant.payrollEmployeeId,

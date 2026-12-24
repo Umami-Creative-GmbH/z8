@@ -428,7 +428,7 @@ function ManifestSection(props: PanelState & { setup: NonNullable<PanelState["se
 						"Dedicated Messaging Endpoint",
 					)}
 				</Label>
-				<div className="flex flex-col gap-2 sm:flex-row">
+				<div className="flex flex-col gap-2 @xl/main:flex-row">
 					<Input
 						id={endpointUrlId}
 						value={setup.messagingEndpointUrl}
@@ -565,7 +565,7 @@ function CredentialsSection(props: PanelState & { setup: NonNullable<PanelState[
 			aria-labelledby={`${idPrefix}-credentials-heading`}
 			className="min-w-0 space-y-4 border-t pt-4"
 		>
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<div className="min-w-0 space-y-1">
 					<h3 id={`${idPrefix}-credentials-heading`} className="text-sm font-semibold">
 						{t(
@@ -596,7 +596,7 @@ function CredentialsSection(props: PanelState & { setup: NonNullable<PanelState[
 					credentialsForm.handleSubmit();
 				}}
 			>
-				<div className="grid gap-4 sm:grid-cols-2">
+				<div className="grid gap-4 @xl/main:grid-cols-2">
 					<credentialsForm.Field
 						name="microsoftAppId"
 						validators={{
@@ -784,6 +784,7 @@ function CredentialsSection(props: PanelState & { setup: NonNullable<PanelState[
 								</TFormLabel>
 								<TFormControl>
 									<Input
+										className="max-w-md"
 										id={tenantNameInputId}
 										name="tenantDisplayName"
 										placeholder="Contoso Microsoft 365"
@@ -972,7 +973,7 @@ function VerificationSection(props: PanelState & { setup: NonNullable<PanelState
 					className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"
 				>
 					<IconShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-					<p className="break-words text-xs sm:text-sm">
+					<p className="break-words text-xs @xl/main:text-sm">
 						{t(
 							"settings.teamsPrepare.readyBanner",
 							"Your single-tenant Microsoft Teams app passed credential, authenticated inbound activity, and proactive private delivery checks. Existing legacy Teams tenants remain active until you review and confirm a switch.",
@@ -988,9 +989,9 @@ export function TeamsPrepareTestPanel(props: TeamsPrepareTestPanelProps) {
 	const model = useTeamsPrepareTestPanel(props);
 	const { t, setup, announcement, prepareMutation } = model;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1">
 						<CardTitle className="flex items-center gap-2 text-base">
 							<IconBrandTeams className="size-4 shrink-0" aria-hidden="true" />

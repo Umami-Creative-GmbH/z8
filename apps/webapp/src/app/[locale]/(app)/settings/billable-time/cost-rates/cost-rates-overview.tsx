@@ -6,7 +6,7 @@ import { Temporal } from "temporal-polyfill";
 import { CostRateActionPanel } from "@/components/billable-time/cost-rate-series";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import {
 	Table,
 	TableBody,
@@ -35,15 +35,16 @@ export function CostRatesOverview({
 
 	return (
 		<div className="space-y-6">
-			<p className="max-w-xl text-sm text-muted-foreground">
-				{t(
-					"settings.billableTime.costRates.intro",
-					"A cost rate is an employee's fully loaded internal cost per hour in {currency}, used for margin. It is separate from the wage: changing one never changes the other.",
-					{ currency },
-				)}
-			</p>
-
-			<Card>
+			<Card layout="split">
+				<CardHeader>
+					<CardDescription>
+						{t(
+							"settings.billableTime.costRates.intro",
+							"A cost rate is an employee's fully loaded internal cost per hour in {currency}, used for margin. It is separate from the wage: changing one never changes the other.",
+							{ currency },
+						)}
+					</CardDescription>
+				</CardHeader>
 				<CardContent>
 					{employees.length === 0 ? (
 						<p className="text-sm text-muted-foreground">

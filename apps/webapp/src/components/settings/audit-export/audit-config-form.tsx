@@ -100,7 +100,7 @@ export function AuditConfigForm(props: AuditConfigFormProps) {
 
 	if (!config) {
 		return (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						<IconShieldCheck className="size-5" />
@@ -157,7 +157,7 @@ export function AuditConfigForm(props: AuditConfigFormProps) {
 	}
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconShieldCheck className="size-5 shrink-0" aria-hidden="true" />
@@ -184,7 +184,7 @@ export function AuditConfigForm(props: AuditConfigFormProps) {
 						{t("settings.auditExport.config.retentionTitle", "Retention Settings")}
 					</h3>
 
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid gap-4 @xl/main:grid-cols-2">
 						<div className="space-y-2">
 							<Label htmlFor="retentionYears">
 								{t("settings.auditExport.config.retentionYears", "Retention Period")}

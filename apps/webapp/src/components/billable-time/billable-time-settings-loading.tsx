@@ -5,13 +5,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function BillableTimeSettingsLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame"
+			className="page-standard"
 			label={{
 				labelKey: "common.loadingRegions.billableTimeSettings",
 				labelDefault: "Loading billable time settings",
 			}}
 		>
-			<div className="page-measure space-y-6" aria-hidden="true">
+			<div className="space-y-6" aria-hidden="true">
 				<div className="space-y-2">
 					<Skeleton className="h-8 w-56" />
 					<Skeleton className="h-5 w-full max-w-xl" />

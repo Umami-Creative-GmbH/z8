@@ -134,7 +134,7 @@ function MappingsForm({ setting }: { setting: ExpenseWageTypeSetting }) {
 				<TableBody>
 					{setting.mappings.map(({ kind }) => (
 						<TableRow key={kind}>
-							<TableCell className="font-medium whitespace-nowrap">
+							<TableCell className="min-w-44 whitespace-normal font-medium">
 								{payrollLineKindLabel(t, kind)}
 							</TableCell>
 							{EXPENSE_PAYROLL_FORMATS.map((format) => (

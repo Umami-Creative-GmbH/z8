@@ -589,7 +589,7 @@ function ApiKeyPageView({ viewModel }: { viewModel: ReturnType<typeof useApiKeyP
 									<h3 className="font-medium">
 										{t("settings.apiKeys.security.title", "Security Notice")}
 									</h3>
-									<p className="mt-1 text-sm text-muted-foreground">
+									<p className="mt-1 max-w-3xl text-sm text-muted-foreground">
 										{t(
 											"settings.apiKeys.security.description",
 											"API keys provide full access to your organization data within their permission scope. Keep them secure and never share them in public repositories or client-side code.",

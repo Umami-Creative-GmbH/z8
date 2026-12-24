@@ -42,17 +42,18 @@ export function DomainsAndBrandingTabs({
 	return (
 		<SettingsTabbedPage
 			key={organizationId}
+			width="standard"
 			title={t("settings.customDomains.title", "Domain & Branding")}
 			defaultTab="domains"
 			tabs={[
 				{
 					value: "domains",
+					panelClassName: "space-y-6",
 					label: t("settings.enterprise.tab.domains", "Custom Domain"),
 					description: t(
 						"settings.navigation.domainBranding.description",
 						"Configure your organization’s custom domain and branding",
 					),
-					measure: true,
 					panel: (
 						<DomainManagement
 							initialDomains={initialDomains}
@@ -70,7 +71,6 @@ export function DomainsAndBrandingTabs({
 						"settings.navigation.domainBranding.description",
 						"Configure your organization’s custom domain and branding",
 					),
-					measure: true,
 					panel: (
 						<BrandingForm
 							initialBranding={initialBranding}

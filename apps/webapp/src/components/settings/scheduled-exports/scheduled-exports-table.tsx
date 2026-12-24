@@ -559,7 +559,7 @@ function ScheduledExportRow({
 
 	return (
 		<TableRow>
-			<TableCell>
+			<TableCell className="min-w-64 max-w-80 whitespace-normal break-words">
 				<div className="font-medium">{schedule.name}</div>
 				{schedule.description && (
 					<div className="text-sm text-muted-foreground">{schedule.description}</div>
@@ -575,13 +575,13 @@ function ScheduledExportRow({
 				</div>
 				<div className="text-xs text-muted-foreground">{schedule.timezone}</div>
 			</TableCell>
-			<TableCell>
+			<TableCell className="min-w-36 max-w-56 whitespace-normal">
 				<div>
 					{schedule.ownerName ?? t("settings.scheduledExports.table.unknownOwner", "Unknown owner")}
 				</div>
 				{!schedule.ownerEligible && (
 					<div className="flex items-center gap-1 text-xs text-warning">
-						<IconAlertCircle className="size-3.5" aria-hidden="true" />
+						<IconAlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
 						{t("settings.scheduledExports.table.ownerNotAdmin", "No longer an org admin")}
 					</div>
 				)}
@@ -668,7 +668,7 @@ function ScheduledExportsHelp() {
 	return (
 		<Card>
 			<CardContent className="pt-6">
-				<div className="text-sm text-muted-foreground space-y-2">
+				<div className="max-w-3xl space-y-2 text-sm text-muted-foreground">
 					<p>
 						<strong>{t("settings.scheduledExports.help.scheduleTypes", "Schedule Types:")}</strong>{" "}
 						{t(

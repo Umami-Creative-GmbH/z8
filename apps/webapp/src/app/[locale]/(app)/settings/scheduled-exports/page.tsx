@@ -45,7 +45,7 @@ async function ScheduledExportsContent() {
 		: [];
 
 	return (
-		<div className="page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<ScheduledExportsTable
 				organizationId={organizationId}
 				currentUserId={authContext.user.id}
@@ -60,7 +60,7 @@ async function ScheduledExportsContent() {
 function ScheduledExportsLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame flex flex-1 flex-col gap-6"
+			className="page-standard flex flex-1 flex-col gap-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.scheduledExports",

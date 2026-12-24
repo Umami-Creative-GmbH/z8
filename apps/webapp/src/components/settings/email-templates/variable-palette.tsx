@@ -4,14 +4,21 @@ import { useTranslate } from "@tolgee/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { EmailTemplateVariableDefinition } from "@/lib/email/template-registry";
+import { cn } from "@/lib/utils";
 import { getEmailTemplateVariableLabels } from "./email-template-copy";
 
 interface VariablePaletteProps {
 	variables: EmailTemplateVariableDefinition[];
 	onInsert: (name: string) => void;
+	/** Fills the row with columns while the palette sits below the editor. */
+	inPageContainer?: boolean;
 }
 
-export function VariablePalette({ variables, onInsert }: VariablePaletteProps) {
+export function VariablePalette({
+	variables,
+	onInsert,
+	inPageContainer = false,
+}: VariablePaletteProps) {
 	const { t } = useTranslate();
 	const variableLabels = getEmailTemplateVariableLabels(t);
 	return (
@@ -40,7 +47,10 @@ export function VariablePalette({ variables, onInsert }: VariablePaletteProps) {
 			</div>
 
 			<div
-				className="mt-4 grid gap-2"
+				className={cn(
+					"mt-4 grid gap-2",
+					inPageContainer && "@lg/main:grid-cols-2 @6xl/main:grid-cols-1",
+				)}
 				data-testid="email-template-variable-list"
 			>
 				{variables.map((variable) => (

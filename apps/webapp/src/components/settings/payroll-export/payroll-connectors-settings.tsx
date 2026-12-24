@@ -173,7 +173,7 @@ export function PayrollConnectorsSettings({
 					"settings.payrollExport.connectorsTitle",
 					"Payroll Connectors & Wage Types",
 				)}
-				className="w-full sm:w-fit"
+				className="w-full @xl/main:w-fit"
 			>
 				<TabsTrigger value="targets">
 					{t("settings.payrollExport.sections.targets", "Payroll Targets")}
@@ -184,7 +184,7 @@ export function PayrollConnectorsSettings({
 			</TabsList>
 
 			<TabsContent value="targets" className="mt-4 min-w-0">
-				<div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
+				<div className="grid min-w-0 items-start gap-6 @3xl/main:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
 					<div
 						role="group"
 						aria-label={t("settings.payrollExport.sections.targets", "Payroll Targets")}

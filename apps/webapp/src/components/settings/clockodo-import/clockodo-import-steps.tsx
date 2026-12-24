@@ -149,7 +149,7 @@ function ClockodoStepIndicator({
 						</div>
 						{/* Labels collapse visually on phones but stay readable to assistive technology. */}
 						<span
-							className={`sr-only text-sm sm:not-sr-only ${index === currentIndex ? "font-medium" : "text-muted-foreground"}`}
+							className={`sr-only text-sm @xl/main:not-sr-only ${index === currentIndex ? "font-medium" : "text-muted-foreground"}`}
 						>
 							{step.label}
 						</span>
@@ -157,7 +157,7 @@ function ClockodoStepIndicator({
 					{index < steps.length - 1 && (
 						<div
 							aria-hidden="true"
-							className="mx-1 h-px min-w-1 flex-1 bg-border sm:mx-2 sm:w-12 sm:flex-none"
+							className="mx-1 h-px min-w-1 flex-1 bg-border @xl/main:mx-2 @xl/main:w-12 @xl/main:flex-none"
 						/>
 					)}
 				</li>
@@ -173,7 +173,7 @@ function ClockodoCredentialsStep({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconKey className="size-5" aria-hidden="true" />
@@ -196,6 +196,7 @@ function ClockodoCredentialsStep({
 					</Label>
 					<Input
 						id="clockodo-email"
+						className="max-w-md"
 						type="email"
 						value={controller.email}
 						onChange={(event) => controller.setEmail(event.target.value)}
@@ -228,6 +229,7 @@ function ClockodoCredentialsStep({
 					</p>
 					<Input
 						id="clockodo-apikey"
+						className="max-w-md"
 						type="password"
 						value={controller.apiKey}
 						onChange={(event) => controller.setApiKey(event.target.value)}
@@ -330,7 +332,7 @@ function ClockodoPreviewStep({
 		],
 	] as const;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.clockodoImport.preview.title", "Data Preview")}
@@ -618,7 +620,7 @@ function ClockodoMappingRow({
 				>
 					<SelectTrigger
 						size="sm"
-						className="w-[180px]"
+						className="w-56"
 						aria-label={t(
 							"settings.clockodoImport.userMapping.actionFor",
 							"Action for {name}",
@@ -700,7 +702,7 @@ function ClockodoSelectionStep({
 	});
 	const selections = controller.selections;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t(
@@ -766,7 +768,7 @@ function ClockodoSelectionStep({
 								<PopoverTrigger asChild>
 									<Button
 										variant="field"
-										className="w-full justify-start text-left"
+										className="w-full max-w-md justify-start text-left"
 										data-placeholder={
 											selections.dateRange.startDate && selections.dateRange.endDate
 												? undefined
@@ -911,7 +913,7 @@ function ClockodoSelectionStep({
 function ClockodoImportingStep() {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconLoader2 className="size-5 animate-spin" aria-hidden="true" />
@@ -952,7 +954,7 @@ function ClockodoCompleteStep({
 	const batchId = controller.reviewBatchId;
 	if (!batchId) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconCircleCheck className="size-5 text-primary" aria-hidden="true" />
