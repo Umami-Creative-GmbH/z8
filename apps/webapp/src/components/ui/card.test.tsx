@@ -2,7 +2,15 @@
 
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./card";
+import {
+	Card,
+	CardAction,
+	CardContent,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+} from "./card";
 
 afterEach(cleanup);
 
@@ -50,5 +58,33 @@ describe("Card", () => {
 		expect(card?.classList.contains("*:max-w-4xl")).toBe(true);
 		expect(card?.hasAttribute("layout")).toBe(false);
 		expect(card?.textContent).toBe("Working hoursApplies to new employeesFieldsSave");
+	});
+
+	it("styles only its own header, not a card nested in the content", () => {
+		const { container } = render(
+			<Card layout="split">
+				<CardHeader>
+					<CardTitle>Outer</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<Card>
+						<CardHeader>
+							<CardTitle>Inner</CardTitle>
+							<CardAction>Edit</CardAction>
+						</CardHeader>
+					</Card>
+				</CardContent>
+			</Card>,
+		);
+		const card = container.firstElementChild;
+
+		// `**:` would reach the title and action of the nested card.
+		expect(card?.className).not.toMatch(/(?:^|[\s:])\*\*:/);
+		const selectors = [...(card?.className ?? "").matchAll(/\[&(>\S*?_\[data-slot=[\w-]+\])\]:/g)];
+		expect(selectors.length).toBeGreaterThan(0);
+		for (const [, selector] of selectors) {
+			const matches = [...(card?.querySelectorAll(`:scope${selector.replaceAll("_", " ")}`) ?? [])];
+			expect(matches.some((match) => /Inner|Edit/.test(match.textContent ?? ""))).toBe(false);
+		}
 	});
 });

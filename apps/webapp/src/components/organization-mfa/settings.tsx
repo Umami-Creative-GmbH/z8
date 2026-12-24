@@ -86,7 +86,7 @@ function GracePeriodOptions({
 			onValueChange={(next) => onChange(Number(next))}
 			aria-labelledby={labelId}
 			aria-describedby={descriptionId}
-			className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+			className="grid grid-cols-2 gap-2 @xl/main:grid-cols-4"
 		>
 			{MFA_GRACE_PERIODS.map((days) => (
 				// The radio button is nested in the label, which names it and widens its target.
@@ -454,7 +454,7 @@ function MfaPolicyForm({
 						}}
 					</form.Subscribe>
 				</CardContent>
-				<CardFooter className="mx-6 flex-col items-stretch gap-4 border-t px-0 sm:flex-row sm:items-center sm:justify-between">
+				<CardFooter className="mx-6 flex-col items-stretch gap-4 border-t px-0 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 					<p className="flex min-w-0 items-start gap-2 text-sm text-muted-foreground">
 						<IconShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
 						<span>
