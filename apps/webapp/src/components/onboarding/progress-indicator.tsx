@@ -119,7 +119,7 @@ export function ProgressIndicator({
 									{/* Step Label: visible from sm, read by screen readers everywhere */}
 									<span
 										className={cn(
-											"sr-only w-full px-0.5 text-center text-xs font-medium break-words hyphens-auto transition-colors sm:not-sr-only sm:mt-2 lg:text-sm",
+											"sr-only text-center text-xs font-medium break-words hyphens-auto transition-colors sm:not-sr-only sm:mt-2 sm:w-full sm:px-0.5 lg:text-sm",
 											{
 												"text-primary": isCompleted || isCurrent,
 												"text-muted-foreground": !isCompleted && !isCurrent,
