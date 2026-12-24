@@ -40,7 +40,7 @@ export function BillingPricingCards({
 	const yearlyHeadingId = useId();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2>{title ?? t("billing.choosePlan", "Choose Your Plan")}</h2>
@@ -54,7 +54,7 @@ export function BillingPricingCards({
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<div className="grid gap-6 md:grid-cols-2">
+				<div className="grid gap-6 @2xl/main:grid-cols-2">
 					<section
 						aria-labelledby={monthlyHeadingId}
 						className="flex flex-col gap-4 rounded-lg border-2 p-5"

@@ -36,65 +36,59 @@ async function PayrollAccessSettingsPageContent() {
 
 	if (!result.success) {
 		return (
-			<div className="page-frame">
-				<div className="page-measure space-y-6">
-					{header}
-					<Card role="alert">
-						<CardHeader>
-							<CardTitle>
-								{t(
-									"settings.payrollAccess.deniedTitle",
-									"Payroll officer settings access required",
-								)}
-							</CardTitle>
-							<CardDescription>
-								{t(
-									"settings.payrollAccess.deniedDescription",
-									"Only authorized organization admins can manage payroll officers.",
-								)}
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<p className="text-sm text-muted-foreground">{result.error}</p>
-						</CardContent>
-					</Card>
-				</div>
+			<div className="page-standard space-y-6">
+				{header}
+				<Card className="max-w-xl" role="alert">
+					<CardHeader>
+						<CardTitle>
+							{t(
+								"settings.payrollAccess.deniedTitle",
+								"Payroll officer settings access required",
+							)}
+						</CardTitle>
+						<CardDescription>
+							{t(
+								"settings.payrollAccess.deniedDescription",
+								"Only authorized organization admins can manage payroll officers.",
+							)}
+						</CardDescription>
+					</CardHeader>
+					<CardContent>
+						<p className="text-sm text-muted-foreground">{result.error}</p>
+					</CardContent>
+				</Card>
 			</div>
 		);
 	}
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				{header}
-				<PayrollAccessForm
-					employees={result.data.employees}
-					departedEmployees={result.data.departedEmployees}
-					teams={result.data.teams}
-					initialGrants={result.data.grants}
-				/>
-			</div>
+		<div className="page-standard space-y-6">
+			{header}
+			<PayrollAccessForm
+				employees={result.data.employees}
+				departedEmployees={result.data.departedEmployees}
+				teams={result.data.teams}
+				initialGrants={result.data.grants}
+			/>
 		</div>
 	);
 }
 
 function PayrollAccessSettingsPageLoading() {
 	return (
-		<div className="page-frame">
-			<LoadingRegion
-				className="page-measure space-y-6"
-				label={{
-					labelKey: "settings.payrollAccess.loading",
-					labelDefault: "Loading payroll officer settings",
-				}}
-			>
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-56" aria-hidden="true" />
-					<Skeleton className="h-5 w-full max-w-2xl" aria-hidden="true" />
-				</div>
-				<Skeleton className="h-64 w-full" aria-hidden="true" />
-			</LoadingRegion>
-		</div>
+		<LoadingRegion
+			className="page-standard space-y-6"
+			label={{
+				labelKey: "settings.payrollAccess.loading",
+				labelDefault: "Loading payroll officer settings",
+			}}
+		>
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-56" aria-hidden="true" />
+				<Skeleton className="h-5 w-full max-w-2xl" aria-hidden="true" />
+			</div>
+			<Skeleton className="h-64 w-full" aria-hidden="true" />
+		</LoadingRegion>
 	);
 }
 

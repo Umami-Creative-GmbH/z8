@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function DeveloperAccessLoading() {
 	const { t } = useTranslate();
 	return (
-		<div className="page-frame space-y-6">
+		<div className="page-standard space-y-6">
 			<PageHeader title={t("settings.navigation.developerAccess.title", "Developer Access")} />
 			<LoadingRegion
 				className="space-y-4"

@@ -67,35 +67,33 @@ async function PayrollExportContent() {
 	);
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<PageHeader
-					title={title}
-					description={t(
-						"settings.payrollExport.connectorsDescription",
-						"Configure payroll export connectors and wage type mappings",
-					)}
-					actions={
-						<Button asChild variant="outline">
-							<Link href="/payroll?tab=export">
-								<IconFileExport aria-hidden="true" className="size-4" />
-								{t("settings.payrollExport.openPayrollWorkspace", "Run exports in Payroll")}
-							</Link>
-						</Button>
-					}
-				/>
+		<div className="page-standard min-w-0 space-y-6">
+			<PageHeader
+				title={title}
+				description={t(
+					"settings.payrollExport.connectorsDescription",
+					"Configure payroll export connectors and wage type mappings",
+				)}
+				actions={
+					<Button asChild variant="outline">
+						<Link href="/payroll?tab=export">
+							<IconFileExport aria-hidden="true" className="size-4" />
+							{t("settings.payrollExport.openPayrollWorkspace", "Run exports in Payroll")}
+						</Link>
+					</Button>
+				}
+			/>
 
-				<PayrollConnectorsSettings
-					datevConfig={datevConfig}
-					lexwareConfig={lexwareConfig}
-					sageConfig={sageConfig}
-					personioConfig={personioConfig}
-					successFactorsConfig={successFactorsConfig}
-					workdayConfig={workdayConfig}
-					identifierFields={identifierFields}
-					hasMappingFormat={hasMappingFormat}
-				/>
-			</div>
+			<PayrollConnectorsSettings
+				datevConfig={datevConfig}
+				lexwareConfig={lexwareConfig}
+				sageConfig={sageConfig}
+				personioConfig={personioConfig}
+				successFactorsConfig={successFactorsConfig}
+				workdayConfig={workdayConfig}
+				identifierFields={identifierFields}
+				hasMappingFormat={hasMappingFormat}
+			/>
 		</div>
 	);
 }
@@ -103,7 +101,7 @@ async function PayrollExportContent() {
 function PayrollExportLoading() {
 	return (
 		<SettingsPageSkeleton
-			measure
+			width="standard"
 			label={{
 				labelKey: "common.loadingRegions.payrollExportSettings",
 				labelDefault: "Loading payroll export settings",

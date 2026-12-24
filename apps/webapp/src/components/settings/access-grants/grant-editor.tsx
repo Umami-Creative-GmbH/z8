@@ -22,8 +22,9 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, type CardLayout } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 
 /**
  * Parts of the access grant editors shared by payroll access and expense
@@ -80,6 +81,7 @@ export function GrantList({
 	onEdit,
 	onRevoke,
 	copy,
+	layout,
 }: {
 	rows: GrantListRow[];
 	canAdd: boolean;
@@ -87,10 +89,13 @@ export function GrantList({
 	onEdit: (id: string) => void;
 	onRevoke: (id: string) => void;
 	copy: { add: string; empty: string; edit: string; revoke: string };
+	layout?: CardLayout;
 }) {
 	return (
-		<Card>
-			<CardHeader className="flex justify-end">
+		<Card layout={layout}>
+			<CardHeader
+				className={cn("flex justify-end", layout === "split" && "@5xl/main:justify-start")}
+			>
 				<Button type="button" onClick={onAdd} disabled={!canAdd}>
 					<IconPlus className="size-4" aria-hidden="true" />
 					{copy.add}

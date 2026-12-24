@@ -5,6 +5,7 @@ export default function DeveloperAccessError({ retry }: { retry: () => void }) {
 	return (
 		<AppErrorState
 			variant="error"
+			width="standard"
 			titleKey="settings.apiKeys.unavailableTitle"
 			titleDefault="Developer Access unavailable"
 			descriptionKey="settings.apiKeys.unavailableDescription"

@@ -32,78 +32,76 @@ function BillingPageClientContent({
 	);
 
 	return (
-		<div className="page-frame flex-1">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("billing.title", "Billing & Subscription")}
-					description={t(
-						"billing.description",
-						"Manage your subscription and billing details",
-					)}
-				/>
+		<div className="page-standard flex-1 space-y-6">
+			<PageHeader
+				title={t("billing.title", "Billing & Subscription")}
+				description={t(
+					"billing.description",
+					"Manage your subscription and billing details",
+				)}
+			/>
 
-				<BillingAlerts
-					accessResult={accessResult}
-					canceled={canceled}
-					isTrialing={subscription?.status === "trialing"}
-					success={success}
-				/>
+			<BillingAlerts
+				accessResult={accessResult}
+				canceled={canceled}
+				isTrialing={subscription?.status === "trialing"}
+				success={success}
+			/>
 
-				{subscription ? (
-					<>
-						<SubscriptionSummary
-							canManageBilling={canManageBilling}
-							isPortalLoading={isPortalLoading}
-							kioskSeatsEnabled={kioskSeatsEnabled}
-							onManageBilling={openBillingPortal}
-							subscription={subscription}
-						/>
-						{subscription.isTrialing && !canManageBilling ? (
-							<BillingPricingCards
-								buttonLabels={{
-									monthly: t("billing.upgradeMonthly", "Upgrade Monthly"),
-									yearly: t("billing.upgradeYearly", "Upgrade Yearly"),
-								}}
-								description={t(
-									"billing.chooseUpgradePlanDescription",
-									"Choose a billing cadence now. Your paid subscription starts only after the remaining trial period.",
-								)}
-								isLoading={isCheckoutLoading}
-								kioskSeatsEnabled={kioskSeatsEnabled}
-								onSubscribe={startCheckout}
-								title={t("billing.choosePlan", "Choose Your Plan")}
-							/>
-						) : null}
-					</>
-				) : (
-					<div className="space-y-6">
+			{subscription ? (
+				<>
+					<SubscriptionSummary
+						canManageBilling={canManageBilling}
+						isPortalLoading={isPortalLoading}
+						kioskSeatsEnabled={kioskSeatsEnabled}
+						onManageBilling={openBillingPortal}
+						subscription={subscription}
+					/>
+					{subscription.isTrialing && !canManageBilling ? (
 						<BillingPricingCards
 							buttonLabels={{
-								monthly: t("billing.startTrial", "Start Free Trial"),
-								yearly: t("billing.startTrial", "Start Free Trial"),
+								monthly: t("billing.upgradeMonthly", "Upgrade Monthly"),
+								yearly: t("billing.upgradeYearly", "Upgrade Yearly"),
 							}}
+							description={t(
+								"billing.chooseUpgradePlanDescription",
+								"Choose a billing cadence now. Your paid subscription starts only after the remaining trial period.",
+							)}
 							isLoading={isCheckoutLoading}
 							kioskSeatsEnabled={kioskSeatsEnabled}
 							onSubscribe={startCheckout}
+							title={t("billing.choosePlan", "Choose Your Plan")}
 						/>
-						<p className="text-sm text-muted-foreground">
-							{t(
-								"billing.vatNotice",
-								"Prices shown are net prices excluding VAT. VAT will be added where applicable.",
-							)}
-						</p>
-					</div>
-				)}
+					) : null}
+				</>
+			) : (
+				<div className="space-y-6">
+					<BillingPricingCards
+						buttonLabels={{
+							monthly: t("billing.startTrial", "Start Free Trial"),
+							yearly: t("billing.startTrial", "Start Free Trial"),
+						}}
+						isLoading={isCheckoutLoading}
+						kioskSeatsEnabled={kioskSeatsEnabled}
+						onSubscribe={startCheckout}
+					/>
+					<p className="text-sm text-muted-foreground">
+						{t(
+							"billing.vatNotice",
+							"Prices shown are net prices excluding VAT. VAT will be added where applicable.",
+						)}
+					</p>
+				</div>
+			)}
 
-				<BillingFaq />
-			</div>
+			<BillingFaq />
 		</div>
 	);
 }
 
 export function BillingPageClient(props: BillingPageClientProps) {
 	return (
-		<Suspense fallback={<SettingsContentLoading variant="section" />}>
+		<Suspense fallback={<SettingsContentLoading variant="section" width="standard" />}>
 			<BillingPageClientContent {...props} />
 		</Suspense>
 	);

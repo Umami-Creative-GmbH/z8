@@ -45,6 +45,7 @@ async function AuditExportSettingsContent() {
 	return (
 		<SettingsTabbedPage
 			key={organizationId}
+			width="standard"
 			title={t("settings.navigation.audit.title", "Audit")}
 			defaultTab="activity"
 			tabs={[
@@ -69,7 +70,6 @@ async function AuditExportSettingsContent() {
 						"settings.auditExport.description",
 						"GoBD-compliant export hardening with digital signatures and WORM retention",
 					),
-					measure: true,
 					panel: configResult.success ? (
 						<AuditConfigForm initialConfig={config} />
 					) : (
@@ -134,7 +134,6 @@ async function AuditExportSettingsContent() {
 									"settings.navigation.audit.keysDescription",
 									"Manage the signing keys used by audit exports",
 								),
-								measure: true,
 								panel: (
 									<KeyManagement
 										organizationId={organizationId}
@@ -153,6 +152,7 @@ async function AuditExportSettingsContent() {
 function AuditExportSettingsLoading() {
 	return (
 		<SettingsPageSkeleton
+			width="standard"
 			label={{
 				labelKey: "common.loadingRegions.auditExportSettings",
 				labelDefault: "Loading audit export settings",

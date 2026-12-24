@@ -80,7 +80,7 @@ export function ExportForm() {
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.dataExport.form.title", "Export Data")}</CardTitle>
 				<CardDescription>
@@ -109,7 +109,7 @@ export function ExportForm() {
 					</div>
 
 					{/* Category Checkboxes */}
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid gap-4 @xl/main:grid-cols-2">
 						{EXPORT_CATEGORIES.map((category) => (
 							<div key={category} className="flex items-start gap-x-3">
 								<Checkbox
@@ -175,7 +175,7 @@ export function ExportForm() {
 					<Button
 						onClick={handleSubmit}
 						disabled={isSubmitting || selectedCategories.size === 0}
-						className="w-full sm:w-auto"
+						className="w-full @xl/main:w-auto"
 					>
 						{isSubmitting ? (
 							<>

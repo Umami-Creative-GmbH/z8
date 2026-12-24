@@ -568,7 +568,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/audit-export/page.tsx",
 		fallbackComponent: "AuditExportSettingsLoading",
 		contentComponent: "AuditExportSettingsContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading audit export settings",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -584,7 +584,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/export-operations/page.tsx",
 		fallbackComponent: "ExportOperationsPageLoading",
 		contentComponent: "ExportOperationsPageContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading export operations",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -592,7 +592,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/export/page.tsx",
 		fallbackComponent: "ExportSettingsLoading",
 		contentComponent: "ExportSettingsContent",
-		fallbackFrameClass: "page-frame",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading data export settings",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -600,7 +600,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/export/history/[organizationId]/page.tsx",
 		fallbackComponent: "OrganizationExportHistoryLoading",
 		contentComponent: "OrganizationExportHistoryContent",
-		fallbackFrameClass: "page-frame",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading data export settings",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -608,7 +608,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/import/[batchId]/page.tsx",
 		fallbackComponent: "ImportReviewRouteLoading",
 		contentComponent: "ImportReviewRouteContent",
-		fallbackFrameClass: "page-frame",
+		fallbackFrameClass: "page-standard space-y-6",
 		fallbackAriaLabel: "Loading import review",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -616,7 +616,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/import/page.tsx",
 		fallbackComponent: "ImportPageLoading",
 		contentComponent: "ImportPageContent",
-		fallbackFrameClass: "page-frame",
+		fallbackFrameClass: "page-standard space-y-6",
 		fallbackAriaLabel: "Loading import settings",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -624,7 +624,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/payroll-export/page.tsx",
 		fallbackComponent: "PayrollExportLoading",
 		contentComponent: "PayrollExportContent",
-		fallbackFrameClass: "page-frame",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading payroll export settings",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -632,7 +632,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/scheduled-exports/page.tsx",
 		fallbackComponent: "ScheduledExportsLoading",
 		contentComponent: "ScheduledExportsContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading scheduled exports",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -784,7 +784,100 @@ const IDENTITY_SETUP: PageWidthSource = {
 	component: "IdentitySettingsContent",
 };
 
+/** Enterprise, export, billing and payroll settings: each route with its own fallback (#2399). */
+const settingsRoute = (
+	[page, fallback]: readonly [page: string, fallback: string],
+	...loaded: readonly [
+		readonly [file: string, component: string],
+		...(readonly [file: string, component: string])[],
+	]
+) => {
+	const source = ([file, component]: readonly [string, string]): PageWidthSource => ({
+		file: file.startsWith("src/") ? file : `${SETTINGS_ROOT}/${file}`,
+		component,
+	});
+	return {
+		width: "page-standard",
+		fallback: source([page, fallback]),
+		loaded: loaded.map(source) as [PageWidthSource, ...PageWidthSource[]],
+	} satisfies PageWidthContract;
+};
+
+const BILLABLE_TIME_LOADING = [
+	"src/components/billable-time/billable-time-settings-loading.tsx",
+	"BillableTimeSettingsLoading",
+] as const;
+const EXPORT_VIEW = ["export/export-settings-view.tsx", "renderExportSettingsView"] as const;
+
+const ENTERPRISE_AND_EXPORT_CONTRACTS: readonly PageWidthContract[] = [
+	settingsRoute(
+		["enterprise/api-keys/loading-content.tsx", "DeveloperAccessLoading"],
+		["enterprise/api-keys/page-client.tsx", "DeveloperAccessClient"],
+	),
+	settingsRoute(
+		["enterprise/api-keys/[keyId]/page.tsx", "ApiKeyDetailPageLoading"],
+		["src/components/enterprise/api-key-detail-view.tsx", "ApiKeyDetailView"],
+	),
+	settingsRoute(
+		["enterprise/domains/page.tsx", "CustomDomainsPage"],
+		["src/components/settings/enterprise/domains-branding-tabs.tsx", "DomainsAndBrandingTabs"],
+	),
+	settingsRoute(
+		["enterprise/email/page.tsx", "EmailConfigLoading"],
+		["enterprise/email/page.tsx", "EmailConfigContent"],
+	),
+	settingsRoute(
+		["audit-export/page.tsx", "AuditExportSettingsLoading"],
+		["audit-export/page.tsx", "AuditExportSettingsContent"],
+	),
+	settingsRoute(["avv/page.tsx", "AvvPageLoading"], ["avv/page.tsx", "AvvPageContent"]),
+	settingsRoute(
+		["billing/page.tsx", "BillingSettingsLoading"],
+		["src/components/billing/billing-page-client.tsx", "BillingPageClient"],
+		["src/components/billing/billing-page-client.tsx", "BillingPageClientContent"],
+	),
+	settingsRoute(BILLABLE_TIME_LOADING, [
+		"billable-time/billable-time-settings-shell.tsx",
+		"BillableTimeSettingsShell",
+	]),
+	settingsRoute(["export/page.tsx", "ExportSettingsLoading"], EXPORT_VIEW),
+	settingsRoute(
+		["export/history/[organizationId]/page.tsx", "OrganizationExportHistoryLoading"],
+		EXPORT_VIEW,
+		[
+			"export/history/[organizationId]/switch-organization-card.tsx",
+			"ExportHistorySwitchOrganizationCard",
+		],
+	),
+	settingsRoute(
+		["export-operations/page.tsx", "ExportOperationsPageLoading"],
+		["export-operations/page.tsx", "ExportOperationsPageContent"],
+	),
+	settingsRoute(["import/page.tsx", "ImportPageLoading"], ["import/page.tsx", "ImportPageContent"]),
+	settingsRoute(
+		["import/[batchId]/page.tsx", "ImportReviewRouteLoading"],
+		["import/[batchId]/page.tsx", "ImportReviewRouteContent"],
+	),
+	settingsRoute(
+		["payroll-access/page.tsx", "PayrollAccessSettingsPageLoading"],
+		["payroll-access/page.tsx", "PayrollAccessSettingsPageContent"],
+	),
+	settingsRoute(
+		["payroll-export/page.tsx", "PayrollExportLoading"],
+		["payroll-export/page.tsx", "PayrollExportContent"],
+	),
+	settingsRoute(
+		["scheduled-exports/page.tsx", "ScheduledExportsLoading"],
+		["scheduled-exports/page.tsx", "ScheduledExportsContent"],
+	),
+	settingsRoute(
+		["notification-channels/page.tsx", "ChatSettingsPage"],
+		["notification-channels/page.tsx", "ChatSettingsContent"],
+	),
+];
+
 const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [
+	...ENTERPRISE_AND_EXPORT_CONTRACTS,
 	{
 		width: "page-standard",
 		fallback: { file: `${SETTINGS_ROOT}/layout.tsx`, component: "SettingsLayout" },
@@ -795,6 +888,9 @@ const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [
 			...TEAM_DETAIL_STATES,
 			IDENTITY_SETUP,
 			ALLOWANCES_VIEW,
+			...ENTERPRISE_AND_EXPORT_CONTRACTS.flatMap(({ loaded }) => loaded),
+			// It has no fallback of its own.
+			{ file: `${SETTINGS_ROOT}/report-share-links/page.tsx`, component: "ReportShareLinksPage" },
 		],
 	},
 	{
@@ -1524,6 +1620,13 @@ describe("page width alignment", () => {
 				expect(pageWidthsOf(source, component), `${component} in ${file}`).toEqual([width]);
 			}
 		}
+	});
+});
+
+describe("API key loading states", () => {
+	it("does not show the list's loading state before a key's details", () => {
+		// A `loading.tsx` beside the list would also cover the `[keyId]` route below it.
+		expect(existsSync(appPath(`${SETTINGS_ROOT}/enterprise/api-keys/loading.tsx`))).toBe(false);
 	});
 });
 

@@ -115,7 +115,7 @@ export function VerificationStepRow({
 }) {
 	return (
 		<li className="min-w-0 space-y-2 rounded-lg border bg-background p-3">
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 				<div className="min-w-0 space-y-0.5">
 					<p className="break-words text-sm font-medium">{title}</p>
 					<p className="break-words text-xs text-muted-foreground">{description}</p>
@@ -158,7 +158,7 @@ export function VerificationHeading({
 	onRefresh: () => void;
 }) {
 	return (
-		<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+		<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 			<div className="min-w-0 space-y-1">
 				<h3 id={headingId} className="text-sm font-semibold">
 					{title}
@@ -202,7 +202,7 @@ export function SwitchReviewHeader({
 }) {
 	return (
 		<CardHeader>
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+			<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 				<div className="min-w-0 space-y-1">
 					<CardTitle className="flex items-center gap-2 text-base">
 						<IconArrowsExchange className="size-4 shrink-0" aria-hidden="true" />

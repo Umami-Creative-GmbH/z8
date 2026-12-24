@@ -31,7 +31,7 @@ export function ClockodoProjectMappingStep({
 		(mapping) => mapping.projectId !== null,
 	).length;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconBriefcase className="size-5" aria-hidden="true" />

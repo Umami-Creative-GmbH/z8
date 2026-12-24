@@ -106,7 +106,7 @@ export function AccountingConnectionCard({
 	const removalTarget = removal.target;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconPlugConnected aria-hidden="true" className="size-5" />
@@ -159,7 +159,12 @@ export function AccountingConnectionCard({
 
 				{connection && mode === "view" && (
 					<div className="flex flex-wrap gap-2">
-						<Button size="sm" variant="outline" onClick={() => setMode("editTax")}>
+						<Button
+							size="sm"
+							variant="outline"
+							className="h-auto min-h-8 max-w-full whitespace-normal"
+							onClick={() => setMode("editTax")}
+						>
 							{t("settings.billableTime.accounting.editDefaultTax", "Change default tax treatment")}
 						</Button>
 						<Button size="sm" variant="outline" onClick={() => setMode("connect")}>
@@ -227,7 +232,7 @@ function ConnectionSummary({
 	const { t } = useTranslate();
 	return (
 		<div className="space-y-3">
-			<dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+			<dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm @xl/main:grid-cols-[auto_1fr]">
 				<dt className="text-muted-foreground">
 					{t("settings.billableTime.accounting.tool", "Tool")}
 				</dt>
@@ -450,7 +455,7 @@ function ConnectForm({
 							}}
 						>
 							<TFormControl hasError={fieldHasError(field)}>
-								<SelectTrigger className="w-full sm:w-72">
+								<SelectTrigger className="w-full @xl/main:w-72">
 									<SelectValue />
 								</SelectTrigger>
 							</TFormControl>
@@ -500,6 +505,7 @@ function ConnectForm({
 						<TFormControl hasError={fieldHasError(field)}>
 							<Input
 								type="password"
+								className="max-w-md"
 								autoComplete="new-password"
 								spellCheck={false}
 								value={field.state.value}

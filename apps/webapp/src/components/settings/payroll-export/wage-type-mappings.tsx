@@ -301,7 +301,7 @@ export function WageTypeMappings({ hasMappingFormat }: WageTypeMappingsProps) {
 		);
 	return (
 		<Card>
-			<CardHeader className="flex flex-row items-center justify-between">
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-x-6">
 				<div>
 					<CardTitle>{t("settings.payrollExport.mappings.title", "Wage Type Mappings")}</CardTitle>
 					<CardDescription>
@@ -703,7 +703,9 @@ function MappingsTable({
 							<TableCell className="text-muted-foreground">
 								{getSourceTypeLabel(mapping, t)}
 							</TableCell>
-							<TableCell className="font-medium">{getDisplayName(mapping)}</TableCell>
+							<TableCell className="min-w-48 whitespace-normal font-medium">
+								{getDisplayName(mapping)}
+							</TableCell>
 							<WageCodeCell
 								code={mapping.datevWageTypeCode}
 								name={mapping.datevWageTypeName}

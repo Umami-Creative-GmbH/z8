@@ -57,7 +57,7 @@ describe("BillingPageClient", () => {
 		);
 
 		expect(source).toContain(
-			'<Suspense fallback={<SettingsContentLoading variant="section" />}>',
+			'<Suspense fallback={<SettingsContentLoading variant="section" width="standard" />}>',
 		);
 		expect(source).not.toContain("<Suspense fallback={null}>");
 	});

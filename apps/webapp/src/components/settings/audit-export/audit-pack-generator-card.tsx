@@ -360,7 +360,7 @@ function AuditPackRequestForm({
 			}}
 			className="space-y-4"
 		>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid max-w-2xl gap-4 @xl/main:grid-cols-2">
 				<form.Field
 					name="startDate"
 					validators={{
@@ -519,13 +519,13 @@ function RecentAuditPackRequests({
 									<TableCell>
 										<RequestStatusBadge status={request.status} t={t} />
 									</TableCell>
-									<TableCell className="text-sm">
+									<TableCell className="max-w-96 whitespace-normal text-sm">
 										{request.artifact?.entryCount ?? "-"}
 										{request.artifact ? (
 											<AppendAssuranceNote assurance={request.artifact.appendAssurance} t={t} />
 										) : null}
 									</TableCell>
-									<TableCell className="text-right">
+									<TableCell className="max-w-64 whitespace-normal text-right">
 										{request.status === "completed" ? (
 											<Button
 												variant="outline"

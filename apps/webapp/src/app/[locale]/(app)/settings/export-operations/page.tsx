@@ -37,7 +37,7 @@ async function ExportOperationsPageContent() {
 	const data = await getExportOperationsCockpit(organizationId);
 
 	return (
-		<div className="page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<PageHeader
 				title={t("settings.exportOperations.title", "Export Operations")}
 				description={t(
@@ -53,7 +53,7 @@ async function ExportOperationsPageContent() {
 function ExportOperationsPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame flex flex-1 flex-col gap-6"
+			className="page-standard flex flex-1 flex-col gap-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.exportOperations",
@@ -64,7 +64,7 @@ function ExportOperationsPageLoading() {
 				<Skeleton aria-hidden="true" className="h-8 w-48" />
 				<Skeleton aria-hidden="true" className="h-4 w-[32rem] max-w-full" />
 			</div>
-			<div className="grid gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-2 xl:grid-cols-4">
+			<div className="grid gap-px overflow-hidden rounded-lg border bg-border @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
 				{EXPORT_SUMMARY_LOADING_KEYS.map((key) => (
 					<div key={key} className="space-y-2 bg-card p-4">
 						<Skeleton aria-hidden="true" className="h-4 w-28" />
@@ -73,7 +73,7 @@ function ExportOperationsPageLoading() {
 					</div>
 				))}
 			</div>
-			<div className="grid gap-6 xl:grid-cols-2">
+			<div className="grid gap-6 @5xl/main:grid-cols-2">
 				{EXPORT_DETAIL_LOADING_KEYS.map((key) => (
 					<Card key={key}>
 						<CardHeader>

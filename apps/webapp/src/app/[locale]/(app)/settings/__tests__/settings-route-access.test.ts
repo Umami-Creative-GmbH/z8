@@ -72,8 +72,7 @@ describe("org-admin settings route access", () => {
 		);
 
 		expect(source).toContain("<PageHeader");
-		expect(source).toContain('className="page-frame"');
-		expect(source).toContain('className="page-measure space-y-6"');
+		expect(source).toContain('className="page-standard space-y-6"');
 		expect(source).not.toContain("text-2xl");
 	});
 

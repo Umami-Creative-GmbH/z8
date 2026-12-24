@@ -188,7 +188,7 @@ export function BillableRatesOverview({
 					.map((entry) => ({ entry, ...targetName(entry) }))
 					.sort((left, right) => left.name.localeCompare(right.name));
 				return (
-					<Card key={level}>
+					<Card key={level} layout="split">
 						<CardHeader>
 							<CardTitle as="h2" className="text-base">
 								{labels[level].title}

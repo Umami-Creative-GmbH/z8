@@ -131,7 +131,7 @@ function LogoCard({ controller }: { controller: BrandingFormController }) {
 	const { branding, handleLogoChange, logoUpload, setBranding, t } = controller;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.branding.logo.title", "Logo")}</CardTitle>
 				<CardDescription>
@@ -142,7 +142,7 @@ function LogoCard({ controller }: { controller: BrandingFormController }) {
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<div className="flex flex-wrap items-center gap-4 sm:flex-nowrap sm:gap-6">
+				<div className="flex flex-wrap items-center gap-4 @xl/main:flex-nowrap @xl/main:gap-6">
 					<div className="relative size-20 shrink-0 rounded-lg border bg-muted flex items-center justify-center overflow-hidden">
 						{logoUpload.previewUrl || branding.logoUrl ? (
 							<Image
@@ -209,7 +209,7 @@ function BackgroundImageCard({
 		controller;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.branding.background.title", "Background Image")}
@@ -222,7 +222,7 @@ function BackgroundImageCard({
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<div className="flex flex-wrap items-start gap-4 sm:flex-nowrap sm:gap-6">
+				<div className="flex flex-wrap items-start gap-4 @xl/main:flex-nowrap @xl/main:gap-6">
 					<div className="relative h-32 w-48 max-w-full shrink-0 rounded-lg border bg-muted flex items-center justify-center overflow-hidden">
 						{backgroundUpload.previewUrl || branding.backgroundImageUrl ? (
 							<Image
@@ -293,7 +293,7 @@ function AppNameCard({ controller }: { controller: BrandingFormController }) {
 	const { branding, setBranding, t } = controller;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.branding.appName.title", "App Name")}
@@ -399,7 +399,7 @@ function ThemeColorsCard({
 	const { t } = controller;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.branding.colors.title", "Theme Colors")}
@@ -412,7 +412,7 @@ function ThemeColorsCard({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<div className="grid gap-6 sm:grid-cols-2">
+				<div className="grid gap-6 @xl/main:grid-cols-2">
 					<BrandColorField
 						controller={controller}
 						name="primaryColor"

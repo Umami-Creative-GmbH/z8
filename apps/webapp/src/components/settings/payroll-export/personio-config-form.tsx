@@ -240,7 +240,7 @@ function PersonioCredentialsCard({
 					</div>
 				</div>
 			</CardHeader>
-			<CardContent className="space-y-4">
+			<CardContent className="space-y-4 *:max-w-4xl">
 				{showForm || !hasCredentials ? (
 					<>
 						<CredentialInput
@@ -315,7 +315,7 @@ function PersonioCredentialsCard({
 				)}
 			</CardContent>
 			{showForm || !hasCredentials ? (
-				<CardFooter className="flex gap-2">
+				<CardFooter className="flex flex-wrap gap-2">
 					<Button
 						type="button"
 						onClick={onSave}
@@ -388,6 +388,7 @@ function CredentialInput({
 				</TooltipProvider>
 			</div>
 			<Input
+				className="max-w-md"
 				id={id}
 				type={type}
 				placeholder={placeholder}
@@ -537,7 +538,7 @@ function PersonioSettingsCard({
 				</CardDescription>
 			</CardHeader>
 			<form className="flex flex-col gap-6" action={() => form.handleSubmit()}>
-				<CardContent className="space-y-4">
+				<CardContent className="space-y-4 *:max-w-4xl">
 					<form.Field name="employeeMatchStrategy">
 						{(field) => (
 							<div className="space-y-2">
@@ -603,7 +604,7 @@ function PersonioSettingsCard({
 						)}
 					</form.Field>
 				</CardContent>
-				<CardFooter className="flex gap-2">
+				<CardFooter className="flex flex-wrap gap-2">
 					<Button type="submit" disabled={isPending}>
 						{isPending ? (
 							<>

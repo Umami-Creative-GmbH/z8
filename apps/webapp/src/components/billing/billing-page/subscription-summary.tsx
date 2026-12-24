@@ -67,7 +67,7 @@ export function SubscriptionSummary({
 	})();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<div className="flex flex-wrap items-center justify-between gap-4">
 					<div className="min-w-0 space-y-1.5">
@@ -92,7 +92,7 @@ export function SubscriptionSummary({
 				</div>
 			</CardHeader>
 			<CardContent>
-				<div className="grid gap-6 md:grid-cols-3">
+				<div className="grid gap-6 @2xl/main:grid-cols-3">
 					<div className="flex items-start gap-3">
 						<div className="rounded-lg bg-primary/10 p-2">
 							<IconUsers aria-hidden="true" className="size-5 text-primary" />
