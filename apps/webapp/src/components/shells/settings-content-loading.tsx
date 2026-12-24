@@ -39,7 +39,7 @@ export function SettingsContentLoading({
 				) : (
 					<div
 						className={
-							isStandard ? "grid gap-4 @2xl/main:grid-cols-3" : "grid gap-4 md:grid-cols-2"
+							isStandard ? "card-grid [--card-grid-min:24rem]" : "grid gap-4 md:grid-cols-2"
 						}
 					>
 						<Skeleton aria-hidden="true" className="h-32 w-full rounded-xl" />

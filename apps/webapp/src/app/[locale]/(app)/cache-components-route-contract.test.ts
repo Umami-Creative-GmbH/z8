@@ -856,7 +856,7 @@ const PEOPLE_SETTINGS_ROUTES: readonly PageWidthContract[] = [
 		loaded: [["@/settings/skill-catalog-management.tsx", "SkillCatalogManagement"]],
 	},
 	{
-		// These pages have no fallback of their own, so the settings layout's applies.
+		// These pages have no fallback of their own; the settings layout's covers them.
 		fallback: ["layout.tsx", "SettingsLayout"],
 		loaded: [
 			["profile/page.tsx", "ProfilePage"],

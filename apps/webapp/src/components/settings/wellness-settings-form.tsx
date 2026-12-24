@@ -159,7 +159,7 @@ export function WellnessSettingsForm(props: WellnessSettingsFormProps) {
 				</CardHeader>
 
 				<CardContent className="space-y-6">
-					<div className={`space-y-6 transition-opacity ${!isEnabled ? "opacity-40" : ""}`}>
+					<div className={`max-w-xl space-y-6 transition-opacity ${!isEnabled ? "opacity-40" : ""}`}>
 						{/* Frequency */}
 						<form.Field name="intervalMinutes">
 							{(field) => {
@@ -303,7 +303,7 @@ export function WellnessSettingsForm(props: WellnessSettingsFormProps) {
 					<Button
 						type="submit"
 						disabled={loading || !isDirty}
-						className="w-full"
+						className="w-full @2xl/main:w-auto"
 					>
 						{loading && (
 							<IconLoader2

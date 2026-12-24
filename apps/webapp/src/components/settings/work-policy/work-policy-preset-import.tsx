@@ -365,7 +365,7 @@ export function WorkPolicyPresetImport({
 				</Button>
 			</div>
 
-			<div className="grid gap-3 @2xl/main:grid-cols-[minmax(0,28rem)_auto_auto]">
+			<div className="grid gap-3 @2xl/main:grid-cols-[minmax(0,28rem)_auto_auto] @2xl/main:justify-start">
 				<Input
 					aria-label={t(
 						"settings.workPolicies.searchPresets",

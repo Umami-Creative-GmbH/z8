@@ -101,7 +101,7 @@ export function TimezoneSettings({ currentTimezone = "UTC", onUpdate }: Timezone
 				</div>
 
 				{hasChanged && (
-					<Button onClick={handleSave} disabled={isLoading} className="w-full">
+					<Button onClick={handleSave} disabled={isLoading} className="w-full @2xl/main:w-auto">
 						{isLoading && <IconLoader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
 						{t("settings.timezone.save", "Save Timezone")}
 					</Button>

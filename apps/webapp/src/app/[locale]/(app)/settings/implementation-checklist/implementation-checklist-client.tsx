@@ -183,14 +183,13 @@ export function ImplementationChecklistClient({ checklist }: ImplementationCheck
 							item.goLive.warnings.length > 0 ||
 							item.goLive.notes.length > 0);
 					const firstWorkflows = item.firstWorkflows ?? null;
+					const hasDetail = showsGoLiveDetail || firstWorkflows !== null;
 
 					return (
 						<Card
 							key={item.id}
-							className={cn(
-								"shadow-none",
-								(showsGoLiveDetail || firstWorkflows) && "@3xl/main:col-span-full",
-							)}
+							layout={hasDetail ? "split" : "default"}
+							className={cn("shadow-none", hasDetail && "@3xl/main:col-span-full")}
 						>
 							<CardHeader>
 								<div className="flex items-start gap-3">
@@ -261,6 +260,7 @@ export function ImplementationChecklistClient({ checklist }: ImplementationCheck
 									{item.canToggleManualCompletion && confirmationLapsed ? (
 										<>
 											<Button
+												className="h-auto min-h-8 max-w-full whitespace-normal"
 												disabled={controlsDisabled}
 												onClick={() => setManualCompletion(item, true)}
 												size="sm"
@@ -274,6 +274,7 @@ export function ImplementationChecklistClient({ checklist }: ImplementationCheck
 												)}
 											</Button>
 											<Button
+												className="h-auto min-h-8 max-w-full whitespace-normal"
 												disabled={controlsDisabled}
 												onClick={() => setManualCompletion(item, false)}
 												size="sm"
@@ -285,6 +286,7 @@ export function ImplementationChecklistClient({ checklist }: ImplementationCheck
 										</>
 									) : item.canToggleManualCompletion ? (
 										<Button
+											className="h-auto min-h-8 max-w-full whitespace-normal"
 											disabled={controlsDisabled}
 											onClick={() => setManualCompletion(item, !hasManualConfirmation(item))}
 											size="sm"

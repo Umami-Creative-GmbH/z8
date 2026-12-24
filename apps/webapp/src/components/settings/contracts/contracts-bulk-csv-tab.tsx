@@ -648,7 +648,7 @@ export function ContractsBulkCsvTab({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<div className="grid gap-4 @2xl/main:grid-cols-2">
+					<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 						<div className="space-y-1.5">
 							<Label htmlFor="bulk-action-kind">
 								{t("settings.contracts.bulk.actionKind", "Action")}
@@ -760,7 +760,7 @@ export function ContractsBulkCsvTab({
 					)}
 
 					{bulkKind === "bulk_operational_update" && (
-						<div className="grid gap-4 @2xl/main:grid-cols-2">
+						<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 							<div className="space-y-1.5">
 								<Label htmlFor="bulk-work-model">
 									{t("settings.contracts.fields.workModel", "Work model")}
@@ -939,7 +939,7 @@ export function ContractsBulkCsvTab({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<div className="grid gap-4 @2xl/main:grid-cols-2">
+					<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 						<div className="space-y-1.5">
 							<Label htmlFor="csv-import-kind">
 								{t("settings.contracts.csv.importType", "Import type")}

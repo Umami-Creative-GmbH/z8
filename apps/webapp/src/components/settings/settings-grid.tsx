@@ -60,7 +60,7 @@ export function SettingsGrid({
 							>
 								{t(group.labelKey, group.labelDefault)}
 							</h2>
-							<ul className="card-grid">
+							<ul className="card-grid [--card-grid-min:24rem]">
 								{group.entries.map((entry) => {
 									const hasFeatureFlag = !!entry.requiredFeature;
 									const isFeatureBypassed = isSettingFeatureBypassed(entry, resolvedCapabilities);

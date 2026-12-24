@@ -122,7 +122,7 @@ export function OwnKioskPinCard() {
 						}}
 					>
 						{(field) => (
-							<div className="space-y-2">
+							<div className="max-w-md space-y-2">
 								<Label htmlFor="own-kiosk-pin">
 									{t("settings.security.kioskPin.newPin", "New PIN")}
 								</Label>
@@ -153,7 +153,7 @@ export function OwnKioskPinCard() {
 						}}
 					>
 						{(field) => (
-							<div className="space-y-2">
+							<div className="max-w-md space-y-2">
 								<Label htmlFor="own-kiosk-pin-confirmation">
 									{t("settings.security.kioskPin.repeatPin", "Repeat PIN")}
 								</Label>

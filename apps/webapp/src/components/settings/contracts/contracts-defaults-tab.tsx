@@ -347,7 +347,7 @@ export function ContractsDefaultsTab({
 							void form.handleSubmit();
 						}}
 					>
-						<div className="grid gap-4 @2xl/main:grid-cols-2">
+						<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 							<form.Field name="scope">
 								{(field) => (
 									<div className="space-y-1.5">
@@ -421,7 +421,7 @@ export function ContractsDefaultsTab({
 							</form.Field>
 						</div>
 
-						<div className="grid gap-4 @2xl/main:grid-cols-2">
+						<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 							<form.Field name="workPolicyId">
 								{(field) => (
 									<div className="space-y-1.5">
@@ -902,7 +902,7 @@ function QuickOrgDefaultSetupCard({
 			</CardHeader>
 			<CardContent>
 				<form
-					className="grid gap-4 @2xl/main:grid-cols-2"
+					className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2"
 					onSubmit={(event) => {
 						event.preventDefault();
 						event.stopPropagation();

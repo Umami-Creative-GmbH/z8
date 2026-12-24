@@ -582,7 +582,7 @@ function VacationTeamAssignment({
 			<div className="flex items-center justify-between gap-3">
 				<div className="flex min-w-0 items-center gap-3">
 					<IconUsers className="size-4 shrink-0 text-muted-foreground" />
-					<span className="min-w-0 break-words font-medium">
+					<span className="min-w-0 hyphens-auto break-words font-medium">
 						{assignment.team?.name ?? t("settings.vacation.history.deletedTeam", "Deleted team")}
 					</span>
 				</div>
@@ -692,7 +692,7 @@ function VacationEmployeeAssignment({
 			<div className="flex items-center justify-between gap-3">
 				<div className="flex min-w-0 items-center gap-3">
 					<IconUser className="size-4 shrink-0 text-muted-foreground" />
-					<span className="min-w-0 break-words font-medium">
+					<span className="min-w-0 hyphens-auto break-words font-medium">
 						{assignment.employee?.firstName} {assignment.employee?.lastName}
 					</span>
 				</div>
