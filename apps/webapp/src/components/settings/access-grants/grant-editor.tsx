@@ -228,9 +228,7 @@ export function TeamSwitches({
 		<div
 			className={cn(
 				"grid gap-2",
-				fitTeams
-					? "grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))]"
-					: "sm:grid-cols-2",
+				fitTeams ? "grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))]" : "sm:grid-cols-2",
 			)}
 			data-testid={`${testIdPrefix}-grid`}
 		>
