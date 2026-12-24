@@ -1,14 +1,28 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { reconcileCronJobSchedule, reconcileCronSchedules, retireLegacyEscalationSchedulers } from "./reconciliation";
+import {
+	reconcileCronJobSchedule,
+	reconcileCronSchedules,
+	retireLegacyEscalationSchedulers,
+} from "./reconciliation";
 
 const mockEnv = vi.hoisted(() => ({
 	RETIRE_LEGACY_ESCALATION_SCHEDULERS: undefined as "true" | "false" | undefined,
 }));
 
-vi.mock("@/env", () => ({ env: mockEnv }));
+const loggerError = vi.hoisted(() => vi.fn());
 
-function queue(overrides?: { upsertRejects?: boolean }) {
+vi.mock("@/env", () => ({ env: mockEnv }));
+vi.mock("@/lib/logger", () => ({
+	createLogger: () => ({ info: vi.fn(), error: loggerError }),
+}));
+
+function queue(overrides?: {
+	upsertRejects?: boolean;
+	schedulers?: Array<{ key: string; name: string; pattern: string }>;
+}) {
 	return {
+		getJobSchedulers: vi.fn().mockResolvedValue(overrides?.schedulers ?? []),
+		removeJobScheduler: vi.fn().mockResolvedValue(true),
 		upsertJobScheduler: vi.fn(() => {
 			if (overrides?.upsertRejects) {
 				return Promise.reject(new Error("upsert failed"));
@@ -21,6 +35,7 @@ function queue(overrides?: { upsertRejects?: boolean }) {
 describe("cron schedule reconciliation", () => {
 	afterEach(() => {
 		mockEnv.RETIRE_LEGACY_ESCALATION_SCHEDULERS = undefined;
+		loggerError.mockClear();
 	});
 
 	it("explicitly retires legacy schedulers instead of recreating them during reconciliation", async () => {
@@ -59,7 +74,9 @@ describe("cron schedule reconciliation", () => {
 		mockEnv.RETIRE_LEGACY_ESCALATION_SCHEDULERS = "true";
 		const fakeQueue = {
 			...queue(),
-			removeJobScheduler: vi.fn().mockResolvedValue(false)
+			removeJobScheduler: vi
+				.fn()
+				.mockResolvedValue(false)
 				.mockRejectedValueOnce(new Error("Redis unavailable")),
 		};
 		const results = await retireLegacyEscalationSchedulers(fakeQueue as never);
@@ -71,7 +88,11 @@ describe("cron schedule reconciliation", () => {
 		]);
 		expect(fakeQueue.upsertJobScheduler).not.toHaveBeenCalled();
 		// Retrying recovers partial retirement without deleting queued jobs.
-		expect((await retireLegacyEscalationSchedulers(fakeQueue as never)).every(({ result }) => result.success)).toBe(true);
+		expect(
+			(await retireLegacyEscalationSchedulers(fakeQueue as never)).every(
+				({ result }) => result.success,
+			),
+		).toBe(true);
 	});
 
 	it("upserts the effective schedule for one job", async () => {
@@ -111,6 +132,79 @@ describe("cron schedule reconciliation", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.error).toContain("upsert failed");
+	});
+
+	it("reports a pattern that never comes due and keeps the old entry (#2393)", async () => {
+		const fakeQueue = queue({
+			schedulers: [{ key: "old-key", name: "cron:export", pattern: "0 * * * *" }],
+		});
+		// BullMQ resolves without a job when it installed nothing.
+		fakeQueue.upsertJobScheduler.mockResolvedValueOnce(undefined as never);
+
+		const result = await reconcileCronJobSchedule({
+			queue: fakeQueue as never,
+			jobName: "cron:export",
+			pattern: "0 0 30 2 *",
+		});
+
+		expect(result.success).toBe(false);
+		expect(fakeQueue.removeJobScheduler).not.toHaveBeenCalled();
+	});
+
+	it("keeps an installed schedule successful and logs when the cleanup fails (#2393)", async () => {
+		const fakeQueue = queue({
+			schedulers: [
+				{ key: "old-export", name: "cron:export", pattern: "0 * * * *" },
+				{ key: "old-vacation", name: "cron:vacation", pattern: "0 0 * * *" },
+			],
+		});
+		fakeQueue.removeJobScheduler.mockImplementation((key: string) =>
+			key === "old-export" ? Promise.reject(new Error("Redis unavailable")) : Promise.resolve(true),
+		);
+		const schedules = {
+			"cron:export": { pattern: "0 * * * *" },
+			"cron:vacation": { pattern: "0 0 * * *" },
+		} as never;
+		const reconciled = [{ jobName: "cron:export" }, { jobName: "cron:vacation" }];
+
+		expect(await reconcileCronSchedules({ queue: fakeQueue as never, schedules })).toEqual({
+			reconciled,
+			retired: [],
+			failed: [],
+		});
+		expect(fakeQueue.removeJobScheduler).toHaveBeenCalledWith("old-vacation");
+		expect(loggerError).toHaveBeenCalledWith(
+			expect.objectContaining({ jobName: "cron:export", key: "old-export" }),
+			expect.any(String),
+		);
+
+		loggerError.mockClear();
+		fakeQueue.getJobSchedulers.mockRejectedValueOnce(new Error("Redis unavailable"));
+		expect(await reconcileCronSchedules({ queue: fakeQueue as never, schedules })).toEqual({
+			reconciled,
+			retired: [],
+			failed: [],
+		});
+		expect(loggerError).toHaveBeenCalledOnce();
+	});
+
+	it("does not call a job retired while its old entry still runs (#2393)", async () => {
+		mockEnv.RETIRE_LEGACY_ESCALATION_SCHEDULERS = "true";
+		const fakeQueue = queue({
+			schedulers: [{ key: "old-slack", name: "cron:slack-escalation", pattern: "*/30 * * * *" }],
+		});
+		fakeQueue.removeJobScheduler.mockImplementation((key: string) =>
+			key === "old-slack" ? Promise.reject(new Error("Redis unavailable")) : Promise.resolve(false),
+		);
+
+		const results = await retireLegacyEscalationSchedulers(fakeQueue as never);
+
+		expect(results.filter(({ result }) => !result.success)).toEqual([
+			{
+				jobName: "cron:slack-escalation",
+				result: { success: false, error: "Redis unavailable" },
+			},
+		]);
 	});
 
 	it("reconciles all provided schedules", async () => {
