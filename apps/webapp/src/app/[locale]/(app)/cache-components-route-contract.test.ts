@@ -1567,7 +1567,34 @@ function pageWidthsOf(source: string, component: string): string[] {
 		.map((openingTag) =>
 			/\swidth="standard"/.test(withoutExpressions(openingTag)) ? "page-standard" : "page-frame",
 		);
-	return [...new Set([...ownFrames, ...sharedFrames])].sort();
+	// Without a `frame`, whose class counts as an own frame, it uses the old page frame.
+	const neutralFrames = [...body.matchAll(/<NeutralPageLoading\s*\/>/g)].map(() => "page-frame");
+	return [...new Set([...ownFrames, ...sharedFrames, ...neutralFrames])].sort();
+}
+
+/** The app route layouts with a translation boundary, each with the pages it is nearest to. */
+function translationBoundaryLayouts() {
+	const files = (pattern: string) =>
+		globSync(pattern, { cwd: join(APP_ROOT, "[locale]/(app)") }).map(normalizeGlobPath);
+	const read = (file: string) => readFileSync(join(APP_ROOT, "[locale]/(app)", file), "utf8");
+	const layouts = files("**/layout.tsx")
+		.map((file) => ({ file, directory: file.replace(/layout\.tsx$/, ""), source: read(file) }))
+		.filter(({ source }) => source.includes("<RouteTranslationBoundary"));
+	const pages = files("**/page.tsx").map((file) => ({ file, source: read(file) }));
+	return layouts.map((layout) => ({
+		...layout,
+		fallback:
+			layout.source.match(/<RouteTranslationBoundary\b[^>]*?fallback=\{(<[\s\S]*?\/>)\}/)?.[1] ??
+			"",
+		pages: pages.filter(
+			({ file }) =>
+				file.startsWith(layout.directory) &&
+				!layouts.some(
+					({ directory }) =>
+						directory.length > layout.directory.length && file.startsWith(directory),
+				),
+		),
+	}));
 }
 
 function expectedOuterFrameClass(route: QualityReviewedShellRoute): string {
@@ -1793,6 +1820,31 @@ describe("page width alignment", () => {
 			for (const { file, component } of [fallback, ...loaded]) {
 				const source = readFileSync(join(APP_ROOT, "../..", file), "utf8");
 				expect(pageWidthsOf(source, component), `${component} in ${file}`).toEqual([width]);
+			}
+		}
+	});
+});
+
+describe("translation boundary fallbacks", () => {
+	it("gives each boundary a fallback at the width of its pages (#2424)", () => {
+		const layouts = translationBoundaryLayouts();
+		expect(layouts.length).toBeGreaterThan(50);
+		for (const { file, fallback, pages } of layouts) {
+			expect(fallback, file).not.toBe("");
+			// Everything under settings is standard, also while a page still has an old width.
+			if (file.startsWith("settings/")) {
+				if (file !== "settings/layout.tsx")
+					expect(fallback, file).toBe('<SettingsContentLoading width="standard" />');
+				continue;
+			}
+			// It covers two widths, so payroll-loading.test.tsx checks it.
+			if (file === "payroll/layout.tsx") continue;
+			const [width] = pageWidthsOf(`function Fallback() { return ${fallback}; }`, "Fallback");
+			for (const page of pages) {
+				const widths = page.source.match(
+					/(?<![\w/.-])page-(?:standard|wide|canvas|frame)(?![\w-])/g,
+				);
+				for (const loaded of widths ?? []) expect(loaded, `${page.file} below ${file}`).toBe(width);
 			}
 		}
 	});

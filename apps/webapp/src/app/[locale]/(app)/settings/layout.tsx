@@ -87,6 +87,21 @@ function SettingsBreadcrumbsLoading() {
 	);
 }
 
+function SettingsLayoutLoading() {
+	return (
+		<div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+			<SettingsNavigationLoading />
+			<main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+				<div className="flex w-full flex-col items-start gap-x-3 gap-y-2 px-4 pt-4 md:flex-row md:flex-wrap md:items-center lg:px-6">
+					<SettingsMobileNavigationLoading />
+					<SettingsBreadcrumbsLoading />
+				</div>
+				<SettingsContentLoading width="standard" />
+			</main>
+		</div>
+	);
+}
+
 export default function SettingsLayout({
 	children,
 	params,
@@ -95,7 +110,11 @@ export default function SettingsLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/settings" params={params}>
+		<RouteTranslationBoundary
+			route="/settings"
+			params={params}
+			fallback={<SettingsLayoutLoading />}
+		>
 			<div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
 				<Suspense fallback={<SettingsNavigationLoading />}>
 					<SettingsNavigation />

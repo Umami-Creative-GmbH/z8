@@ -88,7 +88,11 @@ describe("render-local feature SSR", () => {
 				<body>
 					<TolgeeNextProvider slice={shell}>
 						<Label translationKey="nav.reports" />
-						<RouteTranslationBoundary route="/reports" params={Promise.resolve({ locale: "de" })}>
+						<RouteTranslationBoundary
+							route="/reports"
+							params={Promise.resolve({ locale: "de" })}
+							fallback={<NeutralPageLoading frame="page-wide" />}
+						>
 							<Label translationKey="reports.title" />
 						</RouteTranslationBoundary>
 					</TolgeeNextProvider>

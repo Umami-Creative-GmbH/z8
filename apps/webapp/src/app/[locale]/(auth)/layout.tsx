@@ -13,10 +13,7 @@ import { pageSafeAreaPaddingClassName } from "@/components/ui/safe-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { env } from "@/env";
 import { DomainAuthProvider } from "@/lib/auth/domain-auth-context";
-import {
-	classifyDomainHost,
-	type DomainAuthContext,
-} from "@/lib/domain";
+import { classifyDomainHost, type DomainAuthContext } from "@/lib/domain";
 import {
 	getRequestDomainConfig,
 	getRequestPlatformDomainConfig,
@@ -25,10 +22,7 @@ import { getCustomDomainFromHeaders } from "@/lib/domain/request-domain";
 import { getCookieConsentScript } from "@/lib/platform-settings";
 import { getDevelopmentTurnstileKeys } from "@/lib/turnstile/development-keys";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
-import {
-	parseCookieConsentScript,
-	selectAuthCookieConsentScript,
-} from "./cookie-consent-script";
+import { parseCookieConsentScript, selectAuthCookieConsentScript } from "./cookie-consent-script";
 
 export default function AuthLayout({
 	children,
@@ -38,7 +32,7 @@ export default function AuthLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/sign-in" params={params}>
+		<RouteTranslationBoundary route="/sign-in" params={params} fallback={<AuthLayoutLoading />}>
 			<div className="relative min-h-svh overflow-x-hidden bg-background">
 				<AuthBackground />
 				<Suspense fallback={<AuthLayoutLoading />}>
@@ -94,11 +88,7 @@ function AuthLayoutLoading() {
 	);
 }
 
-export async function AuthLayoutContent({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
+export async function AuthLayoutContent({ children }: { children: React.ReactNode }) {
 	// Host, domain, consent, and Turnstile data must remain request-specific.
 	await connection();
 	const headersList = await headers();
@@ -113,9 +103,7 @@ export async function AuthLayoutContent({
 	let domainContext: DomainAuthContext | null = null;
 	const platformDomainContext = await getRequestPlatformDomainConfig(host ?? "");
 	const globalTurnstileSiteKey =
-		getDevelopmentTurnstileKeys(host)?.siteKey ??
-		env.TURNSTILE_SITE_KEY ??
-		null;
+		getDevelopmentTurnstileKeys(host)?.siteKey ?? env.TURNSTILE_SITE_KEY ?? null;
 	if (platformDomainContext) {
 		domainContext = {
 			...platformDomainContext,
@@ -156,15 +144,12 @@ export async function AuthLayoutContent({
 	}
 
 	// Fetch cookie consent script for auth pages
-	const platformCookieConsentScript = customDomain
-		? null
-		: await getCookieConsentScript();
+	const platformCookieConsentScript = customDomain ? null : await getCookieConsentScript();
 	const cookieConsentScript = selectAuthCookieConsentScript(
 		platformDomainContext ? null : domainContext,
 		platformCookieConsentScript,
 	);
-	const parsedCookieConsentScript =
-		parseCookieConsentScript(cookieConsentScript);
+	const parsedCookieConsentScript = parseCookieConsentScript(cookieConsentScript);
 	const { content: cookieConsentScriptContent, ...cookieConsentScriptProps } =
 		parsedCookieConsentScript ?? {};
 

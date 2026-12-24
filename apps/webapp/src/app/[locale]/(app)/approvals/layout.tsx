@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { NeutralPageLoading } from "@/components/shells/neutral-page-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 
 export default function FeatureLayout({
@@ -9,7 +10,7 @@ export default function FeatureLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/approvals" params={params}>
+		<RouteTranslationBoundary route="/approvals" params={params} fallback={<NeutralPageLoading />}>
 			{children}
 		</RouteTranslationBoundary>
 	);

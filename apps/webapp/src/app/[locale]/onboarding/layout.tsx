@@ -32,7 +32,11 @@ export default function OnboardingLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/onboarding" params={params}>
+		<RouteTranslationBoundary
+			route="/onboarding"
+			params={params}
+			fallback={<OnboardingLayoutLoading />}
+		>
 			<Suspense fallback={<OnboardingLayoutLoading />}>
 				<OnboardingLayoutContent>{children}</OnboardingLayoutContent>
 			</Suspense>
