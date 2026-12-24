@@ -283,7 +283,7 @@ function RepairProposalForm({
 							<div
 								// oxlint-disable-next-line react/no-array-index-key -- rows have no identity until submitted
 								key={index}
-								className="grid gap-2 @3xl/main:grid-cols-[10rem_12rem_1fr_auto] @3xl/main:items-end"
+								className="grid gap-2 rounded-lg border p-3 @xl/main:grid-cols-2 @xl/main:items-end"
 							>
 								<form.Field name={`changes[${index}].target`}>
 									{(field) => (
