@@ -113,7 +113,10 @@ export function TeamCard({
 			<CardContent>
 				<div className="space-y-4">
 					<div className="flex items-start gap-2 rounded-md border bg-muted/30 p-3 text-sm">
-						<IconShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+						<IconShieldCheck
+							className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+							aria-hidden="true"
+						/>
 						<div className="min-w-0">
 							<div className="font-medium">
 								{t("organization.teams.card.fallbackManager", "Fallback manager")}

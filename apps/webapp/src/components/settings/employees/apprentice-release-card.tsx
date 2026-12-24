@@ -545,7 +545,10 @@ function RecordReleaseForm({
 									{(field) => (
 										<ReleaseInputField
 											id="apprentice-release-lessons"
-											label={t("settings.apprenticeRelease.fields.lessons", "Lessons (45 min each)")}
+											label={t(
+												"settings.apprenticeRelease.fields.lessons",
+												"Lessons (45 min each)",
+											)}
 											type="number"
 											min={0}
 											max={20}
@@ -559,7 +562,10 @@ function RecordReleaseForm({
 									{(field) => (
 										<ReleaseInputField
 											id="apprentice-release-school-start"
-											label={t("settings.apprenticeRelease.fields.schoolStartTime", "School starts")}
+											label={t(
+												"settings.apprenticeRelease.fields.schoolStartTime",
+												"School starts",
+											)}
 											type="time"
 											value={field.state.value}
 											onChange={field.handleChange}

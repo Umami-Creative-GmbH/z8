@@ -37,11 +37,7 @@ function TeamDetailLoading() {
 	);
 }
 
-export function TeamDetailPageClient({
-	params,
-}: {
-	params: Promise<{ teamId: string }>;
-}) {
+export function TeamDetailPageClient({ params }: { params: Promise<{ teamId: string }> }) {
 	const { t } = useTranslate();
 	const { teamId } = use(params);
 	const {
@@ -79,11 +75,7 @@ export function TeamDetailPageClient({
 							{teamLoadError?.message ||
 								t("settings.teams.detail.errors.loadTeam", "Failed to load team")}
 						</p>
-						<Button
-							variant="outline"
-							onClick={() => void refetchTeam()}
-							disabled={isFetchingTeam}
-						>
+						<Button variant="outline" onClick={() => void refetchTeam()} disabled={isFetchingTeam}>
 							{t("common.retry", "Try again")}
 						</Button>
 					</div>
@@ -101,9 +93,7 @@ export function TeamDetailPageClient({
 		user?: { name?: string | null } | null;
 	}[];
 	const memberToRemove = uiState.selectedMemberToRemove
-		? teamMembers.find(
-				(employee) => employee.id === uiState.selectedMemberToRemove,
-			)
+		? teamMembers.find((employee) => employee.id === uiState.selectedMemberToRemove)
 		: undefined;
 
 	return (
@@ -177,8 +167,7 @@ export function TeamDetailPageClient({
 					})
 				}
 				onConfirm={() =>
-					uiState.selectedMemberToRemove &&
-					void handleRemoveMember(uiState.selectedMemberToRemove)
+					uiState.selectedMemberToRemove && void handleRemoveMember(uiState.selectedMemberToRemove)
 				}
 				loading={loading}
 				memberName={memberToRemove?.user?.name ?? undefined}
@@ -186,9 +175,7 @@ export function TeamDetailPageClient({
 
 			<DeleteTeamDialog
 				open={uiState.showDeleteDialog}
-				onOpenChange={(open) =>
-					dispatch({ type: "setShowDeleteDialog", value: open })
-				}
+				onOpenChange={(open) => dispatch({ type: "setShowDeleteDialog", value: open })}
 				onConfirm={() => void handleDeleteTeam()}
 				loading={loading}
 				teamName={team.name}

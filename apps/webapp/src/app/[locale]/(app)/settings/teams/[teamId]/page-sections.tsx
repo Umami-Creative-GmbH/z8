@@ -507,9 +507,7 @@ export function RemoveMemberDialog(props: {
 			description={
 				<>
 					{memberName ? (
-						<span className="mb-1 block break-words font-medium text-foreground">
-							{memberName}
-						</span>
+						<span className="mb-1 block break-words font-medium text-foreground">{memberName}</span>
 					) : null}
 					{t(
 						"settings.teams.detail.removeMember.description",
@@ -545,9 +543,7 @@ export function DeleteTeamDialog(props: {
 			description={
 				<>
 					{teamName ? (
-						<span className="mb-1 block break-words font-medium text-foreground">
-							{teamName}
-						</span>
+						<span className="mb-1 block break-words font-medium text-foreground">{teamName}</span>
 					) : null}
 					{t(
 						"settings.teams.detail.delete.description",

@@ -8,12 +8,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import {
-	TFormControl,
-	TFormItem,
-	TFormLabel,
-	TFormMessage,
-} from "@/components/ui/tanstack-form";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import type { Translate } from "./employee-section-shared";
 import type { EmployeeDetailFormApi } from "./page-utils";
@@ -36,39 +31,25 @@ export function PronounsEditField({
 			validators={{
 				onBlur: ({ value }) =>
 					value.trim().length > 50
-						? t(
-								"validation.pronounsMaxLength",
-								"Pronouns must be 50 characters or less",
-							)
+						? t("validation.pronounsMaxLength", "Pronouns must be 50 characters or less")
 						: undefined,
 				onChange: ({ value }) =>
 					value.trim().length > 50
-						? t(
-								"validation.pronounsMaxLength",
-								"Pronouns must be 50 characters or less",
-							)
+						? t("validation.pronounsMaxLength", "Pronouns must be 50 characters or less")
 						: undefined,
 				onSubmit: ({ value }) =>
 					value.trim().length > 50
-						? t(
-								"validation.pronounsMaxLength",
-								"Pronouns must be 50 characters or less",
-							)
+						? t("validation.pronounsMaxLength", "Pronouns must be 50 characters or less")
 						: undefined,
 			}}
 		>
 			{(field) => {
 				const value = field.state.value;
-				const isPreset = PRONOUN_PRESETS.includes(
-					value as (typeof PRONOUN_PRESETS)[number],
-				);
+				const isPreset = PRONOUN_PRESETS.includes(value as (typeof PRONOUN_PRESETS)[number]);
 				const selectValue = isPreset ? value : "";
 				const hasError = fieldHasError(field);
 				const label = t("settings.employees.detailView.pronouns", "Pronouns");
-				const customLabel = t(
-					"settings.employees.detailView.pronounsCustom",
-					"Custom pronouns",
-				);
+				const customLabel = t("settings.employees.detailView.pronounsCustom", "Custom pronouns");
 
 				return (
 					<TFormItem>
@@ -77,9 +58,7 @@ export function PronounsEditField({
 							value={selectValue}
 							disabled={disabled}
 							onValueChange={(nextValue) => {
-								field.handleChange(
-									nextValue === CUSTOM_PRONOUN_VALUE ? "" : nextValue,
-								);
+								field.handleChange(nextValue === CUSTOM_PRONOUN_VALUE ? "" : nextValue);
 							}}
 						>
 							<TFormControl hasError={hasError}>
@@ -100,17 +79,12 @@ export function PronounsEditField({
 								<SelectItem value="she/her">she/her</SelectItem>
 								<SelectItem value="he/him">he/him</SelectItem>
 								<SelectItem value="they/them">they/them</SelectItem>
-								<SelectItem value={CUSTOM_PRONOUN_VALUE}>
-									{customLabel}
-								</SelectItem>
+								<SelectItem value={CUSTOM_PRONOUN_VALUE}>{customLabel}</SelectItem>
 							</SelectContent>
 						</Select>
 						{!isPreset ? (
 							<div className="space-y-2">
-								<label
-									htmlFor="employee-pronouns-custom"
-									className="text-xs text-muted-foreground"
-								>
+								<label htmlFor="employee-pronouns-custom" className="text-xs text-muted-foreground">
 									{customLabel}
 								</label>
 								<Input

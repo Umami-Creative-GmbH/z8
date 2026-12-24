@@ -10,12 +10,7 @@ import {
 import { useTranslate } from "@tolgee/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { pageSafeAreaPaddingClassName } from "@/components/ui/safe-area";
 import { Link, useRouter } from "@/navigation";
 

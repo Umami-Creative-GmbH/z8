@@ -65,40 +65,19 @@ export function ScimStep({
 							: (controller.lifecycle ?? state);
 	const connectionStatusLabels = {
 		"active-unverified": () =>
-			t(
-				"settings.enterprise.identity.scim.status.active-unverified",
-				"active unverified",
-			),
-		creating: () =>
-			t("settings.enterprise.identity.scim.status.creating", "creating"),
+			t("settings.enterprise.identity.scim.status.active-unverified", "active unverified"),
+		creating: () => t("settings.enterprise.identity.scim.status.creating", "creating"),
 		creation_failed: () =>
-			t(
-				"settings.enterprise.identity.scim.status.creation_failed",
-				"creation failed",
-			),
+			t("settings.enterprise.identity.scim.status.creation_failed", "creation failed"),
 		decommissioned: () =>
-			t(
-				"settings.enterprise.identity.scim.status.decommissioned",
-				"decommissioned",
-			),
+			t("settings.enterprise.identity.scim.status.decommissioned", "decommissioned"),
 		decommissioning: () =>
-			t(
-				"settings.enterprise.identity.scim.status.decommissioning",
-				"decommissioning",
-			),
-		disconnected: () =>
-			t(
-				"settings.enterprise.identity.scim.status.disconnected",
-				"disconnected",
-			),
-		refreshing: () =>
-			t("settings.enterprise.identity.scim.status.refreshing", "refreshing"),
-		revoking: () =>
-			t("settings.enterprise.identity.scim.status.revoking", "revoking"),
-		rotating: () =>
-			t("settings.enterprise.identity.scim.status.rotating", "rotating"),
-		verified: () =>
-			t("settings.enterprise.identity.scim.status.verified", "verified"),
+			t("settings.enterprise.identity.scim.status.decommissioning", "decommissioning"),
+		disconnected: () => t("settings.enterprise.identity.scim.status.disconnected", "disconnected"),
+		refreshing: () => t("settings.enterprise.identity.scim.status.refreshing", "refreshing"),
+		revoking: () => t("settings.enterprise.identity.scim.status.revoking", "revoking"),
+		rotating: () => t("settings.enterprise.identity.scim.status.rotating", "rotating"),
+		verified: () => t("settings.enterprise.identity.scim.status.verified", "verified"),
 	} satisfies Record<ScimConnectionStatus, () => string>;
 	const connectionStatusLabel =
 		connectionStatusLabels[displayedState]?.() ??
@@ -109,10 +88,7 @@ export function ScimStep({
 			<div className="rounded-lg border bg-muted/20 p-4">
 				{/* The surrounding wizard step names and explains SCIM; this row only states the connection. */}
 				<div className="flex min-w-0 flex-wrap items-center gap-2">
-					<IconShieldCheck
-						className="size-4 shrink-0 text-primary"
-						aria-hidden="true"
-					/>
+					<IconShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
 					<Badge className="w-fit">{connectionStatusLabel}</Badge>
 				</div>
 				<p className="mt-2 text-pretty text-muted-foreground text-sm">
@@ -132,28 +108,17 @@ export function ScimStep({
 					</div>
 					<div>
 						<dt className="text-muted-foreground">
-							{t(
-								"settings.enterprise.identity.scim.expiry",
-								"Credential expiry",
-							)}
+							{t("settings.enterprise.identity.scim.expiry", "Credential expiry")}
 						</dt>
-						<dd>
-							{t("settings.enterprise.identity.scim.expiry.value", "1 year")}
-						</dd>
+						<dd>{t("settings.enterprise.identity.scim.expiry.value", "1 year")}</dd>
 					</div>
 					<div>
 						<dt className="text-muted-foreground">
-							{t(
-								"settings.enterprise.identity.scim.verification",
-								"Verification",
-							)}
+							{t("settings.enterprise.identity.scim.verification", "Verification")}
 						</dt>
 						<dd>
 							{state === "verified"
-								? t(
-										"settings.enterprise.identity.scim.verification.observed",
-										"Observed",
-									)
+								? t("settings.enterprise.identity.scim.verification.observed", "Observed")
 								: t(
 										"settings.enterprise.identity.scim.verification.awaiting",
 										"Awaiting provider use",
@@ -162,16 +127,13 @@ export function ScimStep({
 					</div>
 				</dl>
 				<div className="mt-4 flex flex-wrap gap-2">
-					{displayedState ===
-					"decommissioned" ? null : !controller.connectionId ? (
+					{displayedState === "decommissioned" ? null : !controller.connectionId ? (
 						<>
 							{creating ? (
 								<Button
 									type="button"
 									variant="outline"
-									onClick={() =>
-										controller.reconcileCreation(defaultRoleTemplateId)
-									}
+									onClick={() => controller.reconcileCreation(defaultRoleTemplateId)}
 									disabled={controller.isPending}
 								>
 									<IconRefresh className="mr-2 size-4" aria-hidden="true" />
@@ -183,9 +145,7 @@ export function ScimStep({
 							) : null}
 							<Button
 								type="button"
-								disabled={
-									!defaultRoleTemplateId || controller.isPending || creating
-								}
+								disabled={!defaultRoleTemplateId || controller.isPending || creating}
 								onClick={() => controller.create(defaultRoleTemplateId)}
 							>
 								{creating
@@ -210,45 +170,27 @@ export function ScimStep({
 								type="button"
 								variant="outline"
 								onClick={controller.refresh}
-								disabled={
-									controller.isPending || displayedState === "decommissioning"
-								}
+								disabled={controller.isPending || displayedState === "decommissioning"}
 							>
 								<IconRefresh className="mr-2 size-4" aria-hidden="true" />
-								{t(
-									"settings.enterprise.identity.scim.action.refresh",
-									"Refresh status",
-								)}
+								{t("settings.enterprise.identity.scim.action.refresh", "Refresh status")}
 							</Button>
 							<Button
 								type="button"
 								onClick={controller.rotate}
-								disabled={
-									controller.isPending || displayedState === "decommissioning"
-								}
+								disabled={controller.isPending || displayedState === "decommissioning"}
 							>
-								<IconRotateClockwise
-									className="mr-2 size-4"
-									aria-hidden="true"
-								/>
-								{t(
-									"settings.enterprise.identity.scim.action.rotate",
-									"Rotate credential",
-								)}
+								<IconRotateClockwise className="mr-2 size-4" aria-hidden="true" />
+								{t("settings.enterprise.identity.scim.action.rotate", "Rotate credential")}
 							</Button>
 							<Button
 								type="button"
 								variant="destructive"
 								onClick={controller.requestDecommission}
-								disabled={
-									controller.isPending || displayedState === "decommissioning"
-								}
+								disabled={controller.isPending || displayedState === "decommissioning"}
 							>
 								<IconTrash className="mr-2 size-4" aria-hidden="true" />
-								{t(
-									"settings.enterprise.identity.scim.action.decommission",
-									"Decommission",
-								)}
+								{t("settings.enterprise.identity.scim.action.decommission", "Decommission")}
 							</Button>
 						</>
 					)}
@@ -258,10 +200,7 @@ export function ScimStep({
 				<>
 					<div className="space-y-2">
 						<h4 className="font-medium text-sm">
-							{t(
-								"settings.enterprise.identity.scim.credentials.title",
-								"Credentials",
-							)}
+							{t("settings.enterprise.identity.scim.credentials.title", "Credentials")}
 						</h4>
 						<ScimCredentialList
 							credentials={controller.status.credentials}
@@ -271,15 +210,9 @@ export function ScimStep({
 					</div>
 					<div className="space-y-2">
 						<h4 className="font-medium text-sm">
-							{t(
-								"settings.enterprise.identity.scim.events.title",
-								"Recent Events",
-							)}
+							{t("settings.enterprise.identity.scim.events.title", "Recent Events")}
 						</h4>
-						<ScimEventsList
-							events={controller.events}
-							error={controller.eventsError}
-						/>
+						<ScimEventsList events={controller.events} error={controller.eventsError} />
 					</div>
 				</>
 			) : controller.connectionId ? (

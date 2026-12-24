@@ -11,9 +11,7 @@ function EmployeesLoadingHeading() {
 	const { t } = useTranslate();
 	const ownsHeading = normalizeAppPath(usePathname()) === "/settings/employees";
 
-	return ownsHeading ? (
-		<PageHeader title={t("settings.employees.title", "Employees")} />
-	) : null;
+	return ownsHeading ? <PageHeader title={t("settings.employees.title", "Employees")} /> : null;
 }
 
 export default function EmployeesLoading() {

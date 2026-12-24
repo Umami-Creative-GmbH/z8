@@ -309,10 +309,7 @@ export function SocialOAuthManagement({
 								"Remove {provider} sign-in?",
 								{ provider: PROVIDER_INFO[removal.target.provider].name },
 							)
-						: t(
-								"settings.enterprise.socialOAuth.removeDialogTitle",
-								"Remove Social OAuth Provider",
-							)
+						: t("settings.enterprise.socialOAuth.removeDialogTitle", "Remove Social OAuth Provider")
 				}
 				description={t(
 					"settings.enterprise.socialOAuth.removeDialogDescription",

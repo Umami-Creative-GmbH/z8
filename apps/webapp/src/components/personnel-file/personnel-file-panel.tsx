@@ -8,11 +8,7 @@ import {
 	IconUnlink,
 	IconUpload,
 } from "@tabler/icons-react";
-import {
-	type UseQueryResult,
-	useQuery,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { type UseQueryResult, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -67,16 +63,12 @@ export function PersonnelFilePanel({
 		organizationId: scope.activeOrganizationId,
 	});
 	const queryClient = useQueryClient();
-	const [category, setCategory] = useState<DocumentCategory | null>(
-		initialCategory,
-	);
+	const [category, setCategory] = useState<DocumentCategory | null>(initialCategory);
 	const [uploading, setUploading] = useState(false);
 	const [editing, setEditing] = useState<EmployeeDocumentView | null>(null);
 	const [deleting, setDeleting] = useState<EmployeeDocumentView | null>(null);
 	const [linking, setLinking] = useState<EmployeeDocumentView | null>(null);
-	const [namingSkill, setNamingSkill] = useState<EmployeeDocumentView | null>(
-		null,
-	);
+	const [namingSkill, setNamingSkill] = useState<EmployeeDocumentView | null>(null);
 	const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
 	const unlinkPending = useRef(false);
 	const lifetime = useRef({});
@@ -102,8 +94,7 @@ export function PersonnelFilePanel({
 			return result.data.documents;
 		},
 	});
-	const unavailable =
-		query.isError && query.error.message === "Personnel file not found";
+	const unavailable = query.isError && query.error.message === "Personnel file not found";
 
 	function refresh() {
 		void queryClient.invalidateQueries({
@@ -148,12 +139,7 @@ export function PersonnelFilePanel({
 						);
 						return;
 					}
-					toast.success(
-						t(
-							"settings.personnelFiles.sickNotes.unlinked",
-							"Sick note unlinked",
-						),
-					);
+					toast.success(t("settings.personnelFiles.sickNotes.unlinked", "Sick note unlinked"));
 				})
 				.catch(() => {
 					if (lifetime.current === task)
@@ -193,26 +179,18 @@ export function PersonnelFilePanel({
 						<Select
 							value={category ?? ALL_CATEGORIES}
 							onValueChange={(value) =>
-								setCategory(
-									value === ALL_CATEGORIES ? null : (value as DocumentCategory),
-								)
+								setCategory(value === ALL_CATEGORIES ? null : (value as DocumentCategory))
 							}
 						>
 							<SelectTrigger
 								className="w-44"
-								aria-label={t(
-									"settings.personnelFiles.panel.filter",
-									"Filter by category",
-								)}
+								aria-label={t("settings.personnelFiles.panel.filter", "Filter by category")}
 							>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value={ALL_CATEGORIES}>
-									{t(
-										"settings.personnelFiles.panel.allCategories",
-										"All categories",
-									)}
+									{t("settings.personnelFiles.panel.allCategories", "All categories")}
 								</SelectItem>
 								{capability.categories.map((option) => (
 									<SelectItem key={option} value={option}>
@@ -241,11 +219,7 @@ export function PersonnelFilePanel({
 				actions={(document) => (
 					<PersonnelFileDocumentActions
 						document={document}
-						unlinkingId={
-							unlinkReservation.isPending(document.id)
-								? document.id
-								: unlinkingId
-						}
+						unlinkingId={unlinkReservation.isPending(document.id) ? document.id : unlinkingId}
 						onUnlink={unlink}
 						onLink={setLinking}
 						onSkill={setNamingSkill}
@@ -416,32 +390,22 @@ function PersonnelFileRecords({
 	actions: (document: EmployeeDocumentView) => ReactNode;
 }) {
 	const { t } = useTranslate();
-	const unavailable =
-		query.isError && query.error.message === "Personnel file not found";
+	const unavailable = query.isError && query.error.message === "Personnel file not found";
 	const documents = unavailable ? undefined : query.data;
 	return (
 		<div className="space-y-3" aria-busy={query.isFetching}>
 			{query.isFetching && !query.isPending ? (
 				<p role="status" className="text-sm text-muted-foreground">
-					{t(
-						"settings.personnelFiles.employeeFile.refreshing",
-						"Refreshing documents…",
-					)}
+					{t("settings.personnelFiles.employeeFile.refreshing", "Refreshing documents…")}
 				</p>
 			) : null}
-			<PersonnelFileReadFailure
-				query={query}
-				hasDocuments={Boolean(documents)}
-			/>
+			<PersonnelFileReadFailure query={query} hasDocuments={Boolean(documents)} />
 			{query.isPending ? (
 				<div
 					className="space-y-2"
 					aria-busy="true"
 					role="status"
-					aria-label={t(
-						"settings.personnelFiles.area.loadingFile",
-						"Loading the personnel file",
-					)}
+					aria-label={t("settings.personnelFiles.area.loadingFile", "Loading the personnel file")}
 				>
 					<Skeleton className="h-16 w-full" />
 					<Skeleton className="h-16 w-full" />
@@ -449,10 +413,7 @@ function PersonnelFileRecords({
 			) : !documents ? null : documents.length === 0 ? (
 				<p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
 					{category
-						? t(
-								"settings.personnelFiles.panel.emptyCategory",
-								"No documents in this category yet.",
-							)
+						? t("settings.personnelFiles.panel.emptyCategory", "No documents in this category yet.")
 						: t("settings.personnelFiles.panel.empty", "No documents yet.")}
 				</p>
 			) : (

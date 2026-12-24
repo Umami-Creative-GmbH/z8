@@ -14,10 +14,7 @@ import { requireOrgAdminSettingsAccess } from "@/lib/auth-helpers";
 import { calendarYearAt, systemClock } from "@/lib/datetime/temporal-core";
 import { resolveOrganizationTimezone } from "@/lib/timezone/resolve-timezone";
 import { getTranslate } from "@/tolgee/server";
-import {
-	getCompanyDefaultVacationPolicy,
-	getEmployeesWithAllowances,
-} from "../actions";
+import { getCompanyDefaultVacationPolicy, getEmployeesWithAllowances } from "../actions";
 import { getVacationPolicyAssignments } from "../assignment-actions";
 import { EmployeeAllowancesView } from "./employee-allowances-view";
 
@@ -30,9 +27,7 @@ async function EmployeeAllowancesContent() {
 		where: eq(organization.id, organizationId),
 		columns: { timezone: true },
 	});
-	const timezone = resolveOrganizationTimezone(
-		ownedOrganization?.timezone,
-	).timezone;
+	const timezone = resolveOrganizationTimezone(ownedOrganization?.timezone).timezone;
 
 	// The current vacation allowance year must be resolved per request.
 	await connection();
@@ -53,9 +48,7 @@ async function EmployeeAllowancesContent() {
 
 	const employees = employeesResult.success ? employeesResult.data : [];
 	const orgPolicy = policyResult.success ? policyResult.data : null;
-	const policyAssignments = policyAssignmentsResult.success
-		? policyAssignmentsResult.data
-		: [];
+	const policyAssignments = policyAssignmentsResult.success ? policyAssignmentsResult.data : [];
 	const defaultDays = orgPolicy?.defaultAnnualDays || "0";
 
 	return (
@@ -67,12 +60,8 @@ async function EmployeeAllowancesContent() {
 			notice={
 				prorationNotice?.length || workingWeekNotice?.length ? (
 					<>
-						{prorationNotice?.length ? (
-							<ProrationNotice rows={prorationNotice} />
-						) : null}
-						{workingWeekNotice?.length ? (
-							<WorkingWeekNotice rows={workingWeekNotice} />
-						) : null}
+						{prorationNotice?.length ? <ProrationNotice rows={prorationNotice} /> : null}
+						{workingWeekNotice?.length ? <WorkingWeekNotice rows={workingWeekNotice} /> : null}
 					</>
 				) : null
 			}

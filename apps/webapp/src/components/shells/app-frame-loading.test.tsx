@@ -68,12 +68,8 @@ describe("SettingsContentLoading", () => {
 				.getByRole("status", { name: "Einstellungen werden geladen" })
 				.getAttribute("aria-busy"),
 		).toBe("true");
-		expect(
-			screen.queryByRole("status", { name: "Loading settings" }),
-		).toBeNull();
-		expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(
-			5,
-		);
+		expect(screen.queryByRole("status", { name: "Loading settings" })).toBeNull();
+		expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(5);
 		expect(container.textContent).toBe("");
 	});
 
@@ -85,9 +81,7 @@ describe("SettingsContentLoading", () => {
 		});
 		expect(status.className).toContain("page-frame");
 		expect(status.querySelector(".page-measure")).toBeTruthy();
-		expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(
-			3,
-		);
+		expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
 	});
 
 	it("defines localized loading labels in every common catalog", () => {
@@ -104,33 +98,14 @@ describe("SettingsContentLoading", () => {
 			"workerQueue",
 		];
 		const english = JSON.parse(readFileSync("messages/common/en.json", "utf8"));
-		for (const locale of [
-			"en",
-			"de",
-			"el",
-			"es",
-			"fr",
-			"gsw",
-			"it",
-			"pl",
-			"pt",
-			"tr",
-		]) {
-			const catalog = JSON.parse(
-				readFileSync(`messages/common/${locale}.json`, "utf8"),
-			);
-			expect(Object.keys(catalog.loading).sort(), locale).toEqual(
-				[...keys].sort(),
-			);
+		for (const locale of ["en", "de", "el", "es", "fr", "gsw", "it", "pl", "pt", "tr"]) {
+			const catalog = JSON.parse(readFileSync(`messages/common/${locale}.json`, "utf8"));
+			expect(Object.keys(catalog.loading).sort(), locale).toEqual([...keys].sort());
 			for (const key of keys) {
-				expect(catalog.loading[key], `${locale}: ${key}`).toEqual(
-					expect.any(String),
-				);
+				expect(catalog.loading[key], `${locale}: ${key}`).toEqual(expect.any(String));
 				expect(catalog.loading[key].trim(), `${locale}: ${key}`).not.toBe("");
 				if (locale !== "en")
-					expect(catalog.loading[key], `${locale}: ${key}`).not.toBe(
-						english.loading[key],
-					);
+					expect(catalog.loading[key], `${locale}: ${key}`).not.toBe(english.loading[key]);
 			}
 		}
 	});
