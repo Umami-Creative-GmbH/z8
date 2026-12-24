@@ -1192,7 +1192,7 @@ function pageWidthsOf(source: string, component: string): string[] {
 	].map(([frame]) => frame);
 	const sharedFrames = [...body.matchAll(/<(?:SettingsTabbedPage|SettingsPageSkeleton)\b/g)]
 		.map(({ index }) => body.slice(index, findJsxOpeningTagEnd(body, index)))
-		.filter((openingTag) => !/\sframed=\{false\}/.test(openingTag))
+		.filter((openingTag) => !/^<SettingsPageSkeleton\b[\s\S]*\sframed=\{false\}/.test(openingTag))
 		.map((openingTag) =>
 			/\swidth="standard"/.test(withoutExpressions(openingTag)) ? "page-standard" : "page-frame",
 		);
@@ -1392,6 +1392,12 @@ describe("page width alignment", () => {
 		const source = `function RouteLoading() { return <div className="page-standard"><SettingsPageSkeleton label="Loading" framed={false} /></div>; }`;
 
 		expect(pageWidthsOf(source, "RouteLoading")).toEqual(["page-standard"]);
+	});
+
+	it("still counts a tabbed page whose panel holds an unframed skeleton", () => {
+		const source = `function Route() { return <SettingsTabbedPage tabs={[{ panel: <SettingsPageSkeleton framed={false} /> }]} />; }`;
+
+		expect(pageWidthsOf(source, "Route")).toEqual(["page-frame"]);
 	});
 
 	it("finds no width in a missing component or one that renders no frame", () => {

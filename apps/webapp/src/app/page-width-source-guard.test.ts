@@ -253,7 +253,7 @@ function hasLegacyElement(source: string): boolean {
 		return (
 			TABBED_PAGE_OR_SKELETON_TAG.test(tag) &&
 			!/\swidth="standard"/.test(ownAttributes) &&
-			!/\sframed=\{false\}/.test(attributes)
+			!(tag === "SettingsPageSkeleton" && /\sframed=\{false\}/.test(attributes))
 		);
 	});
 }
@@ -451,7 +451,7 @@ function hasSelfSizedPageRoot(candidate: SourceFile): boolean {
 		return (
 			classes.some(isPageScale) ||
 			(has(AUTO_MARGIN) && has(OWN_MAX_WIDTH)) ||
-			(fillsPage && has(CENTERS_CHILDREN)) ||
+			(fillsPage && (has(CENTERS_CHILDREN) || (has(/^flex-col$/) && has(/^items-center$/)))) ||
 			(isReturned &&
 				isRouteEntry &&
 				(has(OWN_MAX_WIDTH) || has(AUTO_MARGIN) || has(CENTERS_GRID_ITEMS)))
@@ -522,6 +522,7 @@ describe("page width guard rules", () => {
 		'<SettingsPageSkeleton measure label="Loading" />',
 		"<SettingsTabbedPage tabs={tabs} />",
 		"<SettingsTabbedPage<HubTab> tabs={tabs} />",
+		"<SettingsTabbedPage tabs={[{ panel: <SettingsPageSkeleton framed={false} /> }]} />",
 		'<SettingsTabbedPage width="standard" measure tabs={tabs} />',
 		'<SettingsPageSkeleton label="Loading" />',
 		'<SettingsTabbedPage tabs={[{ panel: <Chart width="standard" /> }]} />',
@@ -598,6 +599,7 @@ describe("page width guard rules", () => {
 		'return <section className="max-w-[88rem]" />;',
 		'return (\n\t<div className="max-w-2xl p-6" />\n);',
 		'return <div className="flex flex-1 items-center justify-center" />;',
+		'return <div className="flex flex-1 flex-col items-center" />;',
 		'return <main className="mx-auto w-2/3" />;',
 		'return <div title="a > b" className="page-standard mx-auto" />;',
 		'return <Frame header={<div className="flex" />} className="page-standard mx-auto" />;',
