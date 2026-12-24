@@ -117,7 +117,7 @@ export function EmployeeEquipment({
 				className="min-w-0 space-y-4"
 				aria-label={t("settings.equipment.title", "Equipment")}
 			>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @lg/main:flex-row @lg/main:items-start @lg/main:justify-between">
 					<div className="min-w-0 space-y-1">
 						<h2 className="text-lg font-semibold">
 							{t("settings.equipment.title", "Equipment")}
