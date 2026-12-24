@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { Link } from "@/navigation";
@@ -32,7 +33,7 @@ import {
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
 import { formatCents, formatMonth, SHORT_TERM_REFUSALS } from "./short-term-format";
-import { type Translate, useFormattingLocale, VerificationStatusBadge } from "./short-term-shared";
+import { type Translate, VerificationStatusBadge } from "./short-term-shared";
 
 type BerufsmaessigkeitItem = StatutoryReviewItemWith<"short_term_berufsmaessigkeit">;
 
