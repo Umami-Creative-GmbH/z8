@@ -4,6 +4,7 @@ import {
 	renderEmailVerification,
 	renderExportFailed,
 	renderExportReady,
+	renderFairUseNotice,
 	renderOrganizationDeletion,
 	renderOrganizationInvitation,
 	renderPasswordReset,
@@ -231,6 +232,28 @@ describe("dedicated email templates", () => {
 
 		const it_ = text(await renderOrganizationDeletion(data, translator("it")));
 		expect(it_).toContain("Ripristina organizzazione");
+	});
+
+	it("renders the fair use notice with the contact address and the policy, without a pricing link", async () => {
+		const html = text(
+			await renderFairUseNotice(
+				{
+					userName: "Alex",
+					phase: "notification",
+					activeUsers: 31,
+					limit: 25,
+					gracePeriodEndsOn: "Feb 13, 2027",
+					platformAdminUrl: "https://app.example.com/platform-admin",
+				},
+				translator("en"),
+			),
+		);
+
+		expect(html).toContain("Questions or a license: hello@time.offdot.eu");
+		expect(html).toContain(
+			"https://github.com/Umami-Creative-GmbH/offdot.time/blob/main/FairUsagePolicy.md",
+		);
+		expect(html).not.toContain("/pricing");
 	});
 
 	it("renders in English without a translator (template editor preview)", async () => {

@@ -221,7 +221,6 @@ describe("platform overview composition", () => {
 					.map((link) => link.getAttribute("href")),
 			).toEqual([
 				"mailto:hello@time.offdot.eu",
-				"https://time.offdot.eu/pricing",
 				"https://github.com/Umami-Creative-GmbH/offdot.time/blob/main/FairUsagePolicy.md",
 			]);
 		},

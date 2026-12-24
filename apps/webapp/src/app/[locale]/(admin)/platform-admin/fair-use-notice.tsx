@@ -5,11 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { type FairUseNotice, getFairUseNotice } from "@/lib/fair-use/notice";
-import {
-	FAIR_USE_CONTACT_EMAIL,
-	FAIR_USE_POLICY_URL,
-	FAIR_USE_PRICING_URL,
-} from "@/lib/fair-use/policy";
+import { FAIR_USE_CONTACT_EMAIL, FAIR_USE_POLICY_URL } from "@/lib/fair-use/policy";
 import { createLogger } from "@/lib/logger";
 import { getTranslate } from "@/tolgee/server";
 
@@ -73,9 +69,6 @@ export async function FairUseNoticeSection() {
 				<p className="flex flex-wrap gap-x-4 gap-y-1">
 					<a href={`mailto:${FAIR_USE_CONTACT_EMAIL}`} className={LINK_CLASS}>
 						{FAIR_USE_CONTACT_EMAIL}
-					</a>
-					<a href={FAIR_USE_PRICING_URL} className={LINK_CLASS}>
-						{t("admin:admin.overview.fairUse.pricing", "Prices and licenses")}
 					</a>
 					<a href={FAIR_USE_POLICY_URL} className={LINK_CLASS}>
 						{t("admin:admin.overview.fairUse.policy", "Fair Usage Policy")}
