@@ -61,7 +61,7 @@ export function EquipmentRetentionCard({
 	const { t } = useTranslate();
 	return (
 		<Card layout="split">
-			<CardHeader className="@max-xl/main:has-data-[slot=card-action]:grid-cols-1">
+			<CardHeader>
 				<CardTitle>
 					<h2>{t("settings.equipment.retention.title", "Record retention")}</h2>
 				</CardTitle>
@@ -72,7 +72,7 @@ export function EquipmentRetentionCard({
 					)}
 				</CardDescription>
 				{policy ? (
-					<CardAction className="@max-xl/main:col-start-1 @max-xl/main:row-span-1 @max-xl/main:row-start-auto @max-xl/main:mt-2 @max-xl/main:justify-self-start">
+					<CardAction>
 						<Button
 							variant="outline"
 							size="sm"

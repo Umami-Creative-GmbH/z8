@@ -112,16 +112,16 @@ export function EquipmentTypeList({
 						<TableHead className="px-4">
 							{t("settings.equipment.types.column", "Type")}
 						</TableHead>
-						<TableHead>
+						<TableHead className="whitespace-normal">
 							{t("settings.equipment.types.mode", "Tracking mode")}
 						</TableHead>
-						<TableHead>
+						<TableHead className="whitespace-normal">
 							{t("settings.equipment.types.prefixColumn", "Identifier prefix")}
 						</TableHead>
-						<TableHead>
+						<TableHead className="whitespace-normal">
 							{t("settings.equipment.types.lifespanColumn", "Default lifespan")}
 						</TableHead>
-						<TableHead>
+						<TableHead className="whitespace-normal">
 							{t("settings.equipment.types.returnColumn", "Return default")}
 						</TableHead>
 						<TableHead className="w-12 px-4">
@@ -310,7 +310,7 @@ export function EquipmentItemList({
 				<TableBody>
 					{items.map((item) => (
 						<TableRow key={item.id}>
-							<TableCell className="min-w-56 whitespace-normal px-4">
+							<TableCell className="min-w-48 whitespace-normal px-4">
 								<div className="flex min-w-0 items-center gap-2">
 									<EquipmentPhotoThumbnail photo={item.photo} size="sm" />
 									<div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -328,7 +328,7 @@ export function EquipmentItemList({
 							<TableCell className="whitespace-normal break-words">
 								{typeNames.get(item.typeId)}
 							</TableCell>
-							<TableCell className="min-w-40 whitespace-normal wrap-anywhere" translate="no">
+							<TableCell className="min-w-36 whitespace-normal wrap-anywhere" translate="no">
 								{item.serialNumber ?? (
 									<span className="text-muted-foreground">
 										{t("settings.equipment.notRecorded", "Not recorded")}

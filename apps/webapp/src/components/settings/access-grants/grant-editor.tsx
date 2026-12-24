@@ -222,7 +222,10 @@ export function TeamSwitches({
 	testIdPrefix: string;
 }) {
 	return (
-		<div className="grid gap-2 sm:grid-cols-2" data-testid={`${testIdPrefix}-grid`}>
+		<div
+			className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-2"
+			data-testid={`${testIdPrefix}-grid`}
+		>
 			{teams.map((team) => {
 				const isSelected = teamIds.includes(team.id);
 				return (
