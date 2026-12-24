@@ -1186,14 +1186,12 @@ function pageWidthsOf(source: string, component: string): string[] {
 			/(?<![\w/.-])page-(?:standard|wide|canvas|frame-full|frame|measure)(?![\w-])/g,
 		),
 	].map(([frame]) => frame);
-	const sharedFrames = [...body.matchAll(/<(?:SettingsTabbedPage|SettingsPageSkeleton)\b/g)].map(
-		({ index }) =>
-			/\swidth="standard"/.test(
-				withoutExpressions(body.slice(index, findJsxOpeningTagEnd(body, index))),
-			)
-				? "page-standard"
-				: "page-frame",
-	);
+	const sharedFrames = [...body.matchAll(/<(?:SettingsTabbedPage|SettingsPageSkeleton)\b/g)]
+		.map(({ index }) => body.slice(index, findJsxOpeningTagEnd(body, index)))
+		.filter((openingTag) => !/\sframed=\{false\}/.test(openingTag))
+		.map((openingTag) =>
+			/\swidth="standard"/.test(withoutExpressions(openingTag)) ? "page-standard" : "page-frame",
+		);
 	return [...new Set([...ownFrames, ...sharedFrames])].sort();
 }
 
@@ -1378,6 +1376,12 @@ describe("page width alignment", () => {
 
 		expect(pageWidthsOf(page('width="standard"'), "Route")).toEqual(["page-standard"]);
 		expect(pageWidthsOf(page("measure"), "Route")).toEqual(["page-frame"]);
+	});
+
+	it("ignores a skeleton that renders inside the caller's frame", () => {
+		const source = `function RouteLoading() { return <div className="page-standard"><SettingsPageSkeleton label="Loading" framed={false} /></div>; }`;
+
+		expect(pageWidthsOf(source, "RouteLoading")).toEqual(["page-standard"]);
 	});
 
 	it("finds no width in a missing component or one that renders no frame", () => {

@@ -47,6 +47,7 @@ describe("Card", () => {
 
 		const card = container.firstElementChild;
 		expect(card?.getAttribute("data-layout")).toBe("split");
+		expect(card?.classList.contains("*:max-w-4xl")).toBe(true);
 		expect(card?.hasAttribute("layout")).toBe(false);
 		expect(card?.textContent).toBe("Working hoursApplies to new employeesFieldsSave");
 	});

@@ -83,6 +83,7 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/settings/billing/page.tsx",
 	"src/app/[locale]/(app)/settings/calendar/page.tsx",
 	"src/app/[locale]/(app)/settings/clocking/page.tsx",
+	"src/app/[locale]/(app)/settings/closed-months/page.tsx",
 	"src/app/[locale]/(app)/settings/compliance/works-council/page.tsx",
 	"src/app/[locale]/(app)/settings/contracts/page.tsx",
 	"src/app/[locale]/(app)/settings/custom-fields/page.tsx",
@@ -96,6 +97,7 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/settings/enterprise/api-keys/[keyId]/page.tsx",
 	"src/app/[locale]/(app)/settings/enterprise/api-keys/loading-content.tsx",
 	"src/app/[locale]/(app)/settings/enterprise/api-keys/page-client.tsx",
+	"src/app/[locale]/(app)/settings/enterprise/domains/page.tsx",
 	"src/app/[locale]/(app)/settings/enterprise/email/page.tsx",
 	"src/app/[locale]/(app)/settings/enterprise/identity-setup/page.tsx",
 	"src/app/[locale]/(app)/settings/equipment/page.tsx",
@@ -116,6 +118,7 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/settings/page.tsx",
 	"src/app/[locale]/(app)/settings/payroll-access/page.tsx",
 	"src/app/[locale]/(app)/settings/payroll-export/page.tsx",
+	"src/app/[locale]/(app)/settings/payroll-readiness/page.tsx",
 	"src/app/[locale]/(app)/settings/personnel-files/page.tsx",
 	"src/app/[locale]/(app)/settings/position-capture/page.tsx",
 	"src/app/[locale]/(app)/settings/position-stamps/page.tsx",
@@ -127,6 +130,7 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/settings/security/page.tsx",
 	"src/app/[locale]/(app)/settings/shifts/page.tsx",
 	"src/app/[locale]/(app)/settings/skills/page.tsx",
+	"src/app/[locale]/(app)/settings/statistics/page.tsx",
 	"src/app/[locale]/(app)/settings/surcharges/page.tsx",
 	"src/app/[locale]/(app)/settings/teams/[teamId]/team-detail-page-client.tsx",
 	"src/app/[locale]/(app)/settings/teams/page.tsx",
@@ -135,14 +139,17 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/settings/vacation/employees/[employeeId]/severe-disability-page-client.tsx",
 	"src/app/[locale]/(app)/settings/vacation/employees/employee-allowances-view.tsx",
 	"src/app/[locale]/(app)/settings/vacation/employees/page.tsx",
+	"src/app/[locale]/(app)/settings/vacation/page.tsx",
 	"src/app/[locale]/(app)/settings/vacation/severe-disability/page.tsx",
 	"src/app/[locale]/(app)/settings/vehicles/page.tsx",
 	"src/app/[locale]/(app)/settings/wellness/page.tsx",
+	"src/app/[locale]/(app)/settings/work-categories/page.tsx",
 	"src/app/[locale]/(app)/settings/work-diagnostics/page.tsx",
 	"src/app/[locale]/(app)/settings/work-policies/page.tsx",
 	"src/app/[locale]/(app)/team/absences/page.tsx",
 	"src/app/[locale]/(app)/team/driving-licence/[employee]/page.tsx",
 	"src/app/[locale]/(app)/team/driving/page.tsx",
+	"src/app/[locale]/(app)/team/loading.tsx",
 	"src/app/[locale]/(app)/team/period-submissions/period-submissions-client.tsx",
 	"src/app/[locale]/(app)/team/presence/[locationId]/location-presence-loading.tsx",
 	"src/app/[locale]/(app)/team/presence/[locationId]/page.tsx",
@@ -192,7 +199,9 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/components/settings/skill-catalog-management.tsx",
 	"src/components/settings/surcharge-management.tsx",
 	"src/components/settings/travel-expense/travel-expense-settings-tabs.tsx",
+	"src/components/settings/vacation/absence-settings-tabs.tsx",
 	"src/components/settings/work-category/work-category-management.tsx",
+	"src/components/settings/work-policy/work-policy-settings-tabs.tsx",
 	"src/components/shells/neutral-page-loading.tsx",
 	"src/components/shells/settings-content-loading.tsx",
 	"src/components/travel-expenses/travel-expense-management.tsx",
@@ -230,13 +239,25 @@ function stripComments(source: string): string {
 const LEGACY_CLASS = /(?<![\w/.-])page-(?:frame-full|frame|measure)(?![\w-])/;
 const LEGACY_OPTION = /(?<![\w.$-])measure\s*\??\s*:/;
 const TABBED_PAGE_OR_SKELETON = /\b(?:SettingsTabbedPage|SettingsPageSkeleton)/;
+const TABBED_PAGE_OR_SKELETON_TAG = /^(?:SettingsTabbedPage|SettingsPageSkeleton)$/;
 const LEGACY_OPTION_ON_COMPONENT = /(?<![\w.$-])measure(?![\w(-])/;
+
+/** The shared settings pieces render the old frame unless they opt in or render no frame. */
+function hasImplicitLegacyFrame(source: string): boolean {
+	return jsxElements(source).some(
+		({ tag, attributes }) =>
+			TABBED_PAGE_OR_SKELETON_TAG.test(tag) &&
+			!/\swidth="standard"/.test(withoutExpressions(attributes)) &&
+			!/\sframed=\{false\}/.test(attributes),
+	);
+}
 
 function usesLegacyWidth({ source }: SourceFile): boolean {
 	const code = stripComments(source);
 	return (
 		LEGACY_CLASS.test(code) ||
 		LEGACY_OPTION.test(code) ||
+		hasImplicitLegacyFrame(source) ||
 		(TABBED_PAGE_OR_SKELETON.test(code) && LEGACY_OPTION_ON_COMPONENT.test(code))
 	);
 }
@@ -324,6 +345,7 @@ function widthViolations(
 interface JsxElement {
 	tag: string;
 	isReturned: boolean;
+	attributes: string;
 	classes: string[];
 }
 
@@ -352,9 +374,22 @@ function jsxElements(source: string): JsxElement[] {
 		return {
 			tag: match[1],
 			isReturned: /\breturn\s*\(?\s*(?:<>\s*)?$/.test(code.slice(0, match.index)),
+			attributes,
 			classes: toClasses(classNameValue(className)),
 		};
 	});
+}
+
+/** Attributes without their `{...}` values, so nested elements do not count. */
+function withoutExpressions(attributes: string): string {
+	let depth = 0;
+	return [...attributes]
+		.filter((character) => {
+			if (character === "{") depth += 1;
+			if (character === "}") depth -= 1;
+			return depth === 0 && character !== "}";
+		})
+		.join("");
 }
 
 /** Cuts a `{...}` attribute value at its closing brace. */
@@ -371,14 +406,18 @@ function classNameValue(value: string): string {
 
 const BLOCK_TAG = /^(?:div|section|main|article|form|fieldset|Card|LoadingRegion)$/;
 const OWN_MAX_WIDTH = /^(?:max-w-(?!full$|none$)|container$)/;
-const PAGE_SCALE_MAX_WIDTH = /^(?:max-w-(?:[3-7]xl|screen-\w+)|container)$/;
+/** From the 56rem of the old narrow page. Smaller limits on a nested block bound its text. */
+const PAGE_SCALE_MAX_WIDTH = /^(?:max-w-(?:[4-7]xl|screen-\w+)|container)$/;
 const AUTO_MARGIN = /^(?:m|mx|ms|me|ml|mr)-auto$/;
+const CENTERS_CHILDREN = /^(?:justify|justify-items|place-items|place-content)-center$/;
+/** A flex row may center a small state inside a page, so only grids count without `flex-1`. */
+const CENTERS_GRID_ITEMS = /^(?:justify-items|place-items|place-content)-center$/;
 const CENTERING =
 	/^(?:items-center|justify-center|justify-items-center|place-(?:items|content)-center|self-center|justify-self-center)$/;
 
 function isPageScale(name: string): boolean {
 	const [, size, unit] = name.match(/^max-w-\[([\d.]+)(rem|px)\]$/) ?? [];
-	if (size) return Number(size) * (unit === "rem" ? 16 : 1) >= 768;
+	if (size) return Number(size) * (unit === "rem" ? 16 : 1) >= 896;
 	return PAGE_SCALE_MAX_WIDTH.test(name);
 }
 
@@ -403,8 +442,10 @@ function hasSelfSizedPageRoot(candidate: SourceFile): boolean {
 		return (
 			classes.some(isPageScale) ||
 			(has(AUTO_MARGIN) && has(OWN_MAX_WIDTH)) ||
-			(fillsPage && has(/^(?:justify|place-items|place-content)-center$/)) ||
-			(isReturned && isRouteEntry && has(OWN_MAX_WIDTH))
+			(fillsPage && has(CENTERS_CHILDREN)) ||
+			(isReturned &&
+				isRouteEntry &&
+				(has(OWN_MAX_WIDTH) || has(AUTO_MARGIN) || has(CENTERS_GRID_ITEMS)))
 		);
 	});
 }
@@ -470,6 +511,9 @@ describe("page width guard rules", () => {
 		"<SettingsTabbedPage\n\tmeasure\n\ttabs={tabs}\n/>",
 		"<SettingsTabbedPage measure={isForm} tabs={tabs} />",
 		'<SettingsPageSkeleton measure label="Loading" />',
+		"<SettingsTabbedPage tabs={tabs} />",
+		'<SettingsPageSkeleton label="Loading" />',
+		'<SettingsTabbedPage tabs={[{ panel: <Chart width="standard" /> }]} />',
 		'const tabs = [{ value: "a", measure: true }];',
 		'<input accept="image/*" /><div className="page-frame" />{/* note */}',
 	])("reports an old width in %s", (source) => {
@@ -482,6 +526,7 @@ describe("page width guard rules", () => {
 		"/** Used to be `page-frame`. */",
 		"// page-measure\nmeasure();\nnew ResizeObserver(measure);",
 		'<SettingsTabbedPage width="standard" tabs={tabs} />',
+		'<SettingsPageSkeleton label="Loading" framed={false} />',
 	])("accepts %s", (source) => {
 		expect(usesLegacyWidth(file(source))).toBe(false);
 	});
@@ -540,6 +585,8 @@ describe("page width guard rules", () => {
 		'return <section className="max-w-[88rem]" />;',
 		'return (\n\t<div className="max-w-2xl p-6" />\n);',
 		'return <div className="flex flex-1 items-center justify-center" />;',
+		'return <main className="mx-auto w-2/3" />;',
+		'return <div className="grid place-items-center" />;',
 	])("reports a page root that sizes or centers itself in %s", (source) => {
 		expect(hasSelfSizedPageRoot(routeFile("team/page.tsx", source))).toBe(true);
 	});
@@ -548,6 +595,8 @@ describe("page width guard rules", () => {
 		'return <div className="page-standard flex flex-1 flex-col gap-6" />;',
 		'return <div className="page-standard max-w-full [&>p]:max-w-prose" />;',
 		'return <div className="page-standard"><p className="max-w-3xl" /></div>;',
+		'return <div className="page-standard"><div className="max-w-3xl" /></div>;',
+		'return <div className="flex items-center justify-center py-12" />;',
 		'return <div className="page-standard"><div className="flex h-72 items-center justify-center" /></div>;',
 	])("accepts %s", (source) => {
 		expect(hasSelfSizedPageRoot(routeFile("team/page.tsx", source))).toBe(false);

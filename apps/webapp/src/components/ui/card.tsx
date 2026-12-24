@@ -7,9 +7,10 @@ import { cn } from "@/lib/utils";
  * rows; everything else stacks in the second, so a form may wrap the content and
  * footer. The last row absorbs a header taller than the fields, which keeps the
  * footer directly below them. Margins replace the row gap because empty rows
- * would otherwise still add one.
+ * would otherwise still add one. The children keep the 56rem limit while stacked.
  */
 const SPLIT_LAYOUT = [
+	"*:max-w-4xl",
 	"@5xl/main:grid @5xl/main:grid-cols-[20rem_minmax(0,56rem)] @5xl/main:grid-rows-[auto_auto_auto_1fr] @5xl/main:gap-0",
 	"@5xl/main:*:col-start-2 @5xl/main:*:data-[slot=card-header]:col-start-1 @5xl/main:*:data-[slot=card-header]:row-span-full",
 	"@5xl/main:[&>[data-slot=card-header]~*~*]:mt-6",
