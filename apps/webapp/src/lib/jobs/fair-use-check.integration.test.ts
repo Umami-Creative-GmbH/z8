@@ -24,7 +24,7 @@ vi.mock("@/lib/logger", async (importOriginal) => {
 	return {
 		...original,
 		createLogger: (component: string) =>
-			component === "FairUseCheck"
+			component === "FairUseNotice"
 				? { ...original.createLogger(component), warn: warnings.warn }
 				: original.createLogger(component),
 	};
@@ -36,6 +36,7 @@ vi.mock("@/lib/email/email-service", async () =>
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import { sendEmail } from "@/lib/email/email-service";
 import { getFairUseNotice } from "@/lib/fair-use/notice";
+import { calculateTelemetryMetrics } from "@/lib/telemetry";
 import { runFairUseCheck } from "./fair-use-check";
 
 const pool = integrationAdminPool();
@@ -312,4 +313,32 @@ describe("fair use check", () => {
 			expect(sentEmails()).toHaveLength(1);
 		},
 	);
+
+	it.each(["the fair use check", "the usage report"])(
+		"reports the count the limit is checked with when %s counts first",
+		async (first) => {
+			await runDays(1, days(7, 26));
+			await seedActiveUsers(8, 26);
+			if (first === "the fair use check") await runFairUseCheck(at(8));
+			else await calculateTelemetryMetrics(at(8));
+
+			// Someone's last activity falls out of the 24 hours between the two jobs.
+			await seedActiveUsers(8, 25);
+			await runFairUseCheck(at(8));
+			const report = await calculateTelemetryMetrics(at(8));
+
+			expect(report.activeUsers24h).toBe(26);
+			await expect(getFairUseNotice(at(8))).resolves.toMatchObject({ activeUsers: 26 });
+			expect(warnings.warn).toHaveBeenCalledOnce();
+		},
+	);
+
+	it("reports the count of an enterprise installation without storing it", async () => {
+		testEnv.values.LICENSE_TYPE = "enterprise";
+		await seedActiveUsers(1, 30);
+
+		await expect(calculateTelemetryMetrics(at(1))).resolves.toMatchObject({ activeUsers24h: 30 });
+		const { rows } = await pool.query(`select * from fair_use_daily_count`);
+		expect(rows).toEqual([]);
+	});
 });

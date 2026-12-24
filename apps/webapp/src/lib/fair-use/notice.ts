@@ -13,12 +13,15 @@ import {
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
 import { countActiveUsers, isFairUseLimitApplicable } from "@/lib/installation";
+import { createLogger } from "@/lib/logger";
 import {
 	FAIR_USE_LIMIT,
 	GRACE_PERIOD_DAYS,
 	NOTIFICATION_PHASE_DAYS,
 	TOLERATED_DAYS,
 } from "./policy";
+
+const logger = createLogger("FairUseNotice");
 
 export type FairUsePhase = "notification" | "grace" | "graceEnded";
 
@@ -39,24 +42,41 @@ function dayOf(now: Instant): PlainDate {
 }
 
 /**
- * Stores the day's active users once. The first count of a day stands, which is
- * the one at midnight UTC that the usage report has, too. Returns whether this
- * call stored it.
+ * The day's active users, for the usage report and the limit alike. The first
+ * count of a day is stored and stands, so both always name the same number. An
+ * installation without a limit is only counted, not stored.
  */
-export async function recordDailyActiveUsers(now: Instant): Promise<boolean> {
-	const day = dayOf(now).toString();
-	const [counted] = await db
-		.select({ day: fairUseDailyCount.day })
-		.from(fairUseDailyCount)
-		.where(eq(fairUseDailyCount.day, day));
-	if (counted) return false;
+export async function getDailyActiveUsers(now: Instant): Promise<number> {
+	if (!isFairUseLimitApplicable()) return countActiveUsers(now);
 
-	const stored = await db
+	const day = dayOf(now).toString();
+	const readStored = async () => {
+		const [row] = await db
+			.select({ activeUsers: fairUseDailyCount.activeUsers })
+			.from(fairUseDailyCount)
+			.where(eq(fairUseDailyCount.day, day));
+		return row?.activeUsers;
+	};
+	const stored = await readStored();
+	if (stored !== undefined) return stored;
+
+	const activeUsers = await countActiveUsers(now);
+	const inserted = await db
 		.insert(fairUseDailyCount)
-		.values({ day, activeUsers: await countActiveUsers(now) })
+		.values({ day, activeUsers })
 		.onConflictDoNothing()
 		.returning({ day: fairUseDailyCount.day });
-	return stored.length > 0;
+	// Another job stored its count in the meantime.
+	if (inserted.length === 0) return (await readStored()) ?? activeUsers;
+
+	const notice = await getFairUseNotice(now);
+	if (notice) {
+		logger.warn(
+			{ activeUsers, limit: notice.limit, phase: notice.phase },
+			"Fair use limit exceeded",
+		);
+	}
+	return activeUsers;
 }
 
 /**
