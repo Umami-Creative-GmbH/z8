@@ -949,13 +949,26 @@ const PEOPLE_SETTINGS_ROUTES: readonly PageWidthContract[] = [
 		loaded: [["@/settings/skill-catalog-management.tsx", "SkillCatalogManagement"]],
 	},
 	{
-		// These pages have no fallback of their own; the settings layout's covers them.
+		// This page has no fallback of its own; the settings layout's covers it.
 		fallback: ["layout.tsx", "SettingsLayout"],
-		loaded: [
-			["profile/page.tsx", "ProfilePage"],
-			["security/page.tsx", "SecuritySettingsPage"],
-			["notifications/page.tsx", "NotificationsSettingsPage"],
-		],
+		loaded: [["notifications/page.tsx", "NotificationsSettingsPage"]],
+	},
+	// These pages suspend into their translation boundary, which carries the fallback (#2424).
+	{
+		fallback: ["teams/layout.tsx", "FeatureLayout"],
+		loaded: [["teams/page.tsx", "TeamsPage"]],
+	},
+	{
+		fallback: ["profile/layout.tsx", "FeatureLayout"],
+		loaded: [["profile/page.tsx", "ProfilePage"]],
+	},
+	{
+		fallback: ["security/layout.tsx", "FeatureLayout"],
+		loaded: [["security/page.tsx", "SecuritySettingsPage"]],
+	},
+	{
+		fallback: ["report-share-links/layout.tsx", "FeatureLayout"],
+		loaded: [["report-share-links/page.tsx", "ReportShareLinksPage"]],
 	},
 	{
 		fallback: ["wellness/page.tsx", "WellnessPageLoading"],
@@ -982,6 +995,15 @@ const APP_ROUTES = "src/app/[locale]/(app)";
 const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [
 	...ENTERPRISE_AND_EXPORT_CONTRACTS,
 	...PEOPLE_SETTINGS_ROUTES,
+	{
+		// The fallback of the notifications layout's translation boundary (#2424).
+		width: "page-frame",
+		fallback: {
+			file: "src/components/shells/neutral-page-loading.tsx",
+			component: "NeutralPageLoading",
+		},
+		loaded: [{ file: `${APP_ROUTES}/notifications/page.tsx`, component: "NotificationsPage" }],
+	},
 	{
 		width: "page-wide",
 		fallback: { file: `${APP_ROUTES}/page.tsx`, component: "DashboardPageLoading" },

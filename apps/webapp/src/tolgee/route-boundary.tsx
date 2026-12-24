@@ -15,19 +15,22 @@ async function RouteCatalog({ route, params, children }: Props) {
 	const scope = getRouteCatalogScope(route);
 	if (!scope) throw new Error(`No translation scope for ${route}`);
 	const slice = await loadRouteCatalogSlice(locale, scope);
-	return (
-		<FeatureTranslationProvider slice={slice}>
-			{children}
-		</FeatureTranslationProvider>
-	);
+	return <FeatureTranslationProvider slice={slice}>{children}</FeatureTranslationProvider>;
 }
 
 /** Keep feature content hidden until its public catalog is ready. The parent
  * shell retains shared error/dialog translations if acquisition rejects.
+ *
+ * A page that suspends without a boundary of its own suspends into this one. Pass
+ * `fallback` for such pages. It renders outside the route's catalog, so it may only
+ * use labels from the shared shell catalog, and it needs the page's width.
  */
-export function RouteTranslationBoundary(props: Props) {
+export function RouteTranslationBoundary({
+	fallback = null,
+	...props
+}: Props & { fallback?: ReactNode }) {
 	return (
-		<Suspense fallback={null}>
+		<Suspense fallback={fallback}>
 			<RouteCatalog {...props} />
 		</Suspense>
 	);
