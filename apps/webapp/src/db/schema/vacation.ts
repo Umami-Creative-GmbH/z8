@@ -8,6 +8,7 @@ import {
 	index,
 	integer,
 	pgTable,
+	primaryKey,
 	text,
 	timestamp,
 	uniqueIndex,
@@ -272,6 +273,22 @@ export const vacationCarryoverTransfer = pgTable(
 			sql`${table.days} >= 0 AND ${table.originalDays} >= 0`,
 		),
 	],
+);
+
+/**
+ * The scheduled annual carryover from `fromYear` finished for the organization (#2412). The daily job
+ * runs it in January while this row is missing. Problems of single employees don't prevent the row.
+ */
+export const vacationCarryoverRun = pgTable(
+	"vacation_carryover_run",
+	{
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		fromYear: integer("from_year").notNull(),
+		completedAt: timestamp("completed_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.organizationId, table.fromYear] })],
 );
 
 /**

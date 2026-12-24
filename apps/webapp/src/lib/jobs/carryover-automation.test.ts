@@ -6,7 +6,12 @@ const calculateAnnualCarryoverMock = vi.fn();
 const accrueVacationPeriodsMock = vi.fn();
 const accrueDueVacationPeriodsMock = vi.fn();
 const expireCarryoverDaysMock = vi.fn();
-const { logInfo } = vi.hoisted(() => ({ logInfo: vi.fn() }));
+const { logInfo, logError, carryoverRuns } = vi.hoisted(() => ({
+	logInfo: vi.fn(),
+	logError: vi.fn(),
+	/** The stored `vacation_carryover_run` rows, as `<organization>:<source year>`. */
+	carryoverRuns: new Set<string>(),
+}));
 
 vi.mock("@/db", () => ({
 	db: {
@@ -32,10 +37,18 @@ vi.mock("@/lib/absences/vacation.service", () => ({
 	expireCarryoverDays: expireCarryoverDaysMock,
 }));
 
+vi.mock("@/lib/absences/vacation-carryover-run", () => ({
+	hasVacationCarryoverRun: async (organizationId: string, fromYear: number) =>
+		carryoverRuns.has(`${organizationId}:${fromYear}`),
+	recordVacationCarryoverRun: async (organizationId: string, fromYear: number) => {
+		carryoverRuns.add(`${organizationId}:${fromYear}`);
+	},
+}));
+
 vi.mock("@/lib/logger", () => ({
 	createLogger: () => ({
 		info: logInfo,
-		error: vi.fn(),
+		error: logError,
 	}),
 }));
 
@@ -49,6 +62,8 @@ beforeEach(() => {
 	accrueDueVacationPeriodsMock.mockReset();
 	expireCarryoverDaysMock.mockReset();
 	logInfo.mockReset();
+	logError.mockReset();
+	carryoverRuns.clear();
 	getVacationAllowanceMock.mockResolvedValue({
 		allowCarryover: true,
 		accrualType: "monthly",
@@ -87,22 +102,175 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("runAnnualCarryover calendar-year scheduling", () => {
-	it("does not process organizations after January 1 when no target year is supplied", async () => {
-		findManyOrganizationsMock.mockResolvedValue([
-			{ id: "org-1", name: "Calendar Org" },
+	const EXISTING = new Date("2024-05-01T00:00:00.000Z");
+	async function runAt(instant: string) {
+		vi.setSystemTime(new Date(instant));
+		const { runAnnualCarryover } = await import("./carryover-automation");
+		return runAnnualCarryover();
+	}
+	const carriedOver = () =>
+		calculateAnnualCarryoverMock.mock.calls.map(([organizationId, fromYear]) => [
+			organizationId,
+			fromYear,
 		]);
 
-		const { runAnnualCarryover } = await import("./carryover-automation");
-		await runAnnualCarryover();
+	it("catches up on January 2 when January 1 was missed, and only once (#2412)", async () => {
+		findManyOrganizationsMock.mockResolvedValue([
+			{ id: "org-1", name: "Calendar Org", timezone: "UTC", createdAt: EXISTING },
+		]);
 
-		expect(getVacationAllowanceMock).not.toHaveBeenCalled();
-		expect(calculateAnnualCarryoverMock).not.toHaveBeenCalled();
+		await runAt("2026-01-02T00:00:00.000Z");
+		expect(carriedOver()).toEqual([["org-1", 2025]]);
+
+		await runAt("2026-01-03T00:00:00.000Z");
+		expect(carriedOver()).toEqual([["org-1", 2025]]);
+	});
+
+	it("does not run again on the days after a normal January 1 run (#2412)", async () => {
+		findManyOrganizationsMock.mockResolvedValue([
+			{ id: "org-1", name: "Calendar Org", timezone: "UTC", createdAt: EXISTING },
+		]);
+
+		await runAt("2026-01-01T00:00:00.000Z");
+		await runAt("2026-01-02T00:00:00.000Z");
+		await runAt("2026-01-31T00:00:00.000Z");
+		expect(carriedOver()).toEqual([["org-1", 2025]]);
+
+		await runAt("2027-01-01T00:00:00.000Z");
+		expect(carriedOver()).toEqual([
+			["org-1", 2025],
+			["org-1", 2026],
+		]);
+	});
+
+	it("retries only the organization that failed on January 1 (#2412)", async () => {
+		findManyOrganizationsMock.mockResolvedValue([
+			{ id: "org-failed", name: "Failed Org", timezone: "UTC", createdAt: EXISTING },
+			{ id: "org-healthy", name: "Healthy Org", timezone: "UTC", createdAt: EXISTING },
+		]);
+		calculateAnnualCarryoverMock.mockRejectedValueOnce(new Error("Transfer unavailable"));
+
+		const first = await runAt("2026-01-01T00:00:00.000Z");
+		expect(first).toMatchObject({
+			success: false,
+			errors: ["Failed Org: Transfer unavailable"],
+		});
+		calculateAnnualCarryoverMock.mockClear();
+
+		expect(await runAt("2026-01-02T00:00:00.000Z")).toMatchObject({ success: true });
+		expect(carriedOver()).toEqual([["org-failed", 2025]]);
+	});
+
+	it("records the year although single employees have problems (#2412)", async () => {
+		findManyOrganizationsMock.mockResolvedValue([
+			{ id: "org-1", name: "Calendar Org", timezone: "UTC", createdAt: EXISTING },
+		]);
+		calculateAnnualCarryoverMock.mockResolvedValue({
+			employeesProcessed: 0,
+			results: [],
+			errors: [{ employeeId: "employee-1", error: "Vacation policy missing" }],
+		});
+
+		await runAt("2026-01-01T00:00:00.000Z");
+		await runAt("2026-01-02T00:00:00.000Z");
+		expect(carriedOver()).toEqual([["org-1", 2025]]);
+	});
+
+	it.each([
+		// The last instant of January 31 and the first of February 1, on both sides of UTC.
+		["Pacific/Auckland", "2026-01-31T10:59:59.000Z", "2026-01-31T11:00:00.000Z"],
+		["America/Los_Angeles", "2026-02-01T07:59:59.000Z", "2026-02-01T08:00:00.000Z"],
+	])("catches up until the end of January in %s (#2412)", async (timezone, last, after) => {
+		findManyOrganizationsMock.mockResolvedValue([
+			{ id: "org-1", name: "Zoned Org", timezone, createdAt: EXISTING },
+		]);
+
+		await runAt(after);
+		expect(carriedOver()).toEqual([]);
+		await runAt(last);
+		expect(carriedOver()).toEqual([["org-1", 2025]]);
+	});
+
+	it.each([
+		["Pacific/Auckland", "2025-12-31T10:59:59.000Z", "2025-12-31T11:00:00.000Z"],
+		["America/Los_Angeles", "2026-01-01T07:59:59.000Z", "2026-01-01T08:00:00.000Z"],
+	])("starts with January 1 in %s (#2412)", async (timezone, before, first) => {
+		findManyOrganizationsMock.mockResolvedValue([
+			{ id: "org-1", name: "Zoned Org", timezone, createdAt: EXISTING },
+		]);
+		carryoverRuns.add("org-1:2024");
+
+		await runAt(before);
+		expect(carriedOver()).toEqual([]);
+		await runAt(first);
+		expect(carriedOver()).toEqual([["org-1", 2025]]);
+	});
+
+	it("calculates nothing after January and logs the missing record as an error (#2412)", async () => {
+		findManyOrganizationsMock.mockResolvedValue([
+			{ id: "org-missed", name: "Missed Org", timezone: "UTC", createdAt: EXISTING },
+			{ id: "org-done", name: "Done Org", timezone: "UTC", createdAt: EXISTING },
+			{
+				id: "org-new",
+				name: "New Org",
+				timezone: "UTC",
+				createdAt: new Date("2026-01-20T00:00:00.000Z"),
+			},
+		]);
+		carryoverRuns.add("org-done:2025");
+
+		await runAt("2026-02-01T00:00:00.000Z");
+
+		expect(carriedOver()).toEqual([]);
+		expect(logError.mock.calls).toEqual([
+			[{ organizationId: "org-missed", fromYear: 2025 }, expect.stringContaining("missed")],
+		]);
+	});
+
+	it("leaves an organization created during the year alone in January (#2412)", async () => {
+		// Local January 1 starts at 2025-12-31T23:00Z in Berlin.
+		findManyOrganizationsMock.mockResolvedValue([
+			{
+				id: "org-old",
+				name: "Old Org",
+				timezone: "Europe/Berlin",
+				createdAt: new Date("2025-12-31T22:59:59.000Z"),
+			},
+			{
+				id: "org-new",
+				name: "New Org",
+				timezone: "Europe/Berlin",
+				createdAt: new Date("2025-12-31T23:00:00.000Z"),
+			},
+		]);
+
+		await runAt("2026-01-10T00:00:00.000Z");
+
+		expect(carriedOver()).toEqual([["org-old", 2025]]);
+		expect(logError).not.toHaveBeenCalled();
+	});
+
+	it("neither reads nor writes the record for an explicit target year (#2412)", async () => {
+		findManyOrganizationsMock.mockResolvedValue([
+			{ id: "org-1", name: "Calendar Org", timezone: "UTC", createdAt: EXISTING },
+		]);
+		carryoverRuns.add("org-1:2024");
+
+		const { runAnnualCarryover } = await import("./carryover-automation");
+		await runAnnualCarryover(2024);
+		await runAnnualCarryover(2025);
+
+		expect(carriedOver()).toEqual([
+			["org-1", 2024],
+			["org-1", 2025],
+		]);
+		expect([...carryoverRuns]).toEqual(["org-1:2024"]);
 	});
 
 	it("processes the previous calendar year on January 1", async () => {
 		vi.setSystemTime(new Date("2026-01-01T10:00:00.000Z"));
 		findManyOrganizationsMock.mockResolvedValue([
-			{ id: "org-1", name: "Calendar Org", timezone: "UTC" },
+			{ id: "org-1", name: "Calendar Org", timezone: "UTC", createdAt: EXISTING },
 		]);
 
 		const { runAnnualCarryover } = await import("./carryover-automation");
@@ -138,7 +306,7 @@ describe("runAnnualCarryover calendar-year scheduling", () => {
 	it("uses the organization timezone for January 1 due checks", async () => {
 		vi.setSystemTime(new Date("2025-12-31T23:30:00.000Z"));
 		findManyOrganizationsMock.mockResolvedValue([
-			{ id: "org-1", name: "Berlin Org", timezone: "Europe/Berlin" },
+			{ id: "org-1", name: "Berlin Org", timezone: "Europe/Berlin", createdAt: EXISTING },
 		]);
 
 		const { runAnnualCarryover } = await import("./carryover-automation");
@@ -197,11 +365,11 @@ describe("runCarryoverExpiry calendar-year timezone", () => {
 });
 
 describe("runVacationAutomation calendar-year scheduling", () => {
-	it("delegates annual carryover to January 1 gating", async () => {
+	it("runs the annual carryover that is due", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-01-01T10:00:00.000Z"));
 		findManyOrganizationsMock.mockResolvedValue([
-			{ id: "org-1", name: "Calendar Org" },
+			{ id: "org-1", name: "Calendar Org", createdAt: new Date("2024-05-01T00:00:00.000Z") },
 		]);
 		getVacationAllowanceMock.mockResolvedValue({
 			allowCarryover: true,
@@ -223,8 +391,8 @@ describe("runVacationAutomation calendar-year scheduling", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-10-13T10:00:00.000Z"));
 		findManyOrganizationsMock.mockResolvedValue([
-			{ id: "org-1", name: "Berlin Org", timezone: "Europe/Berlin" },
-			{ id: "org-2", name: "New York Org", timezone: "America/New_York" },
+			{ id: "org-1", name: "Berlin Org", timezone: "Europe/Berlin", createdAt: new Date() },
+			{ id: "org-2", name: "New York Org", timezone: "America/New_York", createdAt: new Date() },
 		]);
 
 		const { runVacationAutomation } = await import("./carryover-automation");

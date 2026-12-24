@@ -1,0 +1,135 @@
+/**
+ * #2412: the daily vacation job carries last year over once per organization and catches up in
+ * January, on both paths of `calculateAnnualCarryover`. Every organization of the disposable
+ * database takes part in a run, so assertions only look at the seeded one.
+ */
+import { and, eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	employeeVacationAllowance,
+	vacationAllowance,
+	vacationCarryoverRun,
+	vacationCarryoverTransfer,
+} from "@/db/schema";
+import {
+	createLifecycleDatabaseFixture,
+	type LifecycleDatabaseFixture,
+} from "@/lib/employee-lifecycle/testing/database.test.fixture";
+import { runAnnualCarryover } from "./carryover-automation";
+
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
+
+describe("scheduled annual carryover (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+	let fixture: LifecycleDatabaseFixture;
+
+	beforeEach(async () => {
+		fixture = await createLifecycleDatabaseFixture();
+		await fixture.db.insert(vacationAllowance).values({
+			organizationId: fixture.organizationId,
+			name: "Default",
+			startDate: "2026-01-01",
+			isCompanyDefault: true,
+			defaultAnnualDays: "24",
+			statutoryMinimumDays: "20",
+			accrualType: "annual",
+			allowCarryover: true,
+			createdBy: fixture.ownerUserId,
+		});
+	});
+	afterEach(async () => {
+		vi.useRealTimers();
+		await fixture?.close();
+	});
+
+	async function usePolicyCalculations(enabled: boolean) {
+		await fixture.pool.query(
+			`update vacation_policy_rollout
+			 set baseline_date = DATE '2026-01-01', calculations_enabled = $2 where organization_id = $1`,
+			[fixture.organizationId, enabled],
+		);
+	}
+
+	/** The scheduled run at an instant; the seeded organization's result, if it was due. */
+	async function runAt(instant: string) {
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date(instant) });
+		const run = await runAnnualCarryover();
+		return run.results.find((result) => result.organizationId === fixture.organizationId);
+	}
+
+	const allowance2028 = () =>
+		and(
+			eq(employeeVacationAllowance.employeeId, fixture.employeeId),
+			eq(employeeVacationAllowance.year, 2028),
+		);
+
+	async function carryoverInto2028() {
+		const rows = await fixture.db.query.employeeVacationAllowance.findMany({
+			where: allowance2028(),
+		});
+		return rows.map((row) => Number(row.customCarryoverDays));
+	}
+
+	async function recordedYears() {
+		const rows = await fixture.db.query.vacationCarryoverRun.findMany({
+			where: eq(vacationCarryoverRun.organizationId, fixture.organizationId),
+		});
+		return rows.map((row) => row.fromYear);
+	}
+
+	it("keeps a carryover HR changes after January 1 through the next daily runs", async () => {
+		await usePolicyCalculations(false);
+
+		expect(await runAt("2028-01-01T00:00:00Z")).toMatchObject({
+			carryover: { fromYear: 2027, employeesProcessed: 2 },
+		});
+		expect(await carryoverInto2028()).toEqual([24]);
+		expect(await recordedYears()).toEqual([2027]);
+
+		await fixture.db
+			.update(employeeVacationAllowance)
+			.set({ customCarryoverDays: "3" })
+			.where(allowance2028());
+		expect(await runAt("2028-01-02T00:00:00Z")).toBeUndefined();
+		expect(await runAt("2028-01-03T00:00:00Z")).toBeUndefined();
+
+		expect(await carryoverInto2028()).toEqual([3]);
+	});
+
+	it("commits no transfer for an employee added after the year's carryover", async () => {
+		await usePolicyCalculations(true);
+
+		// January 1 was missed: January 2 catches up.
+		expect(await runAt("2028-01-02T00:00:00Z")).toMatchObject({
+			carryover: { fromYear: 2027, employeesProcessed: 2 },
+		});
+		const added = await fixture.seedEmployee();
+		expect(await runAt("2028-01-03T00:00:00Z")).toBeUndefined();
+
+		const transfers = await fixture.db.query.vacationCarryoverTransfer.findMany({
+			where: eq(vacationCarryoverTransfer.organizationId, fixture.organizationId),
+		});
+		expect(transfers.map((row) => row.employeeId).toSorted()).toEqual(
+			[fixture.ownerEmployeeId, fixture.employeeId].toSorted(),
+		);
+		expect(transfers.map((row) => row.employeeId)).not.toContain(added.employeeId);
+	});
+
+	it.each([true, false])(
+		"applies the carryover once in two overlapping runs (policy calculations: %s)",
+		async (enabled) => {
+			await usePolicyCalculations(enabled);
+
+			const runs = await Promise.all([
+				runAt("2028-01-01T00:00:00Z"),
+				runAt("2028-01-01T00:00:00Z"),
+			]);
+
+			expect(runs.map((run) => run?.error)).toEqual([undefined, undefined]);
+			expect(await carryoverInto2028()).toEqual([24]);
+			expect(await recordedYears()).toEqual([2027]);
+		},
+	);
+});
