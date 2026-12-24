@@ -1,12 +1,20 @@
-@layer theme, base, xyflow, components, utilities;
+@layer theme, base, xyflow, timepicker, components, utilities;
 @import "tailwindcss";
-@import "timepicker-ui/main.css";
+@import "timepicker-ui/main.css" layer(timepicker);
 @import "tw-animate-css";
 @source "../node_modules/streamdown/dist/*.js";
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant motion-safe (@media (prefers-reduced-motion: no-preference));
 @custom-variant motion-reduce (@media (prefers-reduced-motion: reduce));
+
+/* timepicker-ui's global .sr-only also sets the legacy `clip`, which Tailwind's not-sr-only
+   does not reset: a revealed, absolutely positioned element would keep its size but stay unpainted. */
+@layer timepicker {
+	.sr-only {
+		clip: auto;
+	}
+}
 
 /*
  * App page frame. Every (app) route uses one frame so the page title, gutters and
