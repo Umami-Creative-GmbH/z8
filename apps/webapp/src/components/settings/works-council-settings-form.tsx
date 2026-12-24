@@ -135,7 +135,7 @@ export function WorksCouncilSettingsForm(props: WorksCouncilSettingsFormProps) {
 				form.handleSubmit();
 			}}
 		>
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						<IconGavel className="size-5" aria-hidden="true" />
@@ -149,7 +149,7 @@ export function WorksCouncilSettingsForm(props: WorksCouncilSettingsFormProps) {
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-5">
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 @2xl/main:grid-cols-2">
 						<form.Field name="identityVisibility">
 							{(field) => (
 								<div className="space-y-2">
@@ -501,7 +501,7 @@ function WorksCouncilScopeFields({
 }) {
 	const { t } = useTranslate();
 	return (
-		<div className="grid gap-4 md:grid-cols-2">
+		<div className="grid gap-4 @2xl/main:grid-cols-2">
 			<form.Field name="visibleTeamIds">
 				{(field) => (
 					<ScopePicker

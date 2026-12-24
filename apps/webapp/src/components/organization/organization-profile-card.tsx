@@ -159,7 +159,7 @@ export function OrganizationProfileCard({
 		vatId: "off",
 	};
 	return (
-		<Card id="organization-profile">
+		<Card layout="split" id="organization-profile">
 			<CardHeader>
 				<CardTitle>
 					<h2>{t("organization.profile.title", "Organization profile")}</h2>
@@ -183,7 +183,7 @@ export function OrganizationProfileCard({
 				>
 					<fieldset
 						disabled={isSubmitting}
-						className="grid min-w-0 gap-4 sm:grid-cols-2"
+						className="grid min-w-0 gap-4 @2xl/main:grid-cols-2"
 					>
 						<legend className="sr-only">
 							{t(
@@ -198,7 +198,7 @@ export function OrganizationProfileCard({
 										<TFormItem
 											className={
 												name === "legalCompanyName" || name === "vatId"
-													? "sm:col-span-2"
+													? "max-w-md @2xl/main:col-span-2"
 													: undefined
 											}
 										>

@@ -19,19 +19,17 @@ export function SevereDisabilityPageClient({
 	const { employeeId } = use(params);
 	const { t } = useTranslate();
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.vacation.severeDisability.pageTitle", "Severe disability status")}
-				/>
-				<SevereDisabilityStatusCard employeeId={employeeId} />
-				<div>
-					<Button asChild variant="outline">
-						<Link href="/settings/vacation/severe-disability">
-							{t("settings.vacation.severeDisability.picker.back", "Back to employees")}
-						</Link>
-					</Button>
-				</div>
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.vacation.severeDisability.pageTitle", "Severe disability status")}
+			/>
+			<SevereDisabilityStatusCard employeeId={employeeId} />
+			<div>
+				<Button asChild variant="outline">
+					<Link href="/settings/vacation/severe-disability">
+						{t("settings.vacation.severeDisability.picker.back", "Back to employees")}
+					</Link>
+				</Button>
 			</div>
 		</div>
 	);

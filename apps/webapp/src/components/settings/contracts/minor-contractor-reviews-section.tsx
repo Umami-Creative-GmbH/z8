@@ -60,7 +60,7 @@ export function MinorContractorReviewsSection({
 	const reviews = reviewItemsWith(query.data ?? [], "jarbschg_minor_contractor");
 	if (query.isLoading || (reviews.length === 0 && !query.isError && !showWhenEmpty)) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconUserShield className="size-5" aria-hidden="true" />
@@ -325,14 +325,14 @@ function MinorContractorAssessment({
 	}
 	return (
 		<form
-			className="grid gap-3 sm:grid-cols-2"
+			className="grid gap-3 @2xl/main:grid-cols-2"
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
 				void form.handleSubmit();
 			}}
 		>
-			<p className="text-muted-foreground text-sm sm:col-span-2">
+			<p className="text-muted-foreground text-sm @2xl/main:col-span-2">
 				{t(
 					"settings.contracts.reviews.minorContractors.hint",
 					"If the work resembles an employee's (bound by instructions, integrated into your organization, no own clients or business risk), youth protection applies: switch on “Apply youth protection (JArbSchG) to minor contractors” in the statutory limits, or employ the minor instead.",
@@ -351,7 +351,7 @@ function MinorContractorAssessment({
 				}}
 			>
 				{(field) => (
-					<TFormItem className="gap-1.5 sm:col-span-2">
+					<TFormItem className="gap-1.5 @2xl/main:col-span-2">
 						<TFormLabel hasError={fieldHasError(field)}>
 							{t(
 								"settings.contracts.reviews.minorContractors.reason",
@@ -373,7 +373,7 @@ function MinorContractorAssessment({
 				validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
 			>
 				{(field) => (
-					<TFormItem className="gap-1.5 sm:col-span-2">
+					<TFormItem className="gap-1.5 @2xl/main:col-span-2">
 						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.contracts.reviews.minorContractors.legalNote", "Legal note (optional)")}
 						</TFormLabel>
@@ -387,7 +387,7 @@ function MinorContractorAssessment({
 					</TFormItem>
 				)}
 			</form.Field>
-			<div className="flex gap-2 sm:col-span-2">
+			<div className="flex gap-2 @2xl/main:col-span-2">
 				<Button type="submit" size="sm" disabled={mutation.isPending}>
 					{mutation.isPending ? (
 						<IconLoader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />

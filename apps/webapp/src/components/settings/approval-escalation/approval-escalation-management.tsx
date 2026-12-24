@@ -217,7 +217,7 @@ export function ApprovalEscalationManagement({
 	}
 	if (!overview) {
 		return (
-			<Alert variant="destructive" className="[&>svg]:translate-y-2">
+			<Alert variant="destructive" className="max-w-xl [&>svg]:translate-y-2">
 				<IconAlertTriangle className="size-4" aria-hidden="true" />
 				<AlertDescription className="flex flex-wrap items-center gap-3">
 					<span className="py-1.5">

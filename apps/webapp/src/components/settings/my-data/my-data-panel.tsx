@@ -130,7 +130,7 @@ export function MyDataPanel({ exports }: MyDataPanelProps) {
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconDatabaseExport className="size-5" aria-hidden="true" />

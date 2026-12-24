@@ -57,7 +57,7 @@ export function FirstWorkflowsPanel({ evidence, rehearsal }: FirstWorkflowsPanel
 				{lines.map(({ id, label, line }) => (
 					<div
 						key={id}
-						className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+						className="flex flex-col gap-1 px-3 py-2 @2xl/main:flex-row @2xl/main:items-center @2xl/main:justify-between"
 					>
 						<dt className="font-medium text-sm">{label}</dt>
 						<dd className="text-sm">

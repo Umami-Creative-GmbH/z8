@@ -99,14 +99,16 @@ export function HistoricalLeaveLossReview({ organizationId }: { organizationId: 
 
 	if (isError)
 		return (
-			<SettingsLoadError
-				message={t(
-					"settings.vacation.leaveLossReview.loadFailed",
-					"Historical leave losses could not be loaded.",
-				)}
-				onRetry={() => void refetch()}
-				isRetrying={isFetching}
-			/>
+			<div className="max-w-xl">
+				<SettingsLoadError
+					message={t(
+						"settings.vacation.leaveLossReview.loadFailed",
+						"Historical leave losses could not be loaded.",
+					)}
+					onRetry={() => void refetch()}
+					isRetrying={isFetching}
+				/>
+			</div>
 		);
 	if (!losses?.length) return null;
 

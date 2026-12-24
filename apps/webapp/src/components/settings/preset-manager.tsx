@@ -142,7 +142,7 @@ export function PresetManager({ organizationId, onImportClick, onEditClick }: Pr
 					</div>
 				</CardHeader>
 				<CardContent>
-					<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+					<div className="card-grid">
 						{[1, 2, 3].map((i) => (
 							<Skeleton key={i} className="h-32" />
 						))}
@@ -154,11 +154,13 @@ export function PresetManager({ organizationId, onImportClick, onEditClick }: Pr
 
 	if (error) {
 		return (
-			<SettingsLoadError
-				message={t("settings.holidays.presets.loadError", "Failed to load presets")}
-				onRetry={() => void refetch()}
-				isRetrying={isFetching}
-			/>
+			<div className="max-w-xl">
+				<SettingsLoadError
+					message={t("settings.holidays.presets.loadError", "Failed to load presets")}
+					onRetry={() => void refetch()}
+					isRetrying={isFetching}
+				/>
+			</div>
 		);
 	}
 
@@ -205,7 +207,7 @@ export function PresetManager({ organizationId, onImportClick, onEditClick }: Pr
 							</Button>
 						</div>
 					) : (
-						<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+						<div className="card-grid">
 							{presets.map((preset) => (
 								<div
 									key={preset.id}

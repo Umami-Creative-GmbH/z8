@@ -14,7 +14,7 @@ export function OwnCustomFieldsCard({ section }: { section: CustomFieldSection }
 	const { t } = useTranslate();
 	if (section.fields.length === 0) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.customFields.values.title", "Custom fields")}</CardTitle>
 				<CardDescription>

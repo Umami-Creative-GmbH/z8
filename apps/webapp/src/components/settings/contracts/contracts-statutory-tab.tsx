@@ -444,10 +444,12 @@ function BaselinesCard({
 						<TableBody>
 							{visible.map((row) => (
 								<TableRow key={`${row.key}:${row.effectiveFromDate}`}>
-									<TableCell className="text-muted-foreground text-xs">
+									<TableCell className="whitespace-normal text-muted-foreground text-xs">
 										{domainLabel(row.domain, t)}
 									</TableCell>
-									<TableCell className="font-medium">{thresholdLabel(row.key, t)}</TableCell>
+									<TableCell className="min-w-48 whitespace-normal font-medium">
+										{thresholdLabel(row.key, t)}
+									</TableCell>
 									<TableCell className="text-right tabular-nums">
 										{formatValue(row, t, locale, timeFormat, numberFormat)}
 									</TableCell>
@@ -712,7 +714,7 @@ function DaytimeBandFieldset({ form }: { form: PreferencesForm }) {
 					)}
 				</p>
 			</div>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @2xl/main:grid-cols-2">
 				<form.Field
 					name="workingStudentDaytimeStartMinute"
 					validators={{
@@ -918,7 +920,7 @@ function ArbzgDeviationFieldset({ form }: { form: PreferencesForm }) {
 									</TFormItem>
 								)}
 							</form.Field>
-							<div className="grid gap-4 sm:grid-cols-2">
+							<div className="grid gap-4 @2xl/main:grid-cols-2">
 								{weeksField(
 									"arbzgDeviationStandardWindowWeeks",
 									t(
@@ -976,7 +978,7 @@ function PreferencesCard({
 				);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.contracts.statutory.preferences.title", "Statutory warning settings")}
@@ -999,7 +1001,7 @@ function PreferencesCard({
 						void form.handleSubmit();
 					}}
 				>
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid gap-4 @2xl/main:grid-cols-2">
 						<form.Field
 							name="warningThresholdPercent"
 							validators={{

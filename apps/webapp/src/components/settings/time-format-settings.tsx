@@ -67,7 +67,7 @@ export function TimeFormatSettings({ currentTimeFormat, onUpdate }: TimeFormatSe
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.timeFormat.title", "Time Format")}</CardTitle>
 				<CardDescription>
@@ -75,7 +75,7 @@ export function TimeFormatSettings({ currentTimeFormat, onUpdate }: TimeFormatSe
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<div className="space-y-2">
+				<div className="max-w-md space-y-2">
 					<Label htmlFor="time-format">{t("settings.timeFormat.label", "Time format")}</Label>
 					<Select
 						value={timeFormat}
@@ -98,7 +98,7 @@ export function TimeFormatSettings({ currentTimeFormat, onUpdate }: TimeFormatSe
 				</div>
 
 				{hasChanged && (
-					<Button onClick={handleSave} disabled={isLoading} className="w-full">
+					<Button onClick={handleSave} disabled={isLoading} className="w-full @2xl/main:w-auto">
 						{isLoading && <IconLoader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
 						{t("settings.timeFormat.save", "Save Time Format")}
 					</Button>

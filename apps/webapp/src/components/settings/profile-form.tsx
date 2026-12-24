@@ -450,7 +450,7 @@ export function ProfileForm(props: ProfileFormProps) {
 	return (
 		<div className="space-y-6">
 			{/* Profile Information Section */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>{t("settings.profile.information", "Profile Information")}</CardTitle>
 					<CardDescription>
@@ -511,7 +511,7 @@ function ProfileFormSkeleton() {
 		<div className="space-y-6">
 			<div className="space-y-4">
 				<Skeleton className="h-4 w-24" />
-				<div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+				<div className="flex flex-col items-start gap-6 @2xl/main:flex-row @2xl/main:items-center">
 					<Skeleton className="size-24 rounded-full" />
 					<div className="flex-1 space-y-2">
 						<div className="flex items-center gap-2">
@@ -521,7 +521,7 @@ function ProfileFormSkeleton() {
 					</div>
 				</div>
 			</div>
-			<div className="grid gap-4 md:grid-cols-2">
+			<div className="grid gap-4 @2xl/main:grid-cols-2">
 				<div className="space-y-2">
 					<Skeleton className="h-4 w-20" />
 					<Skeleton className="h-10 w-full" />
@@ -538,7 +538,7 @@ function ProfileFormSkeleton() {
 			</div>
 			<div className="border-t pt-6 space-y-6">
 				<Skeleton className="h-6 w-40" />
-				<div className="grid gap-4 md:grid-cols-2">
+				<div className="grid gap-4 @2xl/main:grid-cols-2">
 					<div className="space-y-2">
 						<Skeleton className="h-4 w-20" />
 						<Skeleton className="h-10 w-full" />
@@ -586,7 +586,7 @@ function ProfileUploadProgress({
 
 function ProfileEmail({ email, t }: { email: string; t: TranslationFunction }) {
 	return (
-		<div className="space-y-2">
+		<div className="max-w-md space-y-2">
 			<Label htmlFor="email">{t("settings.profile.email", "Email")}</Label>
 			<Input
 				id="email"
@@ -734,7 +734,7 @@ function ProfileAvatarAndNames({
 	validateLastName,
 }: ProfileAvatarAndNamesProps) {
 	return (
-		<div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+		<div className="flex flex-col gap-6 @2xl/main:flex-row @2xl/main:items-start">
 			<input
 				ref={inputRef}
 				type="file"
@@ -746,7 +746,7 @@ function ProfileAvatarAndNames({
 				)}
 				onChange={handleFileInputChange}
 			/>
-			<div className="relative mx-auto shrink-0 sm:mx-0 sm:mt-7">
+			<div className="relative mx-auto shrink-0 @2xl/main:mx-0 @2xl/main:mt-7">
 				<UserAvatar
 					seed={user.id}
 					image={previewUrl || avatarImage || undefined}
@@ -795,7 +795,7 @@ function ProfileAvatarAndNames({
 				</button>
 			</div>
 
-			<div className="min-w-0 flex-1 space-y-4">
+			<div className="min-w-0 max-w-md flex-1 space-y-4">
 				<form.Field
 					name="firstName"
 					validators={{
@@ -996,7 +996,7 @@ function ProfilePronounsField({
 				);
 
 				return (
-					<TFormItem>
+					<TFormItem className="max-w-md">
 						<div
 							className={
 								hasError
@@ -1077,7 +1077,7 @@ function ProfileBirthdayField({
 	today: Date;
 }) {
 	return (
-		<div className="space-y-2">
+		<div className="max-w-md space-y-2">
 			<Label htmlFor="birthday">{t("settings.profile.birthday.label", "Birthday")}</Label>
 			<Popover>
 				<PopoverTrigger asChild>

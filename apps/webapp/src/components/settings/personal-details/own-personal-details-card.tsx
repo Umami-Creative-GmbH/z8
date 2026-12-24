@@ -38,7 +38,7 @@ export function OwnPersonalDetailsCard({
 		(request) => request.part === "health_insurance" && request.status === "open",
 	);
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconUserShield className="size-5 text-primary" aria-hidden="true" />

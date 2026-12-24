@@ -306,7 +306,7 @@ function LinkCodeBox(params: {
 			<p className="text-xs text-muted-foreground">
 				{renderCodeInstructions(t, params.provider, params.purpose)}
 			</p>
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-2 @2xl/main:flex-row @2xl/main:items-center @2xl/main:justify-between">
 				<code className="break-all rounded bg-muted px-2.5 py-1.5 font-mono text-sm font-medium">
 					{command}
 				</code>
@@ -436,7 +436,7 @@ function CandidateEnrollment({
 			candidate.recoveryHint === "discord_share_server_with_bot");
 	return (
 		<div className="space-y-2.5 rounded-md border border-dashed bg-background p-3">
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+			<div className="flex flex-col gap-2 @2xl/main:flex-row @2xl/main:items-start @2xl/main:justify-between">
 				<CandidateEnrollmentHeading candidate={candidate} providerLabel={providerLabel} />
 
 				<div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -680,7 +680,7 @@ export function ChatConnectionsCard({
 
 					return (
 						<div key={channel.provider} className="space-y-3 rounded-lg border bg-muted/30 p-3">
-							<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+							<div className="flex flex-col gap-3 @2xl/main:flex-row @2xl/main:items-start @2xl/main:justify-between">
 								<div className="min-w-0 space-y-1">
 									<div className="flex flex-wrap items-center gap-2">
 										<ProviderIcon className="size-4 shrink-0" aria-hidden="true" />

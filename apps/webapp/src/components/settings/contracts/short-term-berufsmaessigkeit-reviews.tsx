@@ -266,7 +266,7 @@ export function ShortTermBerufsmaessigkeitReviews({
 	if (query.isLoading || (query.isSuccess && reviews.length === 0 && !showWhenEmpty)) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconUserSearch className="size-5 text-primary" aria-hidden="true" />

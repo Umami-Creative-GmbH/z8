@@ -637,7 +637,7 @@ export function ContractsBulkCsvTab({
 	return (
 		<div className="space-y-6">
 			{/* Section 1: Bulk Contract Operations */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>{t("settings.contracts.bulk.title", "Bulk Contract Updates")}</CardTitle>
 					<CardDescription>
@@ -648,7 +648,7 @@ export function ContractsBulkCsvTab({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<div className="grid gap-4 sm:grid-cols-3">
+					<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 						<div className="space-y-1.5">
 							<Label htmlFor="bulk-action-kind">
 								{t("settings.contracts.bulk.actionKind", "Action")}
@@ -660,7 +660,7 @@ export function ContractsBulkCsvTab({
 									clearBulkPreview();
 								}}
 							>
-								<SelectTrigger id="bulk-action-kind">
+								<SelectTrigger id="bulk-action-kind" className="w-full">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -709,7 +709,7 @@ export function ContractsBulkCsvTab({
 									clearBulkPreview();
 								}}
 							>
-								<SelectTrigger id="bulk-target-team">
+								<SelectTrigger id="bulk-target-team" className="w-full">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -760,7 +760,7 @@ export function ContractsBulkCsvTab({
 					)}
 
 					{bulkKind === "bulk_operational_update" && (
-						<div className="grid gap-4 sm:grid-cols-2">
+						<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 							<div className="space-y-1.5">
 								<Label htmlFor="bulk-work-model">
 									{t("settings.contracts.fields.workModel", "Work model")}
@@ -772,7 +772,7 @@ export function ContractsBulkCsvTab({
 										clearBulkPreview();
 									}}
 								>
-									<SelectTrigger id="bulk-work-model">
+									<SelectTrigger id="bulk-work-model" className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -797,7 +797,7 @@ export function ContractsBulkCsvTab({
 										clearBulkPreview();
 									}}
 								>
-									<SelectTrigger id="bulk-balance-mode">
+									<SelectTrigger id="bulk-balance-mode" className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -926,7 +926,7 @@ export function ContractsBulkCsvTab({
 			</Card>
 
 			{/* Section 2: CSV Upload & Validation Wizard */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>
 						{t("settings.contracts.csv.title", "CSV Import Wizard (Contracts & Leaving Dates)")}
@@ -939,7 +939,7 @@ export function ContractsBulkCsvTab({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<div className="grid gap-4 sm:grid-cols-3">
+					<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 						<div className="space-y-1.5">
 							<Label htmlFor="csv-import-kind">
 								{t("settings.contracts.csv.importType", "Import type")}
@@ -951,7 +951,7 @@ export function ContractsBulkCsvTab({
 									clearCsvPreview();
 								}}
 							>
-								<SelectTrigger id="csv-import-kind">
+								<SelectTrigger id="csv-import-kind" className="w-full">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -1199,7 +1199,7 @@ export function ContractsBulkCsvTab({
 			</Card>
 
 			{/* Section 3: Batch Progress & Status Monitor */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div>

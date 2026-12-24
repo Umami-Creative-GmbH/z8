@@ -2,7 +2,14 @@
 import { IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	type CardLayout,
+	CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
 	TFormControl,
@@ -23,6 +30,7 @@ export function ExpiryReminderLeadTimeCard({
 	leadDays,
 	labels,
 	onSave,
+	layout,
 }: {
 	leadDays: number;
 	labels: {
@@ -34,13 +42,15 @@ export function ExpiryReminderLeadTimeCard({
 		save: string;
 	};
 	onSave: (leadDays: string) => Promise<void>;
+	/** The card's layout; pages on the standard width pass `split`. */
+	layout?: CardLayout;
 }) {
 	const form = useForm({
 		defaultValues: { leadDays: String(leadDays) },
 		onSubmit: ({ value }) => onSave(value.leadDays),
 	});
 	return (
-		<Card>
+		<Card layout={layout}>
 			<CardHeader>
 				<CardTitle>{labels.title}</CardTitle>
 				<CardDescription>{labels.description}</CardDescription>

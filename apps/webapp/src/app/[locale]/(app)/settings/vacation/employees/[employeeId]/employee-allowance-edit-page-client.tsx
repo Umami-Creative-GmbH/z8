@@ -410,9 +410,9 @@ function EmployeeAllowanceEditor({
 	if (!employee || currentYear === null) {
 		if (loadFailed) {
 			return (
-				<div className="page-frame">
-					<div className="page-measure space-y-6">
-						<PageHeader title={pageTitle} />
+				<div className="page-standard space-y-6">
+					<PageHeader title={pageTitle} />
+					<div className="max-w-xl">
 						<SettingsLoadError
 							message={t(
 								"settings.vacation.employees.detail.errors.loadFailed",
@@ -420,37 +420,35 @@ function EmployeeAllowanceEditor({
 							)}
 							onRetry={() => void retry()}
 						/>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={() => router.push("/settings/vacation/employees")}
-						>
-							{t(
-								"settings.vacation.employees.detail.backToAllowances",
-								"Back to employee allowances",
-							)}
-						</Button>
 					</div>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => router.push("/settings/vacation/employees")}
+					>
+						{t(
+							"settings.vacation.employees.detail.backToAllowances",
+							"Back to employee allowances",
+						)}
+					</Button>
 				</div>
 			);
 		}
 		return (
 			<LoadingRegion
-				className="page-frame"
+				className="page-standard flex-1 space-y-6"
 				label={{
 					labelKey: "common.loadingRegions.employeeVacationAllowance",
 					labelDefault: "Loading employee vacation allowance",
 				}}
 			>
-				<div className="page-measure space-y-6">
-					<div className="space-y-2">
-						<Skeleton aria-hidden="true" className="h-8 w-64 max-w-full" />
-						<Skeleton aria-hidden="true" className="h-4 w-96 max-w-full" />
-					</div>
-					<div className="grid gap-4 lg:grid-cols-3">
-						<Skeleton aria-hidden="true" className="h-72 w-full" />
-						<Skeleton aria-hidden="true" className="h-96 w-full lg:col-span-2" />
-					</div>
+				<div className="space-y-2">
+					<Skeleton aria-hidden="true" className="h-8 w-64 max-w-full" />
+					<Skeleton aria-hidden="true" className="h-4 w-96 max-w-full" />
+				</div>
+				<div className="grid gap-4 @5xl/main:grid-cols-3">
+					<Skeleton aria-hidden="true" className="h-72 w-full" />
+					<Skeleton aria-hidden="true" className="h-96 w-full @5xl/main:col-span-2" />
 				</div>
 			</LoadingRegion>
 		);
@@ -461,8 +459,7 @@ function EmployeeAllowanceEditor({
 	const balance = balanceView?.balance ?? null;
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
+		<div className="page-standard space-y-6">
 			<PageHeader
 				title={pageTitle}
 				description={t(
@@ -472,10 +469,10 @@ function EmployeeAllowanceEditor({
 				)}
 			/>
 
-			<div className="grid gap-4 lg:grid-cols-3">
+			<div className="grid items-start gap-4 @5xl/main:grid-cols-3">
 				<EmployeeInformationCard employee={employee} employeeId={employeeId} />
 
-				<Card className="min-w-0 lg:col-span-2">
+				<Card className="min-w-0 @5xl/main:col-span-2">
 					<CardHeader>
 						<CardTitle>
 							{t(
@@ -576,12 +573,12 @@ function EmployeeAllowanceEditor({
 						</form>
 					</CardContent>
 				</Card>
-				<div className="min-w-0 empty:hidden lg:col-span-3">
+				<div className="min-w-0 empty:hidden @5xl/main:col-span-3">
 					<VacationLeaveReviewCard employeeId={employeeId} onDecided={reload} />
 				</div>
 				{historicalAdminOrganizationId && (
 					// Supporting history below the allowance it explains.
-					<div className="min-w-0 lg:col-span-3">
+					<div className="min-w-0 @5xl/main:col-span-3">
 						<HistoricalVacationUsageCard
 							organizationId={historicalAdminOrganizationId}
 							employeeId={employeeId}
@@ -590,17 +587,16 @@ function EmployeeAllowanceEditor({
 						/>
 					</div>
 				)}
-				<div className="min-w-0 lg:col-span-3">
+				<div className="min-w-0 @5xl/main:col-span-3">
 					<EmployeeLeaveNoticesCard employeeId={employeeId} />
 				</div>
-				<div className="min-w-0 empty:hidden lg:col-span-3">
+				<div className="min-w-0 empty:hidden @5xl/main:col-span-3">
 					<EmployeeIncapacityReviewsCard employeeId={employeeId} onRecorded={reload} />
 				</div>
 				{/* Only holders of the severe disability permission see it (#2138); hidden otherwise. */}
-				<div className="min-w-0 empty:hidden lg:col-span-3">
+				<div className="min-w-0 empty:hidden @5xl/main:col-span-3">
 					<SevereDisabilityStatusCard employeeId={employeeId} onChanged={reload} />
 				</div>
-			</div>
 			</div>
 		</div>
 	);
@@ -675,7 +671,7 @@ function AllowanceSettingsFields({
 		<>
 			<form.Field name="policyId">
 				{(field) => (
-					<div className="space-y-2">
+					<div className="max-w-md space-y-2">
 						<Label htmlFor={assignedPolicyId}>
 							{t(
 								"settings.vacation.employees.detail.assignedPolicy",
@@ -687,7 +683,7 @@ function AllowanceSettingsFields({
 							value={field.state.value}
 							disabled={disabled}
 						>
-							<SelectTrigger id={assignedPolicyId}>
+							<SelectTrigger id={assignedPolicyId} className="w-full">
 								<SelectValue
 									placeholder={t(
 										"settings.vacation.employees.detail.useOrganizationTeamDefault",
@@ -736,7 +732,7 @@ function AllowanceSettingsFields({
 
 			<form.Field name="customAnnualDays">
 				{(field) => (
-					<div className="space-y-2">
+					<div className="max-w-md space-y-2">
 						<Label htmlFor={customAnnualDaysId}>
 							{t(
 								"settings.vacation.employees.detail.customAnnualDaysOptional",
@@ -783,7 +779,7 @@ function AllowanceSettingsFields({
 
 			<form.Field name="customCarryoverDays">
 				{(field) => (
-					<div className="space-y-2">
+					<div className="max-w-md space-y-2">
 						<Label htmlFor={carryoverDaysId}>
 							{t(
 								"settings.vacation.employees.detail.carryoverDaysOptional",
@@ -902,9 +898,9 @@ function EmployeeInformationCard({
 						size="lg"
 						clockStatus="unknown"
 					/>
-					<div>
-						<div className="font-medium">{employee.user.name}</div>
-						<div className="text-sm text-muted-foreground">
+					<div className="min-w-0">
+						<div className="break-words font-medium">{employee.user.name}</div>
+						<div className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
 							{employee.user.email}
 						</div>
 					</div>
@@ -1184,7 +1180,7 @@ function ManualAdjustmentFields({ form }: { form: EmployeeAllowanceFormApi }) {
 
 			<form.Field name="adjustmentDays">
 				{(field) => (
-					<div className="space-y-2">
+					<div className="max-w-md space-y-2">
 						<Label htmlFor={adjustmentDaysId}>
 							{t(
 								"settings.vacation.employees.detail.adjustmentDays",

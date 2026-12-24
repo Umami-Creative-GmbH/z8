@@ -24,7 +24,7 @@ export default function EmployeeAllowanceEditPage({
 	params: Promise<{ employeeId: string }>;
 }) {
 	return (
-		<Suspense fallback={<SettingsContentLoading />}>
+		<Suspense fallback={<SettingsContentLoading width="standard" />}>
 			<GuardedEmployeeAllowanceContent params={params} />
 		</Suspense>
 	);

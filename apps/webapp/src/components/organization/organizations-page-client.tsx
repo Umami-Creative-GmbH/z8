@@ -39,21 +39,19 @@ export function OrganizationsPageClient({
 	);
 
 	return (
-		<div className="page-frame flex-1">
-			<div className="page-measure space-y-6">
-				<PageHeader title={organizationTitle} description={organizationDescription} />
+		<div className="page-standard flex-1 space-y-6">
+			<PageHeader title={organizationTitle} description={organizationDescription} />
 
-				<OrganizationTab
-					organizationProfile={organizationProfile}
-					organization={organization}
-					memberCount={memberCount}
-					settingsAccess={settingsAccess}
-					defaultNotificationLanguage={defaultNotificationLanguage}
-					billableCurrency={billableCurrency}
-					drivingLicence={drivingLicence}
-					equipmentOutstandingReturns={equipmentOutstandingReturns}
-				/>
-			</div>
+			<OrganizationTab
+				organizationProfile={organizationProfile}
+				organization={organization}
+				memberCount={memberCount}
+				settingsAccess={settingsAccess}
+				defaultNotificationLanguage={defaultNotificationLanguage}
+				billableCurrency={billableCurrency}
+				drivingLicence={drivingLicence}
+				equipmentOutstandingReturns={equipmentOutstandingReturns}
+			/>
 		</div>
 	);
 }

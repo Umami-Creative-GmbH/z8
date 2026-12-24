@@ -16,7 +16,7 @@ import { getRenderSettingsCapabilities } from "@/lib/settings/capabilities.serve
 
 export default function SettingsPage() {
 	return (
-		<Suspense fallback={<SettingsContentLoading />}>
+		<Suspense fallback={<SettingsContentLoading width="standard" />}>
 			<SettingsPageContent />
 		</Suspense>
 	);
@@ -44,15 +44,13 @@ async function SettingsPageContent() {
 	});
 
 	return (
-		<div className="page-frame flex-1">
-			<div className="page-measure">
-				<SettingsGrid
-					visibleSettings={visibleSettings}
-					visibleGroups={visibleGroups}
-					canChangeFeatures={canReachFeatureSwitches(settingsAccess)}
-					settingsCapabilities={settingsCapabilities}
-				/>
-			</div>
+		<div className="page-standard flex-1">
+			<SettingsGrid
+				visibleSettings={visibleSettings}
+				visibleGroups={visibleGroups}
+				canChangeFeatures={canReachFeatureSwitches(settingsAccess)}
+				settingsCapabilities={settingsCapabilities}
+			/>
 		</div>
 	);
 }

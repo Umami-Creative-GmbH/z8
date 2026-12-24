@@ -96,7 +96,7 @@ function AttentionFacts({ item, t }: { item: EscalationAttentionView; t: Escalat
 	}
 
 	return (
-		<dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+		<dl className="grid gap-x-6 gap-y-2 text-sm @2xl/main:grid-cols-2">
 			{facts.map(([label, value]) => (
 				<div key={label} className="min-w-0">
 					<dt className="text-muted-foreground">{label}</dt>
@@ -746,9 +746,9 @@ export function EscalationAttentionCard({
 	const [transferring, setTransferring] = useState<EscalationAttentionView | null>(null);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col items-start gap-3 @2xl/main:flex-row @2xl/main:justify-between @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1.5">
 						<CardTitle>
 							{t("settings.approvalEscalation.attention.title", "Needs attention")}
@@ -784,7 +784,7 @@ export function EscalationAttentionCard({
 					<ul className="space-y-3">
 						{openAttention.map((item) => (
 							<li key={item.id} className="space-y-3 rounded-lg border p-4">
-								<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+								<div className="flex flex-col gap-2 @2xl/main:flex-row @2xl/main:items-start @2xl/main:justify-between">
 									<div className="min-w-0 space-y-1">
 										<h3 className="font-medium">{attentionReasonLabel(item.reason, t)}</h3>
 										{item.adminAlertedAt ? (

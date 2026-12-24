@@ -45,7 +45,7 @@ export function CustomFieldValueList({
 }) {
 	const valueText = useCustomFieldValueText();
 	return (
-		<dl className="grid gap-3 sm:grid-cols-2">
+		<dl className="grid gap-3 @2xl/main:grid-cols-2">
 			{fields.map((field) => (
 				<div key={field.id} className="grid gap-0.5">
 					<dt className="text-sm text-muted-foreground">{field.name}</dt>

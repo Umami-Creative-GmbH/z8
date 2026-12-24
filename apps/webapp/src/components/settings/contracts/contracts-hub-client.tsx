@@ -34,6 +34,7 @@ export function ContractsHubClient({
 
 	return (
 		<SettingsTabbedPage<ContractsHubTab>
+			width="standard"
 			title={t("settings.contracts.title", "Contracts")}
 			defaultTab="defaults"
 			tabs={[

@@ -21,36 +21,32 @@ async function WorksCouncilSettingsPageContent() {
 	]);
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.worksCouncil.title", "Works Council Mode")}
-					description={t(
-						"settings.worksCouncil.description",
-						"Configure privacy-safe Betriebsrat access and review exports",
-					)}
-				/>
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.worksCouncil.title", "Works Council Mode")}
+				description={t(
+					"settings.worksCouncil.description",
+					"Configure privacy-safe Betriebsrat access and review exports",
+				)}
+			/>
 
-				<WorksCouncilSettingsForm
-					initialSettings={settings}
-					scopeOptions={scopeOptions}
-					onSave={updateWorksCouncilSettings}
-				/>
-			</div>
+			<WorksCouncilSettingsForm
+				initialSettings={settings}
+				scopeOptions={scopeOptions}
+				onSave={updateWorksCouncilSettings}
+			/>
 		</div>
 	);
 }
 
 function WorksCouncilSettingsPageLoading() {
 	return (
-		<div className="page-frame" aria-busy="true">
-			<div className="page-measure space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-56" aria-hidden="true" />
-					<Skeleton className="h-5 w-full max-w-xl" aria-hidden="true" />
-				</div>
-				<Skeleton className="h-[30rem] w-full" aria-hidden="true" />
+		<div className="page-standard space-y-6" aria-busy="true">
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-56" aria-hidden="true" />
+				<Skeleton className="h-5 w-full max-w-xl" aria-hidden="true" />
 			</div>
+			<Skeleton className="h-[30rem] w-full" aria-hidden="true" />
 		</div>
 	);
 }
