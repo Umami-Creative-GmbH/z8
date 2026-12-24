@@ -43,7 +43,7 @@ async function recordedYears(
 		))
 			await client.query(statement);
 		const recorded = await client.query<{ from_year: number }>(
-			"select from_year from vacation_carryover_run where organization_id = $1",
+			"select from_year from vacation_carryover_run where organization_id = $1 and completed_at is not null",
 			[fixture.organizationId],
 		);
 		return { year, recorded: recorded.rows.map((row) => row.from_year) };

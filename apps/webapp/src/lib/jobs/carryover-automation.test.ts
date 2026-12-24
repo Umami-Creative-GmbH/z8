@@ -9,7 +9,7 @@ const expireCarryoverDaysMock = vi.fn();
 const { logInfo, logError, carryoverRuns } = vi.hoisted(() => ({
 	logInfo: vi.fn(),
 	logError: vi.fn(),
-	/** The stored `vacation_carryover_run` rows, as `<organization>:<source year>`. */
+	/** The completed `vacation_carryover_run` rows, as `<organization>:<source year>`. */
 	carryoverRuns: new Set<string>(),
 }));
 
@@ -38,10 +38,12 @@ vi.mock("@/lib/absences/vacation.service", () => ({
 }));
 
 vi.mock("@/lib/absences/vacation-carryover-run", () => ({
-	withScheduledCarryoverLock: <T,>(carryOver: () => Promise<T>) => carryOver(),
-	hasVacationCarryoverRun: async (organizationId: string, fromYear: number) =>
+	claimVacationCarryoverRun: async (organizationId: string, fromYear: number) =>
+		!carryoverRuns.has(`${organizationId}:${fromYear}`),
+	releaseVacationCarryoverRun: async () => {},
+	hasCompletedVacationCarryoverRun: async (organizationId: string, fromYear: number) =>
 		carryoverRuns.has(`${organizationId}:${fromYear}`),
-	recordVacationCarryoverRun: async (organizationId: string, fromYear: number) => {
+	completeVacationCarryoverRun: async (organizationId: string, fromYear: number) => {
 		carryoverRuns.add(`${organizationId}:${fromYear}`);
 	},
 }));

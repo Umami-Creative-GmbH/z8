@@ -276,8 +276,9 @@ export const vacationCarryoverTransfer = pgTable(
 );
 
 /**
- * The scheduled annual carryover from `fromYear` finished for the organization (#2412). The daily job
- * runs it in January while this row is missing. Problems of single employees don't prevent the row.
+ * The scheduled annual carryover from `fromYear` of an organization (#2412). The daily job claims it in
+ * January by writing the row and sets `completedAt` when it finished, whatever the problems of single
+ * employees. Null: a run is working on it, or crashed.
  */
 export const vacationCarryoverRun = pgTable(
 	"vacation_carryover_run",
@@ -286,7 +287,8 @@ export const vacationCarryoverRun = pgTable(
 			.notNull()
 			.references(() => organization.id, { onDelete: "cascade" }),
 		fromYear: integer("from_year").notNull(),
-		completedAt: timestamp("completed_at", { withTimezone: true }).defaultNow().notNull(),
+		startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+		completedAt: timestamp("completed_at", { withTimezone: true }),
 	},
 	(table) => [primaryKey({ columns: [table.organizationId, table.fromYear] })],
 );

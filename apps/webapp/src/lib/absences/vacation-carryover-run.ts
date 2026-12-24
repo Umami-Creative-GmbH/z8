@@ -1,50 +1,76 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { vacationCarryoverRun } from "@/db/schema";
+import { createLogger } from "@/lib/logger";
 
-const SCHEDULED_CARRYOVER_LOCK = "vacation-carryover-run";
+const logger = createLogger("vacation-carryover-run");
+
+const runOf = (organizationId: string, fromYear: number) =>
+	and(
+		eq(vacationCarryoverRun.organizationId, organizationId),
+		eq(vacationCarryoverRun.fromYear, fromYear),
+	);
 
 /**
- * Runs `carryOver` unless another scheduled carryover is still working; then returns undefined
- * without waiting. Two overlapping runs could otherwise both find no record, and the slower one would
- * write its amounts over carryover HR changed after the faster one finished.
- *
- * One lock covers all organizations, so a run holds a single pool connection however many
- * organizations it processes. It is a transaction lock because PgBouncer pools by transaction. The
- * transaction does nothing else: `carryOver` commits its work on its own connections.
+ * Claims the scheduled annual carryover from `fromYear`. False when it is completed or another run is
+ * working on it: the slower of two overlapping runs would write its amounts over carryover HR changed
+ * after the faster one finished. An uncompleted claim lapses after an hour, far longer than one
+ * organization takes, so a later daily run takes over from a worker that crashed.
  */
-export async function withScheduledCarryoverLock<T>(
-	carryOver: () => Promise<T>,
-): Promise<T | undefined> {
-	return db.transaction(async (tx) => {
-		const { rows } = await tx.execute<{ acquired: boolean }>(
-			sql`select pg_try_advisory_xact_lock(hashtextextended(${SCHEDULED_CARRYOVER_LOCK}, 0)) as acquired`,
-		);
-		return rows[0]?.acquired ? carryOver() : undefined;
-	});
+export async function claimVacationCarryoverRun(
+	organizationId: string,
+	fromYear: number,
+): Promise<boolean> {
+	const claimed = await db
+		.insert(vacationCarryoverRun)
+		.values({ organizationId, fromYear })
+		.onConflictDoUpdate({
+			target: [vacationCarryoverRun.organizationId, vacationCarryoverRun.fromYear],
+			set: { startedAt: sql`now()` },
+			setWhere: and(
+				isNull(vacationCarryoverRun.completedAt),
+				sql`${vacationCarryoverRun.startedAt} < now() - interval '1 hour'`,
+			),
+		})
+		.returning({ fromYear: vacationCarryoverRun.fromYear });
+	return claimed.length > 0;
 }
 
-/** Whether the scheduled annual carryover from `fromYear` already finished for the organization. */
-export async function hasVacationCarryoverRun(
+/** Records that the claimed carryover finished, so no later run repeats it. */
+export async function completeVacationCarryoverRun(
+	organizationId: string,
+	fromYear: number,
+): Promise<void> {
+	await db
+		.update(vacationCarryoverRun)
+		.set({ completedAt: sql`now()` })
+		.where(runOf(organizationId, fromYear));
+}
+
+/** Gives up a claim whose carryover failed. If that fails too, the claim lapses by itself. */
+export async function releaseVacationCarryoverRun(
+	organizationId: string,
+	fromYear: number,
+): Promise<void> {
+	try {
+		await db
+			.delete(vacationCarryoverRun)
+			.where(and(runOf(organizationId, fromYear), isNull(vacationCarryoverRun.completedAt)));
+	} catch (error) {
+		logger.error({ organizationId, fromYear, error }, "Failed to release the carryover claim");
+	}
+}
+
+/** Whether the scheduled annual carryover from `fromYear` finished for the organization. */
+export async function hasCompletedVacationCarryoverRun(
 	organizationId: string,
 	fromYear: number,
 ): Promise<boolean> {
 	const run = await db.query.vacationCarryoverRun.findFirst({
-		where: and(
-			eq(vacationCarryoverRun.organizationId, organizationId),
-			eq(vacationCarryoverRun.fromYear, fromYear),
-		),
+		where: and(runOf(organizationId, fromYear), isNotNull(vacationCarryoverRun.completedAt)),
 		columns: { fromYear: true },
 	});
 	return run !== undefined;
-}
-
-/** Records the finished carryover; repeating it changes nothing. */
-export async function recordVacationCarryoverRun(
-	organizationId: string,
-	fromYear: number,
-): Promise<void> {
-	await db.insert(vacationCarryoverRun).values({ organizationId, fromYear }).onConflictDoNothing();
 }

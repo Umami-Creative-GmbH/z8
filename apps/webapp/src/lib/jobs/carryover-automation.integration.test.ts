@@ -83,7 +83,7 @@ describe("scheduled annual carryover (PostgreSQL)", () => {
 		const rows = await fixture.db.query.vacationCarryoverRun.findMany({
 			where: eq(vacationCarryoverRun.organizationId, fixture.organizationId),
 		});
-		return rows.map((row) => row.fromYear);
+		return rows.filter((row) => row.completedAt !== null).map((row) => row.fromYear);
 	}
 
 	it("keeps a carryover HR changes after January 1 through the next daily runs", async () => {
@@ -139,6 +139,47 @@ describe("scheduled annual carryover (PostgreSQL)", () => {
 			expect(await recordedYears()).toEqual([2027]);
 		},
 	);
+
+	it("retries on the next day after the whole organization failed", async () => {
+		await usePolicyCalculations(false);
+		// Without a policy in 2027 the path without policy calculations fails as a whole.
+		await fixture.db
+			.update(vacationAllowance)
+			.set({ startDate: "2028-01-01" })
+			.where(eq(vacationAllowance.organizationId, fixture.organizationId));
+		expect(await runAt("2028-01-01T00:00:00Z")).toMatchObject({
+			error: "No vacation policy found for year 2027",
+		});
+		expect(await recordedYears()).toEqual([]);
+
+		await fixture.db
+			.update(vacationAllowance)
+			.set({ startDate: "2026-01-01" })
+			.where(eq(vacationAllowance.organizationId, fixture.organizationId));
+		expect(await runAt("2028-01-02T00:00:00Z")).toMatchObject({
+			carryover: { employeesProcessed: 2 },
+		});
+		expect(await recordedYears()).toEqual([2027]);
+	});
+
+	it("takes over from a crashed run once its claim lapsed", async () => {
+		await usePolicyCalculations(false);
+		const claimedAgo = (interval: string) =>
+			fixture.pool.query(
+				`insert into vacation_carryover_run (organization_id, from_year, started_at)
+				 values ($1, 2027, now() - $2::interval)
+				 on conflict (organization_id, from_year) do update set started_at = excluded.started_at`,
+				[fixture.organizationId, interval],
+			);
+
+		await claimedAgo("59 minutes");
+		expect(await runAt("2028-01-01T00:00:00Z")).toBeUndefined();
+		await claimedAgo("61 minutes");
+		expect(await runAt("2028-01-01T00:00:00Z")).toMatchObject({
+			carryover: { employeesProcessed: 2 },
+		});
+		expect(await recordedYears()).toEqual([2027]);
+	});
 
 	it("leaves the carryover to a run that is still working, so a later HR change stays", async () => {
 		await usePolicyCalculations(false);
