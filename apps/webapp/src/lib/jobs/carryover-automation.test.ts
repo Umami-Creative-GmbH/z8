@@ -39,12 +39,14 @@ vi.mock("@/lib/absences/vacation.service", () => ({
 
 vi.mock("@/lib/absences/vacation-carryover-run", () => ({
 	claimVacationCarryoverRun: async (organizationId: string, fromYear: number) =>
-		!carryoverRuns.has(`${organizationId}:${fromYear}`),
+		carryoverRuns.has(`${organizationId}:${fromYear}`)
+			? null
+			: { organizationId, fromYear, claimId: "claim" },
 	releaseVacationCarryoverRun: async () => {},
 	hasCompletedVacationCarryoverRun: async (organizationId: string, fromYear: number) =>
 		carryoverRuns.has(`${organizationId}:${fromYear}`),
-	completeVacationCarryoverRun: async (organizationId: string, fromYear: number) => {
-		carryoverRuns.add(`${organizationId}:${fromYear}`);
+	completeVacationCarryoverRun: async (claim: { organizationId: string; fromYear: number }) => {
+		carryoverRuns.add(`${claim.organizationId}:${claim.fromYear}`);
 	},
 }));
 
@@ -284,6 +286,7 @@ describe("runAnnualCarryover calendar-year scheduling", () => {
 			2025,
 			"system-automation",
 			"UTC",
+			{ organizationId: "org-1", fromYear: 2025, claimId: "claim" },
 		);
 	});
 
@@ -320,6 +323,7 @@ describe("runAnnualCarryover calendar-year scheduling", () => {
 			2025,
 			"system-automation",
 			"Europe/Berlin",
+			{ organizationId: "org-1", fromYear: 2025, claimId: "claim" },
 		);
 	});
 
@@ -336,6 +340,7 @@ describe("runAnnualCarryover calendar-year scheduling", () => {
 			2024,
 			"system-automation",
 			"UTC",
+			undefined,
 		);
 	});
 });
@@ -387,6 +392,7 @@ describe("runVacationAutomation calendar-year scheduling", () => {
 			2025,
 			"system-automation",
 			"UTC",
+			{ organizationId: "org-1", fromYear: 2025, claimId: "claim" },
 		);
 	});
 

@@ -44,6 +44,7 @@ import {
 	commitAnnualVacationCarryover,
 	expireCommittedVacationCarryover,
 } from "./vacation-carryover";
+import { requireVacationCarryoverClaim, type VacationCarryoverClaim } from "./vacation-carryover-run";
 import { designatedForPolicyTerms } from "./earning-year-leave-store";
 import { vacationPolicyCalculationsEnabled } from "./vacation-policy-rollout";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
@@ -202,7 +203,10 @@ export async function calculateAnnualCarryover(
 	fromYear: number,
 	performedBy: string,
 	timezone = "UTC",
+	/** The scheduled run's claim; amounts are only written while the run still holds it (#2412). */
+	claim?: VacationCarryoverClaim,
 ): Promise<CarryoverSummary> {
+	// A committed transfer is final there, so a run that lost its claim cannot change it.
 	if (await vacationPolicyCalculationsEnabled(db, organizationId, fromYear))
 		return commitAnnualVacationCarryover(organizationId, fromYear, performedBy, timezone);
 	const toYear = fromYear + 1;
@@ -349,6 +353,7 @@ export async function calculateAnnualCarryover(
 						customCarryoverDays: carryoverApplied,
 						client: tx,
 					});
+					if (claim) await requireVacationCarryoverClaim(tx, claim);
 					if (byAutomation) return;
 					await audit.record(tx, {
 						action: AuditAction.VACATION_CARRYOVER_APPLIED,

@@ -4,6 +4,7 @@
 CREATE TABLE IF NOT EXISTS "vacation_carryover_run" (
 	"organization_id" text NOT NULL REFERENCES "organization"("id") ON DELETE CASCADE,
 	"from_year" integer NOT NULL,
+	"claim_id" uuid DEFAULT gen_random_uuid() NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"completed_at" timestamp with time zone,
 	CONSTRAINT "vacation_carryover_run_organization_id_from_year_pk" PRIMARY KEY("organization_id","from_year")

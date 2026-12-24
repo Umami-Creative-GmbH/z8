@@ -20,6 +20,7 @@ import {
 	completeVacationCarryoverRun,
 	hasCompletedVacationCarryoverRun,
 	releaseVacationCarryoverRun,
+	type VacationCarryoverClaim,
 } from "@/lib/absences/vacation-carryover-run";
 import {
 	accrueDueVacationPeriods,
@@ -64,7 +65,7 @@ export interface AccrualJobResult {
 
 /**
  * Claims the scheduled carryover from last year for this run if it is still to do (#2412): in January
- * of the organization's local calendar, until a finished run is recorded. False when it is done or
+ * of the organization's local calendar, until a finished run is recorded. Null when it is done or
  * another run is working on it. A year still missing after January is only reported, because HR has
  * worked with the new balances by then.
  *
@@ -75,19 +76,19 @@ async function claimScheduledCarryover(
 	org: { id: string; createdAt: Date },
 	localDate: Temporal.PlainDate,
 	timezone: string,
-): Promise<boolean> {
+): Promise<VacationCarryoverClaim | null> {
 	const yearStart = localDate.with({ month: 1, day: 1 }).toZonedDateTime(timezone).toInstant();
-	if (Temporal.Instant.compare(instantFromDate(org.createdAt), yearStart) >= 0) return false;
+	if (Temporal.Instant.compare(instantFromDate(org.createdAt), yearStart) >= 0) return null;
 
 	const fromYear = localDate.year - 1;
 	if (localDate.month === 1) return claimVacationCarryoverRun(org.id, fromYear);
-	if (await hasCompletedVacationCarryoverRun(org.id, fromYear)) return false;
+	if (await hasCompletedVacationCarryoverRun(org.id, fromYear)) return null;
 
 	logger.error(
 		{ organizationId: org.id, fromYear },
 		"Annual carryover was missed: no finished run is recorded and January is over",
 	);
-	return false;
+	return null;
 }
 
 /**
@@ -124,10 +125,10 @@ export async function runAnnualCarryover(
 						"Processing organization",
 					);
 
-					if (
-						!fromYear &&
-						!(await claimScheduledCarryover(org, zonedCurrentDate.toPlainDate(), timezone))
-					) {
+					const claim = fromYear
+						? undefined
+						: await claimScheduledCarryover(org, zonedCurrentDate.toPlainDate(), timezone);
+					if (claim === null) {
 						logger.info(
 							{ organizationId: org.id },
 							"Carryover not due for organization",
@@ -144,13 +145,14 @@ export async function runAnnualCarryover(
 							organizationFromYear,
 							VACATION_AUTOMATION_ACTOR,
 							timezone,
+							claim,
 						);
 					} catch (error) {
 						// The next daily run tries again.
-						if (!fromYear) await releaseVacationCarryoverRun(org.id, organizationFromYear);
+						if (claim) await releaseVacationCarryoverRun(claim);
 						throw error;
 					}
-					if (!fromYear) await completeVacationCarryoverRun(org.id, organizationFromYear);
+					if (claim) await completeVacationCarryoverRun(claim);
 
 					return {
 						result: {
