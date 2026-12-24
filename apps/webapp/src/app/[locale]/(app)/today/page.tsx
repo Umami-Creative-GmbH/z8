@@ -15,7 +15,7 @@ async function TodayPageContent() {
 		return (
 			<div className="page-wide flex flex-1 flex-col gap-6">
 				<PageHeader title={t("today.briefing.title", "Manager Daily Briefing")} />
-				<NoEmployeeError feature="view today's briefing" />
+				<NoEmployeeError feature={t("today.briefing.featureName", "view today's briefing")} />
 			</div>
 		);
 	}
@@ -28,7 +28,7 @@ async function TodayPageContent() {
 		return (
 			<div className="page-wide flex flex-1 flex-col gap-6">
 				<PageHeader title={t("today.briefing.title", "Manager Daily Briefing")} />
-				<NoEmployeeError feature="view today's briefing" />
+				<NoEmployeeError feature={t("today.briefing.featureName", "view today's briefing")} />
 			</div>
 		);
 	}

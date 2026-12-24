@@ -86,15 +86,15 @@ function useNoEmployeeCopy(reason: NoEmployeeReason, feature: string): NoEmploye
  * Stands in for a page the viewer cannot use without an employee. Render it directly below
  * the page header: it bounds itself and sits at the page's left edge.
  */
-export function NoEmployeeError({
-	feature = "access this feature",
-	showCreateOrg = true,
-}: NoEmployeeErrorProps) {
+export function NoEmployeeError({ feature, showCreateOrg = true }: NoEmployeeErrorProps) {
 	const { t } = useTranslate();
 	const router = useRouter();
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const reason = useNoEmployeeReason();
-	const copy = useNoEmployeeCopy(reason, feature);
+	const copy = useNoEmployeeCopy(
+		reason,
+		feature ?? t("errors.noEmployee.defaultFeature", "access this feature"),
+	);
 	// A former employee needs a rehire, not an organization of their own.
 	const offerCreateOrg = showCreateOrg && reason !== "former_employee";
 

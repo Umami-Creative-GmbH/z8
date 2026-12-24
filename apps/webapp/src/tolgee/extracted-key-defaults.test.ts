@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { IMPLEMENTATION_CHECKLIST_ITEMS } from "@/lib/implementation-checklist/definition";
 import extractor from "../../tolgee-extractor.mjs";
 
 // `tolgee sync` creates a key extracted without a default with no English text, and
@@ -37,6 +38,13 @@ function extractedKeys() {
 	return keys;
 }
 
+function defaultsIn(fileName: string) {
+	const { keys } = extractor(readFileSync(join(WEBAPP_ROOT, fileName), "utf8"), fileName) as {
+		keys: ExtractedKey[];
+	};
+	return new Map(keys.map((key) => [key.keyName, key.defaultValue]));
+}
+
 describe("extracted translation keys", () => {
 	it("all have a default English value", () => {
 		const offenders = [...extractedKeys()]
@@ -44,5 +52,39 @@ describe("extracted translation keys", () => {
 			.map(([id, { sites }]) => `${id} (${sites.join(", ")})`);
 
 		expect(offenders).toEqual([]);
+	});
+
+	// Keys stored as data and translated later through `t(item.titleKey, item.title)`: a key the
+	// extractor misses never reaches Tolgee, so every locale shows its English text (#2426).
+	it("include every implementation checklist key with the text the page falls back to", () => {
+		const extracted = defaultsIn("src/lib/implementation-checklist/definition.ts");
+		for (const item of IMPLEMENTATION_CHECKLIST_ITEMS) {
+			const texts: [string | undefined, string | undefined][] = [
+				[item.titleKey, item.title],
+				[item.descriptionKey, item.description],
+				[item.helperTextKey, item.helperText],
+				[item.actionLabelKey, item.actionLabel],
+				[item.confirmationLabelKey, item.confirmationLabel],
+				[item.confirmedLabelKey, item.confirmedLabel],
+			];
+			for (const [key, text] of texts) {
+				if (key) expect(extracted.get(key), key).toBe(text);
+			}
+		}
+	});
+
+	it("include every payroll readiness check key", () => {
+		for (const file of [
+			"src/lib/payroll-readiness/get-payroll-readiness.ts",
+			"src/lib/payroll-readiness/payroll-setup-checks.ts",
+		]) {
+			const extracted = defaultsIn(file);
+			const source = readFileSync(join(WEBAPP_ROOT, file), "utf8");
+			const declared = source.match(/"settings\.payrollReadiness\.[\w.]+"/g) ?? [];
+			expect(declared.length).toBeGreaterThan(0);
+			for (const key of declared) {
+				expect(extracted.get(key.slice(1, -1)), key).toEqual(expect.any(String));
+			}
+		}
 	});
 });

@@ -357,7 +357,7 @@ export async function TimeTrackingPageContent({
 				<h1 className="text-2xl font-semibold tracking-tight">
 					{t("timeTracking.title", "Time Tracking")}
 				</h1>
-				<NoEmployeeError feature="track time" />
+				<NoEmployeeError feature={t("timeTracking.featureName", "track time")} />
 			</div>
 		);
 	}
