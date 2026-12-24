@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * title wraps in the narrow column and needs a line height above the default 1.
  * An icon in it keeps its size and stays on the first line.
  * A `CardAction` moves below the help text, because the header column is too
- * narrow to hold both beside each other.
+ * narrow to hold both beside each other. So is a stacked card on a phone.
  */
 const SPLIT_LAYOUT = [
 	"*:max-w-4xl",
@@ -23,6 +23,8 @@ const SPLIT_LAYOUT = [
 	"@5xl/main:[&>[data-slot=card-header]_[data-slot=card-title]]:leading-snug",
 	"@5xl/main:[&>[data-slot=card-header]_[data-slot=card-title]]:items-start [&>[data-slot=card-header]_[data-slot=card-title]>svg]:shrink-0",
 	"@5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:col-start-1 @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-span-1 @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-start-auto @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:mt-2 @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:justify-self-start",
+	"@max-xl/main:*:data-[slot=card-header]:grid-cols-1!",
+	"@max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:col-start-1 @max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-span-1 @max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-start-auto @max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:mt-2 @max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:justify-self-start",
 ];
 
 type CardLayout = "default" | "split";
