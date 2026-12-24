@@ -322,7 +322,12 @@ function EmployeeTrackingDateForm({
 						</div>
 					)}
 				</form.Field>
-				<Button type="submit" variant="outline" disabled={busy}>
+				<Button
+					type="submit"
+					variant="outline"
+					className="h-auto min-h-9 max-w-full whitespace-normal"
+					disabled={busy}
+				>
 					{busy ? (
 						<IconLoader2
 							aria-hidden="true"

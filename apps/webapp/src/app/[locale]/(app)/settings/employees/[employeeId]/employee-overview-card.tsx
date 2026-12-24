@@ -90,8 +90,10 @@ export function EmployeeOverviewCard({
 						clockStatus={isDraft ? undefined : presence.getStatus(employee.id)}
 					/>
 					<div className="min-w-0">
-						<div className="truncate font-medium">{employeeDisplayName}</div>
-						<div className="truncate text-sm text-muted-foreground">{employee.user.email}</div>
+						<div className="break-words font-medium">{employeeDisplayName}</div>
+						<div className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+							{employee.user.email}
+						</div>
 					</div>
 				</div>
 

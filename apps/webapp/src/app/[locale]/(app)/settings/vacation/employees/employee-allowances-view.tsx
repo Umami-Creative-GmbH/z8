@@ -310,8 +310,8 @@ function EmployeeAllowanceRow({
 			<TableCell className="min-w-40 whitespace-normal">
 				<EmployeeVacationPolicy employee={employee} policyAssignment={policyAssignment} t={t} />
 			</TableCell>
-			<TableCell className="min-w-32 whitespace-normal">{employee.team?.name || "—"}</TableCell>
-			<TableCell className="min-w-32 whitespace-normal">
+			<TableCell className="min-w-28 whitespace-normal">{employee.team?.name || "—"}</TableCell>
+			<TableCell className="min-w-24 whitespace-normal">
 				<EmployeeManagers managers={employee.managers} t={t} />
 			</TableCell>
 			<TableCell className="text-right tabular-nums">

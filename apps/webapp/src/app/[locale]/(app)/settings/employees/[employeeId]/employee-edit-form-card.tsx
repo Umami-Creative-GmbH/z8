@@ -418,7 +418,7 @@ function DraftContractFields({ form, disabled, t }: EmployeeFieldProps) {
 					contractType === "hourly" && (
 						<form.Field name="hourlyRate">
 							{(field) => (
-								<TFormItem>
+								<TFormItem className="max-w-md">
 									<TFormLabel hasError={fieldHasError(field)}>
 										{t("settings.employees.detailView.hourlyRate", "Hourly Rate")}
 									</TFormLabel>

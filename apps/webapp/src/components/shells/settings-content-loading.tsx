@@ -37,7 +37,11 @@ export function SettingsContentLoading({
 				{variant === "section" ? (
 					<Skeleton aria-hidden="true" className="h-64 w-full rounded-xl" />
 				) : (
-					<div className={isStandard ? "card-grid" : "grid gap-4 md:grid-cols-2"}>
+					<div
+						className={
+							isStandard ? "grid gap-4 @2xl/main:grid-cols-3" : "grid gap-4 md:grid-cols-2"
+						}
+					>
 						<Skeleton aria-hidden="true" className="h-32 w-full rounded-xl" />
 						<Skeleton aria-hidden="true" className="h-32 w-full rounded-xl" />
 						<Skeleton aria-hidden="true" className="h-32 w-full rounded-xl" />
