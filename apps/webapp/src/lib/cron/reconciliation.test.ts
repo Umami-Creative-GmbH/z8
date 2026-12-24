@@ -19,9 +19,14 @@ vi.mock("@/lib/logger", () => ({
 function queue(overrides?: {
 	upsertRejects?: boolean;
 	schedulers?: Array<{ key: string; name: string; pattern: string }>;
+	scheduler?: Record<string, unknown>;
+	runState?: string;
 }) {
 	return {
 		getJobSchedulers: vi.fn().mockResolvedValue(overrides?.schedulers ?? []),
+		getJobScheduler: vi.fn().mockResolvedValue(overrides?.scheduler),
+		getJobState: vi.fn().mockResolvedValue(overrides?.runState ?? "unknown"),
+		remove: vi.fn().mockResolvedValue(1),
 		removeJobScheduler: vi.fn().mockResolvedValue(true),
 		upsertJobScheduler: vi.fn(() => {
 			if (overrides?.upsertRejects) {
@@ -237,6 +242,83 @@ describe("cron schedule reconciliation", () => {
 			reconciled: [{ jobName: "cron:export" }, { jobName: "cron:vacation" }],
 			retired: [],
 			failed: [],
+		});
+	});
+
+	describe("with a run that came due while no worker was running (#2410)", () => {
+		const pattern = "0 0 * * *";
+		const overdue = { key: "cron-cron:vacation", name: "cron:vacation", pattern, next: 1_000 };
+		const reconcile = (fakeQueue: ReturnType<typeof queue>) =>
+			reconcileCronSchedules({
+				queue: fakeQueue as never,
+				schedules: { "cron:vacation": { pattern } } as never,
+			});
+		const reconciled = { reconciled: [{ jobName: "cron:vacation" }], retired: [], failed: [] };
+
+		it.each(["delayed", "prioritized", "waiting"])(
+			"leaves the scheduler alone while the run is %s",
+			async (runState) => {
+				const fakeQueue = queue({ scheduler: overdue, runState });
+
+				expect(await reconcile(fakeQueue)).toEqual(reconciled);
+				expect(fakeQueue.getJobState).toHaveBeenCalledWith("repeat:cron-cron:vacation:1000");
+				expect(fakeQueue.upsertJobScheduler).not.toHaveBeenCalled();
+			},
+		);
+
+		it.each(["active", "completed", "failed", "unknown"])(
+			"installs the schedule when the run is %s, so the scheduler cannot get stuck",
+			async (runState) => {
+				const fakeQueue = queue({ scheduler: overdue, runState });
+
+				expect(await reconcile(fakeQueue)).toEqual(reconciled);
+				expect(fakeQueue.upsertJobScheduler).toHaveBeenCalledTimes(1);
+			},
+		);
+
+		it.each([
+			["pattern", { pattern: "0 1 * * *" }],
+			["time zone", { tz: "Europe/Berlin" }],
+			["interval", { every: 60_000 }],
+			["start date", { startDate: 500 }],
+			["end date", { endDate: 2_000 }],
+			["limit", { limit: 5 }],
+			["next run, far ahead", { next: Date.now() + 60 * 60_000 }],
+		])("installs the schedule when the stored one has another %s", async (_field, stored) => {
+			const fakeQueue = queue({ scheduler: { ...overdue, ...stored }, runState: "delayed" });
+
+			expect(await reconcile(fakeQueue)).toEqual(reconciled);
+			expect(fakeQueue.upsertJobScheduler).toHaveBeenCalledTimes(1);
+		});
+
+		it.each(["getJobScheduler", "getJobState"] as const)(
+			"installs the schedule and logs when %s fails",
+			async (read) => {
+				const fakeQueue = queue({ scheduler: overdue, runState: "delayed" });
+				fakeQueue[read].mockRejectedValueOnce(new Error("Redis unavailable"));
+
+				expect(await reconcile(fakeQueue)).toEqual(reconciled);
+				expect(fakeQueue.upsertJobScheduler).toHaveBeenCalledTimes(1);
+				expect(loggerError).toHaveBeenCalledWith(
+					expect.objectContaining({ jobName: "cron:vacation" }),
+					expect.any(String),
+				);
+			},
+		);
+
+		it("still removes the old entry, with its waiting run only when the own run is kept", async () => {
+			const old = { key: "old-vacation", name: "cron:vacation", pattern, next: 1_000 };
+			const kept = queue({ scheduler: overdue, runState: "waiting", schedulers: [old] });
+			const installed = queue({ schedulers: [old] });
+
+			await reconcile(kept);
+			await reconcile(installed);
+
+			expect(kept.removeJobScheduler).toHaveBeenCalledWith("old-vacation");
+			expect(kept.remove.mock.calls).toEqual([["repeat:old-vacation:1000"]]);
+			// Here the old run may be the only one left for that time.
+			expect(installed.removeJobScheduler).toHaveBeenCalledWith("old-vacation");
+			expect(installed.remove).not.toHaveBeenCalled();
 		});
 	});
 });
