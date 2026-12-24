@@ -41,6 +41,11 @@ import {
 } from "./severe-disability/committed-leave";
 import { loadVacationBalances } from "./vacation-balance-store";
 import type { CarriedEarningYearLeave } from "./vacation-calculator";
+import {
+	requireVacationCarryoverClaim,
+	type VacationCarryoverClaim,
+	VacationCarryoverClaimLostError,
+} from "./vacation-carryover-run";
 import { carryoverExpiryInstant } from "./vacation-carryover-terms";
 import type { VacationPolicyResolution } from "./vacation-policy-history";
 import { loadEmployeeVacationPolicy } from "./vacation-policy-history";
@@ -82,6 +87,8 @@ export async function commitAnnualVacationCarryover(
 	fromYear: number,
 	performedBy: string,
 	timezone: string,
+	/** The scheduled run's claim; transfers are only committed while the run still holds it (#2412). */
+	claim?: VacationCarryoverClaim,
 ): Promise<CarryoverSummary> {
 	const toYear = fromYear + 1;
 	const results: CarryoverResult[] = [];
@@ -109,6 +116,7 @@ export async function commitAnnualVacationCarryover(
 					.where(and(eq(employee.organizationId, organizationId), eq(employee.id, person.id)))
 					.for("update");
 				if (!target) return;
+				if (claim) await requireVacationCarryoverClaim(tx, claim);
 				// No carry-over leaves or enters a year outside vacation, such as one spent entirely
 				// as an External Contractor (#1996).
 				const employments = (
@@ -409,6 +417,7 @@ export async function commitAnnualVacationCarryover(
 				);
 			}
 		} catch (error) {
+			if (error instanceof VacationCarryoverClaimLostError) throw error;
 			logger.error({ organizationId, employeeId: person.id, error }, "Vacation carryover skipped");
 			errors.push({
 				employeeId: person.id,
