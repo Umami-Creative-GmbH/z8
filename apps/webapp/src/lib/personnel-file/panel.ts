@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { systemClock } from "@/lib/datetime/temporal-core";
+import { isUuid } from "@/lib/validations/uuid";
 import { managedCategoriesFor, type PersonnelFileAccess } from "./access";
 import { loadEmployeeRef } from "./access-store";
 import { loadCurrentPersonnelFileAccess } from "./current-access";
@@ -39,6 +40,8 @@ export async function personnelFilePanelCapabilityFor(
 	access: PersonnelFileAccess,
 	employeeId: string,
 ): Promise<PersonnelFilePanelCapability | null> {
+	// An invitation draft (`draft:<id>`) has no personnel file, and its id is no UUID (#2423).
+	if (!isUuid(employeeId)) return null;
 	const employee = await loadEmployeeRef(db, { organizationId: access.organizationId, employeeId });
 	if (!employee) return null;
 	const managed = managedCategoriesFor(access, employee);

@@ -94,7 +94,7 @@ export function PayrollPeriodBar({
 					) : null}
 				</div>
 
-				<div className="grid grid-cols-3 gap-2 @3xl/main:w-auto">
+				<div className="grid grid-cols-3 gap-2 @max-md/main:flex @max-md/main:flex-wrap @max-md/main:*:grow @3xl/main:w-auto">
 					<Button
 						type="button"
 						variant="outline"
@@ -177,7 +177,7 @@ function PayrollDateControls({
 			data-payroll-date-controls=""
 			className="grid gap-4 @3xl/main:grid-cols-[auto_minmax(0,1fr)] @3xl/main:items-end"
 		>
-			<div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 @3xl/main:w-fit">
+			<div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 @max-md/main:flex @max-md/main:flex-wrap @max-md/main:*:grow @3xl/main:w-fit">
 				{(["month", "week", "custom"] as const).map((mode) => (
 					<Button
 						key={mode}

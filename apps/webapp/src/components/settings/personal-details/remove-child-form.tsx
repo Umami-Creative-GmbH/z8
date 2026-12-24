@@ -24,6 +24,7 @@ import {
 	type ChildView,
 	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
 } from "@/lib/organization/personal-details/types";
+import { FORM_ACTIONS } from "./action-row";
 import { childRemovalReasonLabel, fieldRefusalMessage } from "./personal-details-copy";
 import { usePersonalDetailsSubmit } from "./use-personal-details-submit";
 
@@ -182,7 +183,7 @@ export function RemoveChildForm({
 			) : null}
 			<form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
 				{([canSubmit, isSubmitting]) => (
-					<div className="flex flex-wrap justify-end gap-2">
+					<div className={FORM_ACTIONS}>
 						<Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
 							{t("common.cancel", "Cancel")}
 						</Button>

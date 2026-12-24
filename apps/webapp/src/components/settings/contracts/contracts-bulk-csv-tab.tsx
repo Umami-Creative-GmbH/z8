@@ -42,6 +42,11 @@ import type {
 	PreviewCsvLeavingDateImportResult,
 } from "@/lib/contracts/csv-import";
 import type { WorkModel } from "@/lib/contracts/types";
+import {
+	contractBatchExecutionModeLabel,
+	contractBatchOperationKindLabel,
+	contractBatchStatusLabel,
+} from "./contract-batch-labels";
 import { todayIsoDateInTimezone, useContractLabels } from "./contract-formatters";
 
 const ALL_VALUE = "__all__";
@@ -493,7 +498,7 @@ export function ContractsBulkCsvTab({
 			toast.success(
 				t("settings.contracts.bulk.submitted", "Batch started ({count} employees · {mode})", {
 					count: receipt.batch.totalItems,
-					mode: receipt.executionMode,
+					mode: contractBatchExecutionModeLabel(receipt.executionMode, t),
 				}),
 			);
 			clearBulkPreview();
@@ -586,7 +591,7 @@ export function ContractsBulkCsvTab({
 			toast.success(
 				t("settings.contracts.csv.committed", "CSV import batch created ({count} rows · {mode})", {
 					count: receipt.batch.totalItems,
-					mode: receipt.executionMode,
+					mode: contractBatchExecutionModeLabel(receipt.executionMode, t),
 				}),
 			);
 			clearCsvPreview();
@@ -871,7 +876,7 @@ export function ContractsBulkCsvTab({
 									</Badge>
 									<Badge variant="outline">
 										{t("settings.contracts.bulk.executionMode", "Mode: {mode}", {
-											mode: bulkPreview.executionMode,
+											mode: contractBatchExecutionModeLabel(bulkPreview.executionMode, t),
 										})}
 									</Badge>
 									{bulkPreview.validationErrorCount > 0 && (
@@ -1083,7 +1088,7 @@ export function ContractsBulkCsvTab({
 								)}
 								<Badge variant="outline">
 									{t("settings.contracts.bulk.executionMode", "Mode: {mode}", {
-										mode: activeCsvPreview.executionMode,
+										mode: contractBatchExecutionModeLabel(activeCsvPreview.executionMode, t),
 									})}
 								</Badge>
 							</div>
@@ -1251,10 +1256,14 @@ export function ContractsBulkCsvTab({
 																: "secondary"
 													}
 												>
-													{batch.status}
+													{contractBatchStatusLabel(batch.status, t)}
 												</Badge>
-												<span className="font-medium">{batch.operationKind}</span>
-												<Badge variant="outline">{batch.executionMode}</Badge>
+												<span className="font-medium">
+													{contractBatchOperationKindLabel(batch.operationKind, t)}
+												</span>
+												<Badge variant="outline">
+													{contractBatchExecutionModeLabel(batch.executionMode, t)}
+												</Badge>
 											</div>
 											<Button
 												type="button"
@@ -1293,7 +1302,7 @@ export function ContractsBulkCsvTab({
 																<Badge
 																	variant={item.status === "failed" ? "destructive" : "outline"}
 																>
-																	{item.status}
+																	{contractBatchStatusLabel(item.status, t)}
 																</Badge>
 																{item.errorMessage && (
 																	<span className="text-destructive">{item.errorMessage}</span>

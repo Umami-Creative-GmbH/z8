@@ -6,6 +6,12 @@ import { NoEmployeeError } from "@/components/errors/no-employee-error";
 import { getAuthContext } from "@/lib/auth-helpers";
 import { resolveAuthorizedCalendarEmployeeContext } from "@/lib/calendar/calendar-employee-context";
 import { resolveCalendarInitialDate } from "@/lib/calendar/initial-date";
+import { getTranslate } from "@/tolgee/server";
+
+async function CalendarNoEmployee() {
+	const t = await getTranslate();
+	return <NoEmployeeError feature={t("calendar.featureName", "view the calendar")} />;
+}
 
 export async function CalendarPageContent({
 	selectedEmployeeId,
@@ -17,23 +23,18 @@ export async function CalendarPageContent({
 	const authContext = await getAuthContext();
 
 	if (!authContext?.employee) {
-		return (
-			<NoEmployeeError feature="view the calendar" />
-		);
+		return <CalendarNoEmployee />;
 	}
-	const calendarEmployeeContext =
-		await resolveAuthorizedCalendarEmployeeContext({
-			userId: authContext.user.id,
-			isPlatformAdmin: authContext.user.role === "admin",
-			organizationId: authContext.employee.organizationId,
-			currentEmployeeId: authContext.employee.id,
-			requestedEmployeeId: selectedEmployeeId,
-		});
+	const calendarEmployeeContext = await resolveAuthorizedCalendarEmployeeContext({
+		userId: authContext.user.id,
+		isPlatformAdmin: authContext.user.role === "admin",
+		organizationId: authContext.employee.organizationId,
+		currentEmployeeId: authContext.employee.id,
+		requestedEmployeeId: selectedEmployeeId,
+	});
 
 	if (!calendarEmployeeContext) {
-		return (
-			<NoEmployeeError feature="view the calendar" />
-		);
+		return <CalendarNoEmployee />;
 	}
 
 	return (

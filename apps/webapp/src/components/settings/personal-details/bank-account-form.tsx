@@ -25,6 +25,7 @@ import {
 	parseIban,
 	parseValidFrom,
 } from "@/lib/organization/personal-details/validation";
+import { FORM_ACTIONS } from "./action-row";
 import { fieldRefusalMessage } from "./personal-details-copy";
 import { usePersonalDetailsSubmit } from "./use-personal-details-submit";
 
@@ -129,13 +130,13 @@ export function BankAccountForm({
 			}}
 			className="space-y-4 rounded-lg border p-4"
 		>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @lg/main:grid-cols-2">
 				<form.Field
 					name="accountHolder"
 					validators={{ onChange: ({ value }) => check(parseAccountHolder(value)) }}
 				>
 					{(field) => (
-						<TFormItem className="sm:col-span-2">
+						<TFormItem className="@lg/main:col-span-2">
 							<TFormLabel hasError={fieldHasError(field) || !!serverErrors.accountHolder} required>
 								{t("settings.personalDetails.bankAccount.accountHolder", "Account holder")}
 							</TFormLabel>
@@ -255,7 +256,7 @@ export function BankAccountForm({
 						}}
 					>
 						{(field) => (
-							<TFormItem className="sm:col-span-2">
+							<TFormItem className="@lg/main:col-span-2">
 								<TFormLabel hasError={fieldHasError(field) || !!serverErrors.reason}>
 									{t("settings.profile.personalDetails.request.reason", "Note (optional)")}
 								</TFormLabel>
@@ -287,7 +288,7 @@ export function BankAccountForm({
 			) : null}
 			<form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
 				{([canSubmit, isSubmitting]) => (
-					<div className="flex flex-wrap justify-end gap-2">
+					<div className={FORM_ACTIONS}>
 						<Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
 							{t("common.cancel", "Cancel")}
 						</Button>

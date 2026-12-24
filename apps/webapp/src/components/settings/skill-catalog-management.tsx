@@ -202,7 +202,7 @@ export function SkillCatalogManagement({
 			<PageHeader
 				title={t("settings.skills.title", "Skills & Qualifications")}
 				description={t(
-					"settings.skills.description",
+					"settings.skills.pageDescription",
 					"Manage skills and certifications that can be assigned to employees",
 				)}
 				actions={
