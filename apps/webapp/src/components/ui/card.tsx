@@ -2,13 +2,39 @@ import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * The two columns of a split card. The header is the first column and spans all
+ * rows; everything else stacks in the second, so a form may wrap the content and
+ * footer. The last row absorbs a header taller than the fields, which keeps the
+ * footer directly below them. Margins replace the row gap because empty rows
+ * would otherwise still add one.
+ */
+const SPLIT_LAYOUT = [
+	"@5xl/main:grid @5xl/main:grid-cols-[20rem_minmax(0,56rem)] @5xl/main:grid-rows-[auto_auto_auto_1fr] @5xl/main:gap-0",
+	"@5xl/main:*:col-start-2 @5xl/main:*:data-[slot=card-header]:col-start-1 @5xl/main:*:data-[slot=card-header]:row-span-full",
+	"@5xl/main:[&>[data-slot=card-header]~*~*]:mt-6",
+];
+
+/**
+ * `layout="split"` puts the title and help text beside the content and footer
+ * when the page's main container has room, and stacks them otherwise. Use it on
+ * a full-width card, with `CardHeader` as the first child. See
+ * docs/refs/ux-language.md for what belongs in one.
+ */
+function Card({
+	className,
+	layout = "default",
+	...props
+}: React.ComponentProps<"div"> & { layout?: "default" | "split" }) {
+	const isSplit = layout === "split";
 	return (
 		<div
 			className={cn(
 				"flex min-w-0 flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
+				isSplit && SPLIT_LAYOUT,
 				className,
 			)}
+			data-layout={isSplit ? "split" : undefined}
 			data-slot="card"
 			{...props}
 		/>

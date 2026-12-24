@@ -111,6 +111,21 @@ describe("SettingsTabbedPage", () => {
 		await waitFor(() => expect(screen.getByText("Custom triage description")).toBeTruthy());
 	});
 
+	it("gives every tab the page's standard width and ignores the old per-tab bound", () => {
+		const tabs = [
+			{ value: "policies", label: "Policies", panel: <p>Policies body</p> },
+			{ value: "triage", label: "Triage", measure: true, panel: <p>Triage body</p> },
+		];
+		const { container } = render(
+			<SettingsTabbedPage title="Approval" width="standard" tabs={tabs} />,
+		);
+		fireEvent.click(screen.getByRole("tab", { name: "Triage" }));
+
+		expect(screen.getByText("Triage body")).toBeTruthy();
+		expect(container.firstElementChild?.classList.contains("page-standard")).toBe(true);
+		expect(container.querySelectorAll(".page-standard")).toHaveLength(1);
+		expect(container.querySelector(".page-frame, .page-measure")).toBeNull();
+	});
 	it("syncs ?tab= via replaceState, preserves other URL state, lazily mounts panels, and keeps visited state", async () => {
 		window.history.replaceState(null, "", "/de/settings/vehicles?from=setup#details");
 		const replaceStateSpy = vi.spyOn(window.history, "replaceState");

@@ -9,24 +9,29 @@ import { Skeleton } from "@/components/ui/skeleton";
  * Shared loading state for single-card settings pages. It is the page's root
  * and carries the page frame, unless `framed` is false because the caller
  * already renders inside one. Pass `measure` for configuration pages whose
- * content sits in `page-measure`, so the fallback has the same width.
+ * content sits in `page-measure`, so the fallback has the same width. Pass
+ * `width="standard"` once the page has moved to the standard width; `measure`
+ * is then ignored.
  */
 export function SettingsPageSkeleton({
 	variant = "form",
 	label,
 	framed = true,
 	measure = false,
+	width,
 }: {
 	variant?: "form" | "list";
 	label: string | LoadingTranslation;
 	framed?: boolean;
 	measure?: boolean;
+	width?: "standard";
 }) {
 	const layout =
 		variant === "form"
 			? "flex flex-1 flex-col gap-6"
 			: "flex flex-1 flex-col gap-4";
-	if (measure) {
+	const isStandard = width === "standard";
+	if (measure && !isStandard) {
 		const skeleton = (
 			<SettingsPageSkeletonBody
 				variant={variant}
@@ -40,7 +45,7 @@ export function SettingsPageSkeleton({
 		<SettingsPageSkeletonBody
 			variant={variant}
 			label={label}
-			className={framed ? `page-frame ${layout}` : layout}
+			className={framed ? `${isStandard ? "page-standard" : "page-frame"} ${layout}` : layout}
 		/>
 	);
 }

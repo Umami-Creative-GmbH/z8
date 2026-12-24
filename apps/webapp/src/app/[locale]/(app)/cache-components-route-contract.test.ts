@@ -718,6 +718,24 @@ const SHELL_WORK_QUEUE = [
 	},
 ] as const;
 
+interface PageWidthSource {
+	file: string;
+	component: string;
+}
+
+interface PageWidthContract {
+	width: "page-standard" | "page-wide" | "page-canvas";
+	fallback: PageWidthSource;
+	/**
+	 * The components that render the loaded page's frame. A fallback that covers
+	 * several routes lists one for each of them.
+	 */
+	loaded: readonly [PageWidthSource, ...PageWidthSource[]];
+}
+
+/** Routes on a new page width (#2395). Add a route here when it moves. */
+const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [];
+
 type QualityReviewedShellRoute = Extract<
 	(typeof SHELL_WORK_QUEUE)[number],
 	{ fallbackAriaLabel: string }
@@ -1008,7 +1026,7 @@ function hasExpectedLoadingFrame(
 	);
 	const fallbackBody = findNamedFunctionBody(source, fallbackComponent);
 	const sharedSkeleton = fallbackBody?.match(
-		/<SettingsPageSkeleton\s+(measure\s+)?label="([^"]+)"\s*\/>/,
+		/<SettingsPageSkeleton\s+(?:(measure)\s+|(width="standard")\s+)?label="([^"]+)"\s*\/>/,
 	);
 	if (sharedSkeleton) {
 		const markup = renderToStaticMarkup(
@@ -1016,8 +1034,9 @@ function hasExpectedLoadingFrame(
 				TolgeeProvider,
 				{ tolgee: createTestTolgee() },
 				createElement(SettingsPageSkeleton, {
-					label: sharedSkeleton[2],
+					label: sharedSkeleton[3],
 					measure: Boolean(sharedSkeleton[1]),
+					width: sharedSkeleton[2] ? "standard" : undefined,
 				}),
 			),
 		);
@@ -1139,6 +1158,43 @@ function hasExpectedResolvedOuterFrame(
 	const outerElement = resolvedBody?.match(/<div\b[^>]*>/)?.[0];
 
 	return outerElement?.includes(`className="${resolvedOuterFrameClass}"`) ?? false;
+}
+
+/** An opening tag without its `{...}` values, so nested elements do not count. */
+function withoutExpressions(openingTag: string): string {
+	let depth = 0;
+	return [...openingTag]
+		.filter((character) => {
+			if (character === "{") depth += 1;
+			if (character === "}") {
+				depth -= 1;
+				return false;
+			}
+			return depth === 0;
+		})
+		.join("");
+}
+
+/**
+ * Every page width a component's states use: its own frames and those of the shared
+ * settings page and skeleton. A component that renders no frame itself has none.
+ */
+function pageWidthsOf(source: string, component: string): string[] {
+	const body = maskComments(findNamedFunctionBody(source, component) ?? "");
+	const ownFrames = [
+		...body.matchAll(
+			/(?<![\w/.-])page-(?:standard|wide|canvas|frame-full|frame|measure)(?![\w-])/g,
+		),
+	].map(([frame]) => frame);
+	const sharedFrames = [...body.matchAll(/<(?:SettingsTabbedPage|SettingsPageSkeleton)\b/g)].map(
+		({ index }) =>
+			/\swidth="standard"/.test(
+				withoutExpressions(body.slice(index, findJsxOpeningTagEnd(body, index))),
+			)
+				? "page-standard"
+				: "page-frame",
+	);
+	return [...new Set([...ownFrames, ...sharedFrames])].sort();
 }
 
 function expectedOuterFrameClass(route: QualityReviewedShellRoute): string {
@@ -1288,6 +1344,66 @@ describe("loading frame alignment", () => {
 				},
 			]),
 		).toBe(false);
+	});
+});
+
+describe("page width alignment", () => {
+	const loading = (className: string) =>
+		`function RouteLoading() { return <div className="${className} flex-1" role="status" aria-label="Loading route"><Skeleton aria-hidden="true" /></div>; }`;
+
+	it("reads the same width from a fallback and its loaded page", () => {
+		const loaded = `function RouteContent() { return <div className="page-standard flex-1">Content</div>; }`;
+
+		expect(pageWidthsOf(loading("page-standard"), "RouteLoading")).toEqual(["page-standard"]);
+		expect(pageWidthsOf(loaded, "RouteContent")).toEqual(["page-standard"]);
+		expect(pageWidthsOf(loading("page-wide"), "RouteLoading")).toEqual(["page-wide"]);
+	});
+
+	it("reports every width when one state of a page differs", () => {
+		const loaded = `function RouteContent() {
+			if (missing) return <div className="page-frame"><div className="page-measure">Missing</div></div>;
+			return <SettingsTabbedPage title={t("a", "b")} width="standard" tabs={tabs} />;
+		}`;
+
+		expect(pageWidthsOf(loaded, "RouteContent")).toEqual([
+			"page-frame",
+			"page-measure",
+			"page-standard",
+		]);
+	});
+
+	it("reads the width option of the shared settings page and skeleton", () => {
+		const page = (props: string) =>
+			`function Route() { return <SettingsTabbedPage ${props} tabs={[{ panel: <A width="standard" /> }]} />; }`;
+
+		expect(pageWidthsOf(page('width="standard"'), "Route")).toEqual(["page-standard"]);
+		expect(pageWidthsOf(page("measure"), "Route")).toEqual(["page-frame"]);
+	});
+
+	it("finds no width in a missing component or one that renders no frame", () => {
+		expect(pageWidthsOf(loading("page-standard"), "Other")).toEqual([]);
+		expect(pageWidthsOf("function Route() { return <Client />; }", "Route")).toEqual([]);
+	});
+
+	it("renders the shared skeleton at the standard width", () => {
+		const source = `function RouteLoading() { return <SettingsPageSkeleton width="standard" label="Loading route" />; }`;
+		const frame = {
+			fallbackComponent: "RouteLoading",
+			fallbackAriaLabel: "Loading route",
+			expectedOuterFrameClass: "page-standard flex flex-1 flex-col gap-6",
+		};
+
+		expect(hasExpectedLoadingFrame(source, frame)).toBe(true);
+		expect(hasExpectedLoadingFrame(source.replace('width="standard" ', ""), frame)).toBe(false);
+	});
+
+	it("keeps every fallback at the width of the pages that replace it", () => {
+		for (const { width, fallback, loaded } of PAGE_WIDTH_CONTRACTS) {
+			for (const { file, component } of [fallback, ...loaded]) {
+				const source = readFileSync(join(APP_ROOT, "../..", file), "utf8");
+				expect(pageWidthsOf(source, component), `${component} in ${file}`).toEqual([width]);
+			}
+		}
 	});
 });
 

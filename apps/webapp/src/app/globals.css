@@ -46,6 +46,67 @@
 	max-width: 56rem;
 }
 
+/*
+ * Page widths. They replace the three utilities above, which stay only until every
+ * route has moved (#2395). A route picks one for its header, tabs and every state.
+ * All three start at the same left edge and are the `main` container that layouts
+ * inside the page query. See docs/refs/ux-language.md.
+ * - page-standard: 88rem of content plus the gutters. The default.
+ * - page-wide: a 120rem frame including the gutters. Dashboards and period reports.
+ * - page-canvas: no bound. Only for surfaces people pan or plan on.
+ */
+@utility page-standard {
+	container: main / inline-size;
+	width: 100%;
+	max-width: calc(88rem + --spacing(8));
+	padding-inline: --spacing(4);
+	padding-block: --spacing(4);
+	@variant md {
+		padding-block: --spacing(6);
+	}
+	@variant lg {
+		max-width: calc(88rem + --spacing(12));
+		padding-inline: --spacing(6);
+	}
+}
+
+@utility page-wide {
+	container: main / inline-size;
+	width: 100%;
+	max-width: 120rem;
+	padding-inline: --spacing(4);
+	padding-block: --spacing(4);
+	@variant md {
+		padding-block: --spacing(6);
+	}
+	@variant lg {
+		padding-inline: --spacing(6);
+	}
+}
+
+@utility page-canvas {
+	container: main / inline-size;
+	width: 100%;
+	padding-inline: --spacing(4);
+	padding-block: --spacing(4);
+	@variant md {
+		padding-block: --spacing(6);
+	}
+	@variant lg {
+		padding-inline: --spacing(6);
+	}
+}
+
+/*
+ * A grid of small repeated cards: as many columns as fit, instead of wider cards.
+ * Set the minimum card width with e.g. `[--card-grid-min:16rem]`.
+ */
+@utility card-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-grid-min, 20rem)), 1fr));
+	gap: --spacing(4);
+}
+
 @theme inline {
 	--font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
 	--font-mono: var(--font-dm-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;

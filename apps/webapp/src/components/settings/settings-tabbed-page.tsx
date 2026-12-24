@@ -57,6 +57,12 @@ export interface SettingsTabbedPageProps<Tab extends string> {
 	 * settings measure inside `page-frame`.
 	 */
 	measure?: boolean;
+	/**
+	 * Opts in to the standard page width for the header, tab strip and every
+	 * panel. Both `measure` options are then ignored; they go away once all
+	 * callers have moved (#2395).
+	 */
+	width?: "standard";
 }
 
 function renderTabBadge(badge: number | ReactNode, hasAriaLabel: boolean): ReactNode {
@@ -77,7 +83,9 @@ export function SettingsTabbedPage<Tab extends string>({
 	tabs,
 	defaultTab,
 	measure = false,
+	width,
 }: SettingsTabbedPageProps<Tab>) {
+	const isStandard = width === "standard";
 	const searchParams = useSearchParams();
 	const visibleTabs = tabs.filter((tab) => !tab.hidden);
 	const fallbackTab =
@@ -123,7 +131,11 @@ export function SettingsTabbedPage<Tab extends string>({
 						key={tab.value}
 						value={tab.value}
 						keepMounted
-						className={cn("min-w-0", !measure && tab.measure && "page-measure", tab.panelClassName)}
+						className={cn(
+							"min-w-0",
+							!isStandard && !measure && tab.measure && "page-measure",
+							tab.panelClassName,
+						)}
 					>
 						{active === tab.value || visited.has(tab.value) ? tab.panel : null}
 					</TabsContent>
@@ -131,6 +143,10 @@ export function SettingsTabbedPage<Tab extends string>({
 			</Tabs>
 		</>
 	);
+
+	if (isStandard) {
+		return <div className="page-standard flex min-w-0 flex-1 flex-col gap-6">{content}</div>;
+	}
 
 	return (
 		<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
