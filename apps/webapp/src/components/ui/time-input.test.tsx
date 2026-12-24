@@ -19,7 +19,7 @@ const { createMock, destroyMock, instances } = vi.hoisted(() => ({
 				appendModalSelector?: string;
 				editable?: boolean;
 			};
-			labels?: { am?: string; pm?: string };
+			labels?: { am?: string; pm?: string; clockTitle?: string; valueText?: string };
 			callbacks?: {
 				onConfirm?: (data: {
 					hour?: string | null;
@@ -216,7 +216,7 @@ describe("TimeInput", () => {
 		const emitted = () => handleChange.mock.lastCall?.[0].target.value;
 
 		expect(instances).toHaveLength(1);
-		expect(instances[0]?.options.labels).toEqual({ am, pm });
+		expect(instances[0]?.options.labels).toMatchObject({ am, pm });
 		// The picker parses its anchor, so that value stays English.
 		expect(instances[0]?.input.value).toBe("09:00 AM");
 
@@ -237,6 +237,27 @@ describe("TimeInput", () => {
 		});
 		expect(emitted()).toBe("00:00");
 		expect(toggle.textContent).toBe(am);
+	});
+
+	it("recreates the picker when its texts change, not on every render", () => {
+		const german = createTestTolgee("de", { "common.timeInput.title": "Zeit auswählen" });
+		const field = (tolgee: ReturnType<typeof createTestTolgee>, value: string) => (
+			<TolgeeProvider tolgee={tolgee}>
+				<TimeInput aria-label="Start time" onChange={vi.fn()} value={value} />
+			</TolgeeProvider>
+		);
+		const english = createTestTolgee("en");
+		const { rerender } = render(field(english, "09:00"));
+		rerender(field(english, "10:00"));
+		expect(instances).toHaveLength(1);
+		expect(instances[0]?.options.labels).toMatchObject({
+			clockTitle: "Select time",
+			valueText: "{value} of {count}",
+		});
+
+		rerender(field(german, "10:00"));
+		expect(instances).toHaveLength(2);
+		expect(instances[1]?.options.labels).toMatchObject({ clockTitle: "Zeit auswählen" });
 	});
 
 	it("displays controlled values with the 24-hour preference", () => {

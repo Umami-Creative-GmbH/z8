@@ -23,6 +23,7 @@ import {
 } from "@/lib/user-preferences/time-format";
 import { cn } from "@/lib/utils";
 import { parsePastedTime } from "./parse-pasted-time";
+import { useTimePickerLabels } from "./use-time-picker-labels";
 
 type TimeInputProps = Omit<
 	React.ComponentProps<"input">,
@@ -179,7 +180,9 @@ function TimeInput({
 	...props
 }: TimeInputProps) {
 	const { t } = useTranslate();
-	const { AM: amLabel, PM: pmLabel } = getDayPeriodLabels(useFormattingLocale());
+	const dayPeriods = getDayPeriodLabels(useFormattingLocale());
+	// Compared as text, so the picker is recreated only when a label really changes.
+	const pickerLabels = JSON.stringify(useTimePickerLabels(dayPeriods));
 	const inputRef = useRef<HTMLInputElement>(null);
 	const pickerAnchorRef = useRef<HTMLInputElement>(null);
 	const onChangeRef = useRef(onChange);
@@ -263,7 +266,7 @@ function TimeInput({
 				appendModalSelector: `#${modalRootId}`,
 				editable: false,
 			},
-			labels: { am: amLabel, pm: pmLabel },
+			labels: JSON.parse(pickerLabels),
 			callbacks: {
 				onConfirm: (data) => {
 					const nextValue = normalizePickerConfirmTime(data, pickerFormat);
@@ -283,7 +286,7 @@ function TimeInput({
 		picker.create();
 
 		return () => picker.destroy({ keepInputValue: true });
-	}, [modalRootId, pickerFormat, amLabel, pmLabel]);
+	}, [modalRootId, pickerFormat, pickerLabels]);
 
 	function handleMaskedValueChange(nextRawDisplayValue: string) {
 		const nextDisplayValue = formatTypedTimeInput(nextRawDisplayValue);
@@ -300,7 +303,7 @@ function TimeInput({
 		const pastedTime = parsePastedTime(event.clipboardData.getData("text"), {
 			timeFormat: pickerFormat,
 			currentPeriod: period,
-			labels: { AM: amLabel, PM: pmLabel },
+			labels: dayPeriods,
 		});
 		if (!pastedTime) return;
 
@@ -352,7 +355,7 @@ function TimeInput({
 						aria-label={t(
 							"common.timeInput.switchPeriod",
 							"Switch to {period}",
-							{ period: period === "AM" ? pmLabel : amLabel },
+							{ period: period === "AM" ? dayPeriods.PM : dayPeriods.AM },
 						)}
 						className="h-full rounded-none border-y-0 border-l border-r-0 px-2.5 shadow-none"
 						disabled={props.disabled}
@@ -360,7 +363,7 @@ function TimeInput({
 						type="button"
 						variant="ghost"
 					>
-						{period === "AM" ? amLabel : pmLabel}
+						{dayPeriods[period]}
 					</Button>
 				) : null}
 				<Button
