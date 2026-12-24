@@ -16,53 +16,51 @@ async function PositionStampsPageContent() {
 	]);
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<PageHeader
-					title={t("settings.positionStamps.title", "Position stamps")}
-					description={t(
-						"settings.positionStamps.description",
-						"Whether your position is recorded with your clock events, and your consent",
-					)}
+		<div className="page-standard min-w-0 space-y-6">
+			<PageHeader
+				title={t("settings.positionStamps.title", "Position stamps")}
+				description={t(
+					"settings.positionStamps.description",
+					"Whether your position is recorded with your clock events, and your consent",
+				)}
+			/>
+			{result.success ? (
+				<OwnPositionStampsPanel
+					data={result.data}
+					accessLog={accessLog.success ? accessLog.data : null}
 				/>
-				{result.success ? (
-					<OwnPositionStampsPanel
-						data={result.data}
-						accessLog={accessLog.success ? accessLog.data : null}
-					/>
-				) : result.refusal === "employee_profile_required" ? (
-					// Only a missing employee profile is a lasting prerequisite; any
-					// other failure is a load error the user can retry.
-					<p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-						{t(
-							"settings.positionStamps.unavailable",
-							"Position stamps are available once you have an employee profile in this organization.",
-						)}
-					</p>
-				) : (
+			) : result.refusal === "employee_profile_required" ? (
+				// Only a missing employee profile is a lasting prerequisite; any
+				// other failure is a load error the user can retry.
+				<p className="max-w-xl rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+					{t(
+						"settings.positionStamps.unavailable",
+						"Position stamps are available once you have an employee profile in this organization.",
+					)}
+				</p>
+			) : (
+				<div className="max-w-xl">
 					<SettingsLoadError
 						message={t(
 							"settings.positionStamps.loadFailed",
 							"Your position stamp settings could not be loaded.",
 						)}
 					/>
-				)}
-			</div>
+				</div>
+			)}
 		</div>
 	);
 }
 
 function PositionStampsPageLoading() {
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-56" />
-					<Skeleton className="h-5 w-full max-w-xl" />
-				</div>
-				<Skeleton className="h-40 w-full" />
-				<Skeleton className="h-80 w-full" />
+		<div className="page-standard min-w-0 space-y-6">
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-56" />
+				<Skeleton className="h-5 w-full max-w-xl" />
 			</div>
+			<Skeleton className="h-40 w-full" />
+			<Skeleton className="h-80 w-full" />
 		</div>
 	);
 }

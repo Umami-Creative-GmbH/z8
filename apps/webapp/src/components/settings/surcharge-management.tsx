@@ -115,22 +115,24 @@ export function SurchargeManagement({
 		/>
 	);
 	const modelError = (
-		<SettingsLoadError
-			message={t(
-				"settings.surcharges.loadFailed",
-				"Surcharge models could not be loaded. Please try again.",
-			)}
-			retryLabel={t("common.retry", "Try again")}
-			onRetry={() => void modelsQuery.refetch()}
-			isRetrying={modelsQuery.isFetching}
-		/>
+		<div className="max-w-xl">
+			<SettingsLoadError
+				message={t(
+					"settings.surcharges.loadFailed",
+					"Surcharge models could not be loaded. Please try again.",
+				)}
+				retryLabel={t("common.retry", "Try again")}
+				onRetry={() => void modelsQuery.refetch()}
+				isRetrying={modelsQuery.isFetching}
+			/>
+		</div>
 	);
 	const deleteModelName = models.find((model) => model.id === deleteModelId)?.name ?? "";
 
 	if (isLoading) {
 		return (
 			<LoadingRegion
-				className="page-frame flex flex-1 flex-col gap-6"
+				className="page-standard flex flex-1 flex-col gap-6"
 				label={{
 					labelKey: "settings.surcharges.loading",
 					labelDefault: "Loading surcharge settings...",
@@ -147,7 +149,7 @@ export function SurchargeManagement({
 	}
 	if (modelsQuery.isError && !modelsQuery.data) {
 		return (
-			<div className="page-frame flex flex-1 flex-col gap-6">
+			<div className="page-standard flex flex-1 flex-col gap-6">
 				{pageHeader}
 				{modelError}
 			</div>
@@ -155,7 +157,7 @@ export function SurchargeManagement({
 	}
 
 	return (
-		<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			{pageHeader}
 			{modelsQuery.isError ? modelError : null}
 

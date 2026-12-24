@@ -32,39 +32,35 @@ async function CalendarSettingsPageContent() {
 			};
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.calendar.title", "Calendar Sync")}
-					description={
-						canManageCalendarSettings
-							? t(
-									"settings.calendar.description",
-									"Configure calendar providers, ICS feeds, and sync settings for your organization",
-								)
-							: t(
-									"settings.calendar.managerDescription",
-									"Review calendar integrations that affect your teams, areas, and managed projects.",
-								)
-					}
-				/>
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.calendar.title", "Calendar Sync")}
+				description={
+					canManageCalendarSettings
+						? t(
+								"settings.calendar.description",
+								"Configure calendar providers, ICS feeds, and sync settings for your organization",
+							)
+						: t(
+								"settings.calendar.managerDescription",
+								"Review calendar integrations that affect your teams, areas, and managed projects.",
+							)
+				}
+			/>
 
-				<CalendarSettingsForm initialSettings={settings} canManage={canManageCalendarSettings} />
-			</div>
+			<CalendarSettingsForm initialSettings={settings} canManage={canManageCalendarSettings} />
 		</div>
 	);
 }
 
 function CalendarSettingsPageLoading() {
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-48 sm:h-9" />
-					<Skeleton className="h-5 w-full max-w-xl" />
-				</div>
-				<Skeleton className="h-64 w-full" />
+		<div className="page-standard space-y-6">
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-48 sm:h-9" />
+				<Skeleton className="h-5 w-full max-w-xl" />
 			</div>
+			<Skeleton className="h-64 w-full" />
 		</div>
 	);
 }

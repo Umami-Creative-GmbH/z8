@@ -244,6 +244,7 @@ function OfficerGrantEditor({ data }: { data: PersonnelFileOfficerAdminData }) {
 							<form.Field name="officerEmployeeId">
 								{(field) => (
 									<EmployeeSingleSelect
+										className="max-w-md"
 										label={t("settings.personnelFiles.officers.officer", "Personnel file officer")}
 										placeholder={t(
 											"settings.personnelFiles.officers.selectOfficer",
@@ -358,7 +359,7 @@ export function PersonnelFileOfficerSettingsCard() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.personnelFiles.officers.title", "Personnel file officers")}
@@ -407,7 +408,7 @@ function OfficerDocumentCategories({
 			<legend className="text-sm font-medium">
 				{t("settings.personnelFiles.officers.categories", "Document categories")}
 			</legend>
-			<div className="grid gap-2 sm:grid-cols-2">
+			<div className="grid gap-2 @xl/main:grid-cols-2">
 				{DOCUMENT_CATEGORIES.map((category) => (
 					<div key={category} className="flex items-start gap-2">
 						<Checkbox

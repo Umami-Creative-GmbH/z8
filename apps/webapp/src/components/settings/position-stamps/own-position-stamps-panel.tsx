@@ -153,7 +153,7 @@ export function OwnPositionStampsPanel({ data, accessLog }: OwnPositionStampsPan
 
 	return (
 		<div className="space-y-6">
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						<IconMapPin className="size-5" aria-hidden="true" />
@@ -202,7 +202,7 @@ export function OwnPositionStampsPanel({ data, accessLog }: OwnPositionStampsPan
 				</CardContent>
 			</Card>
 
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>{t("settings.positionStamps.noticeTitle", "Position notice")}</CardTitle>
 					<CardDescription>
@@ -286,7 +286,7 @@ function PositionAccessLog({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.positionStamps.accessLogTitle", "Who saw your positions")}
@@ -318,7 +318,7 @@ function PositionAccessLog({
 						{accessLog.map((entry) => (
 							<li
 								key={entry.id}
-								className="flex flex-col gap-0.5 py-2 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+								className="flex flex-col gap-0.5 py-2 text-sm @xl/main:flex-row @xl/main:items-baseline @xl/main:justify-between @xl/main:gap-4"
 							>
 								<div className="min-w-0">
 									<p className="font-medium">

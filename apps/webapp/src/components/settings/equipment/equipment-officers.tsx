@@ -157,8 +157,8 @@ export function EquipmentOfficers({ data }: { data: EquipmentOfficerView }) {
 		"Add equipment officer",
 	);
 	return (
-		<Card role="region" aria-labelledby="equipment-officers-title">
-			<CardHeader>
+		<Card layout="split" role="region" aria-labelledby="equipment-officers-title">
+			<CardHeader className="@max-xl/main:has-data-[slot=card-action]:grid-cols-1">
 				<CardTitle>
 					<h2 id="equipment-officers-title">
 						{t("settings.equipment.officers.title", "Equipment officers")}
@@ -171,7 +171,7 @@ export function EquipmentOfficers({ data }: { data: EquipmentOfficerView }) {
 					)}
 				</CardDescription>
 				{activeGrants.length > 0 ? (
-					<CardAction>
+					<CardAction className="@max-xl/main:col-start-1 @max-xl/main:row-span-1 @max-xl/main:row-start-auto @max-xl/main:mt-2 @max-xl/main:justify-self-start">
 						<Button
 							variant="outline"
 							size="sm"

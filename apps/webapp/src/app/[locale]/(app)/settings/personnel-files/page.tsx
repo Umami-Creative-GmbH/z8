@@ -27,44 +27,40 @@ async function PersonnelFileSettingsPageContent() {
 	const leadDays = await loadExpiryReminderLeadDays(db, organizationId);
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.personnelFiles.settings.title", "Personnel Files")}
-					description={t(
-						"settings.personnelFiles.settings.description",
-						"Choose who besides owners and admins manages employee documents.",
-					)}
-				/>
-				<PersonnelFileSettingsTabs
-					access={<PersonnelFileOfficerSettingsCard />}
-					reminders={<ExpiryReminderSettingsCard leadDays={leadDays} />}
-					retention={<PersonnelFileRetentionSettingsCard />}
-				/>
-			</div>
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.personnelFiles.settings.title", "Personnel Files")}
+				description={t(
+					"settings.personnelFiles.settings.description",
+					"Choose who besides owners and admins manages employee documents.",
+				)}
+			/>
+			<PersonnelFileSettingsTabs
+				access={<PersonnelFileOfficerSettingsCard />}
+				reminders={<ExpiryReminderSettingsCard leadDays={leadDays} />}
+				retention={<PersonnelFileRetentionSettingsCard />}
+			/>
 		</div>
 	);
 }
 
 function PersonnelFileSettingsPageLoading() {
 	return (
-		<div className="page-frame">
-			<LoadingRegion
-				className="page-measure space-y-6"
-				role="status"
-				label={{
-					labelKey: "settings.personnelFiles.settings.loading",
-					labelDefault: "Loading personnel file settings",
-				}}
-			>
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-48" aria-hidden="true" />
-					<Skeleton className="h-5 w-full max-w-xl" aria-hidden="true" />
-				</div>
-				<Skeleton className="h-9 w-64" aria-hidden="true" />
-				<Skeleton className="h-64 w-full" aria-hidden="true" />
-			</LoadingRegion>
-		</div>
+		<LoadingRegion
+			className="page-standard space-y-6"
+			role="status"
+			label={{
+				labelKey: "settings.personnelFiles.settings.loading",
+				labelDefault: "Loading personnel file settings",
+			}}
+		>
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-48" aria-hidden="true" />
+				<Skeleton className="h-5 w-full max-w-xl" aria-hidden="true" />
+			</div>
+			<Skeleton className="h-9 w-64" aria-hidden="true" />
+			<Skeleton className="h-64 w-full" aria-hidden="true" />
+		</LoadingRegion>
 	);
 }
 

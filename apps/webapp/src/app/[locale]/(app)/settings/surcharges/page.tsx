@@ -36,7 +36,7 @@ async function SurchargeSettingsPageContent() {
 function SurchargeSettingsPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame flex flex-1 flex-col gap-4"
+			className="page-standard flex flex-1 flex-col gap-4"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.surchargeSettings",

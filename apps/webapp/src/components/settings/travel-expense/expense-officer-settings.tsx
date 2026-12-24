@@ -242,6 +242,7 @@ function ExpenseOfficerEditor({ data }: { data: ExpenseOfficerAdminData }) {
 							<form.Field name="officerEmployeeId">
 								{(field) => (
 									<EmployeeSingleSelect
+										className="max-w-md"
 										label={t("settings.travelExpenses.officers.officer", "Expense officer")}
 										placeholder={t(
 											"settings.travelExpenses.officers.selectOfficer",
@@ -392,7 +393,7 @@ export function ExpenseOfficerSettingsCard() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.travelExpenses.officers.title", "Expense officers")}</CardTitle>
 				<CardDescription>

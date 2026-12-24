@@ -158,7 +158,7 @@ export function OrganizationClockingRemindersCard({
 	] as const;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				{/* The tab already shows this name; keep it as the panel's heading for assistive tech only. */}
 				<CardTitle as="h2" className="sr-only">

@@ -135,10 +135,12 @@ export function EquipmentTypeList({
 					{types.map((type) => (
 						<TableRow key={type.id}>
 							<TableCell className="whitespace-normal px-4">
-								<div className="flex min-w-0 flex-wrap items-center gap-2">
+								<div className="flex min-w-0 items-center gap-2">
 									<EquipmentPhotoThumbnail photo={type.photo} size="sm" />
-									<span className="break-words font-medium">{type.name}</span>
-									{type.archived ? <ArchivedBadge /> : null}
+									<div className="flex min-w-0 flex-wrap items-center gap-2">
+										<span className="min-w-0 break-words font-medium">{type.name}</span>
+										{type.archived ? <ArchivedBadge /> : null}
+									</div>
 								</div>
 							</TableCell>
 							<TableCell>
@@ -308,23 +310,25 @@ export function EquipmentItemList({
 				<TableBody>
 					{items.map((item) => (
 						<TableRow key={item.id}>
-							<TableCell className="whitespace-normal px-4">
-								<div className="flex min-w-0 flex-wrap items-center gap-2">
+							<TableCell className="min-w-56 whitespace-normal px-4">
+								<div className="flex min-w-0 items-center gap-2">
 									<EquipmentPhotoThumbnail photo={item.photo} size="sm" />
-									<Link
-										href={equipmentItemHref(item.id)}
-										className="break-all font-medium underline-offset-4 hover:underline focus-visible:underline"
-										translate="no"
-									>
-										{item.identifier}
-									</Link>
-									{item.archived ? <ArchivedBadge /> : null}
+									<div className="flex min-w-0 flex-wrap items-center gap-2">
+										<Link
+											href={equipmentItemHref(item.id)}
+											className="wrap-anywhere font-medium underline-offset-4 hover:underline focus-visible:underline"
+											translate="no"
+										>
+											{item.identifier}
+										</Link>
+										{item.archived ? <ArchivedBadge /> : null}
+									</div>
 								</div>
 							</TableCell>
 							<TableCell className="whitespace-normal break-words">
 								{typeNames.get(item.typeId)}
 							</TableCell>
-							<TableCell className="whitespace-normal break-all" translate="no">
+							<TableCell className="min-w-40 whitespace-normal wrap-anywhere" translate="no">
 								{item.serialNumber ?? (
 									<span className="text-muted-foreground">
 										{t("settings.equipment.notRecorded", "Not recorded")}

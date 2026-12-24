@@ -96,7 +96,12 @@ export function GrantList({
 			<CardHeader
 				className={cn("flex justify-end", layout === "split" && "@5xl/main:justify-start")}
 			>
-				<Button type="button" onClick={onAdd} disabled={!canAdd}>
+				<Button
+					type="button"
+					className="h-auto min-h-9 max-w-full whitespace-normal"
+					onClick={onAdd}
+					disabled={!canAdd}
+				>
 					<IconPlus className="size-4" aria-hidden="true" />
 					{copy.add}
 				</Button>
@@ -113,11 +118,11 @@ export function GrantList({
 								key={row.id}
 								className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
 							>
-								<div className="space-y-1">
+								<div className="min-w-0 space-y-1">
 									<p className="font-medium text-sm">{row.title}</p>
 									<div className="text-muted-foreground text-sm">{row.details}</div>
 								</div>
-								<div className="flex flex-wrap gap-2">
+								<div className="flex flex-wrap gap-2 sm:shrink-0">
 									<Button type="button" variant="outline" size="sm" onClick={() => onEdit(row.id)}>
 										<IconEdit className="size-4" aria-hidden="true" />
 										{copy.edit}
@@ -234,7 +239,7 @@ export function TeamSwitches({
 							isSelected ? "border-primary/60 bg-primary/5" : "hover:bg-accent/50"
 						}`}
 					>
-						<span>{team.name}</span>
+						<span className="min-w-0 hyphens-auto break-words">{team.name}</span>
 						<span
 							aria-hidden="true"
 							className={`inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-colors ${

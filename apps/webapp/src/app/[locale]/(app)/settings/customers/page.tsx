@@ -27,7 +27,7 @@ async function CustomerSettingsPageContent() {
 function CustomerSettingsPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame flex flex-1 flex-col gap-4"
+			className="page-standard flex flex-1 flex-col gap-4"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.customerSettings",

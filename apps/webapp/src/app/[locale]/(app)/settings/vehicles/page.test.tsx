@@ -100,10 +100,9 @@ afterEach(() => {
 });
 
 describe("combined Vehicles page", () => {
-	it("opens vehicle management inside the shared measured tabbed frame without mounting the other panels", async () => {
-		const { container } = render(await content(VehiclesPage()));
+	it("opens vehicle management in the shared tabbed page without mounting the other panels", async () => {
+		render(await content(VehiclesPage()));
 		expect(mocks.requireAdmin).toHaveBeenCalledOnce();
-		expect(container.querySelector(".page-frame .page-measure")).toBeTruthy();
 		expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 		const tablist = screen.getByRole("tablist", { name: "Vehicles" });
 		expect(tablist.parentElement?.className).toContain("max-w-full");

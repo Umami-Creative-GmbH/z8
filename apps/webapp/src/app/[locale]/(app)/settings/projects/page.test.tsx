@@ -96,14 +96,12 @@ describe("ProjectSettingsPage feature-flag guard and SettingsTabbedPage", () => 
 	});
 
 	it("renders Projects and Templates via SettingsTabbedPage for org admins when projectsEnabled is on", async () => {
-		const { container } = render(await renderContent());
+		render(await renderContent());
 
 		expect(mocks.requireOrganizationFeatureEnabled).toHaveBeenCalledWith(
 			"org-1",
 			"projectsEnabled",
 		);
-		expect(container.firstElementChild?.className).toContain("page-frame");
-		expect(container.querySelector(".page-measure")).toBeNull();
 		const tablist = screen.getByRole("tablist", { name: "Projects" });
 		expect(tablist.parentElement?.className).toContain("max-w-full");
 		expect(tablist.parentElement?.className).toContain("overflow-x-auto");

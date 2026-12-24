@@ -213,7 +213,7 @@ export function CustomerManagement({ organizationId, settingsAccess }: CustomerM
 		handleDelete,
 	} = useCustomerManagement({ organizationId, settingsAccess });
 	return (
-		<div className="page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<PageHeader
 				title={t("settings.customers.title", "Customers")}
 				description={t(

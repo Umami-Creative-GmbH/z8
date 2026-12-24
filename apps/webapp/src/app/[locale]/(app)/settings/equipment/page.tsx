@@ -5,7 +5,7 @@ import { EquipmentOfficers } from "@/components/settings/equipment/equipment-off
 import { EquipmentLoadError } from "@/components/settings/equipment/equipment-page-actions";
 import { EquipmentSettings } from "@/components/settings/equipment/equipment-settings";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, type CardLayout } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,26 +25,26 @@ async function EquipmentSettingsContent() {
 		getEquipmentOfficerGrants(),
 	]);
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<PageHeader
-					title={t("settings.equipment.title", "Equipment")}
-					description={t(
-						"settings.equipment.description",
-						"Configure equipment types, item identities and record retention.",
-					)}
-					actions={
-						<Button asChild variant="outline">
-							<Link href="/equipment">
-								<IconPackage className="size-4" aria-hidden="true" />
-								{t("settings.equipment.openOverview", "Open equipment overview")}
-							</Link>
-						</Button>
-					}
-				/>
-				{result.success ? (
-					<EquipmentSettings key={organizationId} initialData={result.data} />
-				) : (
+		<div className="page-standard min-w-0 space-y-6">
+			<PageHeader
+				title={t("settings.equipment.title", "Equipment")}
+				description={t(
+					"settings.equipment.description",
+					"Configure equipment types, item identities and record retention.",
+				)}
+				actions={
+					<Button asChild variant="outline">
+						<Link href="/equipment">
+							<IconPackage className="size-4" aria-hidden="true" />
+							{t("settings.equipment.openOverview", "Open equipment overview")}
+						</Link>
+					</Button>
+				}
+			/>
+			{result.success ? (
+				<EquipmentSettings key={organizationId} initialData={result.data} />
+			) : (
+				<div className="max-w-xl">
 					<EquipmentLoadError
 						title={t("settings.equipment.errors.loadTitle", "Equipment setup could not be loaded")}
 						description={t(
@@ -52,10 +52,12 @@ async function EquipmentSettingsContent() {
 							"Check your organization access, then try again.",
 						)}
 					/>
-				)}
-				{officers.success ? (
-					<EquipmentOfficers data={officers.data} />
-				) : (
+				</div>
+			)}
+			{officers.success ? (
+				<EquipmentOfficers data={officers.data} />
+			) : (
+				<div className="max-w-xl">
 					<EquipmentLoadError
 						title={t(
 							"settings.equipment.officers.loadTitle",
@@ -66,17 +68,17 @@ async function EquipmentSettingsContent() {
 							"Equipment responsibilities are unavailable right now. Try again.",
 						)}
 					/>
-				)}
-			</div>
+				</div>
+			)}
 		</div>
 	);
 }
 
 const SKELETON_ROWS = ["first", "second", "third"] as const;
 
-function SkeletonCard({ rows }: { rows: number }) {
+function SkeletonCard({ rows, layout }: { rows: number; layout?: CardLayout }) {
 	return (
-		<Card>
+		<Card layout={layout}>
 			<CardHeader>
 				<Skeleton aria-hidden="true" className="h-5 w-48" />
 				<Skeleton aria-hidden="true" className="h-4 w-full max-w-xl" />
@@ -98,36 +100,34 @@ function SkeletonCard({ rows }: { rows: number }) {
 function EquipmentSettingsLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame"
+			className="page-standard min-w-0 space-y-6"
 			role="status"
 			label={{
 				labelKey: "settings.equipment.loading",
 				labelDefault: "Loading equipment settings",
 			}}
 		>
-			<div className="page-measure min-w-0 space-y-6">
-				<div className="flex flex-wrap items-end justify-between gap-4">
-					<div className="space-y-2">
-						<Skeleton aria-hidden="true" className="h-8 w-40" />
-						<Skeleton aria-hidden="true" className="h-5 w-72 max-w-full" />
-					</div>
-					<div className="flex gap-2">
-						<Skeleton aria-hidden="true" className="h-9 w-52" />
-					</div>
+			<div className="flex flex-wrap items-end justify-between gap-4">
+				<div className="space-y-2">
+					<Skeleton aria-hidden="true" className="h-8 w-40" />
+					<Skeleton aria-hidden="true" className="h-5 w-72 max-w-full" />
 				</div>
-				<Card>
-					<CardHeader>
-						<Skeleton aria-hidden="true" className="h-5 w-40" />
-						<Skeleton aria-hidden="true" className="h-4 w-full max-w-xl" />
-					</CardHeader>
-					<CardContent>
-						<Skeleton aria-hidden="true" className="h-16 w-full" />
-					</CardContent>
-				</Card>
-				<SkeletonCard rows={3} />
-				<SkeletonCard rows={3} />
-				<SkeletonCard rows={2} />
+				<div className="flex gap-2">
+					<Skeleton aria-hidden="true" className="h-9 w-52" />
+				</div>
 			</div>
+			<Card layout="split">
+				<CardHeader>
+					<Skeleton aria-hidden="true" className="h-5 w-40" />
+					<Skeleton aria-hidden="true" className="h-4 w-full max-w-xl" />
+				</CardHeader>
+				<CardContent>
+					<Skeleton aria-hidden="true" className="h-16 w-full" />
+				</CardContent>
+			</Card>
+			<SkeletonCard rows={3} />
+			<SkeletonCard rows={3} />
+			<SkeletonCard rows={2} layout="split" />
 		</LoadingRegion>
 	);
 }

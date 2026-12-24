@@ -21,7 +21,7 @@ export function SurchargeSummaryCards({ calculationCount, totals }: SurchargeSum
 
 	return (
 		<Card className="gap-0 py-0">
-			<dl className="grid divide-y sm:grid-cols-2 sm:divide-y-0 md:grid-cols-4 md:divide-x">
+			<dl className="grid divide-y @xl/main:grid-cols-2 @xl/main:divide-y-0 @3xl/main:grid-cols-4 @3xl/main:divide-x">
 				<SummaryValue
 					label={t("settings.surcharges.reports.summary.calculations", "Calculations")}
 					value={t(

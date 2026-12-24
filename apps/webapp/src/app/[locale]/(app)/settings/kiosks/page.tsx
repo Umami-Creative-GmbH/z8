@@ -12,7 +12,7 @@ async function KioskSettingsPageContent() {
 	const [t, result] = await Promise.all([getTranslate(), getKioskAdminDataAction()]);
 
 	return (
-		<div className="page-frame">
+		<div className="page-standard">
 			{result.success ? (
 				// The page heading lives in KioskSettings so "Add kiosk" can sit in its actions.
 				<KioskSettings data={result.data} />
@@ -25,9 +25,11 @@ async function KioskSettingsPageContent() {
 							"Shared devices at a location where employees clock with their kiosk PIN",
 						)}
 					/>
-					<SettingsLoadError
-						message={t("settings.kiosks.loadFailed", "Kiosks could not be loaded.")}
-					/>
+					<div className="max-w-xl">
+						<SettingsLoadError
+							message={t("settings.kiosks.loadFailed", "Kiosks could not be loaded.")}
+						/>
+					</div>
 				</div>
 			)}
 		</div>
@@ -36,17 +38,15 @@ async function KioskSettingsPageContent() {
 
 function KioskSettingsPageLoading() {
 	return (
-		<div className="page-frame" aria-busy="true">
-			<div className="min-w-0 space-y-6">
-				<div className="flex flex-wrap items-end justify-between gap-4">
-					<div className="space-y-2">
-						<Skeleton className="h-8 w-40" />
-						<Skeleton className="h-5 w-96 max-w-full" />
-					</div>
-					<Skeleton className="h-9 w-28" />
+		<div className="page-standard min-w-0 space-y-6" aria-busy="true">
+			<div className="flex flex-wrap items-end justify-between gap-4">
+				<div className="space-y-2">
+					<Skeleton className="h-8 w-40" />
+					<Skeleton className="h-5 w-96 max-w-full" />
 				</div>
-				<Skeleton className="h-72 w-full" />
+				<Skeleton className="h-9 w-28" />
 			</div>
+			<Skeleton className="h-72 w-full" />
 		</div>
 	);
 }

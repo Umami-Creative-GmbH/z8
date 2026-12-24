@@ -25,7 +25,7 @@ import { ConfirmActionDialog } from "@/components/settings/confirm-action-dialog
 import { AssignmentLevelCardHeader } from "@/components/settings/assignment-level-card-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { queryKeys } from "@/lib/query";
@@ -122,7 +122,11 @@ function AssignedPolicySummary({
 }) {
 	return (
 		<div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-sm sm:ml-7">
-			<Badge variant="outline" className="max-w-full truncate text-xs" title={policy?.name}>
+			<Badge
+				variant="outline"
+				className="max-w-full whitespace-normal break-words text-xs"
+				title={policy?.name}
+			>
 				{policy?.name}
 			</Badge>
 			{policy?.noApprovalRequired && (
@@ -170,7 +174,7 @@ const renderAssignmentView = ({
 		<div className="space-y-6">
 			<div className="flex items-start gap-3 rounded-lg border bg-muted/40 p-4">
 				<IconInfoCircle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-				<p className="text-sm text-muted-foreground">
+				<p className="max-w-3xl text-sm text-muted-foreground">
 					{t(
 						"settings.changePolicies.inheritanceInfo",
 						"Policies are applied in priority order: Employee overrides take precedence over Team overrides, which take precedence over the Organization Default. If no policy is assigned at any level, employees can edit their time entries without restrictions.",
@@ -178,23 +182,15 @@ const renderAssignmentView = ({
 				</p>
 			</div>
 
-			<Card>
-				<CardHeader>
-					<div className="flex items-center gap-2">
-						<IconBuilding className="size-5 text-muted-foreground" />
-						<div className="flex-1">
-							<CardTitle className="text-base">
-								{t("settings.changePolicies.organizationDefault", "Organization Default")}
-							</CardTitle>
-							<CardDescription>
-								{t(
-									"settings.changePolicies.organizationDefaultDescription",
-									"The default policy applied to all employees who don't have a team or individual override.",
-								)}
-							</CardDescription>
-						</div>
-					</div>
-				</CardHeader>
+			<Card layout="split">
+				<AssignmentLevelCardHeader
+					icon={IconBuilding}
+					title={t("settings.changePolicies.organizationDefault", "Organization Default")}
+					description={t(
+						"settings.changePolicies.organizationDefaultDescription",
+						"The default policy applied to all employees who don't have a team or individual override.",
+					)}
+				/>
 				<CardContent>
 					{orgAssignment ? (
 						<div className="rounded-lg border bg-accent/30 p-4">
@@ -256,7 +252,7 @@ const renderAssignmentView = ({
 				</CardContent>
 			</Card>
 
-			<Card>
+			<Card layout="split">
 				<AssignmentLevelCardHeader
 					icon={IconUsers}
 					title={t("settings.changePolicies.teamOverrides", "Team Overrides")}
@@ -312,7 +308,7 @@ const renderAssignmentView = ({
 				</CardContent>
 			</Card>
 
-			<Card>
+			<Card layout="split">
 				<AssignmentLevelCardHeader
 					icon={IconUser}
 					title={t("settings.changePolicies.employeeOverrides", "Employee Overrides")}
@@ -482,7 +478,7 @@ export function ChangePolicyAssignmentManager({
 	const employeeAssignments = assignments?.filter((a) => a.assignmentType === "employee") ?? [];
 
 	if (isLoading) {
-		return <AssignmentManagerSkeleton />;
+		return <AssignmentManagerSkeleton layout="split" />;
 	}
 
 	if (error) {

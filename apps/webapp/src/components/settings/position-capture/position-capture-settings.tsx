@@ -150,7 +150,7 @@ function CaptureSettingsForm({ data }: PositionCaptureSettingsProps) {
 				void form.handleSubmit();
 			}}
 		>
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						<IconMapPin className="size-5" aria-hidden="true" />
@@ -384,7 +384,7 @@ function NoticeHistory({ data }: PositionCaptureSettingsProps) {
 	const [current, ...previous] = data.notices;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.positionCapture.noticeTitle", "Position notice")}
