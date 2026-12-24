@@ -9,6 +9,7 @@ import { NotificationChannelSettings } from "@/components/settings/notification-
 import type { ChatProviderInventory } from "@/lib/chat-installations/types";
 
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => "en" }),
 	useTranslate: () => ({
 		t: (_key: string, defaultValue?: string, params?: Record<string, string | number>) => {
 			if (!defaultValue) return _key;

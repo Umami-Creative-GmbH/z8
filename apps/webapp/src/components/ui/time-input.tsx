@@ -14,7 +14,9 @@ import {
 import { TimepickerUI } from "timepicker-ui";
 import { useTimeFormat } from "@/components/providers/user-preferences-provider";
 import { Button } from "@/components/ui/button";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import {
+	getDayPeriodLabels,
 	normalizeTimeFormat,
 	type TimeFormat,
 	timeFormatToPickerType,
@@ -34,6 +36,7 @@ type PickerConfirmData = {
 	type?: string | null;
 };
 
+/** Internal and in the picker's data; users see `getDayPeriodLabels` instead. */
 type Period = "AM" | "PM";
 
 function createChangeEvent(value: string): React.ChangeEvent<HTMLInputElement> {
@@ -175,6 +178,7 @@ function TimeInput({
 	...props
 }: TimeInputProps) {
 	const { t } = useTranslate();
+	const { AM: amLabel, PM: pmLabel } = getDayPeriodLabels(useFormattingLocale());
 	const inputRef = useRef<HTMLInputElement>(null);
 	const pickerAnchorRef = useRef<HTMLInputElement>(null);
 	const onChangeRef = useRef(onChange);
@@ -189,6 +193,7 @@ function TimeInput({
 	const [period, setPeriod] = useState<Period>(() =>
 		getPeriodFromTime(value ?? defaultValue),
 	);
+	// The picker parses this value, so its period stays AM or PM in every language.
 	const pickerAnchorValue =
 		typeof displayValue === "string" &&
 		displayValue !== "" &&
@@ -257,6 +262,7 @@ function TimeInput({
 				appendModalSelector: `#${modalRootId}`,
 				editable: false,
 			},
+			labels: { am: amLabel, pm: pmLabel },
 			callbacks: {
 				onConfirm: (data) => {
 					const nextValue = normalizePickerConfirmTime(data, pickerFormat);
@@ -276,7 +282,7 @@ function TimeInput({
 		picker.create();
 
 		return () => picker.destroy({ keepInputValue: true });
-	}, [modalRootId, pickerFormat]);
+	}, [modalRootId, pickerFormat, amLabel, pmLabel]);
 
 	function handleMaskedValueChange(nextRawDisplayValue: string) {
 		const nextDisplayValue = formatTypedTimeInput(nextRawDisplayValue);
@@ -326,7 +332,7 @@ function TimeInput({
 						aria-label={t(
 							"common.timeInput.switchPeriod",
 							"Switch to {period}",
-							{ period: period === "AM" ? "PM" : "AM" },
+							{ period: period === "AM" ? pmLabel : amLabel },
 						)}
 						className="h-full rounded-none border-y-0 border-l border-r-0 px-2.5 shadow-none"
 						disabled={props.disabled}
@@ -334,7 +340,7 @@ function TimeInput({
 						type="button"
 						variant="ghost"
 					>
-						{period}
+						{period === "AM" ? amLabel : pmLabel}
 					</Button>
 				) : null}
 				<Button
