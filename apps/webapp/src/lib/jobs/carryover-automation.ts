@@ -18,6 +18,7 @@ import { VACATION_AUTOMATION_ACTOR } from "@/lib/absences/vacation-automation-ac
 import {
 	hasVacationCarryoverRun,
 	recordVacationCarryoverRun,
+	withScheduledCarryoverLock,
 } from "@/lib/absences/vacation-carryover-run";
 import {
 	accrueDueVacationPeriods,
@@ -93,10 +94,36 @@ async function isScheduledCarryoverDue(
  * The scheduled run (no argument) runs daily and carries last year over once per organization, on
  * January 1 or, when that run was missed or failed, on a later day in January. An explicit
  * `targetYear` always runs, without reading or writing the record of finished runs.
+ *
+ * A scheduled run that overlaps another one leaves the carryover to it.
  */
 export async function runAnnualCarryover(
 	targetYear?: number,
 ): Promise<CarryoverJobResult> {
+	if (targetYear) return carryOverOrganizations(targetYear);
+
+	const startedAt = new Date();
+	const withoutResults = (errors: string[]): CarryoverJobResult => ({
+		success: errors.length === 0,
+		startedAt,
+		completedAt: new Date(),
+		organizationsProcessed: 0,
+		results: [],
+		errors,
+	});
+	try {
+		const result = await withScheduledCarryoverLock(() => carryOverOrganizations());
+		if (result) return result;
+		logger.info("Annual carryover left to a scheduled run that is still working");
+		return withoutResults([]);
+	} catch (error) {
+		const errorMessage = error instanceof Error ? error.message : "Unknown error";
+		logger.error({ error: errorMessage }, "Annual carryover job failed");
+		return withoutResults([errorMessage]);
+	}
+}
+
+async function carryOverOrganizations(targetYear?: number): Promise<CarryoverJobResult> {
 	const startedAt = new Date();
 	const currentDate = instantFromDate(startedAt);
 	const fromYear = targetYear;

@@ -15,6 +15,10 @@ import {
 	createLifecycleDatabaseFixture,
 	type LifecycleDatabaseFixture,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
+import {
+	holdEmployeeLock,
+	type HeldEmployeeLock,
+} from "@/lib/employee-lifecycle/testing/employee-lock.test.fixture";
 import { runAnnualCarryover } from "./carryover-automation";
 
 vi.mock("temporal-polyfill", async (original) =>
@@ -24,6 +28,7 @@ vi.mock("temporal-polyfill", async (original) =>
 describe("scheduled annual carryover (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 	let fixture: LifecycleDatabaseFixture;
+	let lock: HeldEmployeeLock | undefined;
 
 	beforeEach(async () => {
 		fixture = await createLifecycleDatabaseFixture();
@@ -41,6 +46,8 @@ describe("scheduled annual carryover (PostgreSQL)", () => {
 	});
 	afterEach(async () => {
 		vi.useRealTimers();
+		await lock?.abandon();
+		lock = undefined;
 		await fixture?.close();
 	});
 
@@ -132,4 +139,21 @@ describe("scheduled annual carryover (PostgreSQL)", () => {
 			expect(await recordedYears()).toEqual([2027]);
 		},
 	);
+
+	it("leaves the carryover to a run that is still working, so a later HR change stays", async () => {
+		await usePolicyCalculations(false);
+		// The first run is stopped at the employee's amount; the second starts meanwhile.
+		lock = await holdEmployeeLock(fixture.pool, fixture.employeeId);
+		const first = runAt("2028-01-01T00:00:00Z");
+		await lock.waitForWaiters(1, [first]);
+		const second = runAt("2028-01-01T00:00:00Z");
+		await Promise.race([second, lock.waitForWaiters(2, [first])]);
+		await lock.release();
+
+		expect(await first).toMatchObject({ carryover: { employeesProcessed: 2 } });
+		// It never calculated, so it holds no amount it could write over HR's change.
+		expect(await second).toBeUndefined();
+		expect(await carryoverInto2028()).toEqual([24]);
+		expect(await recordedYears()).toEqual([2027]);
+	});
 });

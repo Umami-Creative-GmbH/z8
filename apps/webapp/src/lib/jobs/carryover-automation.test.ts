@@ -38,6 +38,7 @@ vi.mock("@/lib/absences/vacation.service", () => ({
 }));
 
 vi.mock("@/lib/absences/vacation-carryover-run", () => ({
+	withScheduledCarryoverLock: <T,>(carryOver: () => Promise<T>) => carryOver(),
 	hasVacationCarryoverRun: async (organizationId: string, fromYear: number) =>
 		carryoverRuns.has(`${organizationId}:${fromYear}`),
 	recordVacationCarryoverRun: async (organizationId: string, fromYear: number) => {
