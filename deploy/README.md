@@ -560,8 +560,9 @@ private key never leaves the installation.
 ### Fair Use Limit
 
 Up to 25 active users are free of charge. `cron:fair-use-check` counts the active
-users once per UTC day and stores only the total in the database. It sends
-nothing to us, so it also runs with `TELEMETRY_ENABLED=false`.
+users once per UTC day and stores only the total in the database. The usage report
+sends the same number for the day. The check itself sends nothing to us, so it also
+runs with `TELEMETRY_ENABLED=false`.
 
 After more than 7 consecutive days above the limit, platform administrators see a
 notice in the platform administration. They get one email when it starts and one

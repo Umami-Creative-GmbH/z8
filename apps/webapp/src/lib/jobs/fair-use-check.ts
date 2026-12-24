@@ -17,7 +17,7 @@ export interface FairUseCheckResult {
 
 /**
  * Checks the free limit of the Fair Usage Policy for this installation (#2383).
- * Everything stays local, so it does not depend on TELEMETRY_ENABLED. It runs
+ * The check sends nothing out, so it does not depend on TELEMETRY_ENABLED. It runs
  * hourly, but counts once per UTC day: later runs only make up for a count or an
  * email that is still missing.
  */
