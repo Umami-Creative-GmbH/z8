@@ -21,8 +21,11 @@ function queue(overrides?: {
 	schedulers?: Array<{ key: string; name: string; pattern: string }>;
 	scheduler?: Record<string, unknown>;
 	runState?: string;
+	run?: Record<string, unknown>;
 }) {
+	const key = overrides?.scheduler?.key;
 	return {
+		getJob: vi.fn().mockResolvedValue(overrides?.run ?? (key ? { repeatJobKey: key } : undefined)),
 		getJobSchedulers: vi.fn().mockResolvedValue(overrides?.schedulers ?? []),
 		getJobScheduler: vi.fn().mockResolvedValue(overrides?.scheduler),
 		getJobState: vi.fn().mockResolvedValue(overrides?.runState ?? "unknown"),
@@ -291,7 +294,14 @@ describe("cron schedule reconciliation", () => {
 			expect(fakeQueue.upsertJobScheduler).toHaveBeenCalledTimes(1);
 		});
 
-		it.each(["getJobScheduler", "getJobState"] as const)(
+		it("installs the schedule when the run is queued without its data", async () => {
+			const fakeQueue = queue({ scheduler: overdue, runState: "delayed", run: {} });
+
+			expect(await reconcile(fakeQueue)).toEqual(reconciled);
+			expect(fakeQueue.upsertJobScheduler).toHaveBeenCalledTimes(1);
+		});
+
+		it.each(["getJobScheduler", "getJob", "getJobState"] as const)(
 			"installs the schedule and logs when %s fails",
 			async (read) => {
 				const fakeQueue = queue({ scheduler: overdue, runState: "delayed" });
@@ -306,19 +316,24 @@ describe("cron schedule reconciliation", () => {
 			},
 		);
 
-		it("still removes the old entry, with its waiting run only when the own run is kept", async () => {
-			const old = { key: "old-vacation", name: "cron:vacation", pattern, next: 1_000 };
-			const kept = queue({ scheduler: overdue, runState: "waiting", schedulers: [old] });
-			const installed = queue({ schedulers: [old] });
+		const old = { key: "old-vacation", name: "cron:vacation", pattern, next: 1_000 };
 
-			await reconcile(kept);
-			await reconcile(installed);
+		it("removes the old entry and its waiting run when the own run is kept", async () => {
+			const fakeQueue = queue({ scheduler: overdue, runState: "waiting", schedulers: [old] });
 
-			expect(kept.removeJobScheduler).toHaveBeenCalledWith("old-vacation");
-			expect(kept.remove.mock.calls).toEqual([["repeat:old-vacation:1000"]]);
-			// Here the old run may be the only one left for that time.
-			expect(installed.removeJobScheduler).toHaveBeenCalledWith("old-vacation");
-			expect(installed.remove).not.toHaveBeenCalled();
+			await reconcile(fakeQueue);
+
+			expect(fakeQueue.removeJobScheduler).toHaveBeenCalledWith("old-vacation");
+			expect(fakeQueue.remove).toHaveBeenCalledWith("repeat:old-vacation:1000");
+		});
+
+		it("leaves the waiting run of an old entry when it may be the only one left", async () => {
+			const fakeQueue = queue({ schedulers: [old] });
+
+			await reconcile(fakeQueue);
+
+			expect(fakeQueue.removeJobScheduler).toHaveBeenCalledWith("old-vacation");
+			expect(fakeQueue.remove).not.toHaveBeenCalled();
 		});
 	});
 });

@@ -8,7 +8,8 @@
  *     bun run --filter webapp test overdue-schedulers.redis
  *
  * Every test uses its own queue name and obliterates it afterwards. Only `Date` is faked: BullMQ
- * itself installs the scheduler shortly before a slot, and the clock then moves past that slot.
+ * itself installs the scheduler shortly before a slot, and the clock then moves past that slot. The
+ * tests for damaged or half-finished states then edit BullMQ's keys directly.
  */
 import { randomUUID } from "node:crypto";
 import { Queue, Worker } from "bullmq";
@@ -132,6 +133,17 @@ describe.skipIf(!redisUrl)("overdue cron runs (isolated Redis)", () => {
 		await reconcile();
 
 		expect(await pendingRunIds()).toEqual([runId(NEXT_SLOT)]);
+	});
+
+	it("installs the next run when the overdue run is queued but its data is gone", async () => {
+		await reconcile();
+		await redis.del(queue.toKey(runId(SLOT)));
+		vi.setSystemTime(AFTER_THE_SLOT);
+
+		await reconcile();
+
+		expect((await queue.getJobScheduler(KEY))?.next).toBe(NEXT_SLOT);
+		expect(await queue.getJobState(runId(NEXT_SLOT))).toBe("delayed");
 	});
 
 	it("installs a changed pattern even if the old run is overdue", async () => {

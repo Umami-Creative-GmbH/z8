@@ -20,6 +20,7 @@ type CronQueue = Pick<
 	| "removeJobScheduler"
 	| "getJobSchedulers"
 	| "getJobScheduler"
+	| "getJob"
 	| "getJobState"
 	| "remove"
 >;
@@ -46,25 +47,28 @@ function runJobId(key: string, slot: number): string {
 	return `repeat:${key}:${slot}`;
 }
 
-/** Everything BullMQ stores that decides when a cron pattern fires (`offset` is for `every` only). */
+/**
+ * Everything BullMQ stores that decides when a scheduler fires. Only `offset` is left out: BullMQ
+ * reads it together with `every`, which our schedules never set.
+ */
 const TIMING_FIELDS = ["pattern", "tz", "every", "startDate", "endDate", "limit"] as const;
 
 /** The states in which `upsertJobScheduler` deletes a run. An active run survives it. */
 const PENDING_STATES: readonly string[] = ["delayed", "prioritized", "waiting"];
 
-/** Covers a run that comes due between this check and the upsert, and small clock differences. */
+/** Covers a run that comes due between this check and the upsert. */
 const DUE_LEAD_MS = 10_000;
 
 /**
- * Whether this job's scheduler has a run that is due but not picked up yet (#2410).
- * `upsertJobScheduler` would delete that run and move on to the next slot. The scheduler needs no
- * upsert then: a worker processes the run, and BullMQ schedules the next one from it.
+ * Whether to leave this job's scheduler alone (#2410): its timing is unchanged, and its run is due
+ * but not picked up yet. `upsertJobScheduler` would delete that run and move on to the next slot.
+ * Without the upsert a worker processes the run, and BullMQ schedules the next one from it.
  *
- * An overdue `next` alone proves nothing. Without its queued job no worker would ever move the
- * scheduler on, so only the upsert can repair it. Never throws: after a failed read the caller
- * upserts.
+ * An overdue `next` alone proves nothing. Without its queued job, or without that job's data, no
+ * worker would ever move the scheduler on, so only the upsert can repair it. Never throws: after a
+ * failed read the caller upserts.
  */
-async function hasPendingDueRun(
+async function shouldKeepDueRun(
 	queue: CronQueue,
 	jobName: CronJobName,
 	repeat: RepeatOptions,
@@ -74,7 +78,10 @@ async function hasPendingDueRun(
 		const scheduler = await queue.getJobScheduler(key);
 		if (!scheduler?.next || scheduler.next > Date.now() + DUE_LEAD_MS) return false;
 		if (TIMING_FIELDS.some((field) => scheduler[field] !== repeat[field])) return false;
-		return PENDING_STATES.includes(await queue.getJobState(runJobId(key, scheduler.next)));
+		const runId = runJobId(key, scheduler.next);
+		// The state only says that the ID is queued. The worker needs the data to schedule the next run.
+		const [run, state] = await Promise.all([queue.getJob(runId), queue.getJobState(runId)]);
+		return run?.repeatJobKey === key && PENDING_STATES.includes(state);
 	} catch (error) {
 		logger.error({ error, jobName }, "Failed to look for a due cron run; installing the schedule");
 		return false;
@@ -98,8 +105,8 @@ async function installOrRetireScheduler(
 			return { success: true, retired: true };
 		}
 		const repeat = { pattern };
-		if (await hasPendingDueRun(queue, jobName, repeat)) {
-			// Changed job options reach this scheduler with the next reconciliation.
+		if (await shouldKeepDueRun(queue, jobName, repeat)) {
+			// Changed job options reach this scheduler with the next reconciliation that upserts it.
 			logger.info({ jobName, pattern }, "Kept cron scheduler with a due run");
 			return { success: true, keptDueRun: true };
 		}
@@ -135,8 +142,9 @@ async function installOrRetireScheduler(
  * picked up still finishes, but BullMQ schedules no next one for a missing entry, so a worker of
  * an older version cannot bring it back by processing it.
  *
- * `removeJobScheduler` leaves a run that is due and already waiting. For a job in `keptDueRuns` that
- * run is a duplicate of the one its own scheduler still has pending, so it is removed too (#2410).
+ * `removeJobScheduler` leaves a run that is due and already waiting. A job in `keptDueRuns` still has
+ * its own due run, so that run of the old entry would be a second one and is removed too (#2410). If
+ * only this last step fails, nothing retries it, and the job runs one extra time.
  *
  * Only call it for jobs whose own scheduler is installed, kept or retired. Never throws: a failure is
  * logged and returned by job name, and the next reconciliation retries it.
