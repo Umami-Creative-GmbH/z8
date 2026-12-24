@@ -113,7 +113,7 @@ const SELF_SIZED_PAGE_FILES: readonly string[] = [];
 
 /** Suspended billing renders without the page chrome, as one centered notice. */
 const CENTERED_BY_DESIGN: readonly string[] = [
-	"src/app/[locale]/(app)/billing/suspended/page.tsx",
+	"src/app/[locale]/(app)/billing/suspended/suspended-billing-loading.tsx",
 	"src/app/[locale]/(app)/billing/suspended/suspended-billing-content.tsx",
 ];
 

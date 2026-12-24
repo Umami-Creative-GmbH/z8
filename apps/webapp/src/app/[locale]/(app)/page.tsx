@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth/render-context";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 import { getOnboardingStepPath } from "@/lib/validations/onboarding";
+import { NeutralPageLoading } from "@/components/shells/neutral-page-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 
 export const instant = true;
@@ -82,7 +83,11 @@ function DashboardPageLoading() {
 
 export default function Page({ params }: { params: Promise<{ locale: string }> }) {
 	return (
-		<RouteTranslationBoundary route="/" params={params}>
+		<RouteTranslationBoundary
+			route="/"
+			params={params}
+			fallback={<NeutralPageLoading frame="page-wide" />}
+		>
 			<Suspense fallback={<DashboardPageLoading />}>
 				<DashboardPageContent />
 			</Suspense>

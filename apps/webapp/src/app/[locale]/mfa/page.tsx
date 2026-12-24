@@ -20,6 +20,7 @@ import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 import { getOwnMfaRequirements } from "@/lib/organization-mfa/queries";
 import type { SocialProviderId } from "@/lib/social-providers";
 import { Link } from "@/navigation";
+import { StandalonePageLoading } from "@/components/shells/standalone-page-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 import { getTranslate } from "@/tolgee/server";
 
@@ -52,25 +53,15 @@ async function SecurityVerification({
 		db
 			.select({ id: account.id })
 			.from(account)
-			.where(
-				and(
-					eq(account.userId, subject.user.id),
-					eq(account.providerId, "credential"),
-				),
-			),
+			.where(and(eq(account.userId, subject.user.id), eq(account.providerId, "credential"))),
 		getTranslate(),
 	]);
 	const socialProviders: SocialProviderId[] = [];
-	if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)
-		socialProviders.push("google");
-	if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET)
-		socialProviders.push("github");
-	if (env.APPLE_CLIENT_ID && env.APPLE_CLIENT_SECRET)
-		socialProviders.push("apple");
-	if (env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET)
-		socialProviders.push("linkedin");
-	const organizationId =
-		query.organizationId ?? requirements[0]?.organizationId ?? null;
+	if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) socialProviders.push("google");
+	if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) socialProviders.push("github");
+	if (env.APPLE_CLIENT_ID && env.APPLE_CLIENT_SECRET) socialProviders.push("apple");
+	if (env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET) socialProviders.push("linkedin");
+	const organizationId = query.organizationId ?? requirements[0]?.organizationId ?? null;
 	const callbackUrl = sanitizeCallbackUrl(query.callbackUrl, "");
 	const selectedOrganization = requirements.find(
 		(requirement) => requirement.organizationId === organizationId,
@@ -146,7 +137,11 @@ export default function MfaPage({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/mfa" params={params}>
+		<RouteTranslationBoundary
+			route="/mfa"
+			params={params}
+			fallback={<StandalonePageLoading className="max-w-3xl" />}
+		>
 			<RequestBrandColors />
 			<Suspense
 				fallback={

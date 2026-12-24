@@ -1,6 +1,9 @@
 import { useTranslate } from "@tolgee/react";
+import { use } from "react";
 import { renderToReadableStream, renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { NeutralPageLoading } from "@/components/shells/neutral-page-loading";
+import { SettingsContentLoading } from "@/components/shells/settings-content-loading";
 import { TolgeeNextProvider } from "./client";
 import { FeatureTranslationProvider } from "./feature-provider";
 import {
@@ -88,6 +91,7 @@ describe("render-local feature SSR", () => {
 						<RouteTranslationBoundary
 							route="/reports"
 							params={Promise.resolve({ locale: "de" })}
+							fallback={<NeutralPageLoading frame="page-wide" />}
 						>
 							<Label translationKey="reports.title" />
 						</RouteTranslationBoundary>
@@ -110,4 +114,64 @@ describe("render-local feature SSR", () => {
 		expect(output).toContain("Berichte");
 		expect(output).not.toContain("reports.title");
 	});
+
+	it.each([
+		[
+			"/settings/teams",
+			<SettingsContentLoading key="settings" width="standard" />,
+			"Einstellungen werden geladen",
+		],
+		["/notifications", <NeutralPageLoading key="neutral" />, "Laden..."],
+	])(
+		"shows the translated fallback of %s while its catalog and then its page are pending",
+		async (route, fallback, label) => {
+			const shell = await loadShellTranslations("de");
+			const feature = await loadCatalogSlice("de", ["common"]);
+			let resolveCatalog!: (value: typeof feature) => void;
+			vi.mocked(loadRouteCatalogSlice).mockImplementationOnce(
+				() =>
+					new Promise((done) => {
+						resolveCatalog = done;
+					}),
+			);
+			let resolvePage!: () => void;
+			const pageData = new Promise<void>((done) => {
+				resolvePage = done;
+			});
+			function Page() {
+				use(pageData);
+				return <p>Loaded page</p>;
+			}
+			const stream = await renderToReadableStream(
+				<html lang="de">
+					<body>
+						<TolgeeNextProvider slice={shell}>
+							<RouteTranslationBoundary
+								route={route}
+								params={Promise.resolve({ locale: "de" })}
+								fallback={fallback}
+							>
+								<Page />
+							</RouteTranslationBoundary>
+						</TolgeeNextProvider>
+					</body>
+				</html>,
+			);
+			const reader = stream.getReader();
+			const decoder = new TextDecoder();
+			const first = decoder.decode((await reader.read()).value);
+			expect(first).toContain(`aria-label="${label}"`);
+
+			resolveCatalog(feature);
+			const next = reader.read();
+			const settled = await Promise.race([
+				next.then(() => true),
+				new Promise<boolean>((done) => setTimeout(() => done(false), 20)),
+			]);
+			expect(settled).toBe(false);
+
+			resolvePage();
+			expect(decoder.decode((await next).value)).toContain("Loaded page");
+		},
+	);
 });

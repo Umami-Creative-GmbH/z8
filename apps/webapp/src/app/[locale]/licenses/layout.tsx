@@ -3,6 +3,7 @@ import { AuthShellControls } from "@/components/auth-shell-controls";
 import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
 import { InfoFooter } from "@/components/info-footer";
 import { pageSafeAreaPaddingClassName } from "@/components/ui/safe-area";
+import { StandalonePageLoading } from "@/components/shells/standalone-page-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 
 export default function LicensesLayout({
@@ -13,7 +14,11 @@ export default function LicensesLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/licenses" params={params}>
+		<RouteTranslationBoundary
+			route="/licenses"
+			params={params}
+			fallback={<StandalonePageLoading className="max-w-5xl" />}
+		>
 			<RequestBrandColors />
 			<div className="min-h-svh overflow-x-hidden bg-background">
 				<section

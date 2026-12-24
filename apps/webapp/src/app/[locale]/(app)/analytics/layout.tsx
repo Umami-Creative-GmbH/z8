@@ -16,6 +16,7 @@ import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 import { meetsSettingsAccess } from "@/lib/organization-action/settings-access";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { Link } from "@/navigation";
+import { NeutralPageLoading } from "@/components/shells/neutral-page-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 import { getTranslate } from "@/tolgee/server";
 import { formatStatisticsFetchedAt } from "../settings/statistics/statistics-format";
@@ -34,7 +35,11 @@ export default function AnalyticsLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/analytics" params={params}>
+		<RouteTranslationBoundary
+			route="/analytics"
+			params={params}
+			fallback={<NeutralPageLoading frame="page-wide" />}
+		>
 			<Suspense fallback={<AnalyticsLayoutLoading />}>
 				<AnalyticsLayoutContent>{children}</AnalyticsLayoutContent>
 			</Suspense>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SettingsContentLoading } from "@/components/shells/settings-content-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 
 export default function ContractsSettingsLayout({
@@ -9,7 +10,11 @@ export default function ContractsSettingsLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/settings/contracts" params={params}>
+		<RouteTranslationBoundary
+			route="/settings/contracts"
+			params={params}
+			fallback={<SettingsContentLoading width="standard" />}
+		>
 			{children}
 		</RouteTranslationBoundary>
 	);

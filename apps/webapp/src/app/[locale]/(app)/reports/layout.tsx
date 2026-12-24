@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "@/navigation";
+import { NeutralPageLoading } from "@/components/shells/neutral-page-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 import { getTranslate } from "@/tolgee/server";
 import { getCurrentEmployeeProjectReportAccess } from "./projects/actions";
@@ -59,7 +60,11 @@ export default function ReportsLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/reports" params={params}>
+		<RouteTranslationBoundary
+			route="/reports"
+			params={params}
+			fallback={<NeutralPageLoading frame="page-wide" />}
+		>
 			<div className="page-wide flex min-w-0 flex-1 flex-col gap-6">
 				<Suspense fallback={<Skeleton aria-hidden="true" className="h-10 w-full max-w-md" />}>
 					<ReportsNavTabs />
