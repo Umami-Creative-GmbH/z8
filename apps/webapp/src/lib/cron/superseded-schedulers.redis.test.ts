@@ -200,4 +200,41 @@ describe.skipIf(!redisUrl)("superseded cron scheduler entries (isolated Redis)",
 			await secondQueue.close();
 		}
 	});
+
+	describe("next to a scheduler whose own run is overdue (#2410)", () => {
+		const slot = Date.parse("2027-01-01T00:00:00Z");
+		const ownRun = `repeat:cron-cron:export:${slot}`;
+		const effective = schedules({ "cron:export": YEARLY });
+
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ["Date"], now: slot - 60_000 });
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it("removes the old entry and keeps the overdue run", async () => {
+			await reconcileCronSchedules({ queue, schedules: effective });
+			await addOldRepeatable("cron:export", YEARLY);
+			vi.setSystemTime(slot + 60_000);
+
+			await reconcileCronSchedules({ queue, schedules: effective });
+
+			expect(await schedulerKeys()).toEqual(["cron-cron:export"]);
+			expect(await delayedJobIds()).toEqual([ownRun]);
+		});
+
+		it("does not run the job twice when a stopped worker had both runs waiting", async () => {
+			await reconcileCronSchedules({ queue, schedules: effective });
+			const old = await addOldRepeatable("cron:export", YEARLY);
+			vi.setSystemTime(slot + 60_000);
+			for (const jobId of [ownRun, old.pendingJobId]) await (await queue.getJob(jobId))?.promote();
+
+			await reconcileCronSchedules({ queue, schedules: effective });
+
+			expect(await schedulerKeys()).toEqual(["cron-cron:export"]);
+			expect((await queue.getPrioritized()).map((job) => job.id)).toEqual([ownRun]);
+		});
+	});
 });

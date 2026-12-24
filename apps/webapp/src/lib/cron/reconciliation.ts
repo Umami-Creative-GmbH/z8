@@ -1,4 +1,4 @@
-import type { Queue } from "bullmq";
+import type { Queue, RepeatOptions } from "bullmq";
 import { createLogger } from "@/lib/logger";
 import type { JobData, JobResult } from "@/lib/queue";
 import { CRON_JOBS, type CronJobName } from "./registry";
@@ -16,7 +16,13 @@ type SchedulerCronJobData = {
 
 type CronQueue = Pick<
 	Queue<JobData | SchedulerCronJobData, JobResult>,
-	"upsertJobScheduler" | "removeJobScheduler" | "getJobSchedulers"
+	| "upsertJobScheduler"
+	| "removeJobScheduler"
+	| "getJobSchedulers"
+	| "getJobScheduler"
+	| "getJob"
+	| "getJobState"
+	| "remove"
 >;
 
 export interface CronScheduleInput {
@@ -24,7 +30,7 @@ export interface CronScheduleInput {
 }
 
 export type CronReconciliationResult =
-	| { success: true; retired?: true }
+	| { success: true; retired?: true; keptDueRun?: true }
 	| { success: false; error: string };
 
 interface CronJobReconciliation {
@@ -34,6 +40,52 @@ interface CronJobReconciliation {
 
 function schedulerKey(jobName: CronJobName): string {
 	return `cron-${jobName}`;
+}
+
+/** The ID BullMQ gives the run of a scheduler at one of its slots. */
+function runJobId(key: string, slot: number): string {
+	return `repeat:${key}:${slot}`;
+}
+
+/**
+ * Everything BullMQ stores that decides when a scheduler fires. Only `offset` is left out: BullMQ
+ * reads it together with `every`, which our schedules never set.
+ */
+const TIMING_FIELDS = ["pattern", "tz", "every", "startDate", "endDate", "limit"] as const;
+
+/** The states in which `upsertJobScheduler` deletes a run. An active run survives it. */
+const PENDING_STATES: readonly string[] = ["delayed", "prioritized", "waiting"];
+
+/** Covers a run that comes due between this check and the upsert. */
+const DUE_LEAD_MS = 10_000;
+
+/**
+ * Whether to leave this job's scheduler alone (#2410): its timing is unchanged, and its run is due
+ * but not picked up yet. `upsertJobScheduler` would delete that run and move on to the next slot.
+ * Without the upsert a worker processes the run, and BullMQ schedules the next one from it.
+ *
+ * An overdue `next` alone proves nothing. Without its queued job, or without that job's data, no
+ * worker would ever move the scheduler on, so only the upsert can repair it. Never throws: after a
+ * failed read the caller upserts.
+ */
+async function shouldKeepDueRun(
+	queue: CronQueue,
+	jobName: CronJobName,
+	repeat: RepeatOptions,
+): Promise<boolean> {
+	const key = schedulerKey(jobName);
+	try {
+		const scheduler = await queue.getJobScheduler(key);
+		if (!scheduler?.next || scheduler.next > Date.now() + DUE_LEAD_MS) return false;
+		if (TIMING_FIELDS.some((field) => scheduler[field] !== repeat[field])) return false;
+		const runId = runJobId(key, scheduler.next);
+		// The state only says that the ID is queued. The worker needs the data to schedule the next run.
+		const [run, state] = await Promise.all([queue.getJob(runId), queue.getJobState(runId)]);
+		return run?.repeatJobKey === key && PENDING_STATES.includes(state);
+	} catch (error) {
+		logger.error({ error, jobName }, "Failed to look for a due cron run; installing the schedule");
+		return false;
+	}
 }
 
 function errorMessage(error: unknown): string {
@@ -52,25 +104,27 @@ async function installOrRetireScheduler(
 			await queue.removeJobScheduler(schedulerKey(jobName));
 			return { success: true, retired: true };
 		}
-		const nextJob = await queue.upsertJobScheduler(
-			schedulerKey(jobName),
-			{ pattern },
-			{
-				name: jobName,
-				data: { type: jobName, triggeredAt: new Date().toISOString() },
-				opts: {
-					...CRON_JOBS[jobName].defaultJobOptions,
-					removeOnComplete: {
-						count: 50,
-						age: 24 * 60 * 60,
-					},
-					removeOnFail: {
-						count: 100,
-						age: 7 * 24 * 60 * 60,
-					},
+		const repeat = { pattern };
+		if (await shouldKeepDueRun(queue, jobName, repeat)) {
+			// Changed job options reach this scheduler with the next reconciliation that upserts it.
+			logger.info({ jobName, pattern }, "Kept cron scheduler with a due run");
+			return { success: true, keptDueRun: true };
+		}
+		const nextJob = await queue.upsertJobScheduler(schedulerKey(jobName), repeat, {
+			name: jobName,
+			data: { type: jobName, triggeredAt: new Date().toISOString() },
+			opts: {
+				...CRON_JOBS[jobName].defaultJobOptions,
+				removeOnComplete: {
+					count: 50,
+					age: 24 * 60 * 60,
+				},
+				removeOnFail: {
+					count: 100,
+					age: 7 * 24 * 60 * 60,
 				},
 			},
-		);
+		});
 		// BullMQ installs nothing, without an error, for a pattern that never comes due.
 		if (!nextJob) throw new Error(`Cron pattern "${pattern}" has no next run`);
 
@@ -88,12 +142,17 @@ async function installOrRetireScheduler(
  * picked up still finishes, but BullMQ schedules no next one for a missing entry, so a worker of
  * an older version cannot bring it back by processing it.
  *
- * Only call it for jobs whose own scheduler is installed or retired. Never throws: a failure is
+ * `removeJobScheduler` leaves a run that is due and already waiting. A job in `keptDueRuns` still has
+ * its own due run, so that run of the old entry would be a second one and is removed too (#2410). If
+ * only this last step fails, nothing retries it, and the job runs one extra time.
+ *
+ * Only call it for jobs whose own scheduler is installed, kept or retired. Never throws: a failure is
  * logged and returned by job name, and the next reconciliation retries it.
  */
 async function removeSupersededSchedulers(
 	queue: CronQueue,
 	jobNames: readonly CronJobName[],
+	keptDueRuns: ReadonlySet<CronJobName>,
 ): Promise<Map<CronJobName, string>> {
 	const cleanupErrors = new Map<CronJobName, string>();
 	if (jobNames.length === 0) return cleanupErrors;
@@ -107,7 +166,7 @@ async function removeSupersededSchedulers(
 	}
 
 	await Promise.all(
-		schedulers.map(async ({ key, name, pattern }) => {
+		schedulers.map(async ({ key, name, pattern, next }) => {
 			const jobName = jobNames.find((candidate) => candidate === name);
 			if (!jobName || key === schedulerKey(jobName)) return;
 			try {
@@ -115,6 +174,7 @@ async function removeSupersededSchedulers(
 				if (await queue.removeJobScheduler(key)) {
 					logger.info({ jobName, key, pattern }, "Removed superseded cron scheduler entry");
 				}
+				if (keptDueRuns.has(jobName) && next) await queue.remove(runJobId(key, next));
 			} catch (error) {
 				logger.error(
 					{ error, jobName, key, pattern },
@@ -141,6 +201,11 @@ async function reconcileJobs(
 	const cleanupErrors = await removeSupersededSchedulers(
 		queue,
 		reconciliations.flatMap(({ jobName, result }) => (result.success ? [jobName] : [])),
+		new Set(
+			reconciliations.flatMap(({ jobName, result }) =>
+				result.success && result.keptDueRun ? [jobName] : [],
+			),
+		),
 	);
 
 	return reconciliations.map(({ jobName, result }) => {
