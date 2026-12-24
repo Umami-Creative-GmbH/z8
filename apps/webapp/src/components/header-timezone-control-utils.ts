@@ -1,6 +1,6 @@
 import type { DateTime } from "luxon";
 
-import type { TimeFormat } from "@/lib/user-preferences/time-format";
+import { getTimeFormatDateTimeOptions, type TimeFormat } from "@/lib/user-preferences/time-format";
 
 export interface HeaderTimezoneDisplay {
 	timeLabel: string;
@@ -12,10 +12,13 @@ export function formatHeaderTimezone({
 	now,
 	timezone,
 	timeFormat,
+	locale,
 }: {
 	now: DateTime;
 	timezone: string;
 	timeFormat: TimeFormat;
+	/** The reader's app language. */
+	locale: string;
 }): HeaderTimezoneDisplay {
 	const zonedNow = now.setZone(timezone);
 	const displayDateTime = zonedNow.isValid ? zonedNow : now.setZone("UTC");
@@ -29,6 +32,9 @@ export function formatHeaderTimezone({
 	return {
 		displayTimezone,
 		offsetLabel: `UTC${sign}${offsetHours}:${offsetRemainderMinutes}`,
-		timeLabel: displayDateTime.toFormat(timeFormat === "12h" ? "h:mm a" : "HH:mm"),
+		timeLabel:
+			timeFormat === "12h"
+				? displayDateTime.toLocaleString(getTimeFormatDateTimeOptions(timeFormat), { locale })
+				: displayDateTime.toFormat("HH:mm"),
 	};
 }
