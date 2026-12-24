@@ -18,6 +18,17 @@ vi.mock("@/env", async (importOriginal) => {
 		}),
 	};
 });
+const warnings = vi.hoisted(() => ({ warn: vi.fn() }));
+vi.mock("@/lib/logger", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/logger")>();
+	return {
+		...original,
+		createLogger: (component: string) =>
+			component === "FairUseCheck"
+				? { ...original.createLogger(component), warn: warnings.warn }
+				: original.createLogger(component),
+	};
+});
 vi.mock("@/lib/email/email-service", async () =>
 	(await import("@/test/integration-harness")).emailService(),
 );
@@ -84,6 +95,7 @@ describe("fair use check", () => {
 			[`${suite}-user-`],
 		);
 		vi.mocked(sendEmail).mockReset().mockResolvedValue({ success: true });
+		warnings.warn.mockReset();
 		testEnv.values = {
 			LICENSE_TYPE: "community",
 			APP_URL: undefined,
@@ -264,4 +276,40 @@ describe("fair use check", () => {
 		await Promise.all([runFairUseCheck(at(8)), runFairUseCheck(at(8))]);
 		expect(sentEmails()).toHaveLength(1);
 	});
+
+	it("logs a warning with count and limit once per day while the notice stands", async () => {
+		await runDays(1, days(7, 26));
+		expect(warnings.warn).not.toHaveBeenCalled();
+
+		await runDays(8, [31]);
+		await runFairUseCheck(at(8, 1));
+		expect(warnings.warn).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ activeUsers: 31, limit: 25, phase: "notification" }),
+			"Fair use limit exceeded",
+		);
+
+		await runDays(9, [26]);
+		expect(warnings.warn).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		["demoted", "role = 'user'"],
+		["banned", "banned = true"],
+	])(
+		"does not email an administrator who is %s while others are emailed",
+		async (_name, change) => {
+			await seedUser("operator", { role: "admin" });
+			await seedUser("second", { role: "admin" });
+			vi.mocked(sendEmail).mockImplementation(async ({ to }) => {
+				await pool.query(
+					`update "user" set ${change} where id like $1 and role = 'admin' and email <> $2`,
+					[`${suite}-%`, to],
+				);
+				return { success: true };
+			});
+
+			await runDays(1, days(8, 26));
+			expect(sentEmails()).toHaveLength(1);
+		},
+	);
 });

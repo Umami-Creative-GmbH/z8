@@ -40,20 +40,23 @@ function dayOf(now: Instant): PlainDate {
 
 /**
  * Stores the day's active users once. The first count of a day stands, which is
- * the one at midnight UTC that the usage report has, too.
+ * the one at midnight UTC that the usage report has, too. Returns whether this
+ * call stored it.
  */
-export async function recordDailyActiveUsers(now: Instant): Promise<void> {
+export async function recordDailyActiveUsers(now: Instant): Promise<boolean> {
 	const day = dayOf(now).toString();
 	const [counted] = await db
 		.select({ day: fairUseDailyCount.day })
 		.from(fairUseDailyCount)
 		.where(eq(fairUseDailyCount.day, day));
-	if (counted) return;
+	if (counted) return false;
 
-	await db
+	const stored = await db
 		.insert(fairUseDailyCount)
 		.values({ day, activeUsers: await countActiveUsers(now) })
-		.onConflictDoNothing();
+		.onConflictDoNothing()
+		.returning({ day: fairUseDailyCount.day });
+	return stored.length > 0;
 }
 
 /**

@@ -7,6 +7,9 @@ import {
 } from "@/lib/fair-use/notice";
 import { sendFairUseNoticeEmails } from "@/lib/fair-use/notice-emails";
 import { isFairUseLimitApplicable } from "@/lib/installation";
+import { createLogger } from "@/lib/logger";
+
+const logger = createLogger("FairUseCheck");
 
 export interface FairUseCheckResult {
 	applicable: boolean;
@@ -29,9 +32,16 @@ export async function runFairUseCheck(
 		return { applicable: false, noticeActive: false, emailsSent: 0, emailsFailed: 0 };
 	}
 
-	await recordDailyActiveUsers(now);
+	const countedNow = await recordDailyActiveUsers(now);
 	const notice = await getFairUseNotice(now);
 	await pruneFairUseHistory(notice);
+	// With the day's count, so the hourly runs do not repeat it.
+	if (notice && countedNow) {
+		logger.warn(
+			{ activeUsers: notice.activeUsers, limit: notice.limit, phase: notice.phase },
+			"Fair use limit exceeded",
+		);
+	}
 	const emails = notice ? await sendFairUseNoticeEmails(notice, now) : { sent: 0, failed: 0 };
 	return {
 		applicable: true,

@@ -38,8 +38,6 @@ export async function sendFairUseNoticeEmails(
 			id: user.id,
 			name: user.name,
 			email: user.email,
-			banned: user.banned,
-			banExpires: user.banExpires,
 		})
 		.from(user)
 		.where(
@@ -61,7 +59,6 @@ export async function sendFairUseNoticeEmails(
 		);
 
 	for (const administrator of accounts) {
-		if (isAccountBanned(administrator)) continue;
 		try {
 			const outcome = await sendOnce(administrator, notice, phase, now);
 			if (outcome === "sent") result.sent += 1;
@@ -79,7 +76,7 @@ async function sendOnce(
 	notice: FairUseNotice,
 	phase: EmailedPhase,
 	now: Instant,
-): Promise<"sent" | "alreadySent" | "failed"> {
+): Promise<"sent" | "skipped" | "failed"> {
 	const startedOn = notice.startedOn.toString();
 	const translator = await loadEmailTranslator(
 		await resolveRecipientNotificationLocale({ userId: administrator.id }),
@@ -97,8 +94,21 @@ async function sendOnce(
 	);
 
 	// The row reserves the email while it is sent: a check running at the same time
-	// waits here and then finds it. After a failure or a crash the row is gone.
+	// waits here and then finds it. After a failure or a crash the row is gone
+	// and the email is tried again: a rare repeat is better than an email that never comes.
 	return db.transaction(async (tx) => {
+		// Emails to others can take a while: the account may have changed since it was listed.
+		const [current] = await tx
+			.select({
+				role: user.role,
+				email: user.email,
+				banned: user.banned,
+				banExpires: user.banExpires,
+			})
+			.from(user)
+			.where(eq(user.id, administrator.id));
+		if (current?.role !== "admin" || isAccountBanned(current)) return "skipped";
+
 		const [reserved] = await tx
 			.insert(fairUseNoticeEmail)
 			.values({
@@ -109,11 +119,11 @@ async function sendOnce(
 			})
 			.onConflictDoNothing()
 			.returning({ userId: fairUseNoticeEmail.userId });
-		if (!reserved) return "alreadySent";
+		if (!reserved) return "skipped";
 
 		const { success } = await sendEmail(
 			{
-				to: administrator.email,
+				to: current.email,
 				subject: fairUseNoticeSubject(translator.t, phase),
 				html,
 				idempotencyKey: `fair-use-${startedOn}-${phase}-${administrator.id}`,

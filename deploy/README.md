@@ -566,7 +566,8 @@ nothing to us, so it also runs with `TELEMETRY_ENABLED=false`.
 After more than 7 consecutive days above the limit, platform administrators see a
 notice in the platform administration. They get one email when it starts and one
 when the grace period of 30 days starts 7 days later, through the system mail
-settings. Without mail settings they only see the notice. Nothing is blocked. The
+settings. Without mail settings they only see the notice. The worker also logs a warning
+once per day. Nothing is blocked. The
 notice ends with the first daily count of 25 or fewer.
 
 With an enterprise license, set `LICENSE_TYPE=enterprise` on the webapp and the
