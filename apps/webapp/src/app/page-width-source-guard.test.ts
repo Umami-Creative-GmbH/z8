@@ -33,12 +33,14 @@ const CANVAS_ROUTES: Record<string, string> = {
  * Shared components outside the route folders that use the wide or canvas width,
  * with the route that renders them.
  */
-const SHARED_WIDTH_COMPONENTS: Record<string, string> = {};
+const SHARED_WIDTH_COMPONENTS: Record<string, string> = {
+	"src/components/payroll/payroll-closed-months-workspace.tsx": "/payroll",
+	"src/components/payroll/payroll-workspace.tsx": "/payroll",
+};
 
 /** Files that still use the old widths. This list may only shrink (#2395). */
 const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/absences/page.tsx",
-	"src/app/[locale]/(app)/analytics/layout.tsx",
 	"src/app/[locale]/(app)/approvals/deputy-decisions/[absenceId]/deputy-decisions-view.tsx",
 	"src/app/[locale]/(app)/approvals/deputy-decisions/[absenceId]/page.tsx",
 	"src/app/[locale]/(app)/approvals/inbox/approval-inbox-gate.tsx",
@@ -47,8 +49,6 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/approvals/inbox/components/approval-inbox-loading-state.tsx",
 	"src/app/[locale]/(app)/approvals/review/[organizationId]/[kind]/[id]/approval-review-view.tsx",
 	"src/app/[locale]/(app)/billable-time/hand-off/page.tsx",
-	"src/app/[locale]/(app)/calendar/[employeeId]/page.tsx",
-	"src/app/[locale]/(app)/calendar/page.tsx",
 	"src/app/[locale]/(app)/driving-licence/page.tsx",
 	"src/app/[locale]/(app)/equipment/assignments/[assignmentId]/page.tsx",
 	"src/app/[locale]/(app)/equipment/employees/[employeeId]/page.tsx",
@@ -59,9 +59,6 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/my-requests/my-requests-client.tsx",
 	"src/app/[locale]/(app)/my-requests/page.tsx",
 	"src/app/[locale]/(app)/notifications/page.tsx",
-	"src/app/[locale]/(app)/organization/page.tsx",
-	"src/app/[locale]/(app)/page.tsx",
-	"src/app/[locale]/(app)/payroll/page.tsx",
 	"src/app/[locale]/(app)/payroll/work-balances/[employeeId]/page.tsx",
 	"src/app/[locale]/(app)/payroll/work-balances/page.tsx",
 	"src/app/[locale]/(app)/payroll/work-balances/work-balances-view.tsx",
@@ -72,9 +69,6 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/personnel-files/payslip-batches/[batchId]/page.tsx",
 	"src/app/[locale]/(app)/personnel-files/payslip-batches/page.tsx",
 	"src/app/[locale]/(app)/personnel-files/sick-leave/page.tsx",
-	"src/app/[locale]/(app)/reports/layout.tsx",
-	"src/app/[locale]/(app)/scheduling/loading.tsx",
-	"src/app/[locale]/(app)/scheduling/page.tsx",
 	"src/app/[locale]/(app)/settings/approval-policies/approval-settings-loading.tsx",
 	"src/app/[locale]/(app)/settings/approval-policies/page.tsx",
 	"src/app/[locale]/(app)/settings/calendar/page.tsx",
@@ -128,12 +122,6 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/app/[locale]/(app)/team/team-directory-feedback.tsx",
 	"src/app/[locale]/(app)/team/team-directory-records.tsx",
 	"src/app/[locale]/(app)/team/team-directory.tsx",
-	"src/app/[locale]/(app)/time-tracking/page.tsx",
-	"src/app/[locale]/(app)/time-tracking/regions.tsx",
-	"src/app/[locale]/(app)/today/page.tsx",
-	"src/app/[locale]/(app)/today/today-briefing.tsx",
-	"src/app/[locale]/(app)/today/today-loading.tsx",
-	"src/app/[locale]/(app)/today/today-workspace.tsx",
 	"src/app/[locale]/(app)/travel-expenses/[claimId]/page.tsx",
 	"src/app/[locale]/(app)/travel-expenses/finance/page.tsx",
 	"src/app/[locale]/(app)/travel-expenses/page.tsx",
@@ -148,8 +136,6 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 	"src/components/equipment/equipment-personal-loading.tsx",
 	"src/components/organization/organizations-page-client.tsx",
 	"src/components/payroll/employee-balance-workspace.tsx",
-	"src/components/payroll/payroll-closed-months-workspace.tsx",
-	"src/components/payroll/payroll-workspace.tsx",
 	"src/components/personnel-file/document-requests-workspace.tsx",
 	"src/components/personnel-file/employee-file-workspace.tsx",
 	"src/components/personnel-file/payslip-batches-scope.tsx",
@@ -175,15 +161,7 @@ const LEGACY_WIDTH_FILES: readonly string[] = [
 ];
 
 /** Page roots that still center their content or bound it themselves. May only shrink (#2395). */
-const SELF_SIZED_PAGE_FILES: readonly string[] = [
-	"src/app/[locale]/(app)/calendar/page.tsx",
-	"src/app/[locale]/(app)/page.tsx",
-	"src/app/[locale]/(app)/payroll/payroll-failure-state.tsx",
-	"src/app/[locale]/(app)/reports/page.tsx",
-	"src/app/[locale]/(app)/reports/projects/page.tsx",
-	"src/app/[locale]/(app)/team/absences/page.tsx",
-	"src/app/[locale]/(app)/time-tracking/regions.tsx",
-];
+const SELF_SIZED_PAGE_FILES: readonly string[] = [];
 
 /** Suspended billing renders without the page chrome, as one centered notice. */
 const CENTERED_BY_DESIGN: readonly string[] = [

@@ -432,7 +432,6 @@ function EmployeeDirectoryTab(props: {
 	if (!hasEmployee && !isLoading && !isError) {
 		return (
 			<NoEmployeeError
-				className="w-full max-w-xl"
 				feature={t("settings.employees.directory.noEmployeeFeature", "manage employees")}
 			/>
 		);

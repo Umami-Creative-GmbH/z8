@@ -28,7 +28,9 @@ export function PayrollStatusStrip({
 			aria-label={t("payroll.summary.title", "Payroll readiness summary")}
 			className={[
 				"grid grid-cols-2 divide-x divide-y rounded-lg border bg-card",
-				children ? "sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0" : "sm:grid-cols-4 sm:divide-y-0",
+				children
+					? "@xl/main:grid-cols-3 @3xl/main:grid-cols-6 @3xl/main:divide-y-0"
+					: "@xl/main:grid-cols-4 @xl/main:divide-y-0",
 			].join(" ")}
 		>
 			<StatusFigure

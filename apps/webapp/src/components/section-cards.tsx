@@ -77,6 +77,15 @@ function useHasHydrated() {
 	);
 }
 
+/** The columns of the default region layout, shared with its skeleton. */
+const SUMMARY_COLUMNS = "@4xl/main:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]";
+const SUMMARY_SURFACE_COLUMNS = cn(
+	"grid min-w-0 overflow-hidden rounded-xl border bg-card",
+	SUMMARY_COLUMNS,
+);
+const REGION_MASONRY_COLUMNS =
+	"[--masonry-columns:1] @3xl/main:[--masonry-columns:2] @[96rem]/main:[--masonry-columns:3]";
+
 function WidgetSkeleton() {
 	return (
 		<div className="mb-4 break-inside-avoid rounded-xl border bg-card p-6">
@@ -93,19 +102,44 @@ function WidgetSkeleton() {
 	);
 }
 
+/** The greeting and the customize action above the widgets. */
+export function DashboardHeadingSkeleton({
+	"aria-hidden": ariaHidden,
+}: {
+	"aria-hidden"?: "true" | "false";
+} = {}) {
+	return (
+		<div aria-hidden={ariaHidden} className="flex flex-wrap items-end justify-between gap-4">
+			<div className="space-y-2">
+				<Skeleton className="h-5 w-48" />
+				<Skeleton className="h-9 w-72 max-w-full" />
+			</div>
+			<Skeleton className="h-9 w-44" />
+		</div>
+	);
+}
+
+/** The default region layout. A custom order is known only once the page has loaded. */
 export function SectionCardsSkeleton({
 	"aria-hidden": ariaHidden,
 }: {
 	"aria-hidden"?: "true" | "false";
 } = {}) {
 	return (
-		<div
-			aria-hidden={ariaHidden}
-			className="columns-1 @xl/main:columns-2 @5xl/main:columns-3 @[110rem]/main:columns-4 gap-4"
-		>
-			{WIDGET_SKELETON_KEYS.map((key) => (
-				<WidgetSkeleton key={key} />
-			))}
+		<div aria-hidden={ariaHidden} className="space-y-6">
+			<div className={SUMMARY_SURFACE_COLUMNS}>
+				{["personal", "organization"].map((key) => (
+					<div className="space-y-4 p-5" key={key}>
+						<Skeleton className="h-5 w-32" />
+						<Skeleton className="h-42 w-full" />
+					</div>
+				))}
+			</div>
+			<div className={cn("gap-4 columns-(--masonry-columns)", REGION_MASONRY_COLUMNS)}>
+				{WIDGET_SKELETON_KEYS.map((key) => (
+					<WidgetSkeleton key={key} />
+				))}
+			</div>
 		</div>
 	);
 }
@@ -167,8 +201,10 @@ function DashboardRegionLayout({
 						className={cn(
 							SHARED_SURFACE,
 							"grid",
-							summary.length > 1 &&
-								"@4xl/main:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] @4xl/main:[&_[data-widget-id]]:mt-0 @4xl/main:[&_[data-widget-id]]:-ml-px @4xl/main:[&_[data-widget-id]]:border-t-0 @4xl/main:[&_[data-widget-id]]:border-l",
+							summary.length > 1 && [
+								SUMMARY_COLUMNS,
+								"@4xl/main:[&_[data-widget-id]]:mt-0 @4xl/main:[&_[data-widget-id]]:-ml-px @4xl/main:[&_[data-widget-id]]:border-t-0 @4xl/main:[&_[data-widget-id]]:border-l",
+							],
 						)}
 					>
 						{summary.map(renderWidget)}
@@ -182,7 +218,7 @@ function DashboardRegionLayout({
 			 * Regions are `display: contents` so they keep their identity without
 			 * becoming grid items.
 			 */}
-			<StableMasonryGrid className="[--masonry-columns:1] @3xl/main:[--masonry-columns:2] @[96rem]/main:[--masonry-columns:3]">
+			<StableMasonryGrid className={REGION_MASONRY_COLUMNS}>
 				{attention.length > 0 ? (
 					<section
 						aria-label={t("dashboard.refresh.attention", "Today at a glance")}

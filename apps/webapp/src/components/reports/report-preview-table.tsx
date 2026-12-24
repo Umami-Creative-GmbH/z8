@@ -132,7 +132,7 @@ export function ReportPreviewTable({ reportData }: ReportPreviewTableProps) {
 					</p>
 				</CardHeader>
 				<CardContent className="pt-6">
-					<div className="mb-6 grid gap-4 md:grid-cols-2">
+					<div className="mb-6 grid gap-4 @2xl/main:grid-cols-2">
 						<div className="space-y-1">
 							<p className="text-sm text-muted-foreground">
 								{t(

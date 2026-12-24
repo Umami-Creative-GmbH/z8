@@ -60,7 +60,7 @@ export default function ReportsLayout({
 }) {
 	return (
 		<RouteTranslationBoundary route="/reports" params={params}>
-			<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+			<div className="page-wide flex min-w-0 flex-1 flex-col gap-6">
 				<Suspense fallback={<Skeleton aria-hidden="true" className="h-10 w-full max-w-md" />}>
 					<ReportsNavTabs />
 				</Suspense>

@@ -108,7 +108,7 @@ export function ReportFilters({
 						{t("reports.filter.title", "Generate an employee report")}
 					</h2>
 					{!isHydrated && <OrganizationSettingsStatus />}
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 @2xl/main:grid-cols-2">
 						{/* Employee Selector - rendered by ReportEmployeeSelector, hidden for regular employees */}
 						<form.Field name="employeeId">
 							{(field) => (
@@ -153,7 +153,7 @@ export function ReportFilters({
 									type="submit"
 									disabled={isGenerating || !isHydrated || !values.employeeId || !values.dateRange}
 									size="lg"
-									className="w-full sm:w-auto"
+									className="w-full @xl/main:w-auto"
 								>
 									<IconChartBar className="mr-2 size-4" aria-hidden="true" />
 									{isGenerating

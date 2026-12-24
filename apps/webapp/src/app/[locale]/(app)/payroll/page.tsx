@@ -77,7 +77,7 @@ async function PayrollPageContent() {
 				return <PayrollClosedMonthsWorkspace overview={closedMonthsOverview.data} />;
 			}
 			return (
-				<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+				<div className="page-wide flex min-w-0 flex-1 flex-col gap-6">
 					<PageHeader
 						title={t("payroll.title", "Payroll")}
 						description={t(
@@ -158,7 +158,7 @@ async function PayrollPageLoading() {
 	const t = await getTranslate();
 	return (
 		<LoadingRegion
-			className="@container/main page-frame flex flex-1 flex-col gap-6"
+			className="page-wide flex min-w-0 flex-1 flex-col gap-4"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.payrollWorkspace",
@@ -166,11 +166,10 @@ async function PayrollPageLoading() {
 			}}
 		>
 			<PageHeader title={t("payroll.title", "Payroll")} />
-			<div className="grid gap-4 md:grid-cols-3">
-				<Skeleton aria-hidden="true" className="h-28 w-full" />
-				<Skeleton aria-hidden="true" className="h-28 w-full" />
-				<Skeleton aria-hidden="true" className="h-28 w-full" />
-			</div>
+			{/* The period and scope bar, the status strip, the tabs and the open tab. */}
+			<Skeleton aria-hidden="true" className="h-60 w-full rounded-xl" />
+			<Skeleton aria-hidden="true" className="h-18 w-full rounded-lg" />
+			<Skeleton aria-hidden="true" className="h-9 w-full max-w-xl" />
 			<Skeleton aria-hidden="true" className="h-80 w-full" />
 		</LoadingRegion>
 	);

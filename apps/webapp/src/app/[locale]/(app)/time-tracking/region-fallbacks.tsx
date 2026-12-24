@@ -14,8 +14,20 @@ function RegionLoading({ height }: { height: string }) {
 	);
 }
 
+/** The page title, so the loaded page does not move it. */
+export function HeadingLoading() {
+	const { t } = useTranslate();
+	return (
+		<div className="space-y-2">
+			<Skeleton aria-hidden="true" className="h-5 w-48" />
+			<h1 className="text-2xl font-semibold tracking-tight">
+				{t("timeTracking.title", "Time Tracking")}
+			</h1>
+		</div>
+	);
+}
 export function ClockLoading() {
-	return <RegionLoading height="h-40" />;
+	return <RegionLoading height="h-50" />;
 }
 export function TimelineLoading() {
 	return <RegionLoading height="h-64" />;
@@ -25,6 +37,10 @@ export function HistoryLoading() {
 }
 export function PeriodsLoading() {
 	return <RegionLoading height="h-32" />;
+}
+/** The calendar beside the timeline and entries. */
+export function AsideLoading() {
+	return <Skeleton aria-hidden="true" className="h-96 w-full" />;
 }
 /** The driving details notice (#1127) is usually absent, so it reserves no space while loading. */
 export function DrivingLoading() {
@@ -37,10 +53,10 @@ export function SummaryLoading() {
 		<div
 			role="status"
 			aria-label={t("common.loading", "Loading...")}
-			className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"
+			className="grid grid-cols-1 gap-5 rounded-xl border bg-card p-5 min-[380px]:grid-cols-2 @5xl/main:grid-cols-4"
 		>
 			{["week", "hours", "breaks", "balance"].map((key) => (
-				<Skeleton key={key} className="h-28 w-full" />
+				<Skeleton key={key} className="h-32 w-full" />
 			))}
 		</div>
 	);

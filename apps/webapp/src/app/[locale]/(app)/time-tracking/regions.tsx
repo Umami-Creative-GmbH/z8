@@ -350,19 +350,19 @@ export async function TimeTrackingPageContent({
 			`/api/auth/session-expired?locale=${locale}&callbackUrl=${encodeURIComponent(pathname)}`,
 		);
 	}
+	const t = await getTranslate();
 	if (!context.employee) {
 		return (
-			<div className="@container/main flex flex-1 items-center justify-center p-6">
+			<div className="page-wide flex flex-1 flex-col gap-6">
+				<h1 className="text-2xl font-semibold tracking-tight">
+					{t("timeTracking.title", "Time Tracking")}
+				</h1>
 				<NoEmployeeError feature="track time" />
 			</div>
 		);
 	}
-	const t = await getTranslate();
 	return (
-		<div
-			data-testid="time-tracking-content"
-			className="@container/main page-frame flex flex-1 flex-col gap-6"
-		>
+		<div data-testid="time-tracking-content" className="page-wide flex flex-1 flex-col gap-6">
 			<div className="flex flex-wrap items-end justify-between gap-4">
 				<div className="space-y-2">
 					<p className="text-sm text-muted-foreground">{context.employeeName}</p>

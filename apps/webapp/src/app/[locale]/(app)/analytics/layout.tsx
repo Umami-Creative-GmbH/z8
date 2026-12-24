@@ -46,7 +46,7 @@ async function AnalyticsLayoutLoading() {
 	const t = await getTranslate();
 	return (
 		<LoadingRegion
-			className="@container/main page-frame flex flex-1 flex-col gap-6"
+			className="page-wide flex flex-1 flex-col gap-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.analyticsNavigation",
@@ -82,9 +82,9 @@ async function AnalyticsLayoutContent({ children }: { children: React.ReactNode 
 		!meetsSettingsAccess(caller.settingsAccess, "scopedManager")
 	) {
 		return (
-			<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+			<div className="page-wide flex flex-1 flex-col gap-6">
 				<AnalyticsHeading title={t("analytics.layout.title", "Analytics")} />
-				<div className="text-center">
+				<div className="max-w-xl">
 					<h2 className="text-2xl font-bold">
 						{t("analytics.access.restrictedTitle", "Access Restricted")}
 					</h2>
@@ -129,7 +129,7 @@ async function AnalyticsLayoutContent({ children }: { children: React.ReactNode 
 		: undefined;
 
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-wide flex flex-1 flex-col gap-6">
 			{/* Page Header */}
 			<div>
 				<AnalyticsHeading

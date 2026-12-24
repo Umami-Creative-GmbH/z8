@@ -20,7 +20,7 @@ export function PayrollClosedMonthsWorkspace({
 	const { t } = useTranslate();
 
 	return (
-		<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-4">
+		<div className="page-wide flex min-w-0 flex-1 flex-col gap-4">
 			<PageHeader
 				title={t("payroll.title", "Payroll")}
 				description={t(

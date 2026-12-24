@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ServerSectionCards } from "@/components/dashboard/server-section-cards";
 import { NoOrganizationError } from "@/components/errors/no-organization-error";
-import { SectionCardsSkeleton } from "@/components/section-cards";
+import { DashboardHeadingSkeleton, SectionCardsSkeleton } from "@/components/section-cards";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
 	getRenderOnboardingStatus as getOnboardingStatus,
@@ -37,19 +37,23 @@ async function DashboardPageContent() {
 
 	if (!hasOrganizations) {
 		return (
-			<div className="@container/main flex flex-1 items-center justify-center p-6">
-				<NoOrganizationError />
+			<div className="page-wide flex flex-1 flex-col">
+				<NoOrganizationError className="w-full max-w-xl" />
 			</div>
 		);
 	}
 
 	return (
-		<div
-			data-testid="dashboard-content"
-			className="@container/main page-frame flex flex-1 flex-col gap-4 md:gap-6"
-		>
+		<div data-testid="dashboard-content" className="page-wide flex flex-1 flex-col gap-4 md:gap-6">
 			<div className="contents">
-				<Suspense fallback={<SectionCardsSkeleton />}>
+				<Suspense
+					fallback={
+						<>
+							<DashboardHeadingSkeleton />
+							<SectionCardsSkeleton />
+						</>
+					}
+				>
 					<ServerSectionCards />
 				</Suspense>
 			</div>
@@ -65,10 +69,11 @@ function DashboardPageLoading() {
 				labelKey: "common.loadingRegions.dashboard",
 				labelDefault: "Loading dashboard",
 			}}
-			className="@container/main page-frame flex flex-1 flex-col gap-4 md:gap-6"
+			className="page-wide flex flex-1 flex-col gap-4 md:gap-6"
 			role="status"
 		>
 			<div className="contents">
+				<DashboardHeadingSkeleton aria-hidden="true" />
 				<SectionCardsSkeleton aria-hidden="true" />
 			</div>
 		</LoadingRegion>

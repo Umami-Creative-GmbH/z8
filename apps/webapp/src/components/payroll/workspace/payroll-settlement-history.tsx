@@ -42,7 +42,7 @@ export function PayrollSettlementHistory({
 	});
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle role="heading" aria-level={2}>
 					{t("payroll.settle.historyTitle", "Settlement history")}

@@ -148,7 +148,7 @@ export function PayrollDaysTab({
 		: undefined;
 	return (
 		<div className="flex min-w-0 flex-col gap-3">
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 				<PayrollDaysLegend t={t} />
 				<div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 self-start">
 					<div className="flex items-center gap-2">

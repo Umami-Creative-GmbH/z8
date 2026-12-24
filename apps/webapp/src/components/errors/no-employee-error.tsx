@@ -12,7 +12,6 @@ import { getNoEmployeeReason, type NoEmployeeReason } from "./no-employee-reason
 interface NoEmployeeErrorProps {
 	feature?: string;
 	showCreateOrg?: boolean;
-	className?: string;
 }
 
 /** Why the viewer has no employee here; null (the generic message) until known or when unreadable. */
@@ -83,10 +82,13 @@ function useNoEmployeeCopy(reason: NoEmployeeReason, feature: string): NoEmploye
 	};
 }
 
+/**
+ * Stands in for a page the viewer cannot use without an employee. Render it directly below
+ * the page header: it bounds itself and sits at the page's left edge.
+ */
 export function NoEmployeeError({
 	feature = "access this feature",
 	showCreateOrg = true,
-	className,
 }: NoEmployeeErrorProps) {
 	const { t } = useTranslate();
 	const router = useRouter();
@@ -105,7 +107,7 @@ export function NoEmployeeError({
 
 	return (
 		<>
-			<Card className={className}>
+			<Card className="w-full max-w-xl">
 				<CardHeader className="text-center">
 					<div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/10">
 						<IconAlertCircle aria-hidden="true" className="size-6 text-destructive" />

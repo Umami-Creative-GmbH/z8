@@ -315,7 +315,7 @@ function TeamPerformance() {
 
 			{!loading && teamData && (
 				<>
-					<div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]">
+					<div className="grid min-w-0 gap-6 @4xl/main:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]">
 						<TeamComparison teams={teams} />
 						<TeamDetails teams={teams} />
 					</div>

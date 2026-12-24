@@ -20,6 +20,7 @@ export default function WorkspaceError({
 		<AppErrorState
 			variant="error"
 			recovery="workspace"
+			width="standard"
 			headingLevel={appPageOwnsHeading(pathname) ? 1 : 2}
 			titleKey="errors.unexpected.title"
 			titleDefault="Something went wrong"

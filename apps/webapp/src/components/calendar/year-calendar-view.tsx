@@ -326,7 +326,7 @@ export function YearCalendarView({
 			</div>
 
 			{/* 12 month grid */}
-			<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 flex-1 overflow-auto">
+			<div className="grid grid-cols-2 @xl/main:grid-cols-3 @3xl/main:grid-cols-4 gap-4 flex-1 overflow-auto">
 				{MONTH_INDICES.map((month) => (
 					<MiniMonth
 						key={month}

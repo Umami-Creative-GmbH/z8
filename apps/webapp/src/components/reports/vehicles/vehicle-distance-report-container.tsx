@@ -225,7 +225,7 @@ function VehicleReportArrival() {
 							void form.handleSubmit({ arrival: lifetime.current });
 						}}
 					>
-						<div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+						<div className="flex flex-col gap-4 @4xl/main:flex-row @4xl/main:items-end @4xl/main:justify-between">
 							<fieldset className="space-y-2">
 								<legend className="text-sm font-medium leading-none">
 									{t("reports.vehicles.filter.period", "Period")}
@@ -245,7 +245,7 @@ function VehicleReportArrival() {
 								type="submit"
 								disabled={isLoading || !dateRange}
 								size="lg"
-								className="w-full sm:w-auto"
+								className="w-full @xl/main:w-auto"
 							>
 								<IconChartBar aria-hidden="true" className="mr-2 size-4" />
 								{isLoading
@@ -360,7 +360,7 @@ function VehicleResults({
 	);
 	return (
 		<>
-			<div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border bg-card p-4 sm:p-6">
+			<div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border bg-card p-4 @xl/main:p-6">
 				<div className="space-y-1">
 					<p className="text-sm text-muted-foreground">
 						{t("reports.vehicles.table.total", "Total")}
