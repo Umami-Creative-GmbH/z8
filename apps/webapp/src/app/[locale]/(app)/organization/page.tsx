@@ -57,7 +57,7 @@ function OrganizationPageLoading() {
 
 export default function OrganizationPage() {
 	return (
-		<div className="@container/main page-frame-full flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-canvas flex min-w-0 flex-1 flex-col gap-6">
 			<OrgExplorerHeader />
 			<Suspense fallback={<OrganizationPageLoading />}>
 				<OrganizationPageContent />

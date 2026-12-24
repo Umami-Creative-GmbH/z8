@@ -91,7 +91,7 @@ export function PersonalWorkdayTimeline({
 
 	return (
 		<Card className="rounded-xl shadow-none">
-			<CardHeader className="gap-4 sm:flex sm:flex-row sm:items-start sm:justify-between">
+			<CardHeader className="gap-4 @xl/main:flex @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 				<div className="space-y-1.5">
 					<CardTitle>
 						<h2 className="text-base font-semibold leading-none">

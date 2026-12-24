@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { CalendarPageHeader } from "@/components/calendar/calendar-page-header";
+import { CalendarSkeleton } from "@/components/calendar/calendar-skeleton";
 import { CalendarView } from "@/components/calendar/calendar-view";
 import { NoEmployeeError } from "@/components/errors/no-employee-error";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getAuthContext } from "@/lib/auth-helpers";
 import { resolveAuthorizedCalendarEmployeeContext } from "@/lib/calendar/calendar-employee-context";
 import { resolveCalendarInitialDate } from "@/lib/calendar/initial-date";
@@ -18,9 +18,7 @@ export async function CalendarPageContent({
 
 	if (!authContext?.employee) {
 		return (
-			<div className="flex flex-1 items-center justify-center p-6">
-				<NoEmployeeError feature="view the calendar" />
-			</div>
+			<NoEmployeeError feature="view the calendar" />
 		);
 	}
 	const calendarEmployeeContext =
@@ -34,9 +32,7 @@ export async function CalendarPageContent({
 
 	if (!calendarEmployeeContext) {
 		return (
-			<div className="flex flex-1 items-center justify-center p-6">
-				<NoEmployeeError feature="view the calendar" />
-			</div>
+			<NoEmployeeError feature="view the calendar" />
 		);
 	}
 
@@ -58,18 +54,14 @@ export async function CalendarPageContent({
 function CalendarPageLoading() {
 	return (
 		<div className="flex flex-1 flex-col">
-			<div className="space-y-4">
-				<Skeleton className="h-8 w-52" />
-				<Skeleton className="h-5 w-80" />
-				<Skeleton className="h-[560px] w-full" />
-			</div>
+			<CalendarSkeleton />
 		</div>
 	);
 }
 
 export default function CalendarPage() {
 	return (
-		<div className="page-frame-full flex min-h-0 flex-1 flex-col gap-4">
+		<div className="page-canvas flex min-h-0 flex-1 flex-col gap-4">
 			<CalendarPageHeader />
 			<Suspense fallback={<CalendarPageLoading />}>
 				<CalendarPageContent />

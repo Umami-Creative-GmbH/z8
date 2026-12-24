@@ -165,7 +165,7 @@ export function TodayBriefing({
 		(briefing.sections.approvals.uncountedTypes?.length ?? 0) > 0;
 
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6" aria-busy={isRefreshing}>
+		<div className="page-wide flex flex-1 flex-col gap-6" aria-busy={isRefreshing}>
 			<PageHeader
 				title={t("today.briefing.title", "Manager Daily Briefing")}
 				scope={briefingDate}
@@ -193,7 +193,7 @@ export function TodayBriefing({
 				</p>
 			) : null}
 			{readError ? <SectionError message={readError} onRetry={onRetry} /> : null}
-			<section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+			<section className="grid items-start gap-4 @4xl/main:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
 				<NeedsActionCard
 					items={briefing.needsAction}
 					t={t}
@@ -219,7 +219,7 @@ export function TodayBriefing({
 			</section>
 
 			<section
-				className="grid overflow-hidden rounded-xl border bg-card sm:grid-cols-2 xl:grid-cols-6"
+				className="grid overflow-hidden rounded-xl border bg-card @xl/main:grid-cols-2 @4xl/main:grid-cols-6"
 				aria-label={t("today.briefing.summaryAriaLabel", "Today summary")}
 			>
 				{summaryCards.map(
@@ -247,7 +247,7 @@ export function TodayBriefing({
 			</section>
 
 			<section
-				className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+				className="grid gap-4 @2xl/main:grid-cols-2 @4xl/main:grid-cols-3"
 				aria-label={t("today.briefing.supportingSectionsAriaLabel", "Supporting sections")}
 			>
 				{supportingSections.map(({ key, icon }) => (
@@ -269,7 +269,7 @@ function SummaryCard({
 	const toneClass = tone === "critical" && value ? "text-destructive" : "";
 
 	return (
-		<div className="min-w-0 border-b p-4 sm:odd:border-r xl:border-r xl:border-b-0 xl:last:border-r-0">
+		<div className="min-w-0 border-b p-4 @xl/main:odd:border-r @4xl/main:border-r @4xl/main:border-b-0 @4xl/main:last:border-r-0">
 			<div className="space-y-3">
 				<div className="flex items-center justify-between gap-3">
 					<Icon className="size-4 text-muted-foreground" aria-hidden="true" />

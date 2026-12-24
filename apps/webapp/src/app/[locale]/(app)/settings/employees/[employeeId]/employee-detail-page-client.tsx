@@ -645,7 +645,6 @@ function EmployeeDetailMissing() {
 		<div className="page-standard space-y-6">
 			<EmployeeDetailHeader t={t} />
 			<NoEmployeeError
-				className="w-full max-w-xl"
 				feature={t("settings.employees.detailView.manageEmployees", "manage employees")}
 			/>
 		</div>

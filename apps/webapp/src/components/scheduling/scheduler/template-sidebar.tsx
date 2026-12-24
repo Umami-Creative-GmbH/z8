@@ -91,7 +91,7 @@ export function TemplateSidebar({ templates, onSelectTemplate }: TemplateSidebar
 
 	if (activeTemplates.length === 0) {
 		return (
-			<Card className="w-full min-w-0 shrink-0 lg:w-64">
+			<Card className="w-full min-w-0 shrink-0 @3xl/main:w-64">
 				<CardHeader className="pb-3">
 					<CardTitle className="text-sm font-medium">
 						{t("scheduling:scheduling.templates.title", "Shift Templates")}
@@ -110,7 +110,7 @@ export function TemplateSidebar({ templates, onSelectTemplate }: TemplateSidebar
 	}
 
 	return (
-		<Card className="w-full min-w-0 shrink-0 lg:w-64">
+		<Card className="w-full min-w-0 shrink-0 @3xl/main:w-64">
 			<CardHeader className="pb-3">
 				<CardTitle className="text-sm font-medium">
 					{t("scheduling:scheduling.templates.title", "Shift Templates")}
@@ -123,7 +123,7 @@ export function TemplateSidebar({ templates, onSelectTemplate }: TemplateSidebar
 				</p>
 			</CardHeader>
 			<CardContent className="p-0">
-				<ScrollArea className="h-40 lg:h-[calc(100vh-320px)]">
+				<ScrollArea className="h-40 @3xl/main:h-[calc(100vh-320px)]">
 					<ul className="flex flex-col gap-2 px-4 pb-4">
 						{activeTemplates.map((template) => (
 							<TemplateCard

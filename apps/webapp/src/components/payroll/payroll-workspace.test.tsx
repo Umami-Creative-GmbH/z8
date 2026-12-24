@@ -685,8 +685,8 @@ describe("PayrollWorkspace", () => {
 			blockerSelector("missing_clock_out", "missing-ada"),
 		);
 		expect(adaMissingRow).toBeTruthy();
-		expect(adaMissingRow?.className).toContain("lg:grid-cols-[minmax(0,1fr)_auto]");
-		expect(adaMissingRow?.className).not.toContain("sm:grid-cols");
+		expect(adaMissingRow?.className).toContain("@3xl/main:grid-cols-[minmax(0,1fr)_auto]");
+		expect(adaMissingRow?.className).not.toContain("@xl/main:grid-cols");
 		expect(within(adaMissingRow as HTMLElement).getByText("Ada Lovelace")).toBeTruthy();
 		expect(within(adaMissingRow as HTMLElement).getByText("Fehlende Ausstempelung")).toBeTruthy();
 		expect(within(adaMissingRow as HTMLElement).getByText("03.06.2026, 09:00")).toBeTruthy();
@@ -2042,7 +2042,7 @@ describe("PayrollWorkspace", () => {
 
 		const dateControls = (periodCard as HTMLElement).querySelector("[data-payroll-date-controls]");
 		expect(dateControls).toBeTruthy();
-		expect(dateControls?.className).toContain("lg:grid-cols-[auto_minmax(0,1fr)]");
+		expect(dateControls?.className).toContain("@3xl/main:grid-cols-[auto_minmax(0,1fr)]");
 
 		// The period and scope share one bar; the export controls live on the Export tab.
 		expect((periodCard as HTMLElement).querySelector("[data-payroll-scope-controls]")).toBeTruthy();

@@ -378,7 +378,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/page.tsx",
 		fallbackComponent: "DashboardPageLoading",
 		contentComponent: "DashboardPageContent",
-		fallbackFrameClass: "@container/main page-frame flex flex-1 flex-col gap-4 md:gap-6",
+		fallbackFrameClass: "page-wide flex flex-1 flex-col gap-4 md:gap-6",
 		fallbackAriaLabel: "Loading dashboard",
 		fallbackNestedSkeletonComponent: "SectionCardsSkeleton",
 		fallbackNestedSkeletonFile: "src/components/section-cards.tsx",
@@ -393,22 +393,23 @@ const SHELL_WORK_QUEUE = [
 		fallbackAriaLabel: "Loading today's manager briefing",
 		resolvedComponentFile: "src/app/[locale]/(app)/today/today-briefing.tsx",
 		resolvedComponent: "TodayBriefing",
-		resolvedOuterFrameClass: "@container/main page-frame flex flex-1 flex-col gap-6",
+		resolvedOuterFrameClass: "page-wide flex flex-1 flex-col gap-6",
 		fallbackGeometryGroups: [
-			{
-				keyArray: "TODAY_SUMMARY_LOADING_KEYS",
-				itemCount: 6,
-				frameClass: "grid gap-3 sm:grid-cols-2 xl:grid-cols-6",
-			},
 			{
 				keyArray: "TODAY_ACTION_LOADING_KEYS",
 				itemCount: 2,
-				frameClass: "grid items-start gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]",
+				frameClass: "grid items-start gap-4 @4xl/main:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]",
+			},
+			{
+				keyArray: "TODAY_SUMMARY_LOADING_KEYS",
+				itemCount: 6,
+				frameClass:
+					"grid overflow-hidden rounded-xl border bg-card @xl/main:grid-cols-2 @4xl/main:grid-cols-6",
 			},
 			{
 				keyArray: "TODAY_SUPPORTING_LOADING_KEYS",
 				itemCount: 5,
-				frameClass: "grid gap-4 md:grid-cols-2 xl:grid-cols-3",
+				frameClass: "grid gap-4 @2xl/main:grid-cols-2 @4xl/main:grid-cols-3",
 			},
 		],
 		requiresSynchronousDefaultExport: true,
@@ -419,7 +420,7 @@ const SHELL_WORK_QUEUE = [
 		// The route's loading.tsx is also the page's Suspense fallback.
 		fallbackComponentFile: "src/app/[locale]/(app)/scheduling/loading.tsx",
 		contentComponent: "SchedulingPageContent",
-		fallbackFrameClass: "@container/main page-frame-full flex min-w-0 flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-canvas flex min-w-0 flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading shift schedule",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -640,7 +641,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/analytics/layout.tsx",
 		fallbackComponent: "AnalyticsLayoutLoading",
 		contentComponent: "AnalyticsLayoutContent",
-		fallbackFrameClass: "@container/main page-frame flex flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-wide flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading analytics navigation",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -664,7 +665,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/payroll/page.tsx",
 		fallbackComponent: "PayrollPageLoading",
 		contentComponent: "PayrollPageContent",
-		fallbackFrameClass: "@container/main page-frame flex flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-wide flex min-w-0 flex-1 flex-col gap-4",
 		fallbackAriaLabel: "Loading payroll workspace",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -784,7 +785,58 @@ const IDENTITY_SETUP: PageWidthSource = {
 	component: "IdentitySettingsContent",
 };
 
+const APP_ROUTES = "src/app/[locale]/(app)";
+
 const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [
+	{
+		width: "page-wide",
+		fallback: { file: `${APP_ROUTES}/page.tsx`, component: "DashboardPageLoading" },
+		loaded: [{ file: `${APP_ROUTES}/page.tsx`, component: "DashboardPageContent" }],
+	},
+	{
+		width: "page-wide",
+		fallback: { file: `${APP_ROUTES}/today/today-loading.tsx`, component: "TodayPageLoading" },
+		loaded: [
+			{ file: `${APP_ROUTES}/today/page.tsx`, component: "TodayPageContent" },
+			{ file: `${APP_ROUTES}/today/today-briefing.tsx`, component: "TodayBriefing" },
+		],
+	},
+	{
+		width: "page-wide",
+		fallback: {
+			file: `${APP_ROUTES}/time-tracking/page.tsx`,
+			component: "TimeTrackingPageLoading",
+		},
+		loaded: [
+			{ file: `${APP_ROUTES}/time-tracking/regions.tsx`, component: "TimeTrackingPageContent" },
+		],
+	},
+	{
+		width: "page-wide",
+		fallback: { file: `${APP_ROUTES}/analytics/layout.tsx`, component: "AnalyticsLayoutLoading" },
+		loaded: [{ file: `${APP_ROUTES}/analytics/layout.tsx`, component: "AnalyticsLayoutContent" }],
+	},
+	{
+		width: "page-wide",
+		fallback: { file: `${APP_ROUTES}/payroll/page.tsx`, component: "PayrollPageLoading" },
+		loaded: [
+			{ file: `${APP_ROUTES}/payroll/page.tsx`, component: "PayrollPageContent" },
+			{ file: `${APP_ROUTES}/payroll/payroll-failure-state.tsx`, component: "PayrollFailureState" },
+			{
+				file: "src/components/payroll/payroll-workspace.tsx",
+				component: "PayrollWorkspaceContent",
+			},
+			{
+				file: "src/components/payroll/payroll-closed-months-workspace.tsx",
+				component: "PayrollClosedMonthsWorkspace",
+			},
+		],
+	},
+	{
+		width: "page-canvas",
+		fallback: { file: `${APP_ROUTES}/scheduling/loading.tsx`, component: "SchedulingPageLoading" },
+		loaded: [{ file: `${APP_ROUTES}/scheduling/page.tsx`, component: "SchedulingPageContent" }],
+	},
 	{
 		width: "page-standard",
 		fallback: { file: `${SETTINGS_ROOT}/layout.tsx`, component: "SettingsLayout" },
@@ -1022,7 +1074,7 @@ function findMatchingSuspenseClose(source: string, openingTagEnd: number): numbe
 function findNamedFunctionBody(source: string, functionName: string): string | undefined {
 	const searchableSource = maskStrings(maskComments(source));
 	const declarationPattern = new RegExp(
-		`\\bfunction\\s+${escapeRegExp(functionName)}\\s*\\([^)]*\\)\\s*\\{`,
+		`\\bfunction\\s+${escapeRegExp(functionName)}\\s*\\([^)]*\\)\\s*(?::[^{};]*)?\\{`,
 	);
 	const declaration = declarationPattern.exec(searchableSource);
 
@@ -1682,6 +1734,28 @@ describe("low-risk route streaming boundaries", () => {
 				),
 				route.file,
 			).toBe(true);
+		},
+	);
+
+	it.each(CROSS_FILE_RESOLVED_SHELL_ROUTES.filter((route) => "fallbackGeometryGroups" in route))(
+		"loads $file in the columns and section order of the loaded page",
+		(route) => {
+			const loaded = findNamedFunctionBody(
+				readFileSync(appPath(route.resolvedComponentFile), "utf8"),
+				route.resolvedComponent,
+			);
+			const fallback = findNamedFunctionBody(
+				readFileSync(appPath(route.fallbackComponentFile), "utf8"),
+				route.fallbackComponent,
+			);
+
+			for (const body of [fallback, loaded]) {
+				const positions = route.fallbackGeometryGroups.map(
+					({ frameClass }) => body?.indexOf(`className="${frameClass}"`) ?? -1,
+				);
+				expect(positions).not.toContain(-1);
+				expect(positions).toEqual(positions.toSorted((first, second) => first - second));
+			}
 		},
 	);
 

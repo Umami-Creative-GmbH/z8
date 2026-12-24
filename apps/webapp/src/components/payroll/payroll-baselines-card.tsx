@@ -278,7 +278,7 @@ function BaselineDetail({
 					{availabilityExplanation(summary.availability, t)}
 				</p>
 			) : null}
-			<dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+			<dl className="grid gap-3 text-sm @xl/main:grid-cols-2 @3xl/main:grid-cols-3">
 				<div>
 					<dt className="text-muted-foreground">
 						{t("payroll.baselines.jobId", "Export job ID")}

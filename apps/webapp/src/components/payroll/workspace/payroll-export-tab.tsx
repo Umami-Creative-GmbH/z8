@@ -64,7 +64,7 @@ export function PayrollExportTab({
 	const [includeSettledDays, setIncludeSettledDays] = useState(false);
 	return (
 		<div className="flex flex-col gap-6">
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle role="heading" aria-level={2}>
 						{t("payroll.export.title", "Export payroll")}
@@ -76,11 +76,8 @@ export function PayrollExportTab({
 						)}
 					</CardDescription>
 				</CardHeader>
-				<CardContent
-					data-payroll-export-controls=""
-					className="grid gap-4 md:grid-cols-[minmax(0,22rem)_auto] md:items-end"
-				>
-					<div className="flex min-w-0 flex-col gap-2">
+				<CardContent data-payroll-export-controls="" className="flex flex-wrap items-end gap-4">
+					<div className="flex w-full min-w-0 max-w-[22rem] flex-col gap-2">
 						<Label htmlFor="payroll-export-target">
 							{t("payroll.export.target", "Payroll export target")}
 						</Label>
@@ -107,7 +104,7 @@ export function PayrollExportTab({
 						) : null}
 					</div>
 
-					<div className="grid gap-2 sm:grid-cols-2 md:flex">
+					<div className="grid w-full gap-2 @md/main:flex @md/main:w-auto @md/main:flex-wrap">
 						<Button
 							type="button"
 							variant="outline"
@@ -142,7 +139,7 @@ export function PayrollExportTab({
 						</Button>
 					</div>
 
-					<div className="flex flex-col gap-3 md:col-span-2">
+					<div className="flex w-full flex-col gap-3">
 						<div className="flex items-start gap-2">
 							<Checkbox
 								id="payroll-export-include-settled"

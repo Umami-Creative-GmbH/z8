@@ -42,7 +42,7 @@ export function ClosedMonthsSettings({ overview }: { overview: ClosedMonthsOverv
 	const [panel, setPanel] = useState<PanelState>(null);
 
 	return (
-		<div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+		<div className="grid items-start gap-6 @4xl/main:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
 			<Card>
 				<CardHeader>
 					<CardTitle>{t("settings.closedMonths.monthsTitle", "Months")}</CardTitle>
@@ -54,7 +54,7 @@ export function ClosedMonthsSettings({ overview }: { overview: ClosedMonthsOverv
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
-					<ul className="divide-y">
+					<ul className="max-w-2xl divide-y">
 						{overview.months.map((month) => {
 							const monthLabel = formatClosedMonthLabel(month.month, locale);
 							return (

@@ -102,7 +102,7 @@ export function FormerEmployeesExportCard({
 	}
 
 	return (
-		<Card className="max-w-md text-left">
+		<Card className="w-full max-w-xl text-left">
 			<CardHeader>
 				<CardTitle>
 					{t("payroll.formerEmployeesExport.title", "Export payroll for employees who have left")}

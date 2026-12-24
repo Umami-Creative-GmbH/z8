@@ -41,7 +41,7 @@ export function ReportSummaryCards({ reportData }: ReportSummaryCardsProps) {
 
 	return (
 		<div
-			className={`grid divide-y rounded-xl border bg-card md:grid-cols-2 md:divide-y-0 ${hasEarnings ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}
+			className={`grid divide-y rounded-xl border bg-card @2xl/main:grid-cols-2 @2xl/main:divide-y-0 ${hasEarnings ? "@4xl/main:grid-cols-5" : "@4xl/main:grid-cols-4"}`}
 		>
 			{/* Total Work Hours */}
 			<section className="min-w-0 space-y-3 p-4">

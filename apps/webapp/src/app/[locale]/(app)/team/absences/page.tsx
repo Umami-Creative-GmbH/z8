@@ -1,6 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { NoEmployeeError } from "@/components/errors/no-employee-error";
+import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { parseInstant } from "@/lib/datetime/temporal-core";
@@ -72,11 +73,9 @@ export async function TeamAbsencesPageContent({ searchParams }: TeamAbsencesPage
 
 	if (!currentEmployee) {
 		return (
-			<div className="@container/main flex flex-1 items-center justify-center p-6">
-				<div>
-					<h1 className="mb-4 text-2xl font-semibold">{title}</h1>
-					<NoEmployeeError feature={t("team.absences.feature", "manage team absences")} />
-				</div>
+			<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+				<PageHeader title={title} />
+				<NoEmployeeError feature={t("team.absences.feature", "manage team absences")} />
 			</div>
 		);
 	}

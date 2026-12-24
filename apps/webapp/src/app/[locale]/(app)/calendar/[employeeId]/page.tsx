@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { CalendarPageHeader } from "@/components/calendar/calendar-page-header";
+import { CalendarSkeleton } from "@/components/calendar/calendar-skeleton";
 import { LocalizedLoadingLabel } from "@/components/shells/localized-loading-label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarPageContent } from "../page";
 
 function CalendarPageLoading() {
@@ -16,11 +16,7 @@ function CalendarPageLoading() {
 				translationKey="common:loading.calendar"
 				fallback="Loading calendar"
 			/>
-			<div className="space-y-4">
-				<Skeleton className="h-8 w-52" />
-				<Skeleton className="h-5 w-80" />
-				<Skeleton className="h-[560px] w-full" />
-			</div>
+			<CalendarSkeleton />
 		</div>
 	);
 }
@@ -32,7 +28,7 @@ type CalendarEmployeePageProps = {
 
 export default function CalendarEmployeePage(props: CalendarEmployeePageProps) {
 	return (
-		<div className="page-frame-full flex min-h-0 flex-1 flex-col gap-4">
+		<div className="page-canvas flex min-h-0 flex-1 flex-col gap-4">
 			<CalendarPageHeader />
 			<Suspense fallback={<CalendarPageLoading />}>
 				<CalendarEmployeeContent {...props} />

@@ -68,7 +68,6 @@ describe("CalendarPageContent initial date", () => {
 			requestedDate: "2026-06-12",
 		});
 
-		expect(page.type).toBe("div");
-		expect(page.props.children.type).toBe("NoEmployeeError");
+		expect(page.type).toBe("NoEmployeeError");
 	});
 });

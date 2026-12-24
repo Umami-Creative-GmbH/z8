@@ -56,6 +56,7 @@ To place a new page: if you pan or plan on it, it is a canvas. If it is a dashbo
 - All three widths start at the same left edge and carry the shared gutters and vertical padding. Do not center page content, bound it with `max-w-*`, or add page gutters in children.
 - Each width is the container named `main`. Lay out columns inside a page with container variants such as `@5xl/main:grid-cols-3`, not viewport variants, because the navigation takes a varying share of the screen. The page root cannot query itself, so put these classes on its descendants.
 - `SettingsTabbedPage` and `SettingsPageSkeleton` take `width="standard"`.
+- Messages that stand in for a page, such as `NoEmployeeError`, sit at the left edge directly below the page title. `NoEmployeeError` bounds itself; do not center, stretch or wrap it.
 - A table that does not fit scrolls inside its card. The page is never widened for it.
 
 Use a split card (`<Card layout="split">`) for forms, rows of switches, short lists of a name plus an action, running text, and tables of up to three columns. It puts the title and help text in a 20rem column beside the content and footer, which take at most 56rem, and stacks them when the main container is narrower than 64rem. Keep `CardHeader` as its first child; a form may wrap the content and footer. Actions in the header sit below the help text. Other tables, record lists, and editors with side rails use a normal full-width card.

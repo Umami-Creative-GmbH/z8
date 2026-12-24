@@ -36,9 +36,9 @@ export function ProjectSummaryCards({
 
 	if (isSingleProject && project && summary) {
 		return (
-			<dl className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card sm:grid-cols-2 xl:grid-cols-4">
+			<dl className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card @xl/main:grid-cols-2 @4xl/main:grid-cols-4">
 				{/* Total Hours */}
-				<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 sm:last:border-r-0">
+				<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 @xl/main:last:border-r-0">
 					<div className="flex items-start justify-between gap-2">
 						<dt className="text-sm text-muted-foreground">
 							{t("reports.projects.cards.totalHours", "Total Hours")}
@@ -58,7 +58,7 @@ export function ProjectSummaryCards({
 				</div>
 
 				{/* Team Members */}
-				<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 sm:last:border-r-0">
+				<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 @xl/main:last:border-r-0">
 					<div className="flex items-start justify-between gap-2">
 						<dt className="text-sm text-muted-foreground">
 							{t("reports.projects.cards.teamMembers", "Team Members")}
@@ -76,7 +76,7 @@ export function ProjectSummaryCards({
 				</div>
 
 				{/* Budget Status */}
-				<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 sm:last:border-r-0">
+				<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 @xl/main:last:border-r-0">
 					<div className="flex items-start justify-between gap-2">
 						<dt className="text-sm text-muted-foreground">
 							{t("reports.projects.cards.budgetUsed", "Budget Used")}
@@ -101,7 +101,7 @@ export function ProjectSummaryCards({
 				</div>
 
 				{/* Daily Average */}
-				<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 sm:last:border-r-0">
+				<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 @xl/main:last:border-r-0">
 					<div className="flex items-start justify-between gap-2">
 						<dt className="text-sm text-muted-foreground">
 							{t("reports.projects.cards.dailyAverage", "Daily Average")}
@@ -122,9 +122,9 @@ export function ProjectSummaryCards({
 	}
 
 	return (
-		<dl className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card sm:grid-cols-2 xl:grid-cols-5">
+		<dl className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card @xl/main:grid-cols-2 @4xl/main:grid-cols-5">
 			{/* Total Projects */}
-			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 sm:last:border-r-0">
+			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 @xl/main:last:border-r-0">
 				<div className="flex items-start justify-between gap-2">
 					<dt className="text-sm text-muted-foreground">
 						{t("reports.projects.cards.totalProjects", "Total Projects")}
@@ -144,7 +144,7 @@ export function ProjectSummaryCards({
 			</div>
 
 			{/* Total Hours */}
-			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 sm:last:border-r-0">
+			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 @xl/main:last:border-r-0">
 				<div className="flex items-start justify-between gap-2">
 					<dt className="text-sm text-muted-foreground">
 						{t("reports.projects.cards.totalHours", "Total Hours")}
@@ -162,7 +162,7 @@ export function ProjectSummaryCards({
 			</div>
 
 			{/* Active Projects */}
-			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 sm:last:border-r-0">
+			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 @xl/main:last:border-r-0">
 				<div className="flex items-start justify-between gap-2">
 					<dt className="text-sm text-muted-foreground">
 						{t("reports.projects.cards.activeProjects", "Active Projects")}
@@ -180,7 +180,7 @@ export function ProjectSummaryCards({
 			</div>
 
 			{/* Over Budget */}
-			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 sm:last:border-r-0">
+			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 @xl/main:last:border-r-0">
 				<div className="flex items-start justify-between gap-2">
 					<dt className="text-sm text-muted-foreground">
 						{t("reports.projects.cards.overBudget", "Over Budget")}
@@ -198,7 +198,7 @@ export function ProjectSummaryCards({
 			</div>
 
 			{/* Overdue */}
-			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 sm:last:border-r-0">
+			<div className="min-w-0 space-y-2 border-b border-r p-4 last:border-b-0 @xl/main:last:border-r-0">
 				<div className="flex items-start justify-between gap-2">
 					<dt className="text-sm text-muted-foreground">
 						{t("reports.projects.cards.overdue", "Overdue")}

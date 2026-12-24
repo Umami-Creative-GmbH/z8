@@ -74,7 +74,7 @@ export function PayrollConfirmPaidCard({ t }: { t: PayrollTranslate }) {
 	}
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle role="heading" aria-level={2}>
 					{t("payroll.confirmPaid.title", "Confirm exports as paid")}
@@ -98,7 +98,7 @@ export function PayrollConfirmPaidCard({ t }: { t: PayrollTranslate }) {
 							return (
 								<li
 									key={exportToConfirm.jobId}
-									className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+									className="flex flex-col gap-2 py-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 								>
 									<div className="min-w-0">
 										<p className="font-medium tabular-nums">
@@ -127,7 +127,7 @@ export function PayrollConfirmPaidCard({ t }: { t: PayrollTranslate }) {
 										</p>
 									</div>
 									{paid ? (
-										<Badge variant="secondary" className="self-start sm:self-center">
+										<Badge variant="secondary" className="self-start @xl/main:self-center">
 											<IconCircleCheck aria-hidden="true" className="size-3.5" />
 											{t("payroll.confirmPaid.paid", "Settled")}
 										</Badge>

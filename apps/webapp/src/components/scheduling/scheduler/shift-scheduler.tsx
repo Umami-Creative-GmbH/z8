@@ -217,15 +217,15 @@ function PlannerShiftScheduler({
 				/>
 			)}
 
-			<div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 lg:flex-row">
+			<div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 @3xl/main:flex-row">
 				{/* Template sidebar for managers */}
-				<div className="order-2 lg:order-none">
+				<div className="order-2 @3xl/main:order-none">
 					<TemplateSidebar templates={templates} onSelectTemplate={createShift} />
 				</div>
 
 				{/* Main calendar */}
 				{/* `isolate` keeps Schedule-X's z-indexes (sticky header 100) below dialogs and sheets. */}
-				<div className="relative isolate h-[36rem] min-w-0 overflow-auto rounded-lg border lg:flex-1">
+				<div className="relative isolate h-[36rem] min-w-0 overflow-auto rounded-lg border @3xl/main:flex-1">
 					<div className="h-full min-w-[42rem]">
 						<ScheduleXPortalCalendar
 							calendarApp={calendar}
