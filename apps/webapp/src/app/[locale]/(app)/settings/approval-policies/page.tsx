@@ -116,13 +116,13 @@ async function ApprovalPoliciesSettingsContent() {
 
 	return (
 		<SettingsTabbedPage
+			width="standard"
 			key={organizationId}
 			title={t("settings.navigation.approval.title", "Approval")}
 			description={t(
 				"settings.approvalSettings.pageDescription",
 				"Configure who approves requests, when overdue approvals escalate, and which approval issues need follow-up.",
 			)}
-			measure
 			tabs={tabs}
 		/>
 	);

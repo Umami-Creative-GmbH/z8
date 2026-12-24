@@ -85,7 +85,7 @@ export function VacationLeaveReviewCard({
 		);
 	if (!reviews?.length) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.vacation.leaveReview.title", "Leave under review")}</CardTitle>
 				<CardDescription>

@@ -32,19 +32,21 @@ export function RetiredPoliciesAwaitingDesignation({ organizationId }: { organiz
 
 	if (isError)
 		return (
-			<SettingsLoadError
-				message={t(
-					"settings.vacation.retiredPolicies.loadFailed",
-					"Deactivated policies awaiting a leave-expiry designation could not be loaded.",
-				)}
-				onRetry={() => void refetch()}
-				isRetrying={isFetching}
-			/>
+			<div className="max-w-xl">
+				<SettingsLoadError
+					message={t(
+						"settings.vacation.retiredPolicies.loadFailed",
+						"Deactivated policies awaiting a leave-expiry designation could not be loaded.",
+					)}
+					onRetry={() => void refetch()}
+					isRetrying={isFetching}
+				/>
+			</div>
 		);
 	if (!data?.length) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconArchive aria-hidden="true" className="size-5" />

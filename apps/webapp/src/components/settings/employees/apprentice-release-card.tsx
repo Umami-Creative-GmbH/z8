@@ -151,7 +151,7 @@ export function ApprenticeReleaseCard(props: ApprenticeReleaseCardProps) {
 	if (!data || (!data.isApprentice && data.releases.length === 0)) return null;
 
 	return (
-		<Card layout={props.view === "employee" ? "split" : "default"}>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconSchool className="size-5" aria-hidden="true" />

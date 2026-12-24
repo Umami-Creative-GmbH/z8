@@ -294,7 +294,7 @@ export function PasskeyManagement({
 
 	if (variant === "card") {
 		return (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle as="h2">{title}</CardTitle>
 					<CardDescription>{description}</CardDescription>

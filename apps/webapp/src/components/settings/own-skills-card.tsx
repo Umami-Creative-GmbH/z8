@@ -19,7 +19,7 @@ export function OwnSkillsCard({ ownSkills }: { ownSkills: OwnSkills }) {
 	const formatDate = (day: string) => formatPlainDate(parsePlainDate(day), locale, "dateMedium");
 
 	return (
-		<Card id="skills" className="scroll-mt-6">
+		<Card layout="split" id="skills" className="scroll-mt-6">
 			<CardHeader>
 				<CardTitle>{t("settings.profile.skills.title", "My skills")}</CardTitle>
 				<CardDescription>

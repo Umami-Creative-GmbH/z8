@@ -154,7 +154,7 @@ export function HistoricalVacationUsageCard({
 		setBusy(false);
 	}
 	return (
-		<Card className="lg:col-span-3" aria-busy={busy}>
+		<Card layout="split" aria-busy={busy}>
 			<CardHeader>
 				<CardTitle>
 					{t("settings.vacation.historical.title", "Previously taken vacation")}
@@ -168,7 +168,7 @@ export function HistoricalVacationUsageCard({
 			</CardHeader>
 			<CardContent className="space-y-4">
 				<form
-					className="grid gap-4 md:grid-cols-2"
+					className="grid gap-4 @2xl/main:grid-cols-2"
 					onSubmit={(event) => {
 						event.preventDefault();
 						void form.handleSubmit();
@@ -279,7 +279,7 @@ export function HistoricalVacationUsageCard({
 						}}
 					>
 						{(field) => (
-							<TFormItem className="md:col-span-2">
+							<TFormItem className="@2xl/main:col-span-2">
 								<TFormLabel>
 									{t("settings.vacation.historical.reason", "Source and review reason")}
 								</TFormLabel>
@@ -309,7 +309,7 @@ export function HistoricalVacationUsageCard({
 						)}
 					</form.Field>
 					{context && (
-						<p className="break-words text-sm text-muted-foreground md:col-span-2">
+						<p className="break-words text-sm text-muted-foreground @2xl/main:col-span-2">
 							{t(
 								"settings.vacation.historical.coverage",
 								"Recorded total: {days} days. Historical coverage: {start} to {end}. Coverage stays fixed if tracking dates change.",
@@ -322,7 +322,7 @@ export function HistoricalVacationUsageCard({
 						</p>
 					)}
 					{context?.lastReason && (
-						<p className="break-words text-sm text-muted-foreground md:col-span-2">
+						<p className="break-words text-sm text-muted-foreground @2xl/main:col-span-2">
 							{t("settings.vacation.historical.lastReview", "Last review: {reason}", {
 								reason: context.lastReason,
 							})}

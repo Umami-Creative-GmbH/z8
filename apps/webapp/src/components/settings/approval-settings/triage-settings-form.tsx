@@ -85,7 +85,7 @@ export function ApprovalTriageSettingsForm({
 		"Enter a whole number from 0 to 60 minutes.",
 	);
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.approvalTriage.title", "Approval triage")}
@@ -110,7 +110,7 @@ export function ApprovalTriageSettingsForm({
 				>
 					<fieldset
 						aria-busy={pending}
-						className="grid min-w-0 gap-6 sm:grid-cols-2"
+						className="grid min-w-0 gap-6 @2xl/main:grid-cols-2"
 					>
 						<legend className="sr-only">
 							{t("settings.approvalTriage.thresholds", "Triage thresholds")}

@@ -316,7 +316,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/roles/page.tsx",
 		fallbackComponent: "CustomRolesSettingsPageLoading",
 		contentComponent: "CustomRolesSettingsPageContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-4",
+		fallbackFrameClass: "page-standard flex-1 space-y-6",
 		fallbackAriaLabel: "Loading custom role settings",
 	},
 	{
@@ -335,7 +335,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/locations/page.tsx",
 		fallbackComponent: "LocationSettingsPageLoading",
 		contentComponent: "LocationSettingsPageContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-4",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-4",
 		fallbackAriaLabel: "Loading location settings",
 	},
 	{
@@ -347,7 +347,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/skills/page.tsx",
 		fallbackComponent: "SkillsSettingsPageLoading",
 		contentComponent: "SkillsSettingsPageContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-4",
+		fallbackFrameClass: "page-standard flex-1 space-y-6",
 		fallbackAriaLabel: "Loading skill settings",
 	},
 	{
@@ -688,7 +688,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/settings/wellness/page.tsx",
 		fallbackComponent: "WellnessPageLoading",
 		contentComponent: "WellnessPageContent",
-		fallbackFrameClass: "page-frame",
+		fallbackFrameClass: "page-standard flex-1 space-y-6",
 		fallbackAriaLabel: "Loading wellness settings",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -784,7 +784,108 @@ const IDENTITY_SETUP: PageWidthSource = {
 	component: "IdentitySettingsContent",
 };
 
+/** People and organization settings: each route's fallback and the components that replace it (#2398). */
+const PEOPLE_SETTINGS_ROUTES: readonly PageWidthContract[] = [
+	{
+		fallback: ["page.tsx", "SettingsPage"],
+		loaded: [["page.tsx", "SettingsPageContent"]],
+	},
+	{
+		fallback: ["organization/page.tsx", "OrganizationsPageLoading"],
+		loaded: [
+			["organization/page.tsx", "OrganizationsPageContent"],
+			["@/organization/organizations-page-client.tsx", "OrganizationsPageClient"],
+		],
+	},
+	{
+		fallback: ["roles/page.tsx", "CustomRolesSettingsPageLoading"],
+		loaded: [["roles/page.tsx", "CustomRolesSettingsPageContent"]],
+	},
+	{
+		fallback: ["vacation/page.tsx", "VacationSettingsLoading"],
+		loaded: [["@/settings/vacation/absence-settings-tabs.tsx", "AbsenceSettingsTabs"]],
+	},
+	{
+		fallback: ["vacation/employees/[employeeId]/page.tsx", "EmployeeAllowanceEditPage"],
+		loaded: [
+			[
+				"vacation/employees/[employeeId]/employee-allowance-edit-page-client.tsx",
+				"EmployeeAllowanceEditor",
+			],
+			[
+				"vacation/employees/[employeeId]/severe-disability-page-client.tsx",
+				"SevereDisabilityPageClient",
+			],
+		],
+	},
+	{
+		fallback: ["vacation/severe-disability/page.tsx", "SevereDisabilityPickerPage"],
+		loaded: [["vacation/severe-disability/page.tsx", "SevereDisabilityPickerContent"]],
+	},
+	{
+		fallback: ["contracts/page.tsx", "ContractsPageLoading"],
+		loaded: [["@/settings/contracts/contracts-hub-client.tsx", "ContractsHubClient"]],
+	},
+	{
+		fallback: ["custom-fields/page.tsx", "CustomFieldsSettingsPageLoading"],
+		loaded: [["custom-fields/page.tsx", "CustomFieldsSettingsPageContent"]],
+	},
+	{
+		fallback: ["locations/page.tsx", "LocationSettingsPageLoading"],
+		loaded: [["@/settings/location-management.tsx", "LocationManagement"]],
+	},
+	{
+		// The loaded page also shows this skeleton while its own data loads.
+		fallback: ["@/settings/location-detail-skeleton.tsx", "LocationDetailSkeleton"],
+		loaded: [["@/settings/location-detail.tsx", "LocationDetail"]],
+	},
+	{
+		fallback: ["approval-policies/approval-settings-loading.tsx", "ApprovalSettingsLoading"],
+		loaded: [["approval-policies/page.tsx", "ApprovalPoliciesSettingsContent"]],
+	},
+	{
+		fallback: ["compliance/works-council/page.tsx", "WorksCouncilSettingsPageLoading"],
+		loaded: [["compliance/works-council/page.tsx", "WorksCouncilSettingsPageContent"]],
+	},
+	{
+		fallback: ["implementation-checklist/page.tsx", "ImplementationChecklistPageLoading"],
+		loaded: [["implementation-checklist/page.tsx", "ImplementationChecklistPageContent"]],
+	},
+	{
+		fallback: ["skills/page.tsx", "SkillsSettingsPageLoading"],
+		loaded: [["@/settings/skill-catalog-management.tsx", "SkillCatalogManagement"]],
+	},
+	{
+		// These pages have no fallback of their own, so the settings layout's applies.
+		fallback: ["layout.tsx", "SettingsLayout"],
+		loaded: [
+			["profile/page.tsx", "ProfilePage"],
+			["security/page.tsx", "SecuritySettingsPage"],
+			["notifications/page.tsx", "NotificationsSettingsPage"],
+		],
+	},
+	{
+		fallback: ["wellness/page.tsx", "WellnessPageLoading"],
+		loaded: [["wellness/page.tsx", "WellnessPageContent"]],
+	},
+	{
+		fallback: ["my-data/page.tsx", "MyDataPageLoading"],
+		loaded: [["my-data/page.tsx", "MyDataPageContent"]],
+	},
+].map(({ fallback, loaded }) => {
+	const source = ([file, component]: string[]): PageWidthSource => ({
+		file: file.startsWith("@/") ? file.replace("@", "src/components") : `${SETTINGS_ROOT}/${file}`,
+		component,
+	});
+	return {
+		width: "page-standard",
+		fallback: source(fallback),
+		loaded: loaded.map(source) as [PageWidthSource, ...PageWidthSource[]],
+	};
+});
+
 const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [
+	...PEOPLE_SETTINGS_ROUTES,
 	{
 		width: "page-standard",
 		fallback: { file: `${SETTINGS_ROOT}/layout.tsx`, component: "SettingsLayout" },
@@ -1022,7 +1123,7 @@ function findMatchingSuspenseClose(source: string, openingTagEnd: number): numbe
 function findNamedFunctionBody(source: string, functionName: string): string | undefined {
 	const searchableSource = maskStrings(maskComments(source));
 	const declarationPattern = new RegExp(
-		`\\bfunction\\s+${escapeRegExp(functionName)}\\s*\\([^)]*\\)\\s*\\{`,
+		`\\bfunction\\s+${escapeRegExp(functionName)}\\s*\\((?:[^()]|\\([^()]*\\))*\\)\\s*\\{`,
 	);
 	const declaration = declarationPattern.exec(searchableSource);
 

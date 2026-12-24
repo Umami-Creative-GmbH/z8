@@ -76,7 +76,7 @@ export function LocationManagement({
 	};
 
 	return (
-		<div className="page-frame flex flex-1 flex-col gap-4">
+		<div className="page-standard flex flex-1 flex-col gap-4">
 			<PageHeader
 				title={t("settings.locations.title", "Locations")}
 				description={t(
@@ -104,7 +104,7 @@ export function LocationManagement({
 					</CardContent>
 				</Card>
 			) : isError && !locationsResult ? (
-				<Alert variant="destructive">
+				<Alert variant="destructive" className="max-w-xl">
 					<IconAlertTriangle aria-hidden="true" />
 					<AlertTitle>
 						{t("settings.locations.loadFailed", "Locations could not be loaded")}

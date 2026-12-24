@@ -314,16 +314,18 @@ export function AssignmentManager({
 	const deletion = useHolidayAssignmentDeletion(organizationId);
 
 	if (data.isLoading) {
-		return <AssignmentManagerSkeleton />;
+		return <AssignmentManagerSkeleton layout="split" />;
 	}
 
 	if (data.error) {
 		return (
-			<SettingsLoadError
-				message={t("settings.holidays.assignments.loadError", "Failed to load assignments")}
-				onRetry={data.retry}
-				isRetrying={data.isRefetching}
-			/>
+			<div className="max-w-xl">
+				<SettingsLoadError
+					message={t("settings.holidays.assignments.loadError", "Failed to load assignments")}
+					onRetry={data.retry}
+					isRetrying={data.isRefetching}
+				/>
+			</div>
 		);
 	}
 

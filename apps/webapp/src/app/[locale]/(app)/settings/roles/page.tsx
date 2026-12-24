@@ -15,6 +15,7 @@ async function CustomRolesSettingsPageContent() {
 
 	return (
 		<SettingsTabbedPage
+			width="standard"
 			key={organizationId}
 			title={t("settings.roles.title", "Custom Roles")}
 			defaultTab="roles"
@@ -45,7 +46,7 @@ async function CustomRolesSettingsPageContent() {
 function CustomRolesSettingsPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame flex flex-1 flex-col gap-4"
+			className="page-standard flex-1 space-y-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.customRoleSettings",
@@ -53,14 +54,12 @@ function CustomRolesSettingsPageLoading() {
 			}}
 		>
 			{/* Mirrors SettingsTabbedPage: heading and description, tabs, then the table panel. */}
-			<div className="space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-48" aria-hidden="true" />
-					<Skeleton className="h-5 w-full max-w-xl" aria-hidden="true" />
-				</div>
-				<Skeleton className="h-9 w-64 max-w-full" aria-hidden="true" />
-				<Skeleton className="h-64 w-full" aria-hidden="true" />
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-48" aria-hidden="true" />
+				<Skeleton className="h-5 w-full max-w-xl" aria-hidden="true" />
 			</div>
+			<Skeleton className="h-9 w-64 max-w-full" aria-hidden="true" />
+			<Skeleton className="h-64 w-full" aria-hidden="true" />
 		</LoadingRegion>
 	);
 }

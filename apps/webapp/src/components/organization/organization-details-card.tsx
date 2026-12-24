@@ -124,7 +124,7 @@ export function OrganizationDetailsCard({
 		<>
 			<Card>
 				<CardHeader>
-					<div className="flex items-start justify-between gap-3">
+					<div className="flex items-start justify-between gap-3 @5xl/main:justify-start @5xl/main:gap-8">
 						<div className="flex min-w-0 items-start gap-4">
 							{/* Hidden file input */}
 							<input

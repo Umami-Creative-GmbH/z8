@@ -85,7 +85,7 @@ export function OwnKioskPinCard() {
 	if (!status?.hasEmployee) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle as="h2" className="flex items-center gap-2">
 					<IconDeviceTablet className="size-5" aria-hidden="true" />

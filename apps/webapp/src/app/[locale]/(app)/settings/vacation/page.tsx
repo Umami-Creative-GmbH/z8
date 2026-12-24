@@ -117,6 +117,7 @@ async function VacationSettingsContent() {
 function VacationSettingsLoading() {
 	return (
 		<SettingsPageSkeleton
+			width="standard"
 			variant="list"
 			label={{
 				labelKey: "common.loadingRegions.vacationSettings",

@@ -198,91 +198,89 @@ export function SkillCatalogManagement({
 	};
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.skills.title", "Skills & Qualifications")}
-					description={t(
-						"settings.skills.description",
-						"Manage skills and certifications that can be assigned to employees",
-					)}
-					actions={
-						canManageCatalog ? (
-							<Button onClick={handleCreate}>
-								<IconPlus className="mr-2 size-4" aria-hidden="true" />
-								{t("settings.skills.addSkill", "Add Skill")}
-							</Button>
-						) : undefined
-					}
-				/>
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.skills.title", "Skills & Qualifications")}
+				description={t(
+					"settings.skills.description",
+					"Manage skills and certifications that can be assigned to employees",
+				)}
+				actions={
+					canManageCatalog ? (
+						<Button onClick={handleCreate}>
+							<IconPlus className="mr-2 size-4" aria-hidden="true" />
+							{t("settings.skills.addSkill", "Add Skill")}
+						</Button>
+					) : undefined
+				}
+			/>
 
-				{/* Content */}
-				<Card>
-					<CardHeader>
-						<CardTitle>{t("settings.skills.catalog", "Skill Catalog")}</CardTitle>
-						<CardDescription>
-							{t(
-								"settings.skills.catalogDescription",
-								"Define skills that can be required for subareas and shift templates",
-							)}
-						</CardDescription>
-					</CardHeader>
-					<SkillCatalogResults
-						isLoading={isLoading}
-						isError={isError}
-						error={error}
-						isFetching={isFetching}
-						refetch={refetch}
-						skills={skills}
-						canManageCatalog={canManageCatalog}
-						handleCreate={handleCreate}
-						handleEdit={handleEdit}
-						handleDelete={handleDelete}
-						deleting={deleteMutation.isPending}
-					/>
-				</Card>
-
-				{canManageCatalog && reminderLeadDays !== undefined ? (
-					<SkillReminderSettingsCard leadDays={reminderLeadDays} />
-				) : null}
-
-				{/* Create/Edit ActionPanel */}
-				{canManageCatalog ? (
-					<SkillDialog
-						organizationId={organizationId}
-						skill={editingSkill}
-						open={dialogOpen}
-						onOpenChange={setDialogOpen}
-						onSuccess={handleSuccess}
-					/>
-				) : null}
-
-				{canManageCatalog ? (
-					<DeleteConfirmDialog
-						open={deleteTarget !== null}
-						onOpenChange={(open) => {
-							if (!open) setDeleteTarget(null);
-						}}
-						title={t("settings.skills.deleteDialog.title", "Delete skill?")}
-						description={t(
-							"settings.skills.deleteDialog.description",
-							'"{name}" will be removed from the skill catalog.',
-							{ name: deleteTarget?.name ?? "" },
+			{/* Content */}
+			<Card>
+				<CardHeader>
+					<CardTitle>{t("settings.skills.catalog", "Skill Catalog")}</CardTitle>
+					<CardDescription>
+						{t(
+							"settings.skills.catalogDescription",
+							"Define skills that can be required for subareas and shift templates",
 						)}
-						confirmLabel={t("settings.skills.deleteDialog.confirm", "Delete skill")}
-						isDeleting={deleteMutation.isPending}
-						error={
-							deleteMutation.isError
-								? deleteMutation.error.message ||
-									t("settings.skills.deleteError", "Failed to delete skill")
-								: null
-						}
-						onConfirm={() => {
-							if (deleteTarget && !deleteMutation.isPending) deleteMutation.mutate(deleteTarget.id);
-						}}
-					/>
-				) : null}
-			</div>
+					</CardDescription>
+				</CardHeader>
+				<SkillCatalogResults
+					isLoading={isLoading}
+					isError={isError}
+					error={error}
+					isFetching={isFetching}
+					refetch={refetch}
+					skills={skills}
+					canManageCatalog={canManageCatalog}
+					handleCreate={handleCreate}
+					handleEdit={handleEdit}
+					handleDelete={handleDelete}
+					deleting={deleteMutation.isPending}
+				/>
+			</Card>
+
+			{canManageCatalog && reminderLeadDays !== undefined ? (
+				<SkillReminderSettingsCard leadDays={reminderLeadDays} />
+			) : null}
+
+			{/* Create/Edit ActionPanel */}
+			{canManageCatalog ? (
+				<SkillDialog
+					organizationId={organizationId}
+					skill={editingSkill}
+					open={dialogOpen}
+					onOpenChange={setDialogOpen}
+					onSuccess={handleSuccess}
+				/>
+			) : null}
+
+			{canManageCatalog ? (
+				<DeleteConfirmDialog
+					open={deleteTarget !== null}
+					onOpenChange={(open) => {
+						if (!open) setDeleteTarget(null);
+					}}
+					title={t("settings.skills.deleteDialog.title", "Delete skill?")}
+					description={t(
+						"settings.skills.deleteDialog.description",
+						'"{name}" will be removed from the skill catalog.',
+						{ name: deleteTarget?.name ?? "" },
+					)}
+					confirmLabel={t("settings.skills.deleteDialog.confirm", "Delete skill")}
+					isDeleting={deleteMutation.isPending}
+					error={
+						deleteMutation.isError
+							? deleteMutation.error.message ||
+								t("settings.skills.deleteError", "Failed to delete skill")
+							: null
+					}
+					onConfirm={() => {
+						if (deleteTarget && !deleteMutation.isPending) deleteMutation.mutate(deleteTarget.id);
+					}}
+				/>
+			) : null}
 		</div>
 	);
 }

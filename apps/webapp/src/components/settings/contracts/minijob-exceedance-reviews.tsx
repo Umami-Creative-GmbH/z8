@@ -231,7 +231,7 @@ export function MinijobExceedanceReviews({
 	if (query.isLoading || (reviews.length === 0 && !query.isError && !showWhenEmpty)) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconAlertTriangle className="size-5 text-warning" aria-hidden="true" />
@@ -305,7 +305,7 @@ function ReviewList({
 							{minijobExceedanceLabel(review.detail.exceedance, t)}
 						</Badge>
 					</div>
-					<dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+					<dl className="grid gap-x-6 gap-y-1 text-sm @2xl/main:grid-cols-2">
 						<div className="flex justify-between gap-2">
 							<dt className="text-muted-foreground">
 								{t("settings.contracts.minijob.review.total", "Earnings incl. planned shifts")}

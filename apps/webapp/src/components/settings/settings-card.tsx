@@ -135,10 +135,10 @@ function SettingsCardHeader({
 }) {
 	return (
 		<CardHeader>
-			<div className="flex items-start justify-between gap-4">
+			<div className="flex min-w-0 items-start justify-between gap-4">
 				<div className="min-w-0 flex-1">
 					<div className="flex flex-wrap items-center gap-2">
-						<CardTitle className={cn("text-lg", titleClassName)}>{title}</CardTitle>
+						<CardTitle className={cn("hyphens-auto text-lg leading-snug", titleClassName)}>{title}</CardTitle>
 						{badge}
 					</div>
 					<CardDescription className="mt-1.5">{description}</CardDescription>

@@ -93,7 +93,7 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 	);
 
 	return (
-		<Card layout={props.view === "employee" ? "split" : "default"}>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconCalendarOff className="size-5 text-primary" aria-hidden="true" />

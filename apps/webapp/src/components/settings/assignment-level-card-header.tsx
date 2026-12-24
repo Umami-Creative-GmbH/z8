@@ -22,16 +22,13 @@ export function AssignmentLevelCardHeader({
 }: AssignmentLevelCardHeaderProps) {
 	return (
 		<CardHeader>
-			<div className="flex min-w-0 items-center gap-2">
+			{/* In the narrow column of a split card the help text wraps, so the icon stays with the title. */}
+			<div className="flex min-w-0 items-center gap-2 @5xl/main:items-start">
 				<LevelIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
 				<div className="min-w-0">
-					<CardTitle as={headingLevel} className="text-base">
+					<CardTitle as={headingLevel} className="flex flex-wrap items-center gap-x-2 text-base">
 						{title}
-						{count !== undefined && count > 0 ? (
-							<Badge variant="secondary" className="ml-2">
-								{count}
-							</Badge>
-						) : null}
+						{count !== undefined && count > 0 ? <Badge variant="secondary">{count}</Badge> : null}
 					</CardTitle>
 					<CardDescription>{description}</CardDescription>
 				</div>

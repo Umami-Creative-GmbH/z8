@@ -104,7 +104,7 @@ export function YouthSectorExceptionsSection({
 	const findings = reviewItemsWith(query.data ?? [], "jarbschg_sector_exception");
 	if (query.isLoading || (findings.length === 0 && !query.isError && !showWhenEmpty)) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconMoonStars className="size-5" aria-hidden="true" />
@@ -243,7 +243,7 @@ function YouthSectorExceptionItem({
 			/>
 			{!finding.acknowledgeable || finding.acknowledgementStatus === "current" ? null : open ? (
 				<form
-					className="grid gap-3 sm:grid-cols-2"
+					className="grid gap-3 @2xl/main:grid-cols-2"
 					onSubmit={(event) => {
 						event.preventDefault();
 						event.stopPropagation();
@@ -265,7 +265,7 @@ function YouthSectorExceptionItem({
 								}}
 							>
 								{(field) => (
-									<TFormItem className="gap-1.5 sm:col-span-2">
+									<TFormItem className="gap-1.5 @2xl/main:col-span-2">
 										<TFormLabel hasError={fieldHasError(field)}>
 											{t(
 												"settings.contracts.reviews.youth.section14PermissionLabel",
@@ -304,7 +304,7 @@ function YouthSectorExceptionItem({
 							{/* The acknowledgeable hours are the union of every § 14 permission for the
 							    minor's age; that the chosen one applies, Abs. 4 does not exclude it and
 							    the minor is past full-time schooling, the admin confirms. */}
-							<p className="text-muted-foreground text-sm sm:col-span-2">
+							<p className="text-muted-foreground text-sm @2xl/main:col-span-2">
 								{t(
 									"settings.contracts.reviews.youth.nightConfirmsPermission",
 									"Recording this confirms that the chosen permission applies to this work at the minor's age, and that § 14 Abs. 4 does not exclude it: no work after 20:00 under Abs. 2 Nr. 1–3 on the day before a vocational school day whose lessons start before 09:00. It also confirms that the minor is no longer subject to full-time compulsory schooling (§ 2 Abs. 3) or works during school holidays, at most four weeks per calendar year (§ 5 Abs. 4); otherwise the rules for children apply and no exception does.",
@@ -325,7 +325,7 @@ function YouthSectorExceptionItem({
 						}}
 					>
 						{(field) => (
-							<TFormItem className="gap-1.5 sm:col-span-2">
+							<TFormItem className="gap-1.5 @2xl/main:col-span-2">
 								<TFormLabel hasError={fieldHasError(field)}>
 									{t(
 										"settings.contracts.reviews.youth.reason",
@@ -347,7 +347,7 @@ function YouthSectorExceptionItem({
 						validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
 					>
 						{(field) => (
-							<TFormItem className="gap-1.5 sm:col-span-2">
+							<TFormItem className="gap-1.5 @2xl/main:col-span-2">
 								<TFormLabel hasError={fieldHasError(field)}>
 									{t(
 										"settings.contracts.reviews.youth.legalNote",
@@ -364,7 +364,7 @@ function YouthSectorExceptionItem({
 							</TFormItem>
 						)}
 					</form.Field>
-					<div className="flex gap-2 sm:col-span-2">
+					<div className="flex gap-2 @2xl/main:col-span-2">
 						<Button type="submit" size="sm" disabled={mutation.isPending}>
 							{mutation.isPending ? (
 								<IconLoader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />

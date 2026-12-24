@@ -884,7 +884,7 @@ function NotificationSettingsView({
 
 	if (!matrix) {
 		return (
-			<Card>
+			<Card className="max-w-xl">
 				<CardContent className="flex flex-col items-start gap-3">
 					<p className="text-sm" role="alert">
 						{t(
@@ -908,8 +908,8 @@ function NotificationSettingsView({
 		<div className="space-y-6">
 			{/* Push notification setup card - show when supported but not subscribed */}
 			{isPushSupported && !isPushSubscribed && pushPermission !== "denied" && (
-				<Card className="border-primary/30 bg-primary/5">
-					<CardHeader className="pb-3">
+				<Card layout="split" className="border-primary/30 bg-primary/5">
+					<CardHeader>
 						<div className="flex items-center gap-2">
 							<IconDeviceMobile className="size-5 shrink-0 text-primary" aria-hidden="true" />
 							<CardTitle className="text-base">
@@ -939,8 +939,8 @@ function NotificationSettingsView({
 
 			{/* Push blocked warning - show when permission is denied */}
 			{isPushSupported && pushPermission === "denied" && (
-				<Card className="border-warning/40 bg-warning/5">
-					<CardHeader className="pb-3">
+				<Card layout="split" className="border-warning/40 bg-warning/5">
+					<CardHeader>
 						<div className="flex items-center gap-2">
 							<IconExclamationCircle className="size-5 text-warning" aria-hidden="true" />
 							<CardTitle className="text-base">
@@ -1028,8 +1028,8 @@ function NotificationSettingsView({
 
 			{/* Notification categories */}
 			{NOTIFICATION_CATEGORIES.map((category) => (
-				<Card key={category.id}>
-					<CardHeader className="pb-3">
+				<Card layout="split" key={category.id}>
+					<CardHeader>
 						<div className="flex items-center gap-2">
 							<category.icon className="size-5 text-muted-foreground" aria-hidden="true" />
 							<CardTitle className="text-base">
@@ -1045,7 +1045,7 @@ function NotificationSettingsView({
 							{category.types.map((type) => (
 								<div
 									key={type}
-									className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3 sm:flex-row sm:items-center sm:justify-between"
+									className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3 @2xl/main:flex-row @2xl/main:items-center @2xl/main:justify-between"
 								>
 									<span className="text-sm font-medium">{getTypeLabel(type)}</span>
 									<div className="flex max-w-full flex-wrap items-center gap-3">
@@ -1131,8 +1131,8 @@ function NotificationSettingsSkeleton() {
 	return (
 		<div className="space-y-6">
 			{[1, 2, 3].map((i) => (
-				<Card key={i}>
-					<CardHeader className="pb-3">
+				<Card layout="split" key={i}>
+					<CardHeader>
 						<Skeleton className="h-5 w-32" />
 						<Skeleton className="h-4 w-48" />
 					</CardHeader>

@@ -67,7 +67,7 @@ export function WeekStartSettings({ currentWeekStartDay, onUpdate }: WeekStartSe
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.weekStart.title", "Week Starts On")}</CardTitle>
 				<CardDescription>
@@ -78,7 +78,7 @@ export function WeekStartSettings({ currentWeekStartDay, onUpdate }: WeekStartSe
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<div className="space-y-2">
+				<div className="max-w-md space-y-2">
 					<Label htmlFor="week-start-day">
 						{t("settings.weekStart.label", "First day of the week")}
 					</Label>

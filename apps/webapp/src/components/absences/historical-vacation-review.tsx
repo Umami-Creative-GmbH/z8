@@ -43,7 +43,7 @@ export function HistoricalDatedHistoryAcknowledgement({
 	const { t } = useTranslate();
 	const { dateLabel, periodLabel } = useHistoryLabels();
 	return (
-		<fieldset className="space-y-3 rounded-md border p-3 md:col-span-2">
+		<fieldset className="space-y-3 rounded-md border p-3 @2xl/main:col-span-2">
 			<legend className="px-1 text-sm font-medium">
 				{t(
 					"settings.vacation.historical.excludedHistory",

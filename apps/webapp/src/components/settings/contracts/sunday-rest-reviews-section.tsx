@@ -74,7 +74,7 @@ export function SundayRestReviewsSection({
 	if (reviews.length === 0 && !shown) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconCalendarOff className="size-5" aria-hidden="true" />
@@ -480,14 +480,14 @@ function SundayRestAcknowledgement({
 		<form
 			noValidate
 			aria-busy={mutation.isPending}
-			className="grid gap-3 sm:grid-cols-2"
+			className="grid gap-3 @2xl/main:grid-cols-2"
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
 				void form.handleSubmit();
 			}}
 		>
-			<p className="text-muted-foreground text-sm sm:col-span-2">
+			<p className="text-muted-foreground text-sm @2xl/main:col-span-2">
 				{type === "arbzg_replacement_rest"
 					? t(
 							"settings.contracts.reviews.sundayRest.replacementRestHint",
@@ -521,7 +521,7 @@ function SundayRestAcknowledgement({
 				}}
 			>
 				{(field) => (
-					<TFormItem className="sm:col-span-2">
+					<TFormItem className="@2xl/main:col-span-2">
 						<TFormLabel hasError={fieldHasError(field)}>
 							{type === "arbzg_replacement_rest"
 								? t(
@@ -547,7 +547,7 @@ function SundayRestAcknowledgement({
 				validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
 			>
 				{(field) => (
-					<TFormItem className="sm:col-span-2">
+					<TFormItem className="@2xl/main:col-span-2">
 						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.contracts.reviews.sundayRest.legalNote", "Legal note (optional)")}
 						</TFormLabel>
@@ -563,7 +563,7 @@ function SundayRestAcknowledgement({
 					</TFormItem>
 				)}
 			</form.Field>
-			<div className="flex gap-2 sm:col-span-2">
+			<div className="flex gap-2 @2xl/main:col-span-2">
 				<Button type="submit" size="sm" disabled={mutation.isPending}>
 					{mutation.isPending ? (
 						<IconLoader2

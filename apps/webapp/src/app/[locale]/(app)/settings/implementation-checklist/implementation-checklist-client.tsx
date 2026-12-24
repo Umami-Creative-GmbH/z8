@@ -131,12 +131,12 @@ export function ImplementationChecklistClient({ checklist }: ImplementationCheck
 				/>
 			) : null}
 
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardDescription>
 						{t("settings.implementationChecklist.progress.label", "Setup progress")}
 					</CardDescription>
-					<CardTitle className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+					<CardTitle className="flex flex-col gap-2 @2xl/main:flex-row @2xl/main:items-end @2xl/main:justify-between @5xl/main:flex-col @5xl/main:items-start">
 						<span>
 							{t(
 								"settings.implementationChecklist.progress.completedCount",
@@ -169,7 +169,7 @@ export function ImplementationChecklistClient({ checklist }: ImplementationCheck
 				</CardContent>
 			</Card>
 
-			<div className="grid gap-4 lg:grid-cols-2">
+			<div className="grid gap-4 @3xl/main:grid-cols-2 @6xl/main:grid-cols-3">
 				{checklist.items.map((item) => {
 					const itemPending = pendingItemId === item.id;
 					const confirmationLapsed = manualConfirmationLapsed(item.manualConfirmation);
@@ -189,14 +189,14 @@ export function ImplementationChecklistClient({ checklist }: ImplementationCheck
 							key={item.id}
 							className={cn(
 								"shadow-none",
-								(showsGoLiveDetail || firstWorkflows) && "lg:col-span-2",
+								(showsGoLiveDetail || firstWorkflows) && "@3xl/main:col-span-full",
 							)}
 						>
 							<CardHeader>
 								<div className="flex items-start gap-3">
 									<StatusMarker status={item.status} />
 									<div className="min-w-0 flex-1 space-y-2">
-										<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+										<div className="flex flex-col gap-2 @xl/card-header:flex-row @xl/card-header:items-start @xl/card-header:justify-between">
 											<div className="space-y-1">
 												<CardTitle>
 													<h2 className="text-base font-semibold">

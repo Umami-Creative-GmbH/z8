@@ -484,7 +484,7 @@ function MigrationAndDepartureReviews({
 			)}
 
 			{/* Queue Controls */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<div>

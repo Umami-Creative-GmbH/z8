@@ -12,6 +12,7 @@ export function AbsenceSettingsTabs({
 	const { t } = useTranslate();
 	return (
 		<SettingsTabbedPage
+			width="standard"
 			title={t("nav.absences", "Absences")}
 			defaultTab="vacation"
 			tabs={[

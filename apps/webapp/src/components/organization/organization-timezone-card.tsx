@@ -80,7 +80,7 @@ export function OrganizationTimezoneCard({
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2>{t("organization.timezone.title", "Timezone")}</h2>
@@ -93,7 +93,7 @@ export function OrganizationTimezoneCard({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<div className="flex flex-col gap-2">
+				<div className="flex max-w-md flex-col gap-2">
 					<div className="flex items-center justify-between">
 						<Label htmlFor="timezone-picker">
 							{t("organization.timezone.default", "Default Timezone")}
