@@ -53,7 +53,9 @@ setting**, not tenant policy or execution authorization. It defaults to inactive
 Only enable it after all affected organizations can safely stop legacy scheduling.
 
 - Worker setup explicitly removes all four `cron-cron:<provider>-escalation`
-  BullMQ schedulers, even when `ENABLE_CRON_JOBS=false`.
+  BullMQ schedulers, even when `ENABLE_CRON_JOBS=false`. It also removes entries that
+  BullMQ 5 left for these jobs under an MD5 key (#2393); a job whose old entry could not
+  be removed is reported as failed, not retired.
 - Every later reconciliation, including platform-admin schedule changes, removes
   rather than upserts those schedulers while the setting remains enabled.
 - An already absent scheduler is successful retirement. Redis errors are logged
