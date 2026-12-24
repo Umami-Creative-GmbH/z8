@@ -19,8 +19,8 @@ const SPLIT_LAYOUT = [
 	"@5xl/main:*:col-start-2 @5xl/main:*:data-[slot=card-header]:col-start-1 @5xl/main:*:data-[slot=card-header]:row-span-full",
 	"@5xl/main:[&>[data-slot=card-header]~*~*]:mt-6",
 	"@5xl/main:*:data-[slot=card-header]:grid-cols-1! @5xl/main:*:data-[slot=card-header]:content-start",
-	"@5xl/main:**:data-[slot=card-title]:leading-snug",
-	"@5xl/main:**:data-[slot=card-action]:col-start-1 @5xl/main:**:data-[slot=card-action]:row-span-1 @5xl/main:**:data-[slot=card-action]:row-start-auto @5xl/main:**:data-[slot=card-action]:mt-2 @5xl/main:**:data-[slot=card-action]:justify-self-start",
+	"@5xl/main:[&>[data-slot=card-header]_[data-slot=card-title]]:leading-snug",
+	"@5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:col-start-1 @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-span-1 @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-start-auto @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:mt-2 @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:justify-self-start",
 ];
 
 type CardLayout = "default" | "split";

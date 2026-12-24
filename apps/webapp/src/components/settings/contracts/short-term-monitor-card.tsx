@@ -526,7 +526,7 @@ function AgriculturalDeclarationForm({
 			</form.Field>
 			<form.Field name="effectiveFrom">
 				{(f) => (
-					<TFormItem>
+					<TFormItem className="max-w-md">
 						<TFormLabel htmlFor={f.name}>
 							{t("settings.contracts.shortTerm.declaration.from", "Effective from")}
 						</TFormLabel>
@@ -542,7 +542,7 @@ function AgriculturalDeclarationForm({
 			</form.Field>
 			<form.Field name="establishmentNumber">
 				{(f) => (
-					<TFormItem>
+					<TFormItem className="max-w-md">
 						<TFormLabel htmlFor={f.name}>
 							{t("settings.contracts.shortTerm.declaration.number", "Betriebsnummer (8 digits)")}
 						</TFormLabel>
