@@ -4,7 +4,8 @@
  * loopback Redis/Valkey, e.g.
  *
  *   docker run -d --rm --name z8-cron-valkey -p 127.0.0.1:6399:6379 valkey/valkey:8
- *   LEGACY_ESCALATION_REDIS_TEST_URL=redis://127.0.0.1:6399 bun run test:unit superseded-schedulers.redis
+ *   LEGACY_ESCALATION_REDIS_TEST_URL=redis://127.0.0.1:6399 \
+ *     bun run --filter webapp test superseded-schedulers.redis
  *
  * Every test uses its own queue name and obliterates it afterwards.
  */

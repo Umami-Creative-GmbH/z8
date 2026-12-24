@@ -151,7 +151,7 @@ describe("cron schedule reconciliation", () => {
 		expect(fakeQueue.removeJobScheduler).not.toHaveBeenCalled();
 	});
 
-	it("keeps an installed schedule successful and logs when the cleanup fails (#2393)", async () => {
+	it("keeps an installed schedule successful and logs when one old entry cannot be removed (#2393)", async () => {
 		const fakeQueue = queue({
 			schedulers: [
 				{ key: "old-export", name: "cron:export", pattern: "0 * * * *" },
@@ -161,14 +161,17 @@ describe("cron schedule reconciliation", () => {
 		fakeQueue.removeJobScheduler.mockImplementation((key: string) =>
 			key === "old-export" ? Promise.reject(new Error("Redis unavailable")) : Promise.resolve(true),
 		);
-		const schedules = {
-			"cron:export": { pattern: "0 * * * *" },
-			"cron:vacation": { pattern: "0 0 * * *" },
-		} as never;
-		const reconciled = [{ jobName: "cron:export" }, { jobName: "cron:vacation" }];
 
-		expect(await reconcileCronSchedules({ queue: fakeQueue as never, schedules })).toEqual({
-			reconciled,
+		const result = await reconcileCronSchedules({
+			queue: fakeQueue as never,
+			schedules: {
+				"cron:export": { pattern: "0 * * * *" },
+				"cron:vacation": { pattern: "0 0 * * *" },
+			} as never,
+		});
+
+		expect(result).toEqual({
+			reconciled: [{ jobName: "cron:export" }, { jobName: "cron:vacation" }],
 			retired: [],
 			failed: [],
 		});
@@ -177,15 +180,26 @@ describe("cron schedule reconciliation", () => {
 			expect.objectContaining({ jobName: "cron:export", key: "old-export" }),
 			expect.any(String),
 		);
+	});
 
-		loggerError.mockClear();
+	it("keeps an installed schedule successful and logs when the entries cannot be read (#2393)", async () => {
+		const fakeQueue = queue();
 		fakeQueue.getJobSchedulers.mockRejectedValueOnce(new Error("Redis unavailable"));
-		expect(await reconcileCronSchedules({ queue: fakeQueue as never, schedules })).toEqual({
-			reconciled,
+
+		const result = await reconcileCronSchedules({
+			queue: fakeQueue as never,
+			schedules: { "cron:export": { pattern: "0 * * * *" } } as never,
+		});
+
+		expect(result).toEqual({
+			reconciled: [{ jobName: "cron:export" }],
 			retired: [],
 			failed: [],
 		});
-		expect(loggerError).toHaveBeenCalledOnce();
+		expect(loggerError).toHaveBeenCalledWith(
+			expect.objectContaining({ jobNames: ["cron:export"] }),
+			expect.any(String),
+		);
 	});
 
 	it("does not call a job retired while its old entry still runs (#2393)", async () => {

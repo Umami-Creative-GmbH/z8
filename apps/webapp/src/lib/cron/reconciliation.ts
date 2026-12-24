@@ -84,9 +84,9 @@ async function installOrRetireScheduler(
  * Removes every scheduler entry that runs one of these jobs under another key than
  * `cron-<jobName>` (#2393). BullMQ 5 stored `queue.add(..., { repeat })` under an MD5 key, and
  * BullMQ 6 keeps running such an entry as a scheduler of its own, next to the current one.
- * `removeJobScheduler` deletes the entry together with its pending delayed job. A run that is
- * already due or active still finishes, but BullMQ schedules no next one for a missing entry,
- * so a worker of an older version cannot bring it back by processing it.
+ * `removeJobScheduler` deletes the entry together with its delayed job. A run a worker has already
+ * picked up still finishes, but BullMQ schedules no next one for a missing entry, so a worker of
+ * an older version cannot bring it back by processing it.
  *
  * Only call it for jobs whose own scheduler is installed or retired. Never throws: a failure is
  * logged and returned by job name, and the next reconciliation retries it.
@@ -95,8 +95,8 @@ async function removeSupersededSchedulers(
 	queue: CronQueue,
 	jobNames: readonly CronJobName[],
 ): Promise<Map<CronJobName, string>> {
-	const failed = new Map<CronJobName, string>();
-	if (jobNames.length === 0) return failed;
+	const cleanupErrors = new Map<CronJobName, string>();
+	if (jobNames.length === 0) return cleanupErrors;
 
 	let schedulers: Awaited<ReturnType<CronQueue["getJobSchedulers"]>>;
 	try {
@@ -120,11 +120,11 @@ async function removeSupersededSchedulers(
 					{ error, jobName, key, pattern },
 					"Failed to remove superseded cron scheduler entry",
 				);
-				failed.set(jobName, errorMessage(error));
+				cleanupErrors.set(jobName, errorMessage(error));
 			}
 		}),
 	);
-	return failed;
+	return cleanupErrors;
 }
 
 /** Superseded entries go last, so a job never ends up without a schedule. */
