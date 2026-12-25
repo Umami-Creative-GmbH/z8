@@ -65,7 +65,6 @@ export async function GET(_request: NextRequest) {
 							providerAccountId: conn.providerAccountId,
 							calendarId: conn.calendarId,
 							pushEnabled: conn.pushEnabled,
-							conflictDetectionEnabled: conn.conflictDetectionEnabled,
 							lastSyncAt: conn.lastSyncAt,
 							lastSyncError: conn.lastSyncError,
 							createdAt: conn.createdAt,

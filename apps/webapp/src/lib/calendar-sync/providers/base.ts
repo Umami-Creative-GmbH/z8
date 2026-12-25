@@ -14,7 +14,6 @@ import type {
 	CalendarProviderCredentials,
 	CalendarProviderError,
 	CreateEventResult,
-	ExternalCalendarEvent,
 	OAuthAuthorizationParams,
 	OAuthCallbackParams,
 	OAuthTokens,
@@ -70,17 +69,6 @@ export interface ICalendarProvider {
 	// ============================================
 	// CALENDAR OPERATIONS
 	// ============================================
-
-	/**
-	 * Fetch events from external calendar in a date range
-	 * Used for conflict detection (read-only)
-	 */
-	fetchEvents(
-		credentials: CalendarProviderCredentials,
-		calendarId: string,
-		startDate: Date,
-		endDate: Date,
-	): Effect.Effect<ExternalCalendarEvent[], CalendarProviderError>;
 
 	/**
 	 * Create a new event in external calendar

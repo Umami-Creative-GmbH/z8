@@ -15,7 +15,6 @@ import {
 	type CalendarProviderCredentials,
 	CalendarProviderError,
 	type CreateEventResult,
-	type ExternalCalendarEvent,
 	NotFoundError,
 	type OAuthAuthorizationParams,
 	type OAuthCallbackParams,
@@ -107,27 +106,6 @@ function getClientSecret(): string {
 		);
 	}
 	return clientSecret;
-}
-
-function parseGoogleEvent(event: GoogleEvent): ExternalCalendarEvent {
-	const isAllDay = !!event.start.date;
-	const startDate = isAllDay ? new Date(event.start.date!) : new Date(event.start.dateTime!);
-	const endDate = isAllDay ? new Date(event.end.date!) : new Date(event.end.dateTime!);
-
-	return {
-		id: event.id,
-		title: event.summary ?? "(No title)",
-		description: event.description,
-		startDate,
-		endDate,
-		isAllDay,
-		status: event.status,
-		visibility: event.visibility === "confidential" ? "private" : (event.visibility ?? "default"),
-		location: event.location,
-		attendees: event.attendees?.map((a) => a.email),
-		iCalUID: event.iCalUID,
-		etag: event.etag,
-	};
 }
 
 async function handleGoogleApiError(response: Response): Promise<CalendarProviderError> {
@@ -320,48 +298,6 @@ export class GoogleCalendarProvider implements ICalendarProvider {
 	// ============================================
 	// CALENDAR OPERATIONS
 	// ============================================
-
-	fetchEvents(
-		credentials: CalendarProviderCredentials,
-		calendarId: string,
-		startDate: Date,
-		endDate: Date,
-	): Effect.Effect<ExternalCalendarEvent[], CalendarProviderError> {
-		return Effect.tryPromise({
-			try: async () => {
-				const url = new URL(
-					`${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`,
-				);
-				url.searchParams.set("timeMin", startDate.toISOString());
-				url.searchParams.set("timeMax", endDate.toISOString());
-				url.searchParams.set("singleEvents", "true");
-				url.searchParams.set("orderBy", "startTime");
-				url.searchParams.set("maxResults", "250");
-
-				const response = await fetch(url.toString(), {
-					headers: { Authorization: `Bearer ${credentials.accessToken}` },
-				});
-
-				if (!response.ok) {
-					throw await handleGoogleApiError(response);
-				}
-
-				const data = (await response.json()) as { items?: GoogleEvent[] };
-				return (data.items ?? []).map(parseGoogleEvent);
-			},
-			catch: (error) => {
-				if (error instanceof CalendarProviderError) {
-					return error;
-				}
-				return new CalendarProviderError(
-					"google",
-					"FETCH_EVENTS_FAILED",
-					"Failed to fetch calendar events",
-					error,
-				);
-			},
-		});
-	}
 
 	createEvent(
 		credentials: CalendarProviderCredentials,

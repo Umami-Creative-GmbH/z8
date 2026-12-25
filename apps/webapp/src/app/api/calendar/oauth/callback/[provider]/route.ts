@@ -206,7 +206,6 @@ async function handleCalendarOAuthCallback(
 					calendarId: "primary", // Default to primary calendar
 					isActive: true,
 					pushEnabled: true,
-					conflictDetectionEnabled: true,
 					updatedAt: new Date(),
 				})
 				.returning({ id: calendarConnection.id });

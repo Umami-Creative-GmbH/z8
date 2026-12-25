@@ -36,10 +36,6 @@ export const integrationsFieldGuide: PersonalDataFieldGuide = (t) => {
 					"personalDataExport.readme.fields.integrations.calendarConnections.pushEnabled",
 					"Whether the app adds your absences to that calendar.",
 				),
-				conflict_detection_enabled: t(
-					"personalDataExport.readme.fields.integrations.calendarConnections.conflictDetectionEnabled",
-					"Whether the app checks that calendar for conflicting appointments.",
-				),
 				last_sync_at: t(
 					"personalDataExport.readme.fields.integrations.calendarConnections.lastSyncAt",
 					"When the app last synchronized with the calendar (UTC).",
