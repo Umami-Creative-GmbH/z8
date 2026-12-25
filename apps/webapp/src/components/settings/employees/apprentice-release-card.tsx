@@ -168,7 +168,10 @@ export function ApprenticeReleaseCard(props: ApprenticeReleaseCardProps) {
 				) : (
 					<ul className="divide-y rounded-md border">
 						{data.releases.map((release) => (
-							<li key={release.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
+							<li
+								key={release.id}
+								className="flex flex-col gap-2 p-3 @xl/main:flex-row @xl/main:items-start"
+							>
 								<div className="flex min-w-0 flex-1 flex-col gap-1">
 									<div className="flex flex-wrap items-center gap-2">
 										<IconCalendarCheck

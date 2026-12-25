@@ -97,8 +97,8 @@ export function ApprovalInboxToolbar({
 	};
 
 	return (
-		<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+		<div className="flex flex-col gap-4 @4xl/main:flex-row @4xl/main:items-center @4xl/main:justify-between">
+			<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-center @xl/main:gap-4">
 				<div className="flex items-center gap-2">
 					<Checkbox
 						checked={allSelected}
@@ -116,7 +116,7 @@ export function ApprovalInboxToolbar({
 					</span>
 				</div>
 
-				<div className="relative w-full sm:w-72">
+				<div className="relative w-full @xl/main:w-72">
 					<IconSearch
 						className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
 						aria-hidden="true"

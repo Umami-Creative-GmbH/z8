@@ -181,7 +181,7 @@ function ReportRowContent({ row }: { row: ReportHistoryRow }) {
 					</p>
 				)}
 			</div>
-			<div className="text-sm sm:text-right">
+			<div className="text-sm @xl/main:text-right">
 				<p className="font-medium tabular-nums">
 					<span className="sr-only">
 						{t("travelExpenses.history.reimbursable", "Reimbursable to you")}:{" "}
@@ -244,7 +244,7 @@ function ClaimRowContent({ row }: { row: LegacyClaimHistoryRow }) {
 					</div>
 				)}
 			</div>
-			<div className="text-sm sm:text-right">
+			<div className="text-sm @xl/main:text-right">
 				<p className="font-medium tabular-nums">
 					<span className="sr-only">{t("travelExpenses.history.claimed", "Claimed")}: </span>
 					{formatMoney(locale, row.amount.amount, row.amount.currency)}
@@ -280,11 +280,11 @@ function HistoryList({ rows, busy }: { rows: ExpenseHistoryRow[]; busy: boolean 
 			{rows.map((row) => (
 				<li
 					key={`${row.source}:${row.id}`}
-					className="relative flex flex-col gap-2 px-6 py-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-start sm:gap-3"
+					className="relative flex flex-col gap-2 px-6 py-4 transition-colors hover:bg-muted/50 @xl/main:flex-row @xl/main:items-start @xl/main:gap-3"
 				>
 					<div className="flex min-w-0 flex-1 gap-3">
 						<RowIcon row={row} />
-						<div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-3">
+						<div className="flex min-w-0 flex-1 flex-col gap-1 @xl/main:flex-row @xl/main:gap-3">
 							{row.source === "report" ? (
 								<ReportRowContent row={row} />
 							) : (
@@ -292,7 +292,7 @@ function HistoryList({ rows, busy }: { rows: ExpenseHistoryRow[]; busy: boolean 
 							)}
 						</div>
 					</div>
-					<div className="flex shrink-0 items-start gap-1 pl-11 sm:pl-0">
+					<div className="flex shrink-0 items-start gap-1 pl-11 @xl/main:pl-0">
 						{row.reimbursement === "reimbursed" ? (
 							<ReimbursedBadge />
 						) : (

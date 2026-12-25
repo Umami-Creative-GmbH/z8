@@ -63,7 +63,7 @@ export function WorkBalanceRecalculationCard({
 			</CardHeader>
 			<CardContent>
 				{isPending ? (
-					<Button disabled className="w-full sm:w-auto">
+					<Button disabled className="w-full @xl/main:w-auto">
 						<IconRefresh className="mr-2 size-4" aria-hidden="true" />
 						{t("settings.workBalanceRecalculation.queued", "Recalculation Queued")}
 					</Button>
@@ -75,7 +75,7 @@ export function WorkBalanceRecalculationCard({
 								"Confirm before queueing this recalculation.",
 							)}
 						</p>
-						<div className="flex flex-col gap-2 sm:flex-row">
+						<div className="flex flex-col gap-2 @xl/main:flex-row">
 							<Button variant="outline" onClick={() => setIsConfirming(false)}>
 								{t("common.cancel", "Cancel")}
 							</Button>
@@ -86,7 +86,7 @@ export function WorkBalanceRecalculationCard({
 						</div>
 					</div>
 				) : (
-					<Button onClick={() => setIsConfirming(true)} className="w-full sm:w-auto">
+					<Button onClick={() => setIsConfirming(true)} className="w-full @xl/main:w-auto">
 						<IconRefresh className="mr-2 size-4" aria-hidden="true" />
 						{t("settings.workBalanceRecalculation.recalculate", "Recalculate Work Balance")}
 					</Button>

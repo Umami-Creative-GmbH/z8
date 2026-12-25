@@ -718,7 +718,7 @@ function RequestCard({
 			tabIndex={targetId ? -1 : undefined}
 			className="scroll-mt-24 p-4 outline-none focus:ring-2 focus:ring-ring focus:ring-inset md:px-5"
 		>
-			<div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-6">
+			<div className="grid gap-3 @2xl/main:grid-cols-[minmax(0,1fr)_auto] @2xl/main:items-start @2xl/main:gap-6">
 				<div className="flex min-w-0 gap-3">
 					<RequestTypeIcon sourceType={item.sourceType} />
 					<div className="min-w-0 flex-1 space-y-1">
@@ -1033,8 +1033,8 @@ function RequestAction({
 	}
 
 	return (
-		<div className="grid gap-2 md:justify-items-end">
-			<div className="flex flex-wrap gap-2 md:justify-end">
+		<div className="grid gap-2 @2xl/main:justify-items-end">
+			<div className="flex flex-wrap gap-2 @2xl/main:justify-end">
 				{canCancel ? (
 					<AlertDialog>
 						<AlertDialogTrigger asChild>

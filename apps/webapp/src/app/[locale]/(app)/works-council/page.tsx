@@ -142,7 +142,7 @@ function WorksCouncilPageLoading() {
 				<Skeleton aria-hidden="true" className="h-8 w-64" />
 				<Skeleton aria-hidden="true" className="h-4 w-96 max-w-full" />
 			</div>
-			<div className="grid gap-4 md:grid-cols-3">
+			<div className="grid gap-4 @2xl/main:grid-cols-3">
 				<Skeleton aria-hidden="true" className="h-28 w-full" />
 				<Skeleton aria-hidden="true" className="h-28 w-full" />
 				<Skeleton aria-hidden="true" className="h-28 w-full" />

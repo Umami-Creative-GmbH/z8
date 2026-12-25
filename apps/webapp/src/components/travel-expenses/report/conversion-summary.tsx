@@ -46,7 +46,7 @@ export function ConversionSummary({
 	const locale = useLocale();
 	const { reimbursement } = conversion;
 	return (
-		<div className="space-y-1 text-sm">
+		<div className="@container space-y-1 text-sm">
 			<p className="flex flex-wrap items-center gap-2">
 				<IconArrowsExchange aria-hidden="true" className="size-4 text-muted-foreground" />
 				<span>
@@ -64,7 +64,7 @@ export function ConversionSummary({
 			) : conversion.basis === "reference_rate" ? (
 				<ReferenceRateDetails conversion={conversion} />
 			) : (
-				<dl className="grid gap-x-3 gap-y-0.5 text-muted-foreground sm:grid-cols-[auto_1fr]">
+				<dl className="grid gap-x-3 gap-y-0.5 text-muted-foreground @sm:grid-cols-[auto_1fr]">
 					<dt>{t("travelExpenses.report.conversion.rate", "Rate")}</dt>
 					<dd className="tabular-nums">
 						{t("travelExpenses.report.conversion.rateValue", "1 {base} = {value} {quote}", {
@@ -113,7 +113,7 @@ function ReferenceRateDetails({
 	const locale = useLocale();
 	const fallback = conversion.rateDate < conversion.expenseDate;
 	return (
-		<dl className="grid gap-x-3 gap-y-0.5 text-muted-foreground sm:grid-cols-[auto_1fr]">
+		<dl className="grid gap-x-3 gap-y-0.5 text-muted-foreground @sm:grid-cols-[auto_1fr]">
 			<dt>{t("travelExpenses.report.conversion.source", "Source")}</dt>
 			<dd>
 				{t(

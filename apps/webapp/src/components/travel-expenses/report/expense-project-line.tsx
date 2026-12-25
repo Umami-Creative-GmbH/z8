@@ -23,7 +23,7 @@ export function ExpenseProjectLine({ project }: { project: ExpenseProjectSummary
 	const { t } = useTranslate();
 	const locale = useLocale();
 	return (
-		<div className="mt-1 space-y-1 text-sm">
+		<div className="@container mt-1 space-y-1 text-sm">
 			<p className="flex flex-wrap items-center gap-2">
 				<IconBriefcase aria-hidden="true" className="size-4 text-muted-foreground" />
 				<span>
@@ -43,7 +43,7 @@ export function ExpenseProjectLine({ project }: { project: ExpenseProjectSummary
 				)}
 			</p>
 			{project.exception && (
-				<dl className="grid gap-x-3 gap-y-0.5 pl-6 text-muted-foreground sm:grid-cols-[auto_1fr]">
+				<dl className="grid gap-x-3 gap-y-0.5 pl-6 text-muted-foreground @sm:grid-cols-[auto_1fr]">
 					<dt>{t("travelExpenses.report.project.exceptionDates", "Covers")}</dt>
 					<dd>
 						{formatPlainDateRange(locale, project.exception.validFrom, project.exception.validTo)}

@@ -219,7 +219,7 @@ function CopyValue({
 	copyLabel?: string;
 }) {
 	return (
-		<div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+		<div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 			<div className="min-w-0 space-y-0.5">
 				<p className="text-muted-foreground text-xs">{label}</p>
 				<code translate="no" className="block break-all font-mono text-sm">

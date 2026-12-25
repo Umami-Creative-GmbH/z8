@@ -142,7 +142,7 @@ function RehireNeededNotice({
 	return (
 		<div
 			role="status"
-			className="flex flex-col gap-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm sm:flex-row sm:items-center"
+			className="flex flex-col gap-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm @xl/main:flex-row @xl/main:items-center"
 		>
 			<IconUserExclamation aria-hidden className="size-5 shrink-0 text-warning" />
 			<p className="flex-1">

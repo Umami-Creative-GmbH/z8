@@ -65,7 +65,7 @@ export function EmergencyContactsCard({
 					) : null}
 				</div>
 			</CardHeader>
-			<CardContent className="space-y-4" aria-busy={refreshing}>
+			<CardContent className="@container space-y-4" aria-busy={refreshing}>
 				{editing ? (
 					<EmergencyContactsForm
 						view={view}
@@ -87,7 +87,7 @@ export function EmergencyContactsCard({
 				) : (
 					<>
 						{view.emergencyContacts.length > 0 ? (
-							<ul className="grid gap-3 sm:grid-cols-2">
+							<ul className="grid gap-3 @md:grid-cols-2">
 								{view.emergencyContacts.map((contact) => (
 									<li key={contact.id} className="rounded-md border p-3">
 										<p className="font-medium break-words">{contact.name}</p>

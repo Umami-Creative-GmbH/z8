@@ -7,7 +7,7 @@ import { EquipmentOverviewHeader } from "./equipment-overview-header";
 
 function HeaderSkeleton() {
 	return (
-		<div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+		<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:justify-between">
 			<div className="space-y-2">
 				<Skeleton aria-hidden="true" className="h-8 w-48" />
 				<Skeleton aria-hidden="true" className="h-4 w-80 max-w-full" />
