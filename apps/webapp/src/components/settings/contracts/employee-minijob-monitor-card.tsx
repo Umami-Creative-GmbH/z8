@@ -258,7 +258,7 @@ function AddOffsetForm({
 				void form.handleSubmit();
 			}}
 		>
-			<div className="grid gap-4 sm:grid-cols-3">
+			<div className="grid gap-4 @2xl/main:grid-cols-3">
 				<form.Field
 					name="fromMonth"
 					validators={{

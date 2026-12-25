@@ -15,42 +15,40 @@ async function PositionCaptureSettingsPageContent() {
 	]);
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<PageHeader
-					title={t("settings.positionCapture.title", "Position capture")}
-					description={t(
-						"settings.positionCapture.description",
-						"Record positions with employees' own clock events, with their consent",
-					)}
-				/>
-				{result.success ? (
-					<PositionCaptureSettings data={result.data} />
-				) : (
+		<div className="page-standard min-w-0 space-y-6">
+			<PageHeader
+				title={t("settings.positionCapture.title", "Position capture")}
+				description={t(
+					"settings.positionCapture.description",
+					"Record positions with employees' own clock events, with their consent",
+				)}
+			/>
+			{result.success ? (
+				<PositionCaptureSettings data={result.data} />
+			) : (
+				<div className="max-w-xl">
 					<SettingsLoadError
 						message={t(
 							"settings.positionCapture.loadFailed",
 							"Position capture settings could not be loaded",
 						)}
 					/>
-				)}
-			</div>
+				</div>
+			)}
 		</div>
 	);
 }
 
 function PositionCaptureSettingsPageLoading() {
 	return (
-		<div className="page-frame" aria-busy="true">
-			<div className="page-measure min-w-0 space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-56" />
-					<Skeleton className="h-5 w-full max-w-xl" />
-				</div>
-				<Skeleton className="h-9 w-56" />
-				<Skeleton className="h-80 w-full" />
-				<Skeleton className="h-48 w-full" />
+		<div className="page-standard min-w-0 space-y-6" aria-busy="true">
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-56" />
+				<Skeleton className="h-5 w-full max-w-xl" />
 			</div>
+			<Skeleton className="h-9 w-56" />
+			<Skeleton className="h-80 w-full" />
+			<Skeleton className="h-48 w-full" />
 		</div>
 	);
 }

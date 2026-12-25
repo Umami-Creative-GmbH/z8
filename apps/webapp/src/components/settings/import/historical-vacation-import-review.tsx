@@ -88,7 +88,7 @@ function ImportMappingForm({
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t(
@@ -127,7 +127,7 @@ function ImportMappingForm({
 									<select
 										name={field.name}
 										autoComplete="off"
-										className="mt-1 w-full rounded-md border bg-background p-2"
+										className="mt-1 block w-full max-w-md rounded-md border bg-background p-2"
 										value={field.state.value}
 										onBlur={field.handleBlur}
 										onChange={(event) => {
@@ -153,7 +153,7 @@ function ImportMappingForm({
 								</label>
 							)}
 						</form.Field>
-						<div className="grid gap-3 sm:grid-cols-2">
+						<div className="grid gap-3 @xl/main:grid-cols-2">
 							{(["startPeriod", "endPeriod"] as const).map((name) => (
 								<form.Field key={name} name={`mappings[${index}].${name}`}>
 									{(field) => (
@@ -170,7 +170,7 @@ function ImportMappingForm({
 											<select
 												name={field.name}
 												autoComplete="off"
-												className="mt-1 w-full rounded-md border bg-background p-2"
+												className="mt-1 block w-full max-w-md rounded-md border bg-background p-2"
 												value={field.state.value}
 												onBlur={field.handleBlur}
 												onChange={(event) => {
@@ -238,6 +238,7 @@ function ImportMappingForm({
 					{(busy) => (
 						<Button
 							type="button"
+							className="h-auto max-w-full whitespace-normal py-2"
 							disabled={busy || !reviewed}
 							onClick={() => void form.handleSubmit()}
 						>

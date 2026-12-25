@@ -454,8 +454,8 @@ export function SubmitReportPanel({
 	const hintId = `${reportId}-submit-hint`;
 
 	return (
-		<section className="flex flex-col gap-3 rounded-xl border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-			<p id={hintId} className="text-sm text-muted-foreground">
+		<section className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-6 shadow-sm">
+			<p id={hintId} className="min-w-0 flex-[1_1_16rem] text-sm text-muted-foreground">
 				{submitHint(t, blocker)}
 			</p>
 			<Button

@@ -44,7 +44,7 @@ export function GoLiveReadinessCard({
 				: IconCloudOff;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2 className="font-semibold text-base">

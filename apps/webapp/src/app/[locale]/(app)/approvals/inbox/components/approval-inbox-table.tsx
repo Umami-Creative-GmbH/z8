@@ -133,12 +133,12 @@ export function ApprovalInboxTable({
 							<div
 								key={item.id}
 								className={cn(
-									"grid w-full grid-cols-[2.25rem_minmax(0,1fr)] gap-4 px-4 py-4 transition-colors hover:bg-muted/40 md:items-center",
+									"grid w-full grid-cols-[2.25rem_minmax(0,1fr)] gap-4 px-4 py-4 transition-colors hover:bg-muted/40 @3xl/main:items-center",
 									isSelected && "bg-muted/30",
 									isFetching && "opacity-70",
 								)}
 							>
-								<div className="flex items-start md:items-center">
+								<div className="flex items-start @3xl/main:items-center">
 									<Checkbox
 										checked={isSelected}
 										onCheckedChange={(checked) =>
@@ -153,7 +153,7 @@ export function ApprovalInboxTable({
 								<button
 									type="button"
 									onClick={() => onRowClick(item)}
-									className="grid min-w-0 gap-4 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:grid-cols-[minmax(12rem,1.1fr)_minmax(12rem,1.4fr)_8rem] md:items-center"
+									className="grid min-w-0 gap-4 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 @3xl/main:grid-cols-[minmax(12rem,1.1fr)_minmax(12rem,1.4fr)_8rem] @3xl/main:items-center"
 									aria-label={t(
 										"approvals:approvals.openDetailsFor",
 										"Open details for {title}",
@@ -220,7 +220,7 @@ export function ApprovalInboxTable({
 										)}
 									</div>
 
-									<div className="text-muted-foreground text-sm md:text-right">
+									<div className="text-muted-foreground text-sm @3xl/main:text-right">
 										{getAgeLabel(t, item.timing.ageDays)}
 									</div>
 								</button>

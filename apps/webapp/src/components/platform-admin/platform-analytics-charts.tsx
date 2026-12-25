@@ -9,9 +9,12 @@ import {
 	ChartTooltip,
 	ChartTooltipContent,
 } from "@/components/ui/chart";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
+import { withBucketLabels } from "@/lib/platform-analytics/bucket-labels";
 import type { PlatformAnalyticsData, PlatformAnalyticsPoint } from "@/lib/platform-analytics/types";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
+import { type AnalyticsValueFormat, useAnalyticsValueFormat } from "./use-analytics-value-format";
 
 const CartesianGrid = dynamic(() => import("recharts").then((mod) => mod.CartesianGrid), {
 	ssr: false,
@@ -59,20 +62,6 @@ const metricConfig = {
 	},
 };
 
-const euroCurrencyFormatter = new Intl.NumberFormat("en", {
-	style: "currency",
-	currency: "EUR",
-	maximumFractionDigits: 0,
-});
-// Yearly kiosk seats cost €1.50, so MRR can carry cents (#886): show them instead of rounding.
-const euroCentsCurrencyFormatter = new Intl.NumberFormat("en", {
-	style: "currency",
-	currency: "EUR",
-	minimumFractionDigits: 2,
-	maximumFractionDigits: 2,
-});
-const englishNumberFormatter = new Intl.NumberFormat("en");
-
 type MetricKey = keyof typeof metricConfig;
 type Translate = ReturnType<typeof useTranslate>["t"];
 
@@ -94,13 +83,13 @@ export function PlatformAnalyticsCharts({ data }: { data: PlatformAnalyticsData 
 	const { t } = useTranslate();
 	const chartConfig = getChartConfig(t);
 	const kpis = getKpiCards(data, t);
-	const charts = getChartCards(data, t);
+	const charts = getChartCards(data, t, useAnalyticsValueFormat());
 
 	return (
 		<div className="space-y-4">
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 				{kpis.map((kpi) => (
-					<KpiCard key={kpi.title} kpi={kpi} t={t} />
+					<KpiCard key={kpi.title} kpi={kpi} />
 				))}
 			</div>
 
@@ -124,7 +113,7 @@ export function PlatformAnalyticsCharts({ data }: { data: PlatformAnalyticsData 
 export function PlatformAnalyticsPreviewCharts({ data }: { data: PlatformAnalyticsData }) {
 	const { t } = useTranslate();
 	const chartConfig = getChartConfig(t);
-	const charts = getChartCards(data, t).slice(0, 2);
+	const charts = getChartCards(data, t, useAnalyticsValueFormat()).slice(0, 2);
 
 	return (
 		<Card>
@@ -165,7 +154,8 @@ export function PlatformAnalyticsPreviewCharts({ data }: { data: PlatformAnalyti
 	);
 }
 
-function KpiCard({ kpi, t }: { kpi: KpiCard; t: Translate }) {
+function KpiCard({ kpi }: { kpi: KpiCard }) {
+	const formatValue = useAnalyticsValueFormat();
 	return (
 		<Card className="gap-3">
 			<CardHeader className="pb-0">
@@ -173,7 +163,7 @@ function KpiCard({ kpi, t }: { kpi: KpiCard; t: Translate }) {
 			</CardHeader>
 			<CardContent className="space-y-1">
 				<div className="text-2xl font-semibold tabular-nums tracking-tight">
-					{formatValue(kpi.value, kpi.kind, t)}
+					{formatValue(kpi.value, kpi.kind)}
 				</div>
 				<p className="text-xs text-muted-foreground">{kpi.description}</p>
 			</CardContent>
@@ -194,6 +184,8 @@ function AnalyticsChartCard({
 	t: Translate;
 	compact?: boolean;
 }) {
+	const points = withBucketLabels(series, useFormattingLocale());
+
 	return (
 		<Card className={cn("overflow-hidden", compact && "gap-4 border-muted/80 shadow-none")}>
 			<CardHeader>
@@ -225,7 +217,7 @@ function AnalyticsChartCard({
 						config={chartConfig}
 						className={cn("h-[260px] w-full", compact && "h-[180px]")}
 					>
-						<LineChart accessibilityLayer data={series} margin={{ left: 12, right: 12, top: 8 }}>
+						<LineChart accessibilityLayer data={points} margin={{ left: 12, right: 12, top: 8 }}>
 							<CartesianGrid vertical={false} />
 							<XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
 							<YAxis tickLine={false} axisLine={false} tickMargin={8} width={40} />
@@ -326,7 +318,11 @@ function getKpiCards(data: PlatformAnalyticsData, t: Translate): KpiCard[] {
 	return kpis;
 }
 
-function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChart[] {
+function getChartCards(
+	data: PlatformAnalyticsData,
+	t: Translate,
+	formatValue: AnalyticsValueFormat,
+): AnalyticsChart[] {
 	const charts: AnalyticsChart[] = [
 		{
 			title: t("admin:admin.analytics.charts.growth.title", "Growth"),
@@ -339,8 +335,8 @@ function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChar
 				"admin:admin.analytics.charts.growth.summary",
 				"Growth summary: {signups} signups and {organizations} organizations.",
 				{
-					signups: formatValue(data.kpis.signups, undefined, t),
-					organizations: formatValue(data.kpis.organizations, undefined, t),
+					signups: formatValue(data.kpis.signups),
+					organizations: formatValue(data.kpis.organizations),
 				},
 			),
 		},
@@ -355,8 +351,8 @@ function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChar
 				"admin:admin.analytics.charts.engagement.summary",
 				"Engagement summary: {activeUsers} active users and {sessions} sessions.",
 				{
-					activeUsers: formatValue(data.kpis.activeUsers, undefined, t),
-					sessions: formatValue(data.kpis.sessions, undefined, t),
+					activeUsers: formatValue(data.kpis.activeUsers),
+					sessions: formatValue(data.kpis.sessions),
 				},
 			),
 		},
@@ -371,7 +367,7 @@ function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChar
 				"admin:admin.analytics.charts.operations.summary",
 				"Operations summary: {timeRecords} time records.",
 				{
-					timeRecords: formatValue(data.kpis.timeRecords, undefined, t),
+					timeRecords: formatValue(data.kpis.timeRecords),
 				},
 			),
 		},
@@ -389,8 +385,8 @@ function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChar
 				"admin:admin.analytics.charts.commercial.summary",
 				"Commercial summary: {seats} seats and {mrr} estimated MRR.",
 				{
-					seats: formatValue(data.kpis.seats, undefined, t),
-					mrr: formatValue(data.kpis.mrr, "currency", t),
+					seats: formatValue(data.kpis.seats),
+					mrr: formatValue(data.kpis.mrr, "currency"),
 				},
 			),
 		});
@@ -406,18 +402,4 @@ function getChartConfig(t: Translate): ChartConfig {
 			{ label: t(config.labelKey, config.fallback), color: config.color },
 		]),
 	) as ChartConfig;
-}
-
-function formatValue(value: number | null, kind: "currency" | undefined, t: Translate) {
-	if (value === null) {
-		return t("admin:admin.analytics.values.notAvailable", "Not available");
-	}
-
-	if (kind === "currency") {
-		return Number.isInteger(value)
-			? euroCurrencyFormatter.format(value)
-			: euroCentsCurrencyFormatter.format(value);
-	}
-
-	return englishNumberFormatter.format(value);
 }

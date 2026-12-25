@@ -1,9 +1,6 @@
 "use client";
 
-import {
-	actionData,
-	enterpriseErrorMessage,
-} from "@/components/settings/enterprise/action-data";
+import { actionData, enterpriseErrorMessage } from "@/components/settings/enterprise/action-data";
 import { IconPlus } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { useState } from "react";
@@ -30,10 +27,7 @@ import {
 } from "./enterprise-delete-confirm-dialog";
 import { SSOProviderDialog } from "./sso-provider-dialog";
 import { SsoCallbackUrl, SsoSetupNextSteps } from "./sso-provider-guide";
-import {
-	type SsoProvider,
-	SsoProviderListCard,
-} from "./sso-provider-list-card";
+import { type SsoProvider, SsoProviderListCard } from "./sso-provider-list-card";
 
 type SSOProvider = SsoProvider;
 
@@ -47,12 +41,9 @@ export function SSOProviderManagement({
 	callbackBaseUrl,
 }: SSOProviderManagementProps) {
 	const { t } = useTranslate();
-	const [providers, setProviders] =
-		useServerDataState<SSOProvider[]>(initialProviders);
+	const [providers, setProviders] = useServerDataState<SSOProvider[]>(initialProviders);
 	const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-	const [tokenByProviderId, setTokenByProviderId] = useState<
-		Record<string, string>
-	>(() =>
+	const [tokenByProviderId, setTokenByProviderId] = useState<Record<string, string>>(() =>
 		initialProviders.reduce<Record<string, string>>((tokens, provider) => {
 			if (provider.domainVerificationToken) {
 				tokens[provider.providerId] = provider.domainVerificationToken;
@@ -77,17 +68,16 @@ export function SSOProviderManagement({
 
 	const handleRequestVerificationToken = async (provider: SSOProvider) => {
 		setBusyProviderId(provider.id);
-		const result = await actionData(requestSSODomainVerificationAction({ providerId: provider.id })).then(
+		const result = await actionData(
+			requestSSODomainVerificationAction({ providerId: provider.id }),
+		).then(
 			(response) => ({ ok: true as const, response }),
 			(error) => ({ ok: false as const, error }),
 		);
 
 		if (!result.ok || !result.response.domainVerificationToken) {
 			toast.error(
-				t(
-					"settings.enterprise.sso.tokenError",
-					"Failed to generate domain verification token",
-				),
+				t("settings.enterprise.sso.tokenError", "Failed to generate domain verification token"),
 			);
 			setBusyProviderId(null);
 			return;
@@ -95,12 +85,7 @@ export function SSOProviderManagement({
 
 		const token = result.response.domainVerificationToken;
 		setTokenByProviderId((prev) => ({ ...prev, [provider.providerId]: token }));
-		toast.success(
-			t(
-				"settings.enterprise.sso.tokenGenerated",
-				"Verification token generated",
-			),
-		);
+		toast.success(t("settings.enterprise.sso.tokenGenerated", "Verification token generated"));
 		setBusyProviderId(null);
 	};
 
@@ -133,9 +118,7 @@ export function SSOProviderManagement({
 			delete next[provider.providerId];
 			return next;
 		});
-		toast.success(
-			t("settings.enterprise.sso.domainVerified", "Domain verified"),
-		);
+		toast.success(t("settings.enterprise.sso.domainVerified", "Domain verified"));
 		setBusyProviderId(null);
 	};
 
@@ -149,9 +132,7 @@ export function SSOProviderManagement({
 					delete next[provider.providerId];
 					return next;
 				});
-				toast.success(
-					t("settings.enterprise.sso.deleteSuccess", "SSO provider deleted"),
-				);
+				toast.success(t("settings.enterprise.sso.deleteSuccess", "SSO provider deleted"));
 			},
 			(error) =>
 				enterpriseErrorMessage(t, error, [
@@ -162,11 +143,9 @@ export function SSOProviderManagement({
 
 	return (
 		<div className="space-y-6">
-			<Card>
+			<Card layout="split">
 				<CardHeader>
-					<CardTitle>
-						{t("settings.enterprise.sso.title", "Identity Providers")}
-					</CardTitle>
+					<CardTitle>{t("settings.enterprise.sso.title", "Identity Providers")}</CardTitle>
 					<CardDescription>
 						{t(
 							"settings.enterprise.sso.description",
@@ -184,10 +163,7 @@ export function SSOProviderManagement({
 					{providers.length === 0 ? (
 						<div className="rounded-lg border border-dashed p-4 text-sm">
 							<p className="font-medium">
-								{t(
-									"settings.enterprise.sso.empty",
-									"No SSO providers configured yet.",
-								)}
+								{t("settings.enterprise.sso.empty", "No SSO providers configured yet.")}
 							</p>
 							<p className="text-muted-foreground">
 								{t(
@@ -209,13 +185,10 @@ export function SSOProviderManagement({
 				</CardContent>
 			</Card>
 
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>
-						{t(
-							"settings.enterprise.sso.guide.getStarted",
-							"Connect your team's sign-in",
-						)}
+						{t("settings.enterprise.sso.guide.getStarted", "Connect your team's sign-in")}
 					</CardTitle>
 					<CardDescription>
 						{t(
@@ -224,7 +197,7 @@ export function SSOProviderManagement({
 						)}
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
+				<CardContent className="grid min-w-0 items-start gap-6 @2xl/main:grid-cols-2">
 					<div className="space-y-4 rounded-lg border bg-primary/5 p-5">
 						<h3 className="font-semibold">Microsoft Entra ID</h3>
 						<p className="text-sm leading-relaxed text-muted-foreground">
@@ -234,10 +207,7 @@ export function SSOProviderManagement({
 							)}
 						</p>
 						<Button onClick={() => setIsAddDialogOpen(true)}>
-							{t(
-								"settings.enterprise.sso.guide.entra.start",
-								"Set up Microsoft Entra ID",
-							)}
+							{t("settings.enterprise.sso.guide.entra.start", "Set up Microsoft Entra ID")}
 						</Button>
 						<p className="text-xs leading-relaxed text-muted-foreground">
 							{t(

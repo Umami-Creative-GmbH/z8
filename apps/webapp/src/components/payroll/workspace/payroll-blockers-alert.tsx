@@ -177,11 +177,11 @@ export function PayrollBlockersAlert({
 
 							return (
 								<li
-									className="grid min-w-0 gap-2 rounded-md border bg-background px-3 py-2 text-foreground lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-4"
+									className="grid min-w-0 gap-2 rounded-md border bg-background px-3 py-2 text-foreground @3xl/main:grid-cols-[minmax(0,1fr)_auto] @3xl/main:items-center @3xl/main:gap-4"
 									data-payroll-blocker-key={blockerKey}
 									key={blockerKey}
 								>
-									<div className="grid min-w-0 gap-1 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,auto)] lg:items-center lg:gap-4">
+									<div className="grid min-w-0 gap-1 @3xl/main:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,auto)] @3xl/main:items-center @3xl/main:gap-4">
 										<span className="min-w-0 break-words font-medium">{employeeName}</span>
 										<span className="min-w-0 break-words">{blockerType}</span>
 										{formattedDate && blocker.date ? (
@@ -196,11 +196,11 @@ export function PayrollBlockersAlert({
 										)}
 									</div>
 									<div
-										className={`grid gap-1 lg:flex lg:items-center lg:justify-end ${
-											isDismissiblePayrollBlocker(blocker) ? "sm:grid-cols-2" : ""
+										className={`grid gap-1 @3xl/main:flex @3xl/main:items-center @3xl/main:justify-end ${
+											isDismissiblePayrollBlocker(blocker) ? "@xl/main:grid-cols-2" : ""
 										}`}
 									>
-										<Button asChild className="w-full lg:w-auto" size="sm" variant="outline">
+										<Button asChild className="w-full @3xl/main:w-auto" size="sm" variant="outline">
 											<Link
 												aria-label={`${actionLabel}: ${employeeName}, ${blockerType}, ${metadata}`}
 												href={href}
@@ -217,7 +217,7 @@ export function PayrollBlockersAlert({
 														: t("payroll.blockers.clearFalsePositive", "Clear false positive")
 												}: ${employeeName}, ${blockerType}, ${metadata}`}
 												aria-busy={isClearing}
-												className="w-full lg:w-auto"
+												className="w-full @3xl/main:w-auto"
 												disabled={isClearing}
 												onClick={(event) => onClearBlocker(blocker, event.currentTarget)}
 												ref={(node) => setBlockerControlRef(blockerKey, "clear", node)}

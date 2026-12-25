@@ -190,7 +190,7 @@ export function CustomerImportReviewTable({
 
 	return (
 		<Card>
-			<CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+			<CardHeader className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 				<div className="space-y-1.5">
 					<CardTitle>{t("settings.import.review.customers.title", "Customer contacts")}</CardTitle>
 					<CardDescription>
@@ -204,6 +204,7 @@ export function CustomerImportReviewTable({
 					<Button
 						type="button"
 						variant="outline"
+						className="h-auto max-w-full whitespace-normal py-2"
 						disabled={isPending}
 						onClick={() =>
 							decide(
@@ -258,7 +259,7 @@ export function CustomerImportReviewTable({
 								const status = statusLabels[row.rowStatus];
 								return (
 									<TableRow key={row.id} data-row-id={row.id}>
-										<TableCell className="align-top">
+										<TableCell className="min-w-40 whitespace-normal align-top">
 											<div className="font-medium">{customer.name}</div>
 											{customer.customerNumber ? (
 												<div className="text-muted-foreground text-xs tabular-nums">
@@ -266,7 +267,7 @@ export function CustomerImportReviewTable({
 												</div>
 											) : null}
 										</TableCell>
-										<TableCell className="max-w-64 whitespace-normal align-top text-sm">
+										<TableCell className="min-w-52 max-w-64 whitespace-normal align-top text-sm">
 											{customer.vatId ? <div>{customer.vatId}</div> : null}
 											{customer.email ? <div className="break-all">{customer.email}</div> : null}
 											{customer.address ? (

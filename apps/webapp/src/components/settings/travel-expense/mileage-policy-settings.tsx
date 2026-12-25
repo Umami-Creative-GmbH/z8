@@ -211,7 +211,9 @@ function MileagePolicyContent({
 									{t("settings.travelExpenses.mileage.validUntil", "Valid until")}
 								</TableHead>
 								{MILEAGE_VEHICLES.map((vehicle) => (
-									<TableHead key={vehicle}>{vehicleLabel(t, vehicle)}</TableHead>
+									<TableHead key={vehicle} className="whitespace-normal">
+										{vehicleLabel(t, vehicle)}
+									</TableHead>
 								))}
 								<TableHead>{t("settings.travelExpenses.mileage.source", "Source")}</TableHead>
 								<TableHead>
@@ -278,7 +280,7 @@ function MileagePolicyContent({
 					<section
 						key={entry.key}
 						aria-labelledby={`${entry.key}-title`}
-						className="space-y-2 rounded-lg border p-4"
+						className="space-y-2 rounded-lg border p-4 *:max-w-3xl"
 					>
 						<h3 id={`${entry.key}-title`} className="text-base font-semibold">
 							{t(

@@ -8,9 +8,8 @@ icon: Calendar
 
 Calendar Sync allows you to integrate offdot.time with your external calendar applications, keeping your work schedule and absences synchronized across platforms. This feature supports:
 
-- **Two-way OAuth connections** with Google Calendar and Microsoft Outlook
+- **Connections** to Google Calendar and Microsoft Outlook
 - **ICS feed subscriptions** for read-only calendar access
-- **Conflict detection** to prevent scheduling issues when requesting time off
 - **Automatic syncing** of approved absences to your connected calendars
 
 When enabled, your approved absences will automatically appear in your external calendar as "Out of Office" events, making it easy for colleagues to see your availability.
@@ -25,35 +24,26 @@ Before connecting Google Calendar, ensure:
 
 ### Connecting Your Account
 
-1. Navigate to **Settings** > **Calendar Connections**
-2. In the Calendar Providers section, locate **Google Calendar**
-3. Click the **Connect** button next to Google Calendar
+1. Navigate to **Settings** > **Calendar connections**
+2. Under **Your calendars**, find **Google Calendar**
+3. Click **Connect**
 4. You will be redirected to Google's authorization page
 5. Sign in with your Google account (if not already signed in)
 6. Review the requested permissions:
-   - **View your calendars** - Allows offdot.time to read your calendar events for conflict detection
-   - **Manage events on your calendars** - Allows offdot.time to create absence events
+   - **See your email address** - Shows which Google account is connected
+   - **View and edit events on your calendars** - Allows offdot.time to add your absences and to update or remove them
 7. Click **Allow** to grant access
 8. You will be redirected back to offdot.time with a success message
 
 ### Permissions Explained
 
-offdot.time requests the following Google Calendar scopes:
-- `calendar.events` - Read and write calendar events
-- `calendar.readonly` - View your calendar list
+offdot.time requests the following Google scopes:
+- `calendar.events` - Create, update and delete calendar events
+- `openid`, `email` - The address of the connected account
 
 These permissions allow offdot.time to:
 - Create "Out of Office" events for your approved absences
-- Check for scheduling conflicts when you request time off
 - Update or delete events when absence dates change
-
-### Selecting a Calendar
-
-After connecting, you can choose which calendar to sync absences to:
-1. By default, offdot.time syncs to your primary calendar
-2. To change the target calendar, go to **Settings** > **Calendar Connections**
-3. Click the **Settings** icon next to your Google connection
-4. Select the desired calendar from the dropdown
 
 ## Microsoft Outlook Setup
 
@@ -65,9 +55,9 @@ Before connecting Microsoft Outlook, ensure:
 
 ### Connecting Your Account
 
-1. Navigate to **Settings** > **Calendar Connections**
-2. In the Calendar Providers section, locate **Microsoft 365**
-3. Click the **Connect** button next to Microsoft 365
+1. Navigate to **Settings** > **Calendar connections**
+2. Under **Your calendars**, find **Microsoft 365**
+3. Click **Connect**
 4. You will be redirected to Microsoft's login page
 5. Sign in with your Microsoft account
 6. Review the requested permissions:
@@ -96,14 +86,13 @@ ICS (iCalendar) feeds provide a read-only way to subscribe to absence calendars 
 
 ### Personal ICS Feed
 
-A personal ICS feed shows all your absences (approved and optionally pending).
+A personal ICS feed shows your approved absences with their type and note. You can also include requests that are not approved yet.
 
-**Creating a Personal Feed:**
+**Creating a personal feed:**
 
-1. Go to **Settings** > **Calendar Connections**
-2. Scroll to the **ICS Feeds** section
-3. Click **Create Personal Feed**
-4. Copy the generated URL
+1. Go to **Settings** > **Calendar connections**
+2. Under **Personal calendar feed**, click **Create feed**
+3. Copy the address. It is shown only once.
 
 **Subscribing in Google Calendar:**
 
@@ -123,17 +112,14 @@ A personal ICS feed shows all your absences (approved and optionally pending).
 
 ### Team ICS Feeds
 
-Team leads can create feeds showing all team member absences. This requires:
-- Team ICS feeds to be enabled by your organization
-- You to have team lead permissions
+A team feed shows when the people of a team are absent. It names the person, but never the type of absence or a note. You can create one for each team you manage, if your organization allows team feeds.
 
-**Creating a Team Feed:**
+**Creating a team feed:**
 
-1. Go to **Settings** > **Calendar Connections**
-2. Click **Create Team Feed**
-3. Select the team from the dropdown
-4. Configure feed options (include pending requests, etc.)
-5. Copy the generated URL
+1. Go to **Settings** > **Calendar connections**
+2. Under **Team feeds**, choose the team
+3. Click **Create team feed**
+4. Copy the address. It is shown only once.
 
 ### Security Considerations
 
@@ -143,44 +129,11 @@ ICS feed URLs contain a secret token for authentication. Anyone with the URL can
 - **Regenerate** the URL if you suspect it has been compromised
 - **Revoke** feeds you no longer need
 
-To regenerate or revoke a feed:
-1. Go to **Settings** > **Calendar Connections**
-2. Find the feed in the ICS Feeds section
-3. Click **Regenerate** to create a new URL, or **Delete** to remove it
+To renew or delete a feed:
+1. Go to **Settings** > **Calendar connections**
+2. Click **Renew address** to replace the address, or **Delete feed** to remove the feed
 
-## Conflict Detection
-
-When you request time off, offdot.time can check your connected calendar for potential scheduling conflicts.
-
-### How It Works
-
-1. When you submit an absence request, offdot.time queries your connected calendar
-2. Events during the requested period are analyzed
-3. Conflicts are displayed as warnings or informational notices
-
-### Conflict Types
-
-| Type | Severity | Description |
-|------|----------|-------------|
-| **Overlap** | Warning | An existing calendar event directly overlaps with your requested absence |
-| **Adjacent** | Info | An event starts or ends within 1 hour of your absence period |
-
-### Viewing Conflicts
-
-When creating an absence request:
-1. Fill in the absence dates
-2. If you have a connected calendar, click **Check for Conflicts**
-3. Review any warnings displayed
-4. You can still submit the request, but consider rescheduling conflicting meetings first
-
-### Organization Policies
-
-Your organization may enforce conflict checking:
-- **Optional** - You can skip conflict detection
-- **Required** - You must check for conflicts before submitting (warning only)
-- **Blocking** - Absences cannot be submitted if conflicts exist
-
-Check with your HR administrator if you're unsure about your organization's policy.
+The old address stops working at once.
 
 ## Settings
 
@@ -188,13 +141,12 @@ Calendar sync settings are managed at two levels: personal settings for your con
 
 ### Personal Settings
 
-Access via **Settings** > **Calendar Connections**:
+Access via **Settings** > **Calendar connections**:
 
 | Setting | Description |
 |---------|-------------|
-| **Push to Calendar** | Enable/disable syncing absences to this connected calendar |
-| **Conflict Detection** | Enable/disable checking this calendar for conflicts |
-| **Target Calendar** | Which calendar to create events in (default: primary) |
+| **Add my absences to this calendar** | Turn the sync to this calendar on or off |
+| **Also show requests that are not approved yet** | Include open requests in an ICS feed |
 
 ### Organization Settings (Administrators)
 
@@ -207,16 +159,19 @@ Access via **Settings** > **Calendar** (requires admin permissions):
 | **ICS Feeds Enabled** | Allow personal ICS feed creation |
 | **Team ICS Feeds Enabled** | Allow team leads to create team feeds |
 | **Auto-sync on Approval** | Automatically sync absences when approved |
-| **Require Conflict Check** | Employees must check conflicts before submitting |
-| **Event Title Template** | Customize how events appear (e.g., "Out of Office - \{categoryName\}") |
-| **Event Description** | Optional description added to all synced events |
+| **Event Title Template** | The title of events in connected calendars (e.g., "Out of Office - \{categoryName\}") |
+| **Event Description** | Optional description of events in connected calendars. Without one, a neutral default text is used |
 
 ### Event Customization Variables
 
 Organization admins can use these variables in event templates:
 - `\{categoryName\}` - The absence type (e.g., "Vacation", "Sick Leave")
 - `\{employeeName\}` - The employee's display name
-- `\{status\}` - The approval status (Pending, Approved)
+- `\{status\}` - The approval status (`pending`, `approved`)
+
+The templates apply to events in connected Google and Microsoft 365 calendars. ICS feeds do not use them. After you change a template, events that are already in a calendar keep their text until the absence is updated.
+
+The note of an absence is never added to a connected calendar.
 
 ## Troubleshooting
 
@@ -232,7 +187,7 @@ Organization admins can use these variables in event templates:
 - For Google: Check if your Google admin has restricted third-party app access
 
 **Events not appearing in external calendar**
-- Verify "Push to Calendar" is enabled in your connection settings
+- Check that "Add my absences to this calendar" is on in **Settings** > **Calendar connections**
 - Check that "Auto-sync on Approval" is enabled (or manually trigger sync)
 - Ensure the absence is approved (pending absences may not sync depending on settings)
 
@@ -243,8 +198,7 @@ Organization admins can use these variables in event templates:
 - offdot.time tracks synced events to prevent duplicates; contact support if the issue persists
 
 **Wrong calendar showing events**
-- Check your target calendar setting in connection preferences
-- The default is your primary calendar
+- offdot.time adds events to the primary calendar of the connected account
 
 **Events not updating when absence dates change**
 - Updates are processed asynchronously; allow a few minutes
@@ -261,14 +215,3 @@ Organization admins can use these variables in event templates:
 - Ensure the URL was copied completely
 - Check if the feed has been deactivated
 - Try regenerating the feed URL
-
-### Conflict Detection Issues
-
-**Conflicts not showing**
-- Ensure conflict detection is enabled for your connection
-- Check that your calendar connection is active (not disconnected)
-- All-day events and private events may be excluded depending on settings
-
-**False positives**
-- Cancelled events should be automatically excluded
-- Tentative events may show as conflicts; consider declining meetings before requesting time off

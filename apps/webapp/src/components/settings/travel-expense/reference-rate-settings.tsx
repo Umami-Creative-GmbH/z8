@@ -46,7 +46,7 @@ function ProviderStatus({ provider }: { provider: ReferenceRateSettings["provide
 			) > 0);
 	return (
 		<div className="space-y-2 text-sm">
-			<dl className="grid gap-x-3 gap-y-0.5 text-muted-foreground sm:grid-cols-[auto_1fr]">
+			<dl className="grid gap-x-3 gap-y-0.5 text-muted-foreground @xl/main:grid-cols-[auto_1fr]">
 				<dt>
 					{t("settings.travelExpenses.referenceRates.latestPublication", "Latest publication")}
 				</dt>
@@ -240,7 +240,7 @@ export function ReferenceRateSettingsCard() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.travelExpenses.referenceRates.title", "Reference exchange rates")}

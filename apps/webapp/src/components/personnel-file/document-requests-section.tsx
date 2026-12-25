@@ -8,6 +8,7 @@ import { listEmployeeDocumentRequestsAction } from "@/app/[locale]/(app)/personn
 import { Button } from "@/components/ui/button";
 import {
 	Card,
+	CardAction,
 	CardContent,
 	CardDescription,
 	CardHeader,
@@ -83,33 +84,33 @@ function DocumentRequestsCard({
 	}
 
 	return (
-		<Card>
-			<CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-				<div className="space-y-1.5">
-					<CardTitle>
-						<h2>
-							{t("settings.personnelFiles.requests.title", "Document requests")}
-						</h2>
-					</CardTitle>
-					<CardDescription>
-						{t(
-							"settings.personnelFiles.requests.description",
-							"Certificates and other documents asked of this employee, with their deadline and history.",
-						)}
-					</CardDescription>
-				</div>
+		<Card layout="split">
+			<CardHeader>
+				<CardTitle>
+					<h2>
+						{t("settings.personnelFiles.requests.title", "Document requests")}
+					</h2>
+				</CardTitle>
+				<CardDescription>
+					{t(
+						"settings.personnelFiles.requests.description",
+						"Certificates and other documents asked of this employee, with their deadline and history.",
+					)}
+				</CardDescription>
 				{former ? null : (
-					<Button
-						type="button"
-						variant="outline"
-						onClick={() => setCreating(true)}
-					>
-						<IconFilePlus aria-hidden="true" className="size-4" />
-						{t(
-							"settings.personnelFiles.requests.create.open",
-							"Request a document",
-						)}
-					</Button>
+					<CardAction>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => setCreating(true)}
+						>
+							<IconFilePlus aria-hidden="true" className="size-4" />
+							{t(
+								"settings.personnelFiles.requests.create.open",
+								"Request a document",
+							)}
+						</Button>
+					</CardAction>
 				)}
 			</CardHeader>
 			<CardContent>

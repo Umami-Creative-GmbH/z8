@@ -30,11 +30,11 @@ export function PayrollFailureState({
 	const accessDenied = code === "AuthenticationError" || code === "AuthorizationError";
 	if (accessDenied && offerWorkBalances) {
 		return (
-			<div className="@container/main flex flex-1 flex-col items-center justify-center gap-6 p-6">
+			<div className="page-wide flex min-w-0 flex-1 flex-col gap-4">
 				<PageHeader title={t("payroll.title", "Payroll")} />
-				<Card className="w-full max-w-md text-center">
+				<Card className="w-full max-w-xl text-center">
 					<CardHeader>
-						<CardTitle>
+						<CardTitle className="leading-snug">
 							{t(
 								"payroll.onlyFormerEmployees.title",
 								"Only employees who have left are in your payroll access",
@@ -80,17 +80,15 @@ export function PayrollFailureState({
 			);
 
 	return (
-		<div className="@container/main flex flex-1 items-center justify-center p-6">
-			<div className="flex w-full max-w-md flex-col gap-6">
-				<PageHeader title={t("payroll.title", "Payroll")} />
-				<Card className="max-w-md text-center">
-					<CardHeader>
-						<CardTitle>{title}</CardTitle>
-						<CardDescription>{description}</CardDescription>
-					</CardHeader>
-					<CardContent className="text-muted-foreground text-sm">{help}</CardContent>
-				</Card>
-			</div>
+		<div className="page-wide flex min-w-0 flex-1 flex-col gap-4">
+			<PageHeader title={t("payroll.title", "Payroll")} />
+			<Card className="w-full max-w-xl text-center">
+				<CardHeader>
+					<CardTitle>{title}</CardTitle>
+					<CardDescription>{description}</CardDescription>
+				</CardHeader>
+				<CardContent className="text-muted-foreground text-sm">{help}</CardContent>
+			</Card>
 		</div>
 	);
 }

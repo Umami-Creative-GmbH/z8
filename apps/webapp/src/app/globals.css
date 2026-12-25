@@ -1,6 +1,6 @@
-@layer theme, base, xyflow, components, utilities;
+@layer theme, base, xyflow, timepicker, components, utilities;
 @import "tailwindcss";
-@import "timepicker-ui/main.css";
+@import "timepicker-ui/main.css" layer(timepicker);
 @import "tw-animate-css";
 @source "../node_modules/streamdown/dist/*.js";
 
@@ -8,17 +8,41 @@
 @custom-variant motion-safe (@media (prefers-reduced-motion: no-preference));
 @custom-variant motion-reduce (@media (prefers-reduced-motion: reduce));
 
+/* timepicker-ui's global .sr-only also sets the legacy `clip`, which Tailwind's not-sr-only
+   does not reset: a revealed, absolutely positioned element would keep its size but stay unpainted. */
+@layer timepicker {
+	.sr-only {
+		clip: auto;
+	}
+}
+
 /*
- * App page frame. Every (app) route uses one frame so the page title, gutters and
- * top offset stay put when people navigate. See docs/refs/ux-language.md.
- * - page-frame: centered, bounded at 120rem (1920px). The default for every page.
- * - page-frame-full: same gutters, no bound. Only for planning canvases that need the room.
- * - page-measure: readable width for forms and settings, left-aligned inside the frame.
+ * Page widths. A route picks one for its header, tabs and every state.
+ * All three start at the same left edge and are the `main` container that layouts
+ * inside the page query. See docs/refs/ux-language.md.
+ * - page-standard: 88rem of content plus the gutters. The default.
+ * - page-wide: a 120rem frame including the gutters. Dashboards and period reports.
+ * - page-canvas: no bound. Only for surfaces people pan or plan on.
  */
-@utility page-frame {
+@utility page-standard {
+	container: main / inline-size;
+	width: 100%;
+	max-width: calc(88rem + --spacing(8));
+	padding-inline: --spacing(4);
+	padding-block: --spacing(4);
+	@variant md {
+		padding-block: --spacing(6);
+	}
+	@variant lg {
+		max-width: calc(88rem + --spacing(12));
+		padding-inline: --spacing(6);
+	}
+}
+
+@utility page-wide {
+	container: main / inline-size;
 	width: 100%;
 	max-width: 120rem;
-	margin-inline: auto;
 	padding-inline: --spacing(4);
 	padding-block: --spacing(4);
 	@variant md {
@@ -29,7 +53,8 @@
 	}
 }
 
-@utility page-frame-full {
+@utility page-canvas {
+	container: main / inline-size;
 	width: 100%;
 	padding-inline: --spacing(4);
 	padding-block: --spacing(4);
@@ -41,9 +66,14 @@
 	}
 }
 
-@utility page-measure {
-	width: 100%;
-	max-width: 56rem;
+/*
+ * A grid of small repeated cards: as many columns as fit, instead of wider cards.
+ * Set the minimum card width with e.g. `[--card-grid-min:16rem]`.
+ */
+@utility card-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-grid-min, 20rem)), 1fr));
+	gap: --spacing(4);
 }
 
 @theme inline {

@@ -95,7 +95,7 @@ export function PasswordChangeForm() {
 	});
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle as="h2">{t("profile.change-password", "Change Password")}</CardTitle>
 				<CardDescription>
@@ -124,7 +124,7 @@ export function PasswordChangeForm() {
 						}}
 					>
 						{(field) => (
-							<TFormItem>
+							<TFormItem className="max-w-md">
 								<TFormLabel hasError={fieldHasError(field)}>
 									{t("profile.current-password", "Current Password")}
 								</TFormLabel>
@@ -158,7 +158,7 @@ export function PasswordChangeForm() {
 						}}
 					>
 						{(field) => (
-							<TFormItem>
+							<TFormItem className="max-w-md">
 								<TFormLabel hasError={fieldHasError(field)}>
 									{t("profile.new-password", "New Password")}
 								</TFormLabel>
@@ -196,7 +196,7 @@ export function PasswordChangeForm() {
 						}}
 					>
 						{(field) => (
-							<TFormItem>
+							<TFormItem className="max-w-md">
 								<TFormLabel hasError={fieldHasError(field)}>
 									{t("profile.confirm-password", "Confirm New Password")}
 								</TFormLabel>

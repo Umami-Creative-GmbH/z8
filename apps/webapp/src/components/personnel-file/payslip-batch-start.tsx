@@ -12,6 +12,7 @@ import {
 	CardContent,
 	CardDescription,
 	CardHeader,
+	CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -120,14 +121,14 @@ export function PayslipBatchStart({
 	});
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<h2 className="text-lg font-semibold tracking-tight">
+				<CardTitle as="h2">
 					{t(
 						"settings.personnelFiles.batch.startTitle",
 						"Start a payslip batch",
 					)}
-				</h2>
+				</CardTitle>
 				<CardDescription>
 					{t(
 						"settings.personnelFiles.batch.startConsequences",
@@ -137,7 +138,7 @@ export function PayslipBatchStart({
 			</CardHeader>
 			<CardContent>
 				<ClientForm
-					className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+					className="grid items-start gap-5"
 					onSubmit={async () => {
 						if (!lifetime.current || form.state.isSubmitting) return;
 						intent.current = lifetime.current;
@@ -150,7 +151,7 @@ export function PayslipBatchStart({
 							yearInput.current?.focus();
 					}}
 				>
-					<div className="grid grid-cols-2 gap-3">
+					<div className="grid items-start gap-3 @sm/main:grid-cols-2">
 						<form.Field name="payPeriodMonth">
 							{(field) => (
 								<TFormItem>
@@ -227,7 +228,7 @@ export function PayslipBatchStart({
 					</div>
 					<form.Field name="visibility">
 						{(field) => (
-							<TFormItem>
+							<TFormItem className="max-w-md">
 								<TFormLabel required>
 									{t("settings.personnelFiles.form.visibility", "Visibility")}
 								</TFormLabel>
@@ -265,7 +266,7 @@ export function PayslipBatchStart({
 							</TFormItem>
 						)}
 					</form.Field>
-					<div className="md:col-span-2">
+					<div>
 						{error ? (
 							<p role="alert" className="mb-3 text-sm text-destructive">
 								{error}

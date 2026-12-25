@@ -75,7 +75,7 @@ export function VehicleUseSwitch({ initialEnabled }: { initialEnabled: boolean }
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconCar className="size-5" aria-hidden="true" />

@@ -14,6 +14,7 @@ import {
 } from "@tabler/icons-react";
 import { count, eq, inArray, isNull } from "drizzle-orm";
 import { connection } from "next/server";
+import { getLocale } from "next-intl/server";
 import { Suspense } from "react";
 import { PlatformAnalyticsPreviewCharts } from "@/components/platform-admin/platform-analytics-charts";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -35,8 +36,8 @@ import { OverviewHeading, OverviewReadFailure, OverviewSnapshot } from "./overvi
 
 interface StatCardProps {
 	title: string;
-	/** A count, or an already formatted amount. */
-	value: number | string;
+	/** A formatted count or amount. */
+	value: string;
 	description: string;
 	icon: React.ReactNode;
 	href: string;
@@ -64,9 +65,7 @@ function StatCard({ title, value, description, icon, href, variant = "default" }
 				<span className="min-w-0 flex-1 font-medium">{title}</span>
 				<IconArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
 			</div>
-			<div className="break-words text-2xl font-semibold tabular-nums tracking-tight">
-				{typeof value === "number" ? value.toLocaleString() : value}
-			</div>
+			<div className="break-words text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
 			<p className="text-xs text-muted-foreground">{description}</p>
 		</Link>
 	);
@@ -89,7 +88,8 @@ async function DashboardStats() {
 }
 
 async function DashboardStatsContent() {
-	const t = await getTranslate();
+	const [t, locale] = await Promise.all([getTranslate(), getLocale()]);
+	const counts = new Intl.NumberFormat(locale);
 	const billingEnabled = env.BILLING_ENABLED === "true";
 
 	// Run all queries in parallel to avoid waterfalls (async-parallel)
@@ -125,14 +125,14 @@ async function DashboardStatsContent() {
 		activeSubscriptions: subscriptions.length,
 		totalSeats: subscriptions.reduce((sum, s) => sum + s.currentSeats, 0),
 		// Full seats and kiosk seats at their own prices (#886).
-		mrr: formatEuroAmount(monthlyRecurringRevenueCents(subscriptions)),
+		mrr: formatEuroAmount(monthlyRecurringRevenueCents(subscriptions), locale),
 	};
 
 	return (
 		<div className="grid grid-cols-1 gap-px rounded-lg border bg-card p-1 text-card-foreground sm:grid-cols-2 lg:grid-cols-4">
 			<StatCard
 				title={t("admin:admin.overview.metrics.totalUsers", "Total Users")}
-				value={totalUsers}
+				value={counts.format(totalUsers)}
 				description={t(
 					"admin:admin.overview.metrics.totalUsersDescription",
 					"Registered platform accounts",
@@ -142,7 +142,7 @@ async function DashboardStatsContent() {
 			/>
 			<StatCard
 				title={t("admin:admin.overview.metrics.bannedUsers", "Banned Users")}
-				value={bannedUsers}
+				value={counts.format(bannedUsers)}
 				description={t(
 					"admin:admin.overview.metrics.bannedUsersDescription",
 					"Restricted from access",
@@ -153,7 +153,7 @@ async function DashboardStatsContent() {
 			/>
 			<StatCard
 				title={t("admin:admin.overview.metrics.organizations", "Organizations")}
-				value={totalOrgs}
+				value={counts.format(totalOrgs)}
 				description={t(
 					"admin:admin.overview.metrics.organizationsDescription",
 					"Active workspaces",
@@ -163,7 +163,7 @@ async function DashboardStatsContent() {
 			/>
 			<StatCard
 				title={t("admin:admin.overview.metrics.suspended", "Suspended")}
-				value={suspendedOrgs}
+				value={counts.format(suspendedOrgs)}
 				description={t(
 					"admin:admin.overview.metrics.suspendedDescription",
 					"Read-only organizations",
@@ -187,7 +187,7 @@ async function DashboardStatsContent() {
 					/>
 					<StatCard
 						title={t("admin:admin.overview.metrics.licensedSeats", "Licensed Seats")}
-						value={billingStats.totalSeats}
+						value={counts.format(billingStats.totalSeats)}
 						description={t(
 							"admin:admin.overview.metrics.licensedSeatsDescription",
 							"Across all subscriptions",

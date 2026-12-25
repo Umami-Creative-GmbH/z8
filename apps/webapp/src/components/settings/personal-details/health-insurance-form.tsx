@@ -31,6 +31,7 @@ import {
 } from "@/lib/organization/personal-details/health-insurance";
 import { PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH } from "@/lib/organization/personal-details/types";
 import { parseValidFrom } from "@/lib/organization/personal-details/validation";
+import { FORM_ACTIONS } from "./action-row";
 import { fieldRefusalMessage, healthInsuranceKindLabel } from "./personal-details-copy";
 import { usePersonalDetailsSubmit } from "./use-personal-details-submit";
 
@@ -182,11 +183,11 @@ export function HealthInsuranceForm({
 			</form.Field>
 			<form.Subscribe selector={(state) => [state.values.kind, state.values.typed] as const}>
 				{([kind, typed]) => (
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid grid-cols-1 gap-4 @lg/main:grid-cols-2">
 						{kind === "statutory" ? (
 							<form.Field name="typed">
 								{(field) => (
-									<div className="flex items-center gap-2 sm:col-span-2">
+									<div className="flex items-center gap-2 @lg/main:col-span-2">
 										<Checkbox
 											id={`${id}-typed`}
 											checked={field.state.value}
@@ -212,7 +213,7 @@ export function HealthInsuranceForm({
 								{(field) => {
 									const hasError = fieldHasError(field) || !!serverErrors.betriebsnummer;
 									return (
-										<TFormItem className="sm:col-span-2">
+										<TFormItem className="grid-cols-1 @lg/main:col-span-2">
 											<TFormLabel hasError={hasError} required htmlFor={`${id}-insurer`}>
 												{t("settings.personalDetails.healthInsurance.insurer", "Insurer")}
 											</TFormLabel>
@@ -266,7 +267,7 @@ export function HealthInsuranceForm({
 								}}
 							>
 								{(field) => (
-									<TFormItem className="sm:col-span-2">
+									<TFormItem className="@lg/main:col-span-2">
 										<TFormLabel
 											hasError={fieldHasError(field) || !!serverErrors.insurerName}
 											required
@@ -342,7 +343,7 @@ export function HealthInsuranceForm({
 								}}
 							>
 								{(field) => (
-									<TFormItem className="sm:col-span-2">
+									<TFormItem className="@lg/main:col-span-2">
 										<TFormLabel hasError={fieldHasError(field) || !!serverErrors.reason}>
 											{t("settings.profile.personalDetails.request.reason", "Note (optional)")}
 										</TFormLabel>
@@ -376,7 +377,7 @@ export function HealthInsuranceForm({
 			) : null}
 			<form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
 				{([canSubmit, isSubmitting]) => (
-					<div className="flex flex-wrap justify-end gap-2">
+					<div className={FORM_ACTIONS}>
 						<Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
 							{t("common.cancel", "Cancel")}
 						</Button>

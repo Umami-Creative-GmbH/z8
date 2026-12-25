@@ -49,11 +49,11 @@ export function TeamCard({
 
 	return (
 		<Card className="h-full">
-			<CardHeader>
-				<div className="flex items-start justify-between gap-2">
+			<CardHeader className="grid-cols-1">
+				<div className="flex min-w-0 items-start justify-between gap-2">
 					<div className="flex-1 min-w-0">
-						<CardTitle className="text-lg">
-							<h2 className="truncate" title={team.name}>
+						<CardTitle className="text-lg leading-snug">
+							<h2 className="line-clamp-2" title={team.name}>
 								{/* The detail page admits the same people who can manage the team. */}
 								{canManageMembers || canManageSettings ? (
 									<Link
@@ -113,7 +113,10 @@ export function TeamCard({
 			<CardContent>
 				<div className="space-y-4">
 					<div className="flex items-start gap-2 rounded-md border bg-muted/30 p-3 text-sm">
-						<IconShieldCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+						<IconShieldCheck
+							className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+							aria-hidden="true"
+						/>
 						<div className="min-w-0">
 							<div className="font-medium">
 								{t("organization.teams.card.fallbackManager", "Fallback manager")}

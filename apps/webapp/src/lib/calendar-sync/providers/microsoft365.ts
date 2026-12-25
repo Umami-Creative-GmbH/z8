@@ -15,7 +15,6 @@ import {
 	type CalendarProviderCredentials,
 	CalendarProviderError,
 	type CreateEventResult,
-	type ExternalCalendarEvent,
 	NotFoundError,
 	type OAuthAuthorizationParams,
 	type OAuthCallbackParams,
@@ -26,7 +25,7 @@ import {
 	TokenExpiredError,
 	type TokenRefreshResult,
 } from "../types";
-import { formatDateOnly, type ICalendarProvider, isTokenExpired } from "./base";
+import { formatDateOnly, type ICalendarProvider } from "./base";
 
 // ============================================
 // CONSTANTS
@@ -57,12 +56,6 @@ interface MSGraphEvent {
 	attendees?: Array<{ emailAddress: { address: string } }>;
 	iCalUId?: string;
 	"@odata.etag"?: string;
-}
-
-interface MSGraphCalendar {
-	id: string;
-	name: string;
-	isDefaultCalendar?: boolean;
 }
 
 interface MSTokenResponse {
@@ -97,39 +90,6 @@ function getClientSecret(): string {
 		throw new Error("CALENDAR_MICROSOFT_CLIENT_SECRET environment variable is not set");
 	}
 	return clientSecret;
-}
-
-function parseMSGraphEvent(event: MSGraphEvent): ExternalCalendarEvent {
-	// Microsoft uses local time with timezone, convert to UTC Date
-	const startDate = new Date(event.start.dateTime + (event.start.timeZone === "UTC" ? "Z" : ""));
-	const endDate = new Date(event.end.dateTime + (event.end.timeZone === "UTC" ? "Z" : ""));
-
-	// Map showAs to status
-	let status: "confirmed" | "tentative" | "cancelled" = "confirmed";
-	if (event.showAs === "tentative") {
-		status = "tentative";
-	}
-
-	// Map sensitivity to visibility
-	let visibility: "public" | "private" | "default" = "default";
-	if (event.sensitivity === "private" || event.sensitivity === "confidential") {
-		visibility = "private";
-	}
-
-	return {
-		id: event.id,
-		title: event.subject ?? "(No title)",
-		description: event.body?.content,
-		startDate,
-		endDate,
-		isAllDay: event.isAllDay,
-		status,
-		visibility,
-		location: event.location?.displayName,
-		attendees: event.attendees?.map((a) => a.emailAddress.address),
-		iCalUID: event.iCalUId,
-		etag: event["@odata.etag"],
-	};
 }
 
 async function handleMSGraphError(response: Response): Promise<CalendarProviderError> {
@@ -308,53 +268,6 @@ export class Microsoft365CalendarProvider implements ICalendarProvider {
 	// CALENDAR OPERATIONS
 	// ============================================
 
-	fetchEvents(
-		credentials: CalendarProviderCredentials,
-		calendarId: string,
-		startDate: Date,
-		endDate: Date,
-	): Effect.Effect<ExternalCalendarEvent[], CalendarProviderError> {
-		return Effect.tryPromise({
-			try: async () => {
-				// Microsoft Graph uses /me/calendar for primary, or /me/calendars/{id}/events
-				const calendarPath =
-					calendarId === "primary"
-						? "/me/calendar/events"
-						: `/me/calendars/${encodeURIComponent(calendarId)}/events`;
-
-				const url = new URL(`${MS_GRAPH_API}${calendarPath}`);
-				url.searchParams.set(
-					"$filter",
-					`start/dateTime ge '${startDate.toISOString()}' and end/dateTime le '${endDate.toISOString()}'`,
-				);
-				url.searchParams.set("$orderby", "start/dateTime");
-				url.searchParams.set("$top", "250");
-
-				const response = await fetch(url.toString(), {
-					headers: { Authorization: `Bearer ${credentials.accessToken}` },
-				});
-
-				if (!response.ok) {
-					throw await handleMSGraphError(response);
-				}
-
-				const data = (await response.json()) as { value?: MSGraphEvent[] };
-				return (data.value ?? []).map(parseMSGraphEvent);
-			},
-			catch: (error) => {
-				if (error instanceof CalendarProviderError) {
-					return error;
-				}
-				return new CalendarProviderError(
-					"microsoft365",
-					"FETCH_EVENTS_FAILED",
-					"Failed to fetch calendar events",
-					error,
-				);
-			},
-		});
-	}
-
 	createEvent(
 		credentials: CalendarProviderCredentials,
 		calendarId: string,
@@ -530,66 +443,6 @@ export class Microsoft365CalendarProvider implements ICalendarProvider {
 					"microsoft365",
 					"DELETE_EVENT_FAILED",
 					"Failed to delete calendar event",
-					error,
-				);
-			},
-		});
-	}
-
-	validateCredentials(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<boolean, CalendarProviderError> {
-		return Effect.tryPromise({
-			try: async () => {
-				if (isTokenExpired(credentials.expiresAt)) {
-					return false;
-				}
-
-				const response = await fetch(`${MS_GRAPH_API}/me/calendars?$top=1`, {
-					headers: { Authorization: `Bearer ${credentials.accessToken}` },
-				});
-
-				return response.ok;
-			},
-			catch: (error) => {
-				return new CalendarProviderError(
-					"microsoft365",
-					"VALIDATION_FAILED",
-					"Failed to validate credentials",
-					error,
-				);
-			},
-		});
-	}
-
-	listCalendars(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<Array<{ id: string; name: string; primary: boolean }>, CalendarProviderError> {
-		return Effect.tryPromise({
-			try: async () => {
-				const response = await fetch(`${MS_GRAPH_API}/me/calendars`, {
-					headers: { Authorization: `Bearer ${credentials.accessToken}` },
-				});
-
-				if (!response.ok) {
-					throw await handleMSGraphError(response);
-				}
-
-				const data = (await response.json()) as { value?: MSGraphCalendar[] };
-				return (data.value ?? []).map((cal) => ({
-					id: cal.id,
-					name: cal.name,
-					primary: cal.isDefaultCalendar ?? false,
-				}));
-			},
-			catch: (error) => {
-				if (error instanceof CalendarProviderError) {
-					return error;
-				}
-				return new CalendarProviderError(
-					"microsoft365",
-					"LIST_CALENDARS_FAILED",
-					"Failed to list calendars",
 					error,
 				);
 			},

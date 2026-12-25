@@ -478,7 +478,8 @@ export const AbsenceRequestHandler: ApprovalTypeHandler<AbsenceWithRelations> =
 		getDisplayMetadata: (entity) => {
 			const days = entity.absenceDays;
 			const daysText = days === 1 ? "1 day" : `${days} days`;
-			const dateRange = formatDateRange(entity.startDate, entity.endDate);
+			// English like the fallback text around it; `localized` follows the viewer's language.
+			const dateRange = formatDateRange(entity.startDate, entity.endDate, "en");
 			// Calendar days as entered; the viewer's locale formats them (#1978).
 			const range = {
 				kind: "plain_date_range" as const,

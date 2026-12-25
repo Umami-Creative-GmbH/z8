@@ -38,7 +38,7 @@ describe("/billable-time/hand-off workspace (#1956)", () => {
 		requireBillableTimeSettingsAccessMock.mockReset();
 	});
 
-	it("renders the Hand-off workspace in page-frame with a contextual link to Billable Time settings", async () => {
+	it("renders the Hand-off workspace in page-standard with a contextual link to Billable Time settings", async () => {
 		requireBillableTimeSettingsAccessMock.mockResolvedValue({
 			authContext: { user: { id: "u1" } },
 			organizationId: "org-1",
@@ -48,7 +48,7 @@ describe("/billable-time/hand-off workspace (#1956)", () => {
 		const html = await renderPageContent();
 
 		expect(requireBillableTimeSettingsAccessMock).toHaveBeenCalledTimes(1);
-		expect(html).toContain("page-frame");
+		expect(html).toContain("page-standard");
 		expect(html).toContain("Billable Hand-off");
 		expect(html).toContain('href="/settings/billable-time"');
 		expect(html).toContain("Billable Time settings");

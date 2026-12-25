@@ -93,7 +93,7 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 	);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconCalendarOff className="size-5 text-primary" aria-hidden="true" />
@@ -379,7 +379,7 @@ function RecordPeriodForm({
 					</TFormItem>
 				)}
 			</form.Field>
-			<div className="grid gap-3 sm:grid-cols-2">
+			<div className="grid gap-3 @2xl/main:grid-cols-2">
 				<form.Field name="startsOn">
 					{(field) => (
 						<TFormItem>

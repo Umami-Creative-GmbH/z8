@@ -28,7 +28,7 @@ export function PayslipBatchesScope({
 		current.activeOrganizationId !== organizationId
 	)
 		return (
-			<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+			<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 				<PayslipBatchesHeading />
 				{current.error ? (
 					<div role="alert" className="space-y-3 text-sm">

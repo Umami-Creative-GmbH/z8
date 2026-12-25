@@ -17,6 +17,7 @@ export default function ApprovalReviewError({
 		<AppErrorState
 			variant="error"
 			recovery="workspace"
+			width="standard"
 			titleKey="errors.unexpected.title"
 			titleDefault="Something went wrong"
 			descriptionKey="errors.unexpected.description"

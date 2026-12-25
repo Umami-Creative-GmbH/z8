@@ -21,7 +21,6 @@ const initialSettings = {
 	icsFeedsEnabled: true,
 	teamIcsFeedsEnabled: false,
 	autoSyncOnApproval: false,
-	conflictDetectionRequired: false,
 	eventTitleTemplate: "Out of Office",
 	eventDescriptionTemplate: null,
 	googleAvailable: true,

@@ -212,7 +212,7 @@ export function ApprovalPolicyManagement({ organizationId }: ApprovalPolicyManag
 		<div className="flex flex-col gap-4">
 			<Card>
 				<CardHeader>
-					<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+					<div className="flex flex-col gap-3 @2xl/main:flex-row @2xl/main:items-start @2xl/main:justify-between">
 						<div className="min-w-0 space-y-1.5">
 							<CardTitle>
 								{t(

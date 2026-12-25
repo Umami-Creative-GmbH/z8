@@ -84,7 +84,7 @@ function TripDetailsEditorTask({
 					>
 						<form.Field name="purpose">
 							{(field) => (
-								<TFormItem>
+								<TFormItem className="max-w-2xl">
 									<TFormLabel hasError={!!fieldError("purpose")}>
 										{t("travelExpenses.report.trip.fields.purpose", "Purpose of the trip")}
 									</TFormLabel>
@@ -107,7 +107,7 @@ function TripDetailsEditorTask({
 							)}
 						</form.Field>
 
-						<div className="grid gap-4 sm:grid-cols-2">
+						<div className="grid gap-4 @xl/main:grid-cols-2">
 							<form.Field name="startDate">
 								{(field) => (
 									<TFormItem>
@@ -153,7 +153,7 @@ function TripDetailsEditorTask({
 
 						<form.Field name="timeZone">
 							{(field) => (
-								<TFormItem>
+								<TFormItem className="max-w-md">
 									<TFormLabel hasError={!!fieldError("timeZone")}>
 										{t(
 											"travelExpenses.report.trip.fields.timeZone",

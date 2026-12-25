@@ -19,6 +19,9 @@ import {
 import { cn } from "@/lib/utils";
 import { Link, useRouter } from "@/navigation";
 
+/** A label wider than the page wraps inside its button (#2429). */
+const WRAPPING_LABEL = "h-auto min-h-9 shrink whitespace-normal py-1";
+
 /** Reloads the server read; the icon spins until the refreshed page arrives. */
 export function EquipmentRefreshButton({ children }: { children?: ReactNode }) {
 	const { t } = useTranslate();
@@ -87,6 +90,7 @@ export function EquipmentIssueActions({
 		return canRecordHistorical ? (
 			<Button
 				variant="outline"
+				className={WRAPPING_LABEL}
 				disabled={disabled}
 				onClick={onRecordHistorical}
 			>
@@ -95,9 +99,9 @@ export function EquipmentIssueActions({
 			</Button>
 		) : null;
 	return (
-		<div className="flex w-fit items-stretch">
+		<div className="flex w-fit max-w-full items-stretch">
 			<Button
-				className={cn(menu && "rounded-r-none")}
+				className={cn(WRAPPING_LABEL, menu && "rounded-r-none")}
 				disabled={disabled}
 				onClick={onIssue}
 			>
@@ -110,7 +114,7 @@ export function EquipmentIssueActions({
 						<Button
 							size="icon"
 							disabled={disabled}
-							className="rounded-l-none border-l border-primary-foreground/20"
+							className="h-auto rounded-l-none border-l border-primary-foreground/20"
 							aria-label={t(
 								"settings.equipment.custody.moreIssueOptions",
 								"More ways to record equipment",

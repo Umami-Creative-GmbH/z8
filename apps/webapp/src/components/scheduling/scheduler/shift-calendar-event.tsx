@@ -1,6 +1,7 @@
 "use client";
 
 import { useTimeFormat } from "@/components/providers/user-preferences-provider";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { formatTimeStringForPreference, type TimeFormat } from "@/lib/user-preferences/time-format";
 import "./shift-calendar-event.css";
 import { shiftColorName } from "./shift-calendars";
@@ -46,11 +47,13 @@ function isShortEvent(event: ShiftCalendarEventProps["calendarEvent"]): boolean 
 function wallTime(
 	endpoint: ShiftCalendarEventProps["calendarEvent"]["start"],
 	timeFormat: TimeFormat,
+	locale: string,
 ): string | null {
 	if (endpoint?.hour === undefined || endpoint.minute === undefined) return null;
 	return formatTimeStringForPreference(
 		`${String(endpoint.hour).padStart(2, "0")}:${String(endpoint.minute).padStart(2, "0")}`,
 		timeFormat,
+		locale,
 	);
 }
 
@@ -70,8 +73,9 @@ function colorStyle(calendarId: string | undefined, { startBorder = true } = {})
  */
 export function ShiftTimeGridEvent({ calendarEvent }: ShiftCalendarEventProps) {
 	const timeFormat = useTimeFormat();
-	const start = wallTime(calendarEvent.start, timeFormat);
-	const end = wallTime(calendarEvent.end, timeFormat);
+	const locale = useFormattingLocale();
+	const start = wallTime(calendarEvent.start, timeFormat, locale);
+	const end = wallTime(calendarEvent.end, timeFormat, locale);
 	if (isShortEvent(calendarEvent)) {
 		return (
 			<div
@@ -109,7 +113,8 @@ export function ShiftMonthGridEvent({
 	hasStartDate = true,
 }: ShiftCalendarEventProps & { hasStartDate?: boolean }) {
 	const timeFormat = useTimeFormat();
-	const start = wallTime(calendarEvent.start, timeFormat);
+	const locale = useFormattingLocale();
+	const start = wallTime(calendarEvent.start, timeFormat, locale);
 	return (
 		<div
 			className="flex h-full w-full min-w-0 items-center gap-1 self-stretch rounded-sm px-1 text-xs"
@@ -130,7 +135,8 @@ export function ShiftMonthGridEvent({
  */
 export function ShiftDateGridEvent({ calendarEvent }: ShiftCalendarEventProps) {
 	const timeFormat = useTimeFormat();
-	const start = wallTime(calendarEvent.start, timeFormat);
+	const locale = useFormattingLocale();
+	const start = wallTime(calendarEvent.start, timeFormat, locale);
 	return (
 		<div
 			className="relative flex h-full w-full min-w-0 items-center gap-1 self-stretch rounded-sm px-1 text-xs"

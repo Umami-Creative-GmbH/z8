@@ -20,6 +20,11 @@ interface EmailTemplateListProps {
 	}>;
 	selectedKey: string;
 	onSelect: (key: string) => void;
+	/**
+	 * The columns follow the page's `main` container instead of the viewport. Only for
+	 * pages that have one, unlike the platform admin (#2395).
+	 */
+	inPageContainer?: boolean;
 	/** The level of the category headings, one below the surrounding heading. */
 	headingLevel?: "h2" | "h3";
 }
@@ -46,6 +51,7 @@ export function EmailTemplateList({
 	selectedKey,
 	onSelect,
 	headingLevel: CategoryHeading = "h2",
+	inPageContainer = false,
 }: EmailTemplateListProps) {
 	const { t } = useTranslate();
 	const groups = templates.reduce<Record<string, typeof templates>>(
@@ -64,7 +70,12 @@ export function EmailTemplateList({
 				"settings.emailTemplates.emailTemplates",
 				"Email templates",
 			)}
-			className="max-h-80 min-w-0 space-y-5 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible lg:pr-0"
+			className={cn(
+				"max-h-80 min-w-0 space-y-5 overflow-y-auto pr-1",
+				inPageContainer
+					? "@3xl/main:max-h-none @3xl/main:overflow-visible @3xl/main:pr-0"
+					: "lg:max-h-none lg:overflow-visible lg:pr-0",
+			)}
 		>
 			{Object.entries(groups).map(([category, entries]) => (
 				<section
@@ -103,9 +114,19 @@ export function EmailTemplateList({
 									)}
 									onClick={() => onSelect(definition.key)}
 								>
-									<span className="flex w-full min-w-0 items-start justify-between gap-3">
-										<span className="min-w-0 flex-1 space-y-1">
-											<span className="block truncate font-medium text-sm">
+									<span
+										className={cn(
+											"flex w-full min-w-0 items-start justify-between gap-3",
+											inPageContainer && "flex-wrap gap-y-2",
+										)}
+									>
+										<span className={cn("min-w-0 flex-1 space-y-1", inPageContainer && "basis-40")}>
+											<span
+												className={cn(
+													"block font-medium text-sm",
+													inPageContainer ? "whitespace-normal break-words" : "truncate",
+												)}
+											>
 												{definition.label}
 											</span>
 											<span className="line-clamp-2 block whitespace-normal text-muted-foreground text-xs leading-5">

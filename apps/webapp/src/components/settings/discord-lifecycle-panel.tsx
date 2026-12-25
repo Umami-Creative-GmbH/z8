@@ -240,7 +240,7 @@ function StepRow({
 
 	return (
 		<div className="space-y-2 rounded-lg border bg-background p-3">
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 				<div className="min-w-0 space-y-1">
 					<div className="flex flex-wrap items-center gap-2">
 						<span className="text-sm font-medium">{title}</span>
@@ -755,6 +755,7 @@ function CredentialsForm(props: PanelState & { candidate: NonNullable<PanelState
 						</TFormLabel>
 						<TFormControl>
 							<Input
+								className="max-w-md"
 								type="password"
 								value={field.state.value}
 								onBlur={field.handleBlur}
@@ -768,7 +769,7 @@ function CredentialsForm(props: PanelState & { candidate: NonNullable<PanelState
 					</TFormItem>
 				)}
 			</credentialsForm.Field>
-			<div className="grid gap-3 sm:grid-cols-2">
+			<div className="grid gap-3 @xl/main:grid-cols-2">
 				<credentialsForm.Field name="applicationId">
 					{(field) => (
 						<TFormItem>
@@ -777,6 +778,7 @@ function CredentialsForm(props: PanelState & { candidate: NonNullable<PanelState
 							</TFormLabel>
 							<TFormControl>
 								<Input
+									className="max-w-md"
 									inputMode="numeric"
 									value={field.state.value}
 									onBlur={field.handleBlur}
@@ -841,7 +843,7 @@ function PreparationCard(props: PanelState) {
 		dmRecoveryText,
 	} = props;
 	return (
-		<Card>
+		<Card layout={candidate ? "split" : "default"}>
 			<PreparationHeader {...props} />
 
 			{candidate ? (
@@ -853,7 +855,7 @@ function PreparationCard(props: PanelState) {
 								"Candidate Interaction Endpoint URL",
 							)}
 						</Label>
-						<div className="flex flex-col gap-2 sm:flex-row">
+						<div className="flex flex-col gap-2 @xl/main:flex-row">
 							<Input
 								id={endpointUrlId}
 								value={candidate.interactionEndpointUrl}
@@ -986,9 +988,10 @@ function PreparationCard(props: PanelState) {
 												)}
 											</p>
 										</div>
-										<div className="flex flex-col gap-2 sm:flex-row">
+										<div className="flex flex-col gap-2 @xl/main:flex-row">
 											<TFormControl>
 												<Input
+													className="max-w-md"
 													inputMode="numeric"
 													placeholder="123456789012345678"
 													value={field.state.value}
@@ -1041,9 +1044,9 @@ function SwitchReviewCard(props: PanelState) {
 	const candidate = preview?.candidateInstallation;
 	if (!preview || !candidate) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1">
 						<CardTitle className="flex items-center gap-2 text-base">
 							<IconArrowsExchange className="size-4 shrink-0" aria-hidden="true" />
@@ -1137,7 +1140,7 @@ function SwitchReviewCard(props: PanelState) {
 function RetiringInstallationsCard(props: PanelState) {
 	const { t, preview } = props;
 	return preview && preview.retiringInstallations.length > 0 ? (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-base">
 					<IconClock className="size-4 shrink-0" aria-hidden="true" />
@@ -1154,7 +1157,7 @@ function RetiringInstallationsCard(props: PanelState) {
 				{preview.retiringInstallations.map((ret) => (
 					<div
 						key={ret.id}
-						className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+						className="flex flex-col gap-2 rounded-lg border p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 					>
 						<div className="min-w-0 space-y-1">
 							<p className="truncate text-sm font-medium">
@@ -1190,7 +1193,7 @@ function RecoveryCard(props: PanelState) {
 	} = props;
 	return recovery &&
 		(recovery.activeInstallation || recovery.restorableInstallations.length > 0) ? (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-base">
 					<IconKey className="size-4 shrink-0" aria-hidden="true" />
@@ -1225,9 +1228,10 @@ function RecoveryCard(props: PanelState) {
 											"New Bot Token (same application)",
 										)}
 									</TFormLabel>
-									<div className="flex flex-col gap-2 sm:flex-row">
+									<div className="flex flex-col gap-2 @xl/main:flex-row">
 										<TFormControl>
 											<Input
+												className="max-w-md"
 												type="password"
 												value={field.state.value}
 												onBlur={field.handleBlur}
@@ -1267,7 +1271,7 @@ function RecoveryCard(props: PanelState) {
 				) : null}
 
 				{recovery.activeInstallation?.canRevoke ? (
-					<div className="flex flex-col gap-2 rounded-lg border border-destructive/30 p-3 sm:flex-row sm:items-center sm:justify-between">
+					<div className="flex flex-col gap-2 rounded-lg border border-destructive/30 p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 						<div className="min-w-0 space-y-1">
 							<p className="text-sm font-medium">
 								{t("settings.discordLifecycle.revokeHeading", "Revoke active Discord bot")}
@@ -1309,7 +1313,7 @@ function RecoveryCard(props: PanelState) {
 						{recovery.restorableInstallations.map((inst) => (
 							<div
 								key={inst.id}
-								className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+								className="flex flex-col gap-2 rounded-lg border p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 							>
 								<div className="min-w-0 space-y-0.5">
 									<p className="truncate text-sm font-medium">
@@ -1432,7 +1436,7 @@ function SwitchImpactSummary({
 				</div>
 			) : null}
 
-			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+			<div className="grid gap-3 @xl/main:grid-cols-2 @3xl/main:grid-cols-4">
 				<MetricTile
 					label={t("settings.discordLifecycle.metrics.reachable", "Verified DM reachable")}
 					value={preview.employeeImpact.verifiedReachableEmployees}
@@ -1462,7 +1466,7 @@ function PreparationHeader({
 }: Pick<PanelState, "t" | "refreshMutation" | "prepareMutation" | "candidate">) {
 	return (
 		<CardHeader>
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+			<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 				<div className="min-w-0 space-y-1">
 					<CardTitle className="flex items-center gap-2 text-base">
 						<IconBrandDiscord className="size-4 shrink-0" aria-hidden="true" />

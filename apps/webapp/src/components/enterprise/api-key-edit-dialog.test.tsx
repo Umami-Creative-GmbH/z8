@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({ t: mocks.translate }),
+	useTolgee: () => ({ getLanguage: () => "en" }),
 }));
 
 vi.mock("sonner", () => ({

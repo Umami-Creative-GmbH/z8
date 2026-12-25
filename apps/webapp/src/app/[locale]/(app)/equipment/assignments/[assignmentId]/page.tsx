@@ -30,7 +30,7 @@ async function AssignmentContent({ params, searchParams }: Props) {
 	)
 		notFound();
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			{result.success ? (
 				<EquipmentAssignmentDetail
 					data={result.data}

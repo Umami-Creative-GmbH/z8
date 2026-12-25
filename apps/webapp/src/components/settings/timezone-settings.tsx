@@ -71,7 +71,7 @@ export function TimezoneSettings({ currentTimezone = "UTC", onUpdate }: Timezone
 	const hasChanged = timezone !== currentTimezone;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.timezone.title", "Timezone")}</CardTitle>
 				<CardDescription>
@@ -82,7 +82,7 @@ export function TimezoneSettings({ currentTimezone = "UTC", onUpdate }: Timezone
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<div className="space-y-2">
+				<div className="max-w-md space-y-2">
 					<Label htmlFor="profile-timezone" className="sr-only">
 						{t("settings.timezone.title", "Timezone")}
 					</Label>
@@ -101,7 +101,7 @@ export function TimezoneSettings({ currentTimezone = "UTC", onUpdate }: Timezone
 				</div>
 
 				{hasChanged && (
-					<Button onClick={handleSave} disabled={isLoading} className="w-full">
+					<Button onClick={handleSave} disabled={isLoading} className="w-full @2xl/main:w-auto">
 						{isLoading && <IconLoader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
 						{t("settings.timezone.save", "Save Timezone")}
 					</Button>

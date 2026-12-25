@@ -13,11 +13,6 @@ export interface SettingsTabbedPageTab<Tab extends string = string> {
 	description?: ReactNode;
 	panel: ReactNode;
 	/**
-	 * Bounds a form or configuration panel at the settings measure. Leave it
-	 * off for table-heavy panels, which use the full page frame.
-	 */
-	measure?: boolean;
-	/**
 	 * Optional badge or count indicator rendered alongside the tab label.
 	 * Positive numbers render a tabular count badge; zero or negative numbers
 	 * render nothing. Custom ReactNodes render as provided.
@@ -52,11 +47,6 @@ export interface SettingsTabbedPageProps<Tab extends string> {
 	 * the first visible tab when omitted or filtered out.
 	 */
 	defaultTab?: Tab;
-	/**
-	 * Bounds the entire tabbed surface (header, tab strip, and panels) at the
-	 * settings measure inside `page-frame`.
-	 */
-	measure?: boolean;
 }
 
 function renderTabBadge(badge: number | ReactNode, hasAriaLabel: boolean): ReactNode {
@@ -71,12 +61,12 @@ function renderTabBadge(badge: number | ReactNode, hasAriaLabel: boolean): React
 	return badge ?? null;
 }
 
+/** A tabbed settings page: its header, tab strip and every panel have the standard page width. */
 export function SettingsTabbedPage<Tab extends string>({
 	title,
 	description,
 	tabs,
 	defaultTab,
-	measure = false,
 }: SettingsTabbedPageProps<Tab>) {
 	const searchParams = useSearchParams();
 	const visibleTabs = tabs.filter((tab) => !tab.hidden);
@@ -100,8 +90,8 @@ export function SettingsTabbedPage<Tab extends string>({
 	const activeTab = visibleTabs.find((tab) => tab.value === active);
 	const headerDescription = activeTab?.description ?? description;
 
-	const content = (
-		<>
+	return (
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<PageHeader title={title} description={headerDescription} />
 			<Tabs value={active} onValueChange={select} className="min-w-0 flex-1 gap-4">
 				<div className="max-w-full overflow-x-auto">
@@ -123,22 +113,12 @@ export function SettingsTabbedPage<Tab extends string>({
 						key={tab.value}
 						value={tab.value}
 						keepMounted
-						className={cn("min-w-0", !measure && tab.measure && "page-measure", tab.panelClassName)}
+						className={cn("min-w-0", tab.panelClassName)}
 					>
 						{active === tab.value || visited.has(tab.value) ? tab.panel : null}
 					</TabsContent>
 				))}
 			</Tabs>
-		</>
-	);
-
-	return (
-		<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
-			{measure ? (
-				<div className="page-measure flex min-w-0 flex-1 flex-col gap-6">{content}</div>
-			) : (
-				content
-			)}
 		</div>
 	);
 }

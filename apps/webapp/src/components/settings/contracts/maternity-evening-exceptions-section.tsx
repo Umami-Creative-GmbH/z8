@@ -63,7 +63,7 @@ export function MaternityEveningExceptionsSection({
 	if (query.isLoading || (items.length === 0 && !query.isError && !showWhenEmpty)) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconMoonStars className="size-5" aria-hidden="true" />

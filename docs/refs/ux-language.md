@@ -37,17 +37,31 @@ Use a stable shell, a concise page heading, relevant actions, and clearly groupe
 | Supporting column | Context useful while working in the main record | Use for a selected period, policy, balance or related detail; stack deliberately on narrow screens. |
 | Secondary content | Optional widgets and less frequent detail | Use explicit disclosure, tabs or existing customization; retain access and saved preferences. |
 
-Every app route renders inside one page frame, defined as utilities in [globals.css](../../apps/webapp/src/app/globals.css), so the title, gutters and top offset never move between pages:
-
-- `page-frame` is the page root by default: centered, bounded at 120rem (1920px), with the shared gutters and vertical padding. Children do not add their own page gutters.
-- `page-measure` bounds forms, settings and detail content at 56rem, left-aligned inside the frame. Do not center narrow content with `mx-auto max-w-*`.
-- `page-frame-full` keeps the gutters without the bound. Use it only for planning canvases (calendar, scheduling, organization explorer).
-
-A route's loading fallback uses the same frame classes as its content.
-
 This is a vocabulary of regions, not a requirement to render all six. Avoid repeating a complete metric widget when a summary already communicates the same information. A repeated clock state must agree everywhere it appears.
 
 Keep personal work and team oversight distinct. Manager and organization sections follow actual permissions. When a section is unavailable to an employee, the remaining personal layout must still make sense. Preserve user-selected widgets and ordering when mapping an existing dashboard into new regions.
+
+### Page widths
+
+Every app route has one width, defined as utilities in [globals.css](../../apps/webapp/src/app/globals.css). The route owns it: the header, tab strip, every tab, and every loading, empty, denied and error state share it. Tabs, cards and components never set a page width. A loading state that covers several routes uses the width they all share, or the standard width if they differ, as in the app shell.
+
+| Width | Class on the page root | Limit | Used by |
+| --- | --- | --- | --- |
+| Standard (default) | `page-standard` | 88rem of content, plus the gutters | Everything under `/settings`, and every page not listed below |
+| Wide | `page-wide` | 120rem, including the gutters | `/`, `/today`, `/time-tracking`, `/analytics/*`, `/reports/*`, `/payroll` (its work balances pages are standard) |
+| Canvas | `page-canvas` | None | `/calendar`, `/calendar/:employeeId`, `/scheduling`, `/organization` |
+
+To place a new page: if you pan or plan on it, it is a canvas. If it is a dashboard, or a report with one column per day or month, it is wide. Everything else is standard, and everything under `/settings` is always standard. Wide and canvas are closed lists in the [page width guard](../../apps/webapp/src/app/page-width-source-guard.test.ts); a new entry needs a one-line reason and a review. The guard also follows what every route renders, so a new page without its width fails. Suspended billing, which renders without the app navigation, is the only exception.
+
+- All three widths start at the same left edge and carry the shared gutters and vertical padding. Do not center page content, bound it with `max-w-*`, or add page gutters in children.
+- Each width is the container named `main`. Lay out columns inside a page with container variants such as `@5xl/main:grid-cols-3`, not viewport variants, because the navigation takes a varying share of the screen. The page root cannot query itself, so put these classes on its descendants.
+- `SettingsTabbedPage`, `SettingsPageSkeleton` and `SettingsContentLoading` always have the standard width and take no width option. `AppErrorState` centers its message for pages without the app navigation, so give it `width="standard"` in every app route.
+- Messages that stand in for a page, such as `NoEmployeeError`, sit at the left edge directly below the page title. `NoEmployeeError` bounds itself; do not center, stretch or wrap it.
+- A table that does not fit scrolls inside its card. The page is never widened for it.
+
+Use a split card (`<Card layout="split">`) for forms, rows of switches, short lists of a name plus an action, running text, and tables of up to three columns. It puts the title and help text in a 20rem column beside the content and footer, which take at most 56rem, and stacks them when the main container is narrower than 64rem. Keep `CardHeader` as its first child; a form may wrap the content and footer. Actions in the header sit below the help text. Other tables, record lists, and editors with side rails use a normal full-width card.
+
+Lay out grids of small repeated cards with `card-grid`, which adds columns when there is room instead of stretching the cards. Set the minimum card width with `[--card-grid-min:16rem]`; the default is 20rem.
 
 ## Navigation and shared shell
 

@@ -92,14 +92,12 @@ async function BillingSettingsContent() {
 
 function BillingSettingsLoading() {
 	return (
-		<div className="page-frame flex-1">
-			<div className="page-measure space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-9 w-56 max-w-full" />
-					<Skeleton className="h-5 w-80 max-w-full" />
-				</div>
-				<Skeleton className="h-[420px] w-full" />
+		<div className="page-standard flex-1 space-y-6">
+			<div className="space-y-2">
+				<Skeleton className="h-9 w-56 max-w-full" />
+				<Skeleton className="h-5 w-80 max-w-full" />
 			</div>
+			<Skeleton className="h-[420px] w-full" />
 		</div>
 	);
 }

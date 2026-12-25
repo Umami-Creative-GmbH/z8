@@ -27,7 +27,7 @@ function useReportCustomFieldText() {
 export function ReportCustomFieldList({ fields }: { fields: readonly CustomFieldReportValue[] }) {
 	const valueText = useReportCustomFieldText();
 	return (
-		<dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		<dl className="grid gap-3 @xl/main:grid-cols-2 @3xl/main:grid-cols-3">
 			{fields.map((field) => (
 				<div key={field.fieldId} className="grid gap-0.5">
 					<dt className="text-sm text-muted-foreground">{field.name}</dt>

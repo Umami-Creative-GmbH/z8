@@ -80,9 +80,24 @@ function SettingsMobileNavigationLoading() {
 
 function SettingsBreadcrumbsLoading() {
 	return (
-		<div aria-hidden="true" className="flex h-5 min-w-0 flex-1 items-center gap-2">
+		<div aria-hidden="true" className="flex h-5 w-full min-w-0 items-center gap-2 md:flex-1">
 			<Skeleton className="size-4" />
 			<Skeleton className="h-4 w-40" />
+		</div>
+	);
+}
+
+function SettingsLayoutLoading() {
+	return (
+		<div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+			<SettingsNavigationLoading />
+			<main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+				<div className="flex w-full flex-col items-start gap-x-3 gap-y-2 px-4 pt-4 md:flex-row md:flex-wrap md:items-center lg:px-6">
+					<SettingsMobileNavigationLoading />
+					<SettingsBreadcrumbsLoading />
+				</div>
+				<SettingsContentLoading />
+			</main>
 		</div>
 	);
 }
@@ -95,14 +110,18 @@ export default function SettingsLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/settings" params={params}>
+		<RouteTranslationBoundary
+			route="/settings"
+			params={params}
+			fallback={<SettingsLayoutLoading />}
+		>
 			<div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
 				<Suspense fallback={<SettingsNavigationLoading />}>
 					<SettingsNavigation />
 				</Suspense>
 				<main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-					{/* Empty on the settings hub and suspended-billing recovery, where neither the menu nor breadcrumbs render. */}
-					<div className="mx-auto flex w-full max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 empty:hidden lg:px-6">
+					{/* Starts at the left edge and gutters every page width shares. Empty on the settings hub and suspended-billing recovery, where neither the menu nor breadcrumbs render. On phones the menu sits above the breadcrumbs, so both start at that edge. */}
+					<div className="flex w-full flex-col items-start gap-x-3 gap-y-2 px-4 pt-4 empty:hidden md:flex-row md:flex-wrap md:items-center lg:px-6">
 						<Suspense fallback={<SettingsMobileNavigationLoading />}>
 							<SettingsMobileNavigation />
 						</Suspense>

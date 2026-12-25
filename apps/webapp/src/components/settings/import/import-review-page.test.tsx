@@ -13,7 +13,10 @@ vi.mock("sonner", () => ({
 	},
 }));
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({
 		t: (_key: string, fallback: string, params?: Record<string, string | number>) =>
 			fallback.replace(/\{(\w+)\}/g, (_match, name: string) => String(params?.[name] ?? "")),
@@ -55,11 +58,29 @@ const acceptedRow = {
 
 describe("ImportReviewPage", () => {
 	beforeEach(() => {
+		page.language = "en";
 		vi.clearAllMocks();
 		vi.mocked(startImportCommitAction).mockResolvedValue({
 			success: true,
 			data: { queuedCount: 2 },
 		});
+	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", total: "12.345" },
+		{ language: "en", total: "12,345" },
+	])("shows the row counts in the page language ($language)", ({ language, total }) => {
+		page.language = language;
+		render(
+			<ImportReviewPage
+				batchId="batch_1"
+				summary={{ ...baseSummary, totalRows: 12345 }}
+				rows={[acceptedRow]}
+			/>,
+		);
+
+		expect(screen.getByText(total)).toBeTruthy();
 	});
 
 	it("disables commit when blocked rows remain", () => {

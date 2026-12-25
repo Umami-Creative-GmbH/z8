@@ -25,17 +25,15 @@ async function SevereDisabilityPickerContent() {
 	if (employees === null) return redirectWithLocale("/settings");
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.vacation.severeDisability.pageTitle", "Severe disability status")}
-					description={t(
-						"settings.vacation.severeDisability.picker.description",
-						"Choose an employee to open their severe disability status.",
-					)}
-				/>
-				<SevereDisabilityPicker employees={employees} />
-			</div>
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.vacation.severeDisability.pageTitle", "Severe disability status")}
+				description={t(
+					"settings.vacation.severeDisability.picker.description",
+					"Choose an employee to open their severe disability status.",
+				)}
+			/>
+			<SevereDisabilityPicker employees={employees} />
 		</div>
 	);
 }

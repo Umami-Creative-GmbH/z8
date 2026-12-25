@@ -279,7 +279,7 @@ function ReportWorkspace({
 					{/* Summary Cards */}
 					<ReportSummaryCards reportData={reportData} />
 
-					<div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+					<div className="grid min-w-0 items-start gap-5 @4xl/main:grid-cols-[minmax(0,1fr)_20rem]">
 						<ReportPreviewTable reportData={reportData} />
 						<aside className="min-w-0 space-y-5">
 							<ReportCustomFieldsCard

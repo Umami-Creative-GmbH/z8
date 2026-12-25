@@ -20,12 +20,14 @@ async function VehicleSettingsPageContent() {
 		getVehicleUseAdminDataAction(),
 	]);
 	const useError = (
-		<SettingsLoadError
-			message={t(
-				"settings.vehicleUse.loadFailedRetry",
-				"The vehicle use settings could not be loaded.",
-			)}
-		/>
+		<div className="max-w-xl">
+			<SettingsLoadError
+				message={t(
+					"settings.vehicleUse.loadFailedRetry",
+					"The vehicle use settings could not be loaded.",
+				)}
+			/>
+		</div>
 	);
 
 	return (
@@ -36,7 +38,6 @@ async function VehicleSettingsPageContent() {
 				"settings.vehicles.description",
 				"Vehicles your employees drive for work, and their assigned drivers",
 			)}
-			measure
 			defaultTab="vehicles"
 			tabs={[
 				{
@@ -45,9 +46,11 @@ async function VehicleSettingsPageContent() {
 					panel: result.success ? (
 						<VehicleSettings initialData={result.data} />
 					) : (
-						<SettingsLoadError
-							message={t("settings.vehicles.loadFailed", "Vehicles could not be loaded.")}
-						/>
+						<div className="max-w-xl">
+							<SettingsLoadError
+								message={t("settings.vehicles.loadFailed", "Vehicles could not be loaded.")}
+							/>
+						</div>
 					),
 				},
 				{
@@ -65,6 +68,7 @@ async function VehicleSettingsPageContent() {
 				{
 					value: "assignments",
 					label: t("settings.workPolicies.tab.assignments", "Assignments"),
+					panelClassName: "space-y-4",
 					panel: useResult.success ? <VehicleUseAssignments data={useResult.data} /> : useError,
 				},
 			]}
@@ -74,15 +78,13 @@ async function VehicleSettingsPageContent() {
 
 function VehicleSettingsPageLoading() {
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-40" />
-					<Skeleton className="h-5 w-full max-w-xl" />
-				</div>
-				<Skeleton className="h-20 w-full" />
-				<Skeleton className="h-72 w-full" />
+		<div className="page-standard min-w-0 space-y-6">
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-40" />
+				<Skeleton className="h-5 w-full max-w-xl" />
 			</div>
+			<Skeleton className="h-20 w-full" />
+			<Skeleton className="h-72 w-full" />
 		</div>
 	);
 }

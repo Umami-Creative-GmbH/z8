@@ -465,7 +465,7 @@ export function EquipmentExceptionTotals({
 	if (!assignment.exceptions?.length) return null;
 	return (
 		<div className="space-y-2">
-			<dl className="grid gap-3 text-sm sm:grid-cols-3">
+			<dl className="grid gap-3 text-sm @xl/main:grid-cols-3">
 				{totals.map((total) => (
 					<div key={total.label}>
 						<dt className="text-muted-foreground">{total.label}</dt>

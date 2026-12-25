@@ -9,6 +9,12 @@ import {
 	ChartTooltip,
 	ChartTooltipContent,
 } from "@/components/ui/chart";
+import {
+	type AnalyticsValueFormat,
+	useAnalyticsValueFormat,
+} from "@/components/platform-admin/use-analytics-value-format";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
+import { withBucketLabels } from "@/lib/platform-analytics/bucket-labels";
 import type { PlatformAnalyticsData, PlatformAnalyticsPoint } from "@/lib/platform-analytics/types";
 import { cn } from "@/lib/utils";
 
@@ -58,20 +64,6 @@ const metricConfig = {
 	},
 };
 
-const euroCurrencyFormatter = new Intl.NumberFormat("en", {
-	style: "currency",
-	currency: "EUR",
-	maximumFractionDigits: 0,
-});
-// Yearly kiosk seats cost €1.50, so MRR can carry cents (#886): show them instead of rounding.
-const euroCentsCurrencyFormatter = new Intl.NumberFormat("en", {
-	style: "currency",
-	currency: "EUR",
-	minimumFractionDigits: 2,
-	maximumFractionDigits: 2,
-});
-const englishNumberFormatter = new Intl.NumberFormat("en");
-
 type MetricKey = keyof typeof metricConfig;
 type Translate = ReturnType<typeof useTranslate>["t"];
 
@@ -93,7 +85,7 @@ export function PlatformAnalyticsCharts({ data }: { data: PlatformAnalyticsData 
 	const { t } = useTranslate();
 	const chartConfig = getChartConfig(t);
 	const kpis = getKpiCards(data, t);
-	const charts = getChartCards(data, t);
+	const charts = getChartCards(data, t, useAnalyticsValueFormat());
 
 	return (
 		<div className="min-w-0 space-y-6">
@@ -104,7 +96,7 @@ export function PlatformAnalyticsCharts({ data }: { data: PlatformAnalyticsData 
 				)}
 			>
 				{kpis.map((kpi) => (
-					<KpiCard key={kpi.title} kpi={kpi} t={t} />
+					<KpiCard key={kpi.title} kpi={kpi} />
 				))}
 			</dl>
 
@@ -125,12 +117,13 @@ export function PlatformAnalyticsCharts({ data }: { data: PlatformAnalyticsData 
 	);
 }
 
-function KpiCard({ kpi, t }: { kpi: KpiCard; t: Translate }) {
+function KpiCard({ kpi }: { kpi: KpiCard }) {
+	const formatValue = useAnalyticsValueFormat();
 	return (
 		<div className="min-w-0 space-y-2 border-b p-4 break-words xl:border-b-0">
 			<dt className="text-sm font-medium text-muted-foreground">{kpi.title}</dt>
 			<dd className="text-2xl font-semibold tabular-nums tracking-tight">
-				{formatValue(kpi.value, kpi.kind, t)}
+				{formatValue(kpi.value, kpi.kind)}
 			</dd>
 			<dd className="text-sm text-muted-foreground">{kpi.description}</dd>
 		</div>
@@ -148,6 +141,9 @@ function AnalyticsChartCard({
 	series: PlatformAnalyticsPoint[];
 	t: Translate;
 }) {
+	const formatValue = useAnalyticsValueFormat();
+	const points = withBucketLabels(series, useFormattingLocale());
+
 	return (
 		<section className="min-w-0 space-y-4 border-t pt-5">
 			<div className="space-y-1">
@@ -179,7 +175,7 @@ function AnalyticsChartCard({
 						className="overflow-x-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					>
 						<ChartContainer config={chartConfig} className="h-[300px] w-full min-w-[480px]">
-							<LineChart accessibilityLayer data={series} margin={{ left: 12, right: 12, top: 8 }}>
+							<LineChart accessibilityLayer data={points} margin={{ left: 12, right: 12, top: 8 }}>
 								<CartesianGrid vertical={false} />
 								<XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
 								<YAxis tickLine={false} axisLine={false} tickMargin={8} width={40} />
@@ -220,14 +216,14 @@ function AnalyticsChartCard({
 									</tr>
 								</thead>
 								<tbody>
-									{series.map((point) => (
+									{points.map((point) => (
 										<tr key={point.bucketKey} className="border-t">
 											<th scope="row" className="whitespace-nowrap p-2 font-normal">
 												{point.label}
 											</th>
 											{chart.metrics.map((metric) => (
 												<td key={metric} className="p-2">
-													{formatValue(point[metric], metric === "mrr" ? "currency" : undefined, t)}
+													{formatValue(point[metric], metric === "mrr" ? "currency" : undefined)}
 												</td>
 											))}
 										</tr>
@@ -320,7 +316,11 @@ function getKpiCards(data: PlatformAnalyticsData, t: Translate): KpiCard[] {
 	return kpis;
 }
 
-function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChart[] {
+function getChartCards(
+	data: PlatformAnalyticsData,
+	t: Translate,
+	formatValue: AnalyticsValueFormat,
+): AnalyticsChart[] {
 	const charts: AnalyticsChart[] = [
 		{
 			title: t("admin:admin.analytics.charts.growth.title", "Growth"),
@@ -333,8 +333,8 @@ function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChar
 				"admin:admin.analytics.charts.growth.summary",
 				"Growth summary: {signups} signups and {organizations} organizations.",
 				{
-					signups: formatValue(data.kpis.signups, undefined, t),
-					organizations: formatValue(data.kpis.organizations, undefined, t),
+					signups: formatValue(data.kpis.signups),
+					organizations: formatValue(data.kpis.organizations),
 				},
 			),
 		},
@@ -349,8 +349,8 @@ function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChar
 				"admin:admin.analytics.charts.engagement.summary",
 				"Engagement summary: {activeUsers} active users and {sessions} sessions.",
 				{
-					activeUsers: formatValue(data.kpis.activeUsers, undefined, t),
-					sessions: formatValue(data.kpis.sessions, undefined, t),
+					activeUsers: formatValue(data.kpis.activeUsers),
+					sessions: formatValue(data.kpis.sessions),
 				},
 			),
 		},
@@ -365,7 +365,7 @@ function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChar
 				"admin:admin.analytics.charts.operations.summary",
 				"Operations summary: {timeRecords} time records.",
 				{
-					timeRecords: formatValue(data.kpis.timeRecords, undefined, t),
+					timeRecords: formatValue(data.kpis.timeRecords),
 				},
 			),
 		},
@@ -383,8 +383,8 @@ function getChartCards(data: PlatformAnalyticsData, t: Translate): AnalyticsChar
 				"admin:admin.analytics.charts.commercial.summary",
 				"Commercial summary: {seats} seats and {mrr} estimated MRR.",
 				{
-					seats: formatValue(data.kpis.seats, undefined, t),
-					mrr: formatValue(data.kpis.mrr, "currency", t),
+					seats: formatValue(data.kpis.seats),
+					mrr: formatValue(data.kpis.mrr, "currency"),
 				},
 			),
 		});
@@ -400,18 +400,4 @@ function getChartConfig(t: Translate): ChartConfig {
 			{ label: t(config.labelKey, config.fallback), color: config.color },
 		]),
 	) as ChartConfig;
-}
-
-function formatValue(value: number | null, kind: "currency" | undefined, t: Translate) {
-	if (value === null) {
-		return t("admin:admin.analytics.values.notAvailable", "Not available");
-	}
-
-	if (kind === "currency") {
-		return Number.isInteger(value)
-			? euroCurrencyFormatter.format(value)
-			: euroCentsCurrencyFormatter.format(value);
-	}
-
-	return englishNumberFormatter.format(value);
 }

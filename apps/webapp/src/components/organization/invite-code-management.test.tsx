@@ -159,7 +159,7 @@ describe("InviteCodeManagement responsive UX", () => {
 
 		expect(source).toContain("min-w-0 items-center gap-2");
 		expect(source).toContain("max-w-full truncate");
-		expect(source).toContain("grid-cols-1 sm:grid-cols-2");
+		expect(source).toContain("grid-cols-1 @xl/main:grid-cols-2");
 		expect(source).toContain("min-w-0 whitespace-normal text-center");
 	});
 
@@ -227,7 +227,7 @@ describe("InviteCodeManagement responsive UX", () => {
 			't("settings.inviteCodes.targetTeam", "Target team")',
 		);
 		expect(source).toContain('code.defaultTeam?.name || "-"');
-		expect(source).toContain("sm:grid-cols-2");
+		expect(source).toContain("@xl/main:grid-cols-2");
 	});
 
 	it("makes pending-member invite-code team prefill explicitly clearable", () => {

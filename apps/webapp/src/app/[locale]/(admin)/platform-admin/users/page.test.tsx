@@ -16,7 +16,10 @@ vi.mock("@tanstack/react-query", () => ({
 	}),
 }));
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({
 		t: (_key: string, defaultValue?: string, params?: Record<string, string | number>) => {
 			if (!defaultValue) return _key;
@@ -140,6 +143,7 @@ import UsersPage from "./page";
 
 describe("Platform admin users page", () => {
 	beforeEach(() => {
+		page.language = "en";
 		vi.clearAllMocks();
 		window.history.replaceState(null, "", "/platform-admin/users");
 		useQueryMock.mockReturnValue({
@@ -184,6 +188,17 @@ describe("Platform admin users page", () => {
 		expect(screen.getByText("ada@example.com")).toBeTruthy();
 		expect(screen.queryByText("Ada Lovelace")).toBeNull();
 		expect(screen.queryByAltText("Ada Lovelace")).toBeNull();
+	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", created: "1. Mai 2026" },
+		{ language: "en", created: "May 1, 2026" },
+	])("shows when a user was created in the page language ($language)", ({ language, created }) => {
+		page.language = language;
+		render(<UsersPage />);
+
+		expect(screen.getByText(created)).toBeTruthy();
 	});
 
 	it("shows organization memberships and roles for each user", () => {

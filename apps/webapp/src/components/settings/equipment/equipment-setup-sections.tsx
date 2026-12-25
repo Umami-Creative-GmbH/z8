@@ -60,7 +60,7 @@ export function EquipmentRetentionCard({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2>{t("settings.equipment.retention.title", "Record retention")}</h2>
@@ -87,7 +87,7 @@ export function EquipmentRetentionCard({
 			</CardHeader>
 			<CardContent>
 				{policy ? (
-					<dl className="grid gap-1 text-sm sm:grid-cols-[minmax(0,16rem)_1fr] sm:items-baseline sm:gap-x-6">
+					<dl className="grid gap-1 text-sm @xl/main:grid-cols-[minmax(0,16rem)_1fr] @xl/main:items-baseline @xl/main:gap-x-6">
 						<dt className="text-muted-foreground">
 							{t(
 								"settings.equipment.retention.label",
@@ -103,7 +103,7 @@ export function EquipmentRetentionCard({
 						</dd>
 					</dl>
 				) : (
-					<div className="flex flex-col gap-4 rounded-lg border border-dashed p-4 sm:flex-row sm:items-center sm:justify-between">
+					<div className="flex flex-col gap-4 rounded-lg border border-dashed p-4 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 						<div className="flex min-w-0 items-start gap-3">
 							<IconAlertTriangle
 								className="mt-0.5 size-5 shrink-0 text-warning"
@@ -125,7 +125,7 @@ export function EquipmentRetentionCard({
 							</div>
 						</div>
 						<Button
-							className="w-full sm:w-auto"
+							className="w-full @xl/main:w-auto"
 							onClick={onEdit}
 							disabled={pending}
 						>
@@ -175,7 +175,7 @@ export function EquipmentTypesCard({
 	);
 	return (
 		<Card>
-			<CardHeader>
+			<CardHeader className="@max-xl/main:has-data-[slot=card-action]:grid-cols-1">
 				<CardTitle>
 					<h2>{t("settings.equipment.types.title", "Equipment types")}</h2>
 				</CardTitle>
@@ -186,7 +186,9 @@ export function EquipmentTypesCard({
 					)}
 				</CardDescription>
 				{types.length > 0 ? (
-					<CardAction>{addTypeButton("outline")}</CardAction>
+					<CardAction className="@max-xl/main:col-start-1 @max-xl/main:row-span-1 @max-xl/main:row-start-auto @max-xl/main:mt-2 @max-xl/main:justify-self-start">
+						{addTypeButton("outline")}
+					</CardAction>
 				) : null}
 			</CardHeader>
 			<CardContent>
@@ -299,7 +301,7 @@ export function EquipmentItemsCard({
 	);
 	return (
 		<Card>
-			<CardHeader>
+			<CardHeader className="@max-xl/main:has-data-[slot=card-action]:grid-cols-1">
 				<CardTitle>
 					<h2>
 						{t(
@@ -315,7 +317,9 @@ export function EquipmentItemsCard({
 					)}
 				</CardDescription>
 				{data.items.length > 0 ? (
-					<CardAction>{registerButtons("outline")}</CardAction>
+					<CardAction className="@max-xl/main:col-start-1 @max-xl/main:row-span-1 @max-xl/main:row-start-auto @max-xl/main:mt-2 @max-xl/main:justify-self-start">
+						{registerButtons("outline")}
+					</CardAction>
 				) : null}
 			</CardHeader>
 			<CardContent className="space-y-4">

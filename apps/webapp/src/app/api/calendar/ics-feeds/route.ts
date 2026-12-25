@@ -17,10 +17,11 @@ import { employee, icsFeed, team } from "@/db/schema";
 import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
 import { auth } from "@/lib/auth";
-import { getAbility } from "@/lib/auth-helpers";
 import { ForbiddenError, toHttpError } from "@/lib/authorization";
 import { recordIcsFeedAudit } from "@/lib/calendar-sync/ics-feed-audit";
 import { issueIcsFeedSecret } from "@/lib/calendar-sync/ics-feed-secret";
+import { isFeedTypeEnabled, loadCalendarSyncSettings } from "@/lib/calendar-sync/organization-settings";
+import { coversTeam, getCurrentTeamFeedScope } from "@/lib/calendar-sync/team-feed-scope";
 
 // ============================================
 // VALIDATION
@@ -62,14 +63,6 @@ export async function GET(_request: NextRequest) {
 			return NextResponse.json({ error: "Employee not found" }, { status: 404 });
 		}
 
-		// Check CASL permissions for viewing calendar
-		const ability = await getAbility();
-		if (!ability || ability.cannot("read", "Calendar")) {
-			const error = new ForbiddenError("read", "Calendar");
-			const httpError = toHttpError(error);
-			return NextResponse.json(httpError.body, { status: httpError.status });
-		}
-
 		// Get user's personal feed
 		const userFeed = await db.query.icsFeed.findFirst({
 			where: and(
@@ -80,20 +73,20 @@ export async function GET(_request: NextRequest) {
 			),
 		});
 
-		// Get team feeds (only if user can manage calendars)
-		const canManageCalendar = ability.can("manage", "Calendar");
-		const teamFeeds = canManageCalendar
-			? await db.query.icsFeed.findMany({
-					where: and(
-						eq(icsFeed.organizationId, activeOrgId),
-						eq(icsFeed.feedType, "team"),
-						isNull(icsFeed.revokedAt),
-					),
-					with: {
-						team: true,
-					},
-				})
-			: [];
+		// Get the feeds of the teams this person manages
+		const teamScope = await getCurrentTeamFeedScope();
+		const teamFeeds = (
+			await db.query.icsFeed.findMany({
+				where: and(
+					eq(icsFeed.organizationId, activeOrgId),
+					eq(icsFeed.feedType, "team"),
+					isNull(icsFeed.revokedAt),
+				),
+				with: {
+					team: true,
+				},
+			})
+		).filter((feed) => coversTeam(teamScope, feed.teamId));
 
 		// Build response
 		const feeds = [];
@@ -109,20 +102,17 @@ export async function GET(_request: NextRequest) {
 			});
 		}
 
-		// Only include team feeds if user can manage calendar
-		if (canManageCalendar) {
-			for (const feed of teamFeeds) {
-				feeds.push({
-					id: feed.id,
-					feedType: feed.feedType,
-					teamId: feed.teamId,
-					teamName: (feed.team as { name?: string })?.name,
-					includeApproved: feed.includeApproved,
-					includePending: feed.includePending,
-					lastUsedAt: feed.lastUsedAt,
-					createdAt: feed.createdAt,
-				});
-			}
+		for (const feed of teamFeeds) {
+			feeds.push({
+				id: feed.id,
+				feedType: feed.feedType,
+				teamId: feed.teamId,
+				teamName: (feed.team as { name?: string })?.name,
+				includeApproved: feed.includeApproved,
+				includePending: feed.includePending,
+				lastUsedAt: feed.lastUsedAt,
+				createdAt: feed.createdAt,
+			});
 		}
 
 		return NextResponse.json({ feeds });
@@ -174,8 +164,12 @@ export async function POST(request: NextRequest) {
 			return NextResponse.json({ error: "Employee not found" }, { status: 404 });
 		}
 
-		// Check CASL permissions
-		const ability = await getAbility();
+		if (!isFeedTypeEnabled(await loadCalendarSyncSettings(db, activeOrgId), feedType)) {
+			return NextResponse.json(
+				{ error: "Your organization has turned these feeds off", code: "feeds_disabled" },
+				{ status: 403 },
+			);
+		}
 
 		// Validate based on feed type
 		if (feedType === "team") {
@@ -183,8 +177,8 @@ export async function POST(request: NextRequest) {
 				return NextResponse.json({ error: "teamId is required for team feeds" }, { status: 400 });
 			}
 
-			// Only users who can manage calendars can create team feeds
-			if (!ability || ability.cannot("manage", "Calendar")) {
+			// Only people who manage the team can create its feed
+			if (!coversTeam(await getCurrentTeamFeedScope(), teamId)) {
 				const error = new ForbiddenError("manage", "Calendar");
 				const httpError = toHttpError(error);
 				return NextResponse.json(httpError.body, { status: httpError.status });
@@ -216,14 +210,8 @@ export async function POST(request: NextRequest) {
 				);
 			}
 		} else {
-			// User feed - must have at least read Calendar permission
-			if (!ability || ability.cannot("read", "Calendar")) {
-				const error = new ForbiddenError("read", "Calendar");
-				const httpError = toHttpError(error);
-				return NextResponse.json(httpError.body, { status: httpError.status });
-			}
-
-			// Check if feed already exists
+			// A personal feed shows only the employee's own absences, so every employee
+			// may have one. Check if feed already exists
 			const existingFeed = await db.query.icsFeed.findFirst({
 				where: and(
 					eq(icsFeed.organizationId, activeOrgId),

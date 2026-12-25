@@ -141,7 +141,7 @@ export function EmploymentDateCorrectionCard({
 		setBusy(false);
 	};
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.employmentCorrection.title", "Correct actual employment start")}
@@ -186,6 +186,7 @@ export function EmploymentDateCorrectionCard({
 									name="employmentStartDate"
 									autoComplete="off"
 									type="date"
+									className="max-w-md"
 									required
 									value={field.state.value}
 									disabled={busy}
@@ -301,7 +302,7 @@ function CorrectionReviewDetails({ review }: { review: EmploymentDateCorrectionI
 						className="mt-1 text-muted-foreground"
 					/>
 
-					<dl className="grid gap-2 sm:grid-cols-3">
+					<dl className="grid gap-2 @2xl/main:grid-cols-3">
 						<div>
 							<dt>{t("settings.employmentCorrection.allowance", "Allowance")}</dt>
 							<dd>

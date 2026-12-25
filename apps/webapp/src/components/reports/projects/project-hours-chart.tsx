@@ -86,7 +86,7 @@ export function ProjectHoursChart({ data }: ProjectHoursChartProps) {
 	}));
 
 	return (
-		<div className="grid gap-4 md:grid-cols-2">
+		<div className="grid gap-4 @2xl/main:grid-cols-2">
 			{/* Daily Hours Chart */}
 			<Card>
 				<CardHeader>

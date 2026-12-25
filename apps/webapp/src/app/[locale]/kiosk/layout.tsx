@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
+import { StandalonePageLoading } from "@/components/shells/standalone-page-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 
 /**
@@ -14,7 +15,11 @@ export default function KioskLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/kiosk" params={params}>
+		<RouteTranslationBoundary
+			route="/kiosk"
+			params={params}
+			fallback={<StandalonePageLoading className="max-w-md" />}
+		>
 			<RequestBrandColors />
 			{children}
 		</RouteTranslationBoundary>

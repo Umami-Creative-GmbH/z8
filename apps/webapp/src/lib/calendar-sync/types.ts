@@ -38,25 +38,6 @@ export interface TokenRefreshResult {
 // ============================================
 
 /**
- * Event from an external calendar (Google, M365, etc.)
- * Used for conflict detection
- */
-export interface ExternalCalendarEvent {
-	id: string;
-	title: string;
-	description?: string;
-	startDate: Date;
-	endDate: Date;
-	isAllDay: boolean;
-	status: "confirmed" | "tentative" | "cancelled";
-	visibility: "public" | "private" | "default";
-	location?: string;
-	attendees?: string[];
-	iCalUID?: string;
-	etag?: string;
-}
-
-/**
  * Event to create in an external calendar
  */
 export interface CalendarEventToCreate {
@@ -177,24 +158,6 @@ export class PermissionDeniedError extends CalendarProviderError {
 		super(provider, "PERMISSION_DENIED", message ?? "Insufficient permissions");
 		this.name = "PermissionDeniedError";
 	}
-}
-
-// ============================================
-// CONFLICT DETECTION
-// ============================================
-
-/**
- * A conflict detected between requested absence and external calendar
- */
-export interface ConflictWarning {
-	type: "overlap" | "adjacent";
-	severity: "warning" | "info";
-	message: string;
-	externalEvent: ExternalCalendarEvent;
-	conflictingDates: {
-		start: Date;
-		end: Date;
-	};
 }
 
 // ============================================

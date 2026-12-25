@@ -104,7 +104,7 @@ export function AccountingSettingsView() {
 			<AccountingConnectionCard settings={settings.data} onChanged={refresh} />
 
 			<Card>
-				<CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<CardHeader className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 					<div className="space-y-1.5">
 						<CardTitle role="heading" aria-level={2}>
 							{t("settings.billableTime.accounting.customers.title", "Customers")}
@@ -117,7 +117,7 @@ export function AccountingSettingsView() {
 						</CardDescription>
 					</div>
 					{connection?.providerAvailable && connection.apiKeyStored ? (
-						<div className="flex flex-col gap-1 sm:items-end">
+						<div className="flex flex-col gap-1 @xl/main:items-end">
 							<Button
 								type="button"
 								variant="outline"
@@ -131,7 +131,7 @@ export function AccountingSettingsView() {
 								)}
 								{t("settings.billableTime.accounting.import.start", "Import customers")}
 							</Button>
-							<p className="max-w-64 text-muted-foreground text-xs sm:text-right">
+							<p className="max-w-64 text-muted-foreground text-xs @xl/main:text-right">
 								{t(
 									"settings.billableTime.accounting.import.hint",
 									"Review the accounting tool's customers that are not linked yet, then create or link them.",
@@ -166,7 +166,7 @@ export function AccountingSettingsView() {
 							<TableBody>
 								{customers.map((entry) => (
 									<TableRow key={entry.customerId}>
-										<TableCell className="font-medium">
+										<TableCell className="min-w-40 whitespace-normal font-medium">
 											<div className="flex flex-wrap items-center gap-2">
 												{entry.name}
 												{!entry.isActive && (
@@ -176,7 +176,7 @@ export function AccountingSettingsView() {
 												)}
 											</div>
 										</TableCell>
-										<TableCell>
+										<TableCell className="min-w-40 whitespace-normal">
 											{entry.contactLink ? (
 												<div>
 													<div>{entry.contactLink.contactName}</div>
@@ -192,7 +192,7 @@ export function AccountingSettingsView() {
 												</span>
 											)}
 										</TableCell>
-										<TableCell>
+										<TableCell className="min-w-40 whitespace-normal">
 											{entry.taxOverride ? (
 												summary(entry.taxOverride)
 											) : connection ? (

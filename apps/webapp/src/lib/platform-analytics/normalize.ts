@@ -32,7 +32,6 @@ export function buildPlatformAnalyticsSeries(
 
 	return buckets.map((bucket) => ({
 		bucketKey: bucket.key,
-		label: bucket.label,
 		signups: rowValues.signups.get(bucket.key) ?? 0,
 		organizations: rowValues.organizations.get(bucket.key) ?? 0,
 		activeUsers: rowValues.activeUsers.get(bucket.key) ?? 0,

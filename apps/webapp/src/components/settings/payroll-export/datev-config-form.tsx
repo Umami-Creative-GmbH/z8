@@ -155,8 +155,8 @@ export function DatevConfigForm({
 					form.handleSubmit();
 				}}
 			>
-				<CardContent className="space-y-4">
-					<div className="grid gap-4 md:grid-cols-2">
+				<CardContent className="space-y-4 *:max-w-4xl">
+					<div className="grid gap-4 @xl/main:grid-cols-2">
 						<form.Field
 							name="mandantennummer"
 							validators={{

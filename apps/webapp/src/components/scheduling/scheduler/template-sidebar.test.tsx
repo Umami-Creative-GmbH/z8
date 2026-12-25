@@ -5,7 +5,10 @@ import type { ShiftTemplate } from "@/app/[locale]/(app)/scheduling/types";
 import { UserPreferencesProvider } from "@/components/providers/user-preferences-provider";
 import { TemplateSidebar } from "./template-sidebar";
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
 }));
 
@@ -23,7 +26,10 @@ const template: ShiftTemplate = {
 	createdBy: "planner",
 };
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	page.language = "en";
+});
 
 describe("planner template access", () => {
 	it("lets a planner choose a template without a drag gesture", () => {
@@ -54,5 +60,15 @@ describe("template times (#2018)", () => {
 			</UserPreferencesProvider>,
 		);
 		expect(screen.getByText("2:00 PM – 10:00 PM")).toBeTruthy();
+	});
+
+	it("writes the day period as the page language does, before the time in Turkish", () => {
+		page.language = "tr";
+		render(
+			<UserPreferencesProvider timeFormat="12h">
+				<TemplateSidebar templates={[late]} onSelectTemplate={vi.fn()} />
+			</UserPreferencesProvider>,
+		);
+		expect(screen.getByText("ÖS 2:00 – ÖS 10:00")).toBeTruthy();
 	});
 });

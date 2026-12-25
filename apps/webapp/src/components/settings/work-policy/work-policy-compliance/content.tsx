@@ -46,7 +46,7 @@ export function WorkPolicyComplianceLoading() {
 	return (
 		<div className="space-y-4" aria-busy="true">
 			<Skeleton className="h-9 w-40" aria-hidden="true" />
-			<div className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+			<div className="grid gap-px overflow-hidden rounded-xl border bg-border @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
 				{[1, 2, 3, 4].map((index) => (
 					<div key={index} className="space-y-2 bg-card p-4">
 						<Skeleton className="h-4 w-20" aria-hidden="true" />
@@ -131,7 +131,7 @@ export function WorkPolicyComplianceContent({
 				</div>
 			</div>
 
-			<dl className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+			<dl className="grid gap-px overflow-hidden rounded-xl border bg-border @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
 				<ComplianceStat
 					label={t("settings.workPolicies.totalViolations", "Total Violations")}
 					value={stats.total}

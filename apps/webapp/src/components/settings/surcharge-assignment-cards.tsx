@@ -2,15 +2,9 @@
 
 import { IconPlus, IconTrash, IconUser, IconUsers } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { AssignmentLevelCardHeader } from "./assignment-level-card-header";
 
 export interface SurchargeAssignmentData {
 	id: string;
@@ -48,28 +42,16 @@ export function SurchargeTeamAssignmentsCard({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
-			<CardHeader>
-				<div className="flex items-center gap-2">
-					<IconUsers className="size-5 text-muted-foreground" />
-					<div>
-						<CardTitle className="text-base">
-							{t("settings.surcharges.teamLevel", "Team Level")}
-							{assignments.length > 0 && (
-								<Badge variant="secondary" className="ml-2">
-									{assignments.length}
-								</Badge>
-							)}
-						</CardTitle>
-						<CardDescription>
-							{t(
-								"settings.surcharges.teamLevelDescription",
-								"Override organization defaults for specific teams",
-							)}
-						</CardDescription>
-					</div>
-				</div>
-			</CardHeader>
+		<Card layout="split">
+			<AssignmentLevelCardHeader
+				icon={IconUsers}
+				title={t("settings.surcharges.teamLevel", "Team Level")}
+				description={t(
+					"settings.surcharges.teamLevelDescription",
+					"Override organization defaults for specific teams",
+				)}
+				count={assignments.length}
+			/>
 			<CardContent>
 				{canManage ? (
 					<div className="flex justify-end mb-2">
@@ -138,28 +120,16 @@ export function SurchargeEmployeeAssignmentsCard({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
-			<CardHeader>
-				<div className="flex items-center gap-2">
-					<IconUser className="size-5 text-muted-foreground" />
-					<div>
-						<CardTitle className="text-base">
-							{t("settings.surcharges.employeeLevel", "Employee Overrides")}
-							{assignments.length > 0 && (
-								<Badge variant="secondary" className="ml-2">
-									{assignments.length}
-								</Badge>
-							)}
-						</CardTitle>
-						<CardDescription>
-							{t(
-								"settings.surcharges.employeeLevelDescription",
-								"Override team or organization defaults for specific employees",
-							)}
-						</CardDescription>
-					</div>
-				</div>
-			</CardHeader>
+		<Card layout="split">
+			<AssignmentLevelCardHeader
+				icon={IconUser}
+				title={t("settings.surcharges.employeeLevel", "Employee Overrides")}
+				description={t(
+					"settings.surcharges.employeeLevelDescription",
+					"Override team or organization defaults for specific employees",
+				)}
+				count={assignments.length}
+			/>
 			<CardContent>
 				{canManage ? (
 					<div className="flex justify-end mb-2">

@@ -398,7 +398,7 @@ export function OrganizationLevelCard({
 	const customCount = customHolidayCount(assignments);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<AssignmentLevelCardHeader
 				icon={IconBuilding}
 				title={t("settings.holidays.assignments.orgLevel", "Organization Level")}
@@ -689,7 +689,7 @@ export function TeamLevelCard({
 	const customCount = customHolidayCount(assignments);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<AssignmentLevelCardHeader
 				icon={IconUsers}
 				title={t("settings.holidays.assignments.teamLevel", "Team Level")}
@@ -803,7 +803,7 @@ export function EmployeeLevelCard({
 	const customCount = customHolidayCount(assignments);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<AssignmentLevelCardHeader
 				icon={IconUser}
 				title={t("settings.holidays.assignments.employeeLevel", "Employee Overrides")}

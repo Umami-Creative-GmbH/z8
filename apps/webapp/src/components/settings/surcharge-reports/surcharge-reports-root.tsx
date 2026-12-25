@@ -212,7 +212,7 @@ export function SurchargeReports({
 				<CardContent>
 					<form
 						data-testid="surcharge-report-filters"
-						className="grid gap-4 md:grid-cols-[repeat(3,minmax(0,1fr))_auto]"
+						className="grid gap-4 @3xl/main:grid-cols-[repeat(3,minmax(0,1fr))_auto]"
 						onSubmit={(event) => {
 							event.preventDefault();
 							void form.handleSubmit();
@@ -298,7 +298,7 @@ export function SurchargeReports({
 							</Button>
 						</div>
 						{state.dateError ? (
-							<p role="alert" className="text-destructive text-sm md:col-span-4">
+							<p role="alert" className="text-destructive text-sm @3xl/main:col-span-4">
 								{state.dateError}
 							</p>
 						) : null}

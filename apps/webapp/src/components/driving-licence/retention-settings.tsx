@@ -62,7 +62,7 @@ export function DrivingLicenceRetentionSettings() {
 
 	return (
 		<div className="space-y-6">
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>
 						{t("drivingLicence.retention.title", "Evidence retention and legal-case holds")}
@@ -180,7 +180,7 @@ function HoldsCard({
 	const holds = data.records.flatMap((record) => record.holds.map((hold) => ({ record, hold })));
 	if (!data.records.length && !holds.length) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("drivingLicence.settingsTabs.holdsTitle", "Legal-case holds")}</CardTitle>
 			</CardHeader>
@@ -237,7 +237,7 @@ function ImpedimentRetentionRecords({ data }: { data: DrivingLicenceRetentionDat
 	const formatTime = useRetentionTime();
 	if (!data.reports.length) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("drivingLicence.retention.reportsTitle", "Impediment report retention")}
@@ -346,7 +346,7 @@ function PlaceHoldForm({
 							onValueChange={(value: string | null) => field.handleChange(value ?? "")}
 						>
 							<TFormControl>
-								<SelectTrigger className="w-full" onBlur={field.handleBlur}>
+								<SelectTrigger className="w-full max-w-md" onBlur={field.handleBlur}>
 									<SelectValue
 										placeholder={t("drivingLicence.retention.choose", "Choose a retained record")}
 									/>
@@ -371,6 +371,7 @@ function PlaceHoldForm({
 						</TFormLabel>
 						<TFormControl>
 							<Input
+								className="max-w-md"
 								required
 								minLength={3}
 								maxLength={100}
@@ -393,6 +394,7 @@ function PlaceHoldForm({
 						</TFormLabel>
 						<TFormControl>
 							<Input
+								className="max-w-md"
 								required
 								minLength={10}
 								maxLength={400}
@@ -455,6 +457,7 @@ function ReleaseHoldForm({ holdId, onSaved }: { holdId: string; onSaved: () => P
 						</TFormLabel>
 						<TFormControl>
 							<Input
+								className="max-w-md"
 								required
 								minLength={10}
 								maxLength={400}
@@ -504,7 +507,7 @@ function CleanupCard({
 		await onCleaned();
 	}
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("drivingLicence.settingsTabs.cleanupTitle", "Evidence cleanup")}</CardTitle>
 				<CardDescription>

@@ -11,7 +11,7 @@ export function EquipmentPersonalLoading() {
 				labelKey: "settings.equipment.loading",
 				labelDefault: "Loading equipment",
 			}}
-			className="@container/main page-frame flex flex-1 flex-col gap-6"
+			className="page-standard flex flex-1 flex-col gap-6"
 		>
 			<div className="space-y-6">
 				<EquipmentPersonalHeader />

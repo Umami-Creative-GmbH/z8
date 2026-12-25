@@ -62,7 +62,7 @@ export function PayrollPeriodBar({
 	const locale = useLocale();
 	return (
 		<Card className="gap-4 py-4">
-			<CardHeader className="gap-3 lg:flex lg:flex-row lg:items-start lg:justify-between">
+			<CardHeader className="gap-3 @3xl/main:flex @3xl/main:flex-row @3xl/main:items-start @3xl/main:justify-between">
 				<div className="min-w-0 space-y-1">
 					<div className="flex items-center gap-2 text-muted-foreground text-sm">
 						<IconCalendarWeek aria-hidden="true" className="size-4" />
@@ -94,7 +94,7 @@ export function PayrollPeriodBar({
 					) : null}
 				</div>
 
-				<div className="grid grid-cols-3 gap-2 lg:w-auto">
+				<div className="flex flex-wrap gap-2 *:grow @3xl/main:grid @3xl/main:shrink-0 @3xl/main:grid-cols-3">
 					<Button
 						type="button"
 						variant="outline"
@@ -175,9 +175,9 @@ function PayrollDateControls({
 	return (
 		<div
 			data-payroll-date-controls=""
-			className="grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end"
+			className="grid gap-4 @3xl/main:grid-cols-[auto_minmax(0,1fr)] @3xl/main:items-end"
 		>
-			<div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 lg:w-fit">
+			<div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 @max-md/main:flex @max-md/main:flex-wrap @max-md/main:*:grow @3xl/main:w-fit">
 				{(["month", "week", "custom"] as const).map((mode) => (
 					<Button
 						key={mode}
@@ -193,7 +193,7 @@ function PayrollDateControls({
 				))}
 			</div>
 
-			<div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+			<div className="grid max-w-3xl gap-3 @xl/main:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @xl/main:items-end">
 				<div className="space-y-1">
 					<Label htmlFor="payroll-start-date">{t("payroll.period.start", "Start")}</Label>
 					<Input
@@ -220,7 +220,7 @@ function PayrollDateControls({
 				</div>
 				<Button
 					type="button"
-					className="sm:self-end"
+					className="@xl/main:self-end"
 					disabled={dateMode !== "custom" || isPending}
 					onClick={onApplyCustomRange}
 				>

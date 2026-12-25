@@ -19,7 +19,7 @@ async function MyRequestsPageContent({ searchParams }: MyRequestsPageProps) {
 
 	if (!result.success && result.error === "Employee profile not found") {
 		return (
-			<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+			<div className="page-standard flex flex-1 flex-col gap-6">
 				<PageHeader title={t("myRequests:myRequests.title", "My Requests")} />
 				<NoEmployeeError feature={t("myRequests:myRequests.featureName", "view your requests")} />
 			</div>
@@ -28,7 +28,7 @@ async function MyRequestsPageContent({ searchParams }: MyRequestsPageProps) {
 
 	if (!result.success) {
 		return (
-			<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+			<div className="page-standard flex flex-1 flex-col gap-6">
 				<PageHeader title={t("myRequests:myRequests.title", "My Requests")} />
 				<Alert variant="destructive">
 					<AlertTitle>
@@ -56,14 +56,14 @@ async function MyRequestsPageLoading() {
 				labelKey: "common.loadingRegions.yourRequests",
 				labelDefault: "Loading your requests",
 			}}
-			className="@container/main page-frame flex flex-1 flex-col gap-6"
+			className="page-standard flex flex-1 flex-col gap-6"
 			role="status"
 		>
 			<PageHeader
 				title={t("myRequests:myRequests.title", "My Requests")}
 				scope={<Skeleton aria-hidden="true" className="h-5 w-full max-w-md" />}
 			/>
-			<section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
+			<section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border @4xl/main:grid-cols-4">
 				{["fixes", "review", "decisions", "total"].map((key) => (
 					<div className="space-y-2 bg-card p-4 md:px-5" key={key}>
 						<Skeleton aria-hidden="true" className="h-4 w-24" />
@@ -71,8 +71,11 @@ async function MyRequestsPageLoading() {
 					</div>
 				))}
 			</section>
-			<section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_12rem]">
-				<Skeleton aria-hidden="true" className="h-9 w-full sm:col-span-2 lg:col-span-1" />
+			<section className="grid gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+				<Skeleton
+					aria-hidden="true"
+					className="h-9 w-full @xl/main:col-span-2 @4xl/main:col-span-1"
+				/>
 				<Skeleton aria-hidden="true" className="h-9 w-full" />
 				<Skeleton aria-hidden="true" className="h-9 w-full" />
 			</section>

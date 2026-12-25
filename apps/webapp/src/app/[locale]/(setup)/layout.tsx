@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { OffdotTimeLogo } from "@/components/brand/offdot-time-logo";
+import { StandalonePageLoading } from "@/components/shells/standalone-page-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 import { getTranslate } from "@/tolgee/server";
 
@@ -10,7 +11,11 @@ interface SetupLayoutProps {
 
 export default function SetupLayout({ children, params }: SetupLayoutProps) {
 	return (
-		<RouteTranslationBoundary route="/setup" params={params}>
+		<RouteTranslationBoundary
+			route="/setup"
+			params={params}
+			fallback={<StandalonePageLoading className="max-w-md" />}
+		>
 			<SetupLayoutContent>{children}</SetupLayoutContent>
 		</RouteTranslationBoundary>
 	);
@@ -29,10 +34,7 @@ async function SetupLayoutContent({ children }: { children: ReactNode }) {
 					{t("setup:setup.layout.title", "Initial Setup")}
 				</h1>
 				<p className="text-sm text-muted-foreground">
-					{t(
-						"setup:setup.layout.subtitle",
-						"Configure your platform to get started",
-					)}
+					{t("setup:setup.layout.subtitle", "Configure your platform to get started")}
 				</p>
 			</div>
 			{children}

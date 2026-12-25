@@ -33,6 +33,7 @@ import {
 import { PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH } from "@/lib/organization/personal-details/types";
 import { parseValidFrom } from "@/lib/organization/personal-details/validation";
 import { formatCountry } from "@/lib/travel-expenses/country-name";
+import { FORM_ACTIONS } from "./action-row";
 import { fieldRefusalMessage } from "./personal-details-copy";
 import { usePersonalDetailsSubmit } from "./use-personal-details-submit";
 
@@ -162,7 +163,7 @@ export function HomeAddressForm({
 			}}
 		>
 			{(field) => (
-				<TFormItem className={options.wide ? "sm:col-span-2" : undefined}>
+				<TFormItem className={options.wide ? "@lg/main:col-span-2" : undefined}>
 					<TFormLabel
 						hasError={fieldHasError(field) || !!serverErrors[name]}
 						required={options.required}
@@ -202,7 +203,7 @@ export function HomeAddressForm({
 			}}
 			className="space-y-4 rounded-lg border p-4"
 		>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @lg/main:grid-cols-2">
 				{textField(
 					"street",
 					t("settings.personalDetails.homeAddress.street", "Street and house number"),
@@ -310,7 +311,7 @@ export function HomeAddressForm({
 						}}
 					>
 						{(field) => (
-							<TFormItem className="sm:col-span-2">
+							<TFormItem className="@lg/main:col-span-2">
 								<TFormLabel hasError={fieldHasError(field) || !!serverErrors.reason}>
 									{t("settings.profile.personalDetails.request.reason", "Note (optional)")}
 								</TFormLabel>
@@ -336,7 +337,7 @@ export function HomeAddressForm({
 			) : null}
 			<form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
 				{([canSubmit, isSubmitting]) => (
-					<div className="flex flex-wrap justify-end gap-2">
+					<div className={FORM_ACTIONS}>
 						<Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
 							{t("common.cancel", "Cancel")}
 						</Button>

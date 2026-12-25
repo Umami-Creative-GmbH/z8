@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useMemo, useState, useTransition } from "rea
 import { DataTableToolbar } from "@/components/data-table-server/data-table-toolbar";
 import { NoEmployeeError } from "@/components/errors/no-employee-error";
 import { SettingsLoadError } from "@/components/settings/settings-load-error";
+import { SettingsPageSkeleton } from "@/components/settings/settings-skeletons";
 import { InviteCodeManagement } from "@/components/organization/invite-code-management";
 import { InviteMemberDialog } from "@/components/organization/invite-member-dialog";
 import { MembersTable } from "@/components/organization/members-table";
@@ -80,28 +81,34 @@ export function EmployeesPageClient(props: EmployeeAdministrationProps) {
 		organization.role === (props.currentEmployee?.role ?? null);
 	if (!current) {
 		return (
-			<div className="page-frame">
-				<div className="page-measure flex min-w-0 flex-col gap-6">
-					<PageHeader title={t("settings.employees.title", "Employees")} />
-					{organization.isLoading ? (
-						<p role="status">{t("common.loading", "Loading...")}</p>
-					) : (
-						<SettingsLoadError
-							message={t(
-								"settings.employees.scopeChanged",
-								"Employee context is unavailable or changed. Refresh to continue.",
-							)}
-							retryLabel={t("common.retry", "Try again")}
-							isRetrying={pending}
-							onRetry={() =>
-								startRetry(async () => {
-									await organization.refetch();
-									router.refresh();
-								})
-							}
-						/>
-					)}
-				</div>
+			<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
+				<PageHeader title={t("settings.employees.title", "Employees")} />
+				{organization.isLoading ? (
+					// The same content as the route's loading state, so nothing moves in between.
+					<SettingsPageSkeleton
+						framed={false}
+						variant="list"
+						label={{
+							labelKey: "common.loadingRegions.employees",
+							labelDefault: "Loading employees",
+						}}
+					/>
+				) : (
+					<SettingsLoadError
+						message={t(
+							"settings.employees.scopeChanged",
+							"Employee context is unavailable or changed. Refresh to continue.",
+						)}
+						retryLabel={t("common.retry", "Try again")}
+						isRetrying={pending}
+						onRetry={() =>
+							startRetry(async () => {
+								await organization.refetch();
+								router.refresh();
+							})
+						}
+					/>
+				)}
 			</div>
 		);
 	}
@@ -127,7 +134,10 @@ function EmployeeAdministration(props: EmployeeAdministrationProps) {
 	const shouldShowPeopleTabs = meetsSettingsAccess(props.settingsAccess, "orgAdmin") && people;
 
 	return (
-		<div data-testid="employees-content" className="page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div
+			data-testid="employees-content"
+			className="page-standard flex min-w-0 flex-1 flex-col gap-6"
+		>
 			<PageHeader
 				title={t("settings.employees.title", "Employees")}
 				description={t("settings.employees.description", "Manage employees, members, and invites")}
@@ -184,7 +194,7 @@ function EmployeeAdministration(props: EmployeeAdministrationProps) {
 						</TabsContent>
 
 						<TabsContent value="invitations" className="space-y-4" keepMounted>
-							<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+							<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 								<div>
 									<h2 className="text-lg font-semibold">
 										{t("settings.employees.invitations.title", "Invitations")}
@@ -421,18 +431,15 @@ function EmployeeDirectoryTab(props: {
 
 	if (!hasEmployee && !isLoading && !isError) {
 		return (
-			<div className="page-measure">
-				<NoEmployeeError
-					className="w-full max-w-xl"
-					feature={t("settings.employees.directory.noEmployeeFeature", "manage employees")}
-				/>
-			</div>
+			<NoEmployeeError
+				feature={t("settings.employees.directory.noEmployeeFeature", "manage employees")}
+			/>
 		);
 	}
 
 	return (
 		<Card>
-			<CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<CardHeader className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<div>
 					<CardTitle>{t("settings.employees.directory.title", "Employee Directory")}</CardTitle>
 					<CardDescription aria-live="polite">

@@ -301,11 +301,11 @@ function StorageSettingsCard({
 	testResult,
 }: ReturnType<typeof useStorageSettingsForm>) {
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex items-center justify-between">
-					<div>
-						<CardTitle className="flex items-center gap-2">
+				<div className="flex items-start justify-between gap-2">
+					<div className="min-w-0">
+						<CardTitle className="flex flex-wrap items-center gap-2">
 							{t("settings.dataExport.storage.title", "S3 Storage Configuration")}
 							{config?.isVerified && (
 								<Badge variant="secondary" className="gap-1">
@@ -359,6 +359,7 @@ function StorageSettingsCard({
 				</div>
 			</CardHeader>
 			<form
+				className="flex flex-col gap-6"
 				onSubmit={(e) => {
 					e.preventDefault();
 					form.handleSubmit();
@@ -367,7 +368,7 @@ function StorageSettingsCard({
 				<CardContent className="space-y-4">
 					{testResult && <StorageTestResult result={testResult} t={t} />}
 
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 @xl/main:grid-cols-2">
 						<form.Field
 							name="bucket"
 							validators={{
@@ -454,6 +455,7 @@ function StorageSettingsCard({
 								</Label>
 								<Input
 									id="endpoint"
+									className="max-w-md"
 									placeholder={t(
 										"settings.dataExport.storage.endpointPlaceholder",
 										"https://s3.example.com",
@@ -474,7 +476,7 @@ function StorageSettingsCard({
 						)}
 					</form.Field>
 
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 @xl/main:grid-cols-2">
 						<form.Field name="accessKeyId">
 							{(field) => (
 								<div className="space-y-2">
@@ -601,7 +603,7 @@ function StorageFormActions({
 	t: Translate;
 }) {
 	return (
-		<CardFooter className="flex justify-between">
+		<CardFooter className="flex flex-wrap justify-between gap-2">
 			<Button
 				type="button"
 				variant="outline"

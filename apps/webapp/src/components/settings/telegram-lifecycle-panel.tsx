@@ -611,7 +611,7 @@ function VerificationSteps(
 		candidateSetup,
 	} = props;
 	return (
-		<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+		<div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-2">
 			{/* Step 1: Bot Identity */}
 			<div className="min-w-0 space-y-2 rounded-lg border p-3">
 				<div className="flex flex-wrap items-center justify-between gap-2">
@@ -722,7 +722,7 @@ function VerificationSteps(
 					)}
 				</p>
 				{candidateSetup.hasStoredCredentials && (
-					<div className="flex flex-col gap-2 sm:flex-row">
+					<div className="flex flex-col gap-2 @xl/main:flex-row">
 						<Label htmlFor={testChatInputId} className="sr-only">
 							{t(
 								"settings.telegramLifecycle.testChatIdLabel",
@@ -737,7 +737,7 @@ function VerificationSteps(
 								"settings.telegramLifecycle.testChatIdPlaceholder",
 								"Chat ID (optional if linked)",
 							)}
-							className="min-w-0 flex-1 font-mono text-xs"
+							className="min-w-0 max-w-md flex-1 font-mono text-xs"
 						/>
 						<Button
 							type="button"
@@ -778,9 +778,9 @@ function PreparationCard(props: PanelState) {
 		candidateSetup,
 	} = props;
 	return (
-		<Card>
+		<Card layout={candidateSetup ? "split" : "default"}>
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1">
 						<CardTitle className="flex items-center gap-2 text-base">
 							<IconBrandTelegram className="size-4 shrink-0" aria-hidden="true" />
@@ -851,7 +851,7 @@ function PreparationCard(props: PanelState) {
 									<TFormLabel>
 										{t("settings.telegramLifecycle.botTokenLabel", "BotFather Token (write-only)")}
 									</TFormLabel>
-									<div className="flex flex-col gap-2 sm:flex-row">
+									<div className="flex flex-col gap-2 @xl/main:flex-row">
 										<TFormControl>
 											<Input
 												type="password"
@@ -860,7 +860,7 @@ function PreparationCard(props: PanelState) {
 												onBlur={field.handleBlur}
 												onChange={(event) => field.handleChange(event.target.value)}
 												placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
-												className="min-w-0 flex-1 font-mono text-sm"
+												className="min-w-0 max-w-md flex-1 font-mono text-sm"
 											/>
 										</TFormControl>
 										<Button
@@ -918,7 +918,7 @@ function SwitchReviewCard(props: PanelState) {
 	} = props;
 	return (
 		candidate && (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2 text-base">
 						<IconArrowsExchange className="size-4 shrink-0" aria-hidden="true" />
@@ -946,7 +946,7 @@ function SwitchReviewCard(props: PanelState) {
 						tabIndex={-1}
 						className="space-y-3 rounded-lg border bg-muted/20 p-3 focus:outline-none focus:ring-2 focus:ring-ring"
 					>
-						<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+						<div className="grid grid-cols-2 gap-3 @xl/main:grid-cols-3">
 							<MetricTile
 								label={t("settings.telegramLifecycle.metrics.reachable", "Verified reachable")}
 								value={switchPreview.employeeImpact.verifiedReachableEmployees}
@@ -1036,7 +1036,7 @@ function RetiringInstallationsCard(props: PanelState) {
 	const { t, switchPreview } = props;
 	return (
 		switchPreview.retiringInstallations.length > 0 && (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle className="text-base">
 						{t("settings.telegramLifecycle.retiringTitle", "Retiring Telegram bots")}
@@ -1052,7 +1052,7 @@ function RetiringInstallationsCard(props: PanelState) {
 					{switchPreview.retiringInstallations.map((retiring) => (
 						<div
 							key={retiring.id}
-							className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+							className="flex flex-col gap-2 rounded-lg border p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 						>
 							<div className="min-w-0 space-y-1">
 								<p className="truncate text-sm font-medium">
@@ -1093,7 +1093,7 @@ function RecoveryCard(props: PanelState) {
 	} = props;
 	return (
 		(recoveryState.activeInstallation || recoveryState.restorableInstallations.length > 0) && (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2 text-base">
 						<IconKey className="size-4 shrink-0" aria-hidden="true" />
@@ -1129,7 +1129,7 @@ function RecoveryCard(props: PanelState) {
 										<TFormLabel className="sr-only">
 											{t("settings.telegramLifecycle.rotateTokenLabel", "New BotFather token")}
 										</TFormLabel>
-										<div className="flex flex-col gap-2 sm:flex-row">
+										<div className="flex flex-col gap-2 @xl/main:flex-row">
 											<TFormControl>
 												<Input
 													type="password"
@@ -1138,7 +1138,7 @@ function RecoveryCard(props: PanelState) {
 													onBlur={field.handleBlur}
 													onChange={(event) => field.handleChange(event.target.value)}
 													placeholder="123456789:NEWrotatedBotToken..."
-													className="min-w-0 flex-1 font-mono text-sm"
+													className="min-w-0 max-w-md flex-1 font-mono text-sm"
 												/>
 											</TFormControl>
 											<Button
@@ -1163,7 +1163,7 @@ function RecoveryCard(props: PanelState) {
 					)}
 
 					{recoveryState.activeInstallation?.canRevoke && (
-						<div className="flex flex-col gap-2 rounded-lg border border-destructive/30 p-3 sm:flex-row sm:items-center sm:justify-between">
+						<div className="flex flex-col gap-2 rounded-lg border border-destructive/30 p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 							<div className="min-w-0 space-y-0.5">
 								<p className="text-sm font-medium">
 									{t("settings.telegramLifecycle.revokeTitle", "Revoke active Telegram bot")}
@@ -1203,7 +1203,7 @@ function RecoveryCard(props: PanelState) {
 							{recoveryState.restorableInstallations.map((inst) => (
 								<div
 									key={inst.id}
-									className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+									className="flex flex-col gap-2 rounded-lg border p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 								>
 									<div className="min-w-0 space-y-0.5">
 										<p className="truncate text-sm font-medium">

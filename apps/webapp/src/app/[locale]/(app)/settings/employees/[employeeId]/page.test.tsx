@@ -291,16 +291,16 @@ describe("EmployeeDetailPage viewer settings access", () => {
 			).toBeTruthy();
 		});
 
-		it("bounds its content at the settings measure, as the full employee page does", async () => {
+		it("has the standard page width, as the full employee page does", async () => {
 			mockState.getCurrentSettingsAccess.mockResolvedValue(member);
 			mockState.employeeDisplayNames.mockResolvedValue(new Map());
 			mockState.readPersonalDetails.mockResolvedValue(deciderView);
 
 			const { container } = render(await content());
 
-			const measure = container.querySelector(".page-frame > .page-measure");
-			expect(measure?.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
-			expect(measure?.contains(screen.getByRole("region", { name: "Personal details card" }))).toBe(
+			const page = container.querySelector(".page-standard");
+			expect(page?.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
+			expect(page?.contains(screen.getByRole("region", { name: "Personal details card" }))).toBe(
 				true,
 			);
 		});

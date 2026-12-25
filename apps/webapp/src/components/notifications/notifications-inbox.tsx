@@ -34,6 +34,9 @@ import { Link } from "@/navigation";
 import { NotificationItem } from "./notification-item";
 
 type ReadFilter = "all" | "unread" | "read";
+/** The group name beside messages of a readable length, stacked when there is less room. */
+const TIMELINE_COLUMNS =
+	"@5xl/main:grid @5xl/main:grid-cols-[20rem_minmax(0,56rem)] @5xl/main:gap-x-6";
 const timelineGroups = ["Today", "Yesterday", "Earlier"] as const;
 type TimelineGroup = (typeof timelineGroups)[number];
 
@@ -373,90 +376,92 @@ function ScopedNotificationsInbox({
 					{feedback}
 				</p>
 				{visible.length > 0 && (
-					<div className="flex flex-wrap items-center justify-between gap-3 border-y py-3">
-						<label
-							htmlFor={selectAllId}
-							className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"
-						>
-							<Checkbox
-								id={selectAllId}
-								disabled={pending}
-								aria-label={t(
-									"common:notifications.selection.selectAllAria",
-									"Select all visible notifications",
-								)}
-								checked={
-									selected.length > 0 && !allSelected
-										? "indeterminate"
-										: allSelected
-								}
-								onCheckedChange={(checked) =>
-									setSelected(
-										visible.map((n) => n.id),
-										checked === true,
-									)
-								}
-							/>
-							{t(
-								"common:notifications.selection.selectAll",
-								"Select all visible",
-							)}
-						</label>
-						{selected.length > 0 && (
-							<fieldset
-								className="flex flex-wrap items-center gap-2"
-								aria-label={t(
-									"common:notifications.selection.actions",
-									"Selected notifications",
-								)}
+					<div className={cn("border-y py-3", TIMELINE_COLUMNS)}>
+						<div className="flex flex-wrap items-center justify-between gap-3 @5xl/main:col-start-2">
+							<label
+								htmlFor={selectAllId}
+								className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"
 							>
-								<span className="text-sm text-muted-foreground tabular-nums">
-									{t(
-										"common:notifications.selection.visibleSelected",
-										"{count} visible selected",
-										{ count: selected.length },
+								<Checkbox
+									id={selectAllId}
+									disabled={pending}
+									aria-label={t(
+										"common:notifications.selection.selectAllAria",
+										"Select all visible notifications",
 									)}
-								</span>
-								<Button
-									disabled={pending}
-									onClick={() => setSelectedIds(new Set())}
-									size="sm"
-									variant="ghost"
-								>
-									{t("common:common.clear", "Clear")}
-								</Button>
-								<Button
-									disabled={pending || !selectedUnread.length}
-									onClick={() =>
-										void run(
-											"read",
-											selectedUnread.map((n) => n.id),
-											true,
+									checked={
+										selected.length > 0 && !allSelected
+											? "indeterminate"
+											: allSelected
+									}
+									onCheckedChange={(checked) =>
+										setSelected(
+											visible.map((n) => n.id),
+											checked === true,
 										)
 									}
-									size="sm"
-									variant="outline"
+								/>
+								{t(
+									"common:notifications.selection.selectAll",
+									"Select all visible",
+								)}
+							</label>
+							{selected.length > 0 && (
+								<fieldset
+									className="flex flex-wrap items-center gap-2"
+									aria-label={t(
+										"common:notifications.selection.actions",
+										"Selected notifications",
+									)}
 								>
-									<IconCheck aria-hidden="true" />
-									{t("common:notifications.actions.markRead", "Mark read")}
-								</Button>
-								<Button
-									disabled={pending}
-									onClick={() =>
-										void run(
-											"delete",
-											selected.map((n) => n.id),
-											true,
-										)
-									}
-									size="sm"
-									variant="destructive"
-								>
-									<IconTrash aria-hidden="true" />
-									{t("common:actions.delete", "Delete")}
-								</Button>
-							</fieldset>
-						)}
+									<span className="text-sm text-muted-foreground tabular-nums">
+										{t(
+											"common:notifications.selection.visibleSelected",
+											"{count} visible selected",
+											{ count: selected.length },
+										)}
+									</span>
+									<Button
+										disabled={pending}
+										onClick={() => setSelectedIds(new Set())}
+										size="sm"
+										variant="ghost"
+									>
+										{t("common:common.clear", "Clear")}
+									</Button>
+									<Button
+										disabled={pending || !selectedUnread.length}
+										onClick={() =>
+											void run(
+												"read",
+												selectedUnread.map((n) => n.id),
+												true,
+											)
+										}
+										size="sm"
+										variant="outline"
+									>
+										<IconCheck aria-hidden="true" />
+										{t("common:notifications.actions.markRead", "Mark read")}
+									</Button>
+									<Button
+										disabled={pending}
+										onClick={() =>
+											void run(
+												"delete",
+												selected.map((n) => n.id),
+												true,
+											)
+										}
+										size="sm"
+										variant="destructive"
+									>
+										<IconTrash aria-hidden="true" />
+										{t("common:actions.delete", "Delete")}
+									</Button>
+								</fieldset>
+							)}
+						</div>
 					</div>
 				)}
 				<NotificationTimeline model={model} />
@@ -530,7 +535,7 @@ function NotificationTimeline({
 							<section
 								key={group}
 								aria-label={groupLabel(group)}
-								className="mt-5 first:mt-0"
+								className={cn("mt-5 first:mt-0", TIMELINE_COLUMNS)}
 							>
 								<h2 className="mb-2 text-sm font-semibold">
 									{groupLabel(group)}

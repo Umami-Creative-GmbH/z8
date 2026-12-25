@@ -3,17 +3,13 @@
  *
  * Provides calendar interoperability features:
  * - ICS feeds (per-user, per-team)
- * - 2-way sync with Google Calendar and Microsoft 365
- * - Conflict detection during absence creation
+ * - Pushing approved absences to Google Calendar and Microsoft 365
  */
 
 // Domain (pure functions)
 export {
-	detectConflicts,
 	generateAbsenceUID,
 	generateICS,
-	getConflictSummary,
-	hasBlockingConflicts,
 	mapAbsenceStatusToICS,
 	mapAbsencesToICSEvents,
 	mapAbsenceToCalendarEvent,

@@ -542,7 +542,7 @@ describe("merged organization settings", () => {
 	});
 	it("renders Payroll Connectors & Wage Types with connector configs and a Payroll workspace link (#1958)", async () => {
 		const page = await content(PayrollExportPage);
-		expect(page.props.className).toContain("page-frame");
+		expect(page.props.className).toContain("page-standard");
 		expect(mocks.datev).toHaveBeenCalledTimes(1);
 		expect(mocks.lexware).toHaveBeenCalledTimes(1);
 		expect(mocks.sage).toHaveBeenCalledTimes(1);
@@ -565,7 +565,6 @@ describe("merged organization settings", () => {
 	it("combines vehicle settings, usage, and assignments on SettingsTabbedPage", async () => {
 		const page = await content(VehiclesPage);
 		expect(page.key).toBe("org-1");
-		expect(page.props.measure).toBe(true);
 		expect(page.props.defaultTab).toBe("vehicles");
 		expect(tabs(page)).toEqual(["vehicles", "use", "assignments"]);
 	});

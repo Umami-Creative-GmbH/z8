@@ -98,6 +98,7 @@ describe("getWorkdayTimelineData", () => {
 			employeeId: "employee-1",
 			organizationId: "org-1",
 			timezone: "America/New_York",
+			locale: "en",
 			dateParam: "2026-05-03",
 			now: new Date("2026-05-03T12:00:00.000Z"),
 		});
@@ -121,6 +122,7 @@ describe("getWorkdayTimelineData", () => {
 			employeeId: "employee-1",
 			organizationId: "org-1",
 			timezone: "UTC",
+			locale: "en",
 			dateParam: "2026-05-03",
 		});
 
@@ -168,6 +170,7 @@ describe("getWorkdayTimelineData", () => {
 			employeeId: "employee-1",
 			organizationId: "org-1",
 			timezone: "UTC",
+			locale: "en",
 			dateParam: "2026-05-03",
 		});
 
@@ -192,6 +195,7 @@ describe("getWorkdayTimelineData", () => {
 			employeeId: "employee-1",
 			organizationId: "org-1",
 			timezone: "UTC",
+			locale: "en",
 			dateParam: "2026-05-03",
 		});
 
@@ -233,6 +237,7 @@ describe("getWorkdayTimelineData", () => {
 			employeeId: "employee-1",
 			organizationId: "org-1",
 			timezone: "UTC",
+			locale: "en",
 			dateParam: "2026-05-03",
 		});
 
@@ -264,6 +269,7 @@ describe("getWorkdayTimelineData", () => {
 			employeeId: "employee-1",
 			organizationId: "org-1",
 			timezone: "UTC",
+			locale: "en",
 			dateParam: "2026-05-03",
 		});
 
@@ -289,6 +295,7 @@ describe("getWorkdayTimelineData", () => {
 			employeeId: "employee-1",
 			organizationId: "org-1",
 			timezone: "UTC",
+			locale: "en",
 			dateParam: "2026-05-03",
 		});
 
@@ -310,6 +317,7 @@ describe("getWorkdayTimelineData", () => {
 			employeeId: "employee-1",
 			organizationId: "org-1",
 			timezone: "UTC",
+			locale: "en",
 			dateParam: "2026-05-03",
 		});
 

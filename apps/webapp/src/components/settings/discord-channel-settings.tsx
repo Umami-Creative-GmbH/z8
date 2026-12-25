@@ -182,6 +182,7 @@ function DiscordConnectForm({
 							</TFormLabel>
 							<TFormControl hasError={hasError}>
 								<Input
+									className="max-w-md"
 									name="botToken"
 									type="password"
 									value={field.state.value}
@@ -207,7 +208,7 @@ function DiscordConnectForm({
 				}}
 			</form.Field>
 
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @xl/main:grid-cols-2">
 				<form.Field
 					name="applicationId"
 					validators={{
@@ -417,7 +418,7 @@ function DiscordConnectedDetails({
 					<Label htmlFor={interactionUrlId}>
 						{t("settings.discord.interactionEndpointUrl", "Interaction Endpoint URL")}
 					</Label>
-					<div className="flex flex-col gap-2 sm:flex-row">
+					<div className="flex flex-col gap-2 @xl/main:flex-row">
 						<Input
 							id={interactionUrlId}
 							value={interactionUrl}

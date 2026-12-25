@@ -111,21 +111,23 @@ export function EmployeeIncapacityReviewsCard({
 
 	if (isError)
 		return (
-			<SettingsLoadError
-				message={t(
-					"settings.vacation.incapacity.loadFailed",
-					"Continuous incapacity reviews could not be loaded.",
-				)}
-				onRetry={() => void refetch()}
-				isRetrying={isFetching}
-			/>
+			<div className="max-w-xl">
+				<SettingsLoadError
+					message={t(
+						"settings.vacation.incapacity.loadFailed",
+						"Continuous incapacity reviews could not be loaded.",
+					)}
+					onRetry={() => void refetch()}
+					isRetrying={isFetching}
+				/>
+			</div>
 		);
 	if (!data?.leaveYears.length) return null;
 	const deadlineLabel = (year: ContinuousIncapacityLeaveYear) =>
 		formatPlainDate(parsePlainDate(year.deadlineDate), displayContext.locale, "dateMedium");
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconStethoscope aria-hidden="true" className="size-5" />

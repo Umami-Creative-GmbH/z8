@@ -3,6 +3,7 @@ import { AuthShellControls } from "@/components/auth-shell-controls";
 import { RequestBrandColors } from "@/components/brand-colors/request-brand-colors";
 import { InfoFooter } from "@/components/info-footer";
 import { pageSafeAreaPaddingClassName } from "@/components/ui/safe-area";
+import { StandalonePageLoading } from "@/components/shells/standalone-page-loading";
 import { RouteTranslationBoundary } from "@/tolgee/route-boundary";
 
 export default function LegalLayout({
@@ -13,7 +14,11 @@ export default function LegalLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/legal" params={params}>
+		<RouteTranslationBoundary
+			route="/legal"
+			params={params}
+			fallback={<StandalonePageLoading className="max-w-4xl" />}
+		>
 			<RequestBrandColors />
 			<div className="min-h-svh overflow-x-hidden bg-background">
 				<section

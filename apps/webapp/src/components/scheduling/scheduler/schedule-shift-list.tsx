@@ -57,8 +57,8 @@ export function ScheduleShiftList({
 									locale,
 									"weekdayMonthDay",
 								)}{" "}
-								· {formatTimeStringForPreference(shift.startTime, timeFormat)} –{" "}
-								{formatTimeStringForPreference(shift.endTime, timeFormat)}
+								· {formatTimeStringForPreference(shift.startTime, timeFormat, locale)} –{" "}
+								{formatTimeStringForPreference(shift.endTime, timeFormat, locale)}
 								{shiftEndsNextDay(shift) && (
 									<> ({t("scheduling:scheduling.shiftDetails.endsNextDay", "ends next day")})</>
 								)}

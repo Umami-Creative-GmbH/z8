@@ -102,9 +102,9 @@ export function EscalationPolicyCard({
 	const isDirty = useStore(form.store, (state) => state.isDirty);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @2xl/main:flex-row @2xl/main:items-start @2xl/main:justify-between @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1.5">
 						<CardTitle>
 							{t(
@@ -422,7 +422,7 @@ export function EscalationMigrationCard({
 
 				{provenance.conflicts.length > 0 ? (
 					<div className="space-y-3 rounded-lg border p-4">
-						<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+						<div className="flex flex-col gap-2 @2xl/main:flex-row @2xl/main:items-center @2xl/main:justify-between">
 							<h3 className="text-sm font-medium">
 								{t(
 									"settings.approvalEscalation.migration.conflictsTitle",
@@ -497,7 +497,7 @@ export function EscalationChannelsCard({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t(

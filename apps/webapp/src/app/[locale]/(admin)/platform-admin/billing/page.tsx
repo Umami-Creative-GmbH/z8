@@ -9,7 +9,9 @@ import {
 import { and, count, desc, eq, inArray, like, notLike } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { connection } from "next/server";
+import { getLocale } from "next-intl/server";
 import { Suspense } from "react";
+import { formatEuroCurrency } from "@/components/billing/format-euro-currency";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -26,7 +28,7 @@ import { db } from "@/db";
 import { member, organization, user } from "@/db/auth-schema";
 import { subscription } from "@/db/schema";
 import { env } from "@/env";
-import { formatEuroAmount, monthlyRecurringRevenueCents } from "@/lib/billing/seat-prices";
+import { monthlyRecurringRevenueCents } from "@/lib/billing/seat-prices";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 import { cn } from "@/lib/utils";
 import { getTranslate } from "@/tolgee/server";
@@ -43,9 +45,9 @@ const BILLING_STATS_LOADING_KEYS = [
 ];
 const SUBSCRIPTIONS_LOADING_KEYS = ["one", "two", "three", "four", "five"];
 
-const formatDate = (date: Date | null) => {
+const formatDate = (date: Date | null, locale: string) => {
 	if (!date) return "—";
-	return DateTime.fromJSDate(date).toLocaleString(DateTime.DATE_MED);
+	return DateTime.fromJSDate(date).toLocaleString(DateTime.DATE_MED, { locale });
 };
 
 export default function AdminBillingPage() {
@@ -166,8 +168,9 @@ async function BillingStats() {
 	await connection();
 	const now = new Date();
 	// Get all subscriptions
-	const [t, allSubscriptions] = await Promise.all([
+	const [t, locale, allSubscriptions] = await Promise.all([
 		getTranslate(),
+		getLocale(),
 		db
 			.select({
 				status: subscription.status,
@@ -215,7 +218,7 @@ async function BillingStats() {
 		<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
 			<StatCard
 				title={t("admin:admin.billing.metrics.mrr", "MRR")}
-				value={`€${formatEuroAmount(mrrCents)}`}
+				value={formatEuroCurrency(mrrCents, locale)}
 				description={t(
 					"admin:admin.billing.metrics.mrrDescription",
 					"Monthly recurring revenue",
@@ -300,8 +303,9 @@ function BillingStatsLoading() {
 }
 
 async function SubscriptionsTable() {
-	const [t, subscriptions] = await Promise.all([
+	const [t, locale, subscriptions] = await Promise.all([
 		getTranslate(),
+		getLocale(),
 		db
 			.select({
 				id: subscription.id,
@@ -477,11 +481,11 @@ async function SubscriptionsTable() {
 										</TableCell>
 										<TableCell>
 											{sub.status === "trialing"
-												? formatDate(sub.trialEnd)
-												: formatDate(sub.currentPeriodEnd)}
+												? formatDate(sub.trialEnd, locale)
+												: formatDate(sub.currentPeriodEnd, locale)}
 										</TableCell>
 										<TableCell className="text-muted-foreground">
-											{formatDate(sub.createdAt)}
+											{formatDate(sub.createdAt, locale)}
 										</TableCell>
 										<TableCell className="text-right">
 											<SyncSeatsButton

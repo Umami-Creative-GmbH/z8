@@ -54,7 +54,7 @@ export function OwnKioskFobCard() {
 	const fob = status?.fob ?? null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle as="h2" className="flex items-center gap-2">
 					<IconNfc className="size-5" aria-hidden="true" />

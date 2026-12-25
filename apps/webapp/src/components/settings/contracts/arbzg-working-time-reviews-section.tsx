@@ -254,7 +254,7 @@ function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeItem; locale: s
 						},
 					)}
 				</summary>
-				<ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+				<ul className="mt-2 grid gap-1 @2xl/main:grid-cols-2">
 					{average.daysAboveAverage.map((day) => (
 						<li key={day.date} className="flex justify-between gap-2 tabular-nums">
 							<span>{formatPlainDate(parsePlainDate(day.date), locale, "dateMedium")}</span>
@@ -448,7 +448,7 @@ export function ArbzgWorkingTimeReviewsSection({
 	if (query.isLoading || (query.isSuccess && isEmpty && !showWhenEmpty)) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconClockHour8 className="size-5 text-primary" aria-hidden="true" />

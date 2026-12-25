@@ -5,7 +5,7 @@ export function BillingFaq() {
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2>{t("billing.faq.title", "Frequently Asked Questions")}</h2>

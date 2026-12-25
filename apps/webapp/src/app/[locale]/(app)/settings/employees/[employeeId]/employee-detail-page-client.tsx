@@ -356,291 +356,285 @@ export function EmployeeDetailPageClient({
 	);
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure flex flex-col gap-6">
-				{drivingLicenceWarning}
-				<EmployeeDetailHeader
-					t={t}
-					employeeName={buildAuthUserDisplayName(employee.user)}
-					actions={
-						<EmployeeDetailLifecycleActions
-							employee={employee}
-							currentUserId={currentUserId}
-							settingsAccess={settingsAccess}
-						/>
-					}
-				/>
+		<div className="page-standard flex min-w-0 flex-col gap-6">
+			{drivingLicenceWarning}
+			<EmployeeDetailHeader
+				t={t}
+				employeeName={buildAuthUserDisplayName(employee.user)}
+				actions={
+					<EmployeeDetailLifecycleActions
+						employee={employee}
+						currentUserId={currentUserId}
+						settingsAccess={settingsAccess}
+					/>
+				}
+			/>
 
-				{canShowRealEmployeeSections ? (
-					<Tabs
-						value={activeTab}
-						onValueChange={(value) => setActiveTab(value as EmployeeDetailTab)}
-						className="min-w-0 gap-4"
-					>
-						<div className="max-w-full overflow-x-auto">
-							<TabsList
-								aria-label={t(
-									"settings.employees.detailView.tabsAriaLabel",
-									"Employee detail sections",
-								)}
-							>
-								<TabsTrigger value="overview">
-									{t("settings.employees.detailView.tabs.overview", "Overview")}
+			{canShowRealEmployeeSections ? (
+				<Tabs
+					value={activeTab}
+					onValueChange={(value) => setActiveTab(value as EmployeeDetailTab)}
+					className="min-w-0 gap-4"
+				>
+					<div className="max-w-full overflow-x-auto">
+						<TabsList
+							aria-label={t(
+								"settings.employees.detailView.tabsAriaLabel",
+								"Employee detail sections",
+							)}
+						>
+							<TabsTrigger value="overview">
+								{t("settings.employees.detailView.tabs.overview", "Overview")}
+							</TabsTrigger>
+							<TabsTrigger value="contract">
+								{isOrgAdmin
+									? t("settings.employees.detailView.tabs.contract", "Contract")
+									: t("settings.employees.detailView.tabs.workPolicy", "Work policy")}
+							</TabsTrigger>
+							<TabsTrigger value="time-balance">
+								{t("settings.employees.detailView.tabs.timeBalance", "Time & Balance")}
+							</TabsTrigger>
+							<TabsTrigger value="assignments">
+								{t("settings.employees.detailView.tabs.assignments", "Access & Roles")}
+							</TabsTrigger>
+							{isOrgAdmin && (
+								<TabsTrigger value="offboarding">
+									{t("settings.employees.detailView.tabs.leavingDate", "Leaving Date")}
 								</TabsTrigger>
-								<TabsTrigger value="contract">
-									{isOrgAdmin
-										? t("settings.employees.detailView.tabs.contract", "Contract")
-										: t("settings.employees.detailView.tabs.workPolicy", "Work policy")}
+							)}
+							{personnelFile && (
+								<TabsTrigger value="personnel-file">
+									{t("settings.personnelFiles.panel.tab", "Personnel file")}
 								</TabsTrigger>
-								<TabsTrigger value="time-balance">
-									{t("settings.employees.detailView.tabs.timeBalance", "Time & Balance")}
-								</TabsTrigger>
-								<TabsTrigger value="assignments">
-									{t("settings.employees.detailView.tabs.assignments", "Access & Roles")}
-								</TabsTrigger>
-								{isOrgAdmin && (
-									<TabsTrigger value="offboarding">
-										{t("settings.employees.detailView.tabs.leavingDate", "Leaving Date")}
-									</TabsTrigger>
-								)}
-								{personnelFile && (
-									<TabsTrigger value="personnel-file">
-										{t("settings.personnelFiles.panel.tab", "Personnel file")}
-									</TabsTrigger>
-								)}
-							</TabsList>
+							)}
+						</TabsList>
+					</div>
+
+					{/* Tab 1: Overview */}
+					<TabsContent value="overview" className="flex flex-col gap-4">
+						<EmployeeReadNotices data={employeeData} />
+						<div className="grid gap-4 @5xl/main:grid-cols-3">
+							<EmployeeOverviewCard employee={employee} schedule={employeeData.schedule} t={t} />
+							{canEditDraftDetails && editForm}
 						</div>
+						{personalDetails ? (
+							<PersonalDetailsCard key={`${organizationId}:${employeeId}`} view={personalDetails} />
+						) : null}
+						{emergencyContacts ? (
+							<EmergencyContactsCard
+								key={`${organizationId}:${employeeId}:emergency`}
+								view={emergencyContacts}
+								layout="split"
+							/>
+						) : null}
+						{isOrgAdmin && <ReactivationChecklistCard employeeId={employeeId} />}
+						{equipment ? (
+							<EmployeeEquipment
+								key={`${organizationId}:${employeeId}:equipment`}
+								data={equipment}
+								employeeId={employeeId}
+							/>
+						) : null}
+					</TabsContent>
 
-						{/* Tab 1: Overview */}
-						<TabsContent value="overview" className="flex flex-col gap-4">
-							<EmployeeReadNotices data={employeeData} />
-							<div className="grid gap-4 lg:grid-cols-3">
-								<EmployeeOverviewCard employee={employee} schedule={employeeData.schedule} t={t} />
-								{canEditDraftDetails && editForm}
-							</div>
-							{personalDetails ? (
-								<PersonalDetailsCard
-									key={`${organizationId}:${employeeId}`}
-									view={personalDetails}
-								/>
-							) : null}
-							{emergencyContacts ? (
-								<EmergencyContactsCard
-									key={`${organizationId}:${employeeId}:emergency`}
-									view={emergencyContacts}
-								/>
-							) : null}
-							{isOrgAdmin && <ReactivationChecklistCard employeeId={employeeId} />}
-							{equipment ? (
-								<EmployeeEquipment
-									key={`${organizationId}:${employeeId}`}
-									data={equipment}
-									employeeId={employeeId}
-								/>
-							) : null}
-						</TabsContent>
-
-						{/* Tab 2: Contract (Org Admin) or Wage-Free Work Policy (Scoped Manager A1) */}
-						<TabsContent value="contract" className="flex flex-col gap-4">
-							{isOrgAdmin ? (
-								<>
-									<EmployeeContractTab
-										organizationId={employee.organizationId}
-										organizationTimezone={organizationTimezone}
-										employeeId={employeeId}
-										workPolicies={workPolicies}
-										employmentHistory={employeeData.employmentHistory}
-										onContractMutated={() => {
-											void employeeData.refetch();
-											refreshStatutoryMonitors();
-										}}
-									/>
-									<EmploymentDateCorrectionCard
-										key={employeeId}
-										employeeId={employeeId}
-										employmentStartDate={
-											employee.startDate
-												? new Date(employee.startDate).toISOString().slice(0, 10)
-												: null
-										}
-										onSaved={async () => {
-											// The start date moves Minijob and short-term coverage too.
-											refreshStatutoryMonitors();
-											await Promise.all([
-												employeeData.refetch(),
-												queryClient.invalidateQueries({
-													queryKey: ["employee-tracking-date", employeeId],
-												}),
-												queryClient.invalidateQueries({
-													queryKey: [...EMPLOYEE_WORK_BALANCE_QUERY_KEY, employeeId],
-												}),
-											]);
-										}}
-									/>
-									<EmployeeEmploymentHistoryCard
-										history={employeeData.employmentHistory}
-										canManage={isOrgAdmin}
-										onCreate={refreshingMonitors(employeeData.createEmploymentHistory)}
-										onConfirm={refreshingMonitors(employeeData.confirmEmploymentHistory)}
-										onCancel={refreshingMonitors(employeeData.cancelEmploymentHistory)}
-										isCreating={employeeData.isCreatingEmploymentHistory}
-										isMutating={
-											employeeData.isConfirmingEmploymentHistory ||
-											employeeData.isCancelingEmploymentHistory
-										}
-										workPolicies={workPolicies}
-										notice={<WageHistoryMergeNote employeeId={employeeId} />}
-										lifecycleEvents={<EmploymentLifecycleEvents employeeId={employeeId} />}
-										changeWage={
-											employee.contractTypeToday === "hourly"
-												? {
-														onSubmit: refreshingMonitors(employeeData.changeWage),
-														isPending: employeeData.isChangingWage,
-													}
-												: undefined
-										}
-									/>
-									<EmployeeRateSections employeeId={employeeId} settingsAccess={settingsAccess} />
-									{/* External Contractors only (#1998); renders nothing for employees. */}
-									<ContractorCompensationCard employeeId={employeeId} />
-								</>
-							) : (
-								<ScopedManagerPolicyCard
-									employeeId={employeeId}
+					{/* Tab 2: Contract (Org Admin) or Wage-Free Work Policy (Scoped Manager A1) */}
+					<TabsContent value="contract" className="flex flex-col gap-4">
+						{isOrgAdmin ? (
+							<>
+								<EmployeeContractTab
+									organizationId={employee.organizationId}
 									organizationTimezone={organizationTimezone}
+									employeeId={employeeId}
 									workPolicies={workPolicies}
-									onAssigned={() => {
+									employmentHistory={employeeData.employmentHistory}
+									onContractMutated={() => {
 										void employeeData.refetch();
-										refreshShortTermMonitor();
+										refreshStatutoryMonitors();
 									}}
 								/>
-							)}
-							<EmployeeMinijobMonitorCard
+								<EmploymentDateCorrectionCard
+									key={employeeId}
+									employeeId={employeeId}
+									employmentStartDate={
+										employee.startDate
+											? new Date(employee.startDate).toISOString().slice(0, 10)
+											: null
+									}
+									onSaved={async () => {
+										// The start date moves Minijob and short-term coverage too.
+										refreshStatutoryMonitors();
+										await Promise.all([
+											employeeData.refetch(),
+											queryClient.invalidateQueries({
+												queryKey: ["employee-tracking-date", employeeId],
+											}),
+											queryClient.invalidateQueries({
+												queryKey: [...EMPLOYEE_WORK_BALANCE_QUERY_KEY, employeeId],
+											}),
+										]);
+									}}
+								/>
+								<EmployeeEmploymentHistoryCard
+									history={employeeData.employmentHistory}
+									canManage={isOrgAdmin}
+									onCreate={refreshingMonitors(employeeData.createEmploymentHistory)}
+									onConfirm={refreshingMonitors(employeeData.confirmEmploymentHistory)}
+									onCancel={refreshingMonitors(employeeData.cancelEmploymentHistory)}
+									isCreating={employeeData.isCreatingEmploymentHistory}
+									isMutating={
+										employeeData.isConfirmingEmploymentHistory ||
+										employeeData.isCancelingEmploymentHistory
+									}
+									workPolicies={workPolicies}
+									notice={<WageHistoryMergeNote employeeId={employeeId} />}
+									lifecycleEvents={<EmploymentLifecycleEvents employeeId={employeeId} />}
+									changeWage={
+										employee.contractTypeToday === "hourly"
+											? {
+													onSubmit: refreshingMonitors(employeeData.changeWage),
+													isPending: employeeData.isChangingWage,
+												}
+											: undefined
+									}
+								/>
+								<EmployeeRateSections employeeId={employeeId} settingsAccess={settingsAccess} />
+								{/* External Contractors only (#1998); renders nothing for employees. */}
+								<ContractorCompensationCard employeeId={employeeId} />
+							</>
+						) : (
+							<ScopedManagerPolicyCard
 								employeeId={employeeId}
-								userId={currentUserId}
-								organizationId={employee.organizationId}
+								organizationTimezone={organizationTimezone}
+								workPolicies={workPolicies}
+								onAssigned={() => {
+									void employeeData.refetch();
+									refreshShortTermMonitor();
+								}}
 							/>
-							<ShortTermMonitorCard
+						)}
+						<EmployeeMinijobMonitorCard
+							employeeId={employeeId}
+							userId={currentUserId}
+							organizationId={employee.organizationId}
+						/>
+						<ShortTermMonitorCard
+							organizationId={employee.organizationId}
+							employeeId={employeeId}
+							isOrgAdmin={isOrgAdmin}
+						/>
+						{/* § 12 TzBfG on-call (#1992): wage-free for both audiences, redacted server-side. */}
+						<OnCallStatusCard
+							organizationId={employee.organizationId}
+							employeeId={employeeId}
+							showErrors
+							layout="split"
+						/>
+						<WorkingStudentMonitorCard
+							organizationId={employee.organizationId}
+							employeeId={employeeId}
+							canManage={isOrgAdmin}
+						/>
+						{/* Maternity protection (#2115): org admins only; others see neutral restrictions. */}
+						{isOrgAdmin && (
+							<MaternityProtectionCard
+								view="employee"
 								organizationId={employee.organizationId}
 								employeeId={employeeId}
-								isOrgAdmin={isOrgAdmin}
 							/>
-							{/* § 12 TzBfG on-call (#1992): wage-free for both audiences, redacted server-side. */}
-							<OnCallStatusCard
-								organizationId={employee.organizationId}
-								employeeId={employeeId}
-								showErrors
-							/>
-							<WorkingStudentMonitorCard
+						)}
+					</TabsContent>
+
+					{/* Tab 3: Time & Balance */}
+					<TabsContent value="time-balance" className="flex flex-col gap-4">
+						{isOrgAdminOrManager && <EmployeeTrackingDateCard employeeId={employeeId} />}
+						{isOrgAdminOrManager && <EmployeeWorkBalanceSection employeeId={employeeId} />}
+						{isOrgAdminOrManager && (
+							<ApprenticeReleaseCard
+								view="employee"
 								organizationId={employee.organizationId}
 								employeeId={employeeId}
 								canManage={isOrgAdmin}
 							/>
-							{/* Maternity protection (#2115): org admins only; others see neutral restrictions. */}
-							{isOrgAdmin && (
-								<MaternityProtectionCard
-									view="employee"
-									organizationId={employee.organizationId}
-									employeeId={employeeId}
-								/>
-							)}
-						</TabsContent>
+						)}
+						{isOrgAdmin && (
+							<WorkBalanceRecalculationCard
+								employeeName={buildAuthUserDisplayName(employee.user) || employee.id}
+								isPending={employeeData.isRequestingWorkBalanceRecalculation}
+								onRecalculate={handleWorkBalanceRecalculation}
+								t={t}
+							/>
+						)}
+					</TabsContent>
 
-						{/* Tab 3: Time & Balance */}
-						<TabsContent value="time-balance" className="flex flex-col gap-4">
-							{isOrgAdminOrManager && <EmployeeTrackingDateCard employeeId={employeeId} />}
-							{isOrgAdminOrManager && <EmployeeWorkBalanceSection employeeId={employeeId} />}
-							{isOrgAdminOrManager && (
-								<ApprenticeReleaseCard
-									view="employee"
-									organizationId={employee.organizationId}
-									employeeId={employeeId}
-									canManage={isOrgAdmin}
-								/>
-							)}
-							{isOrgAdmin && (
-								<WorkBalanceRecalculationCard
-									employeeName={buildAuthUserDisplayName(employee.user) || employee.id}
-									isPending={employeeData.isRequestingWorkBalanceRecalculation}
-									onRecalculate={handleWorkBalanceRecalculation}
-									t={t}
-								/>
-							)}
-						</TabsContent>
-
-						{/* Tab 4: Access & Roles */}
-						<TabsContent value="assignments" className="flex flex-col gap-4">
-							{isOrgAdmin && availableManagers.length > 0 && (
-								<ManagerAssignment
-									employeeId={employeeId}
-									currentManagers={employee.managers || []}
-									availableManagers={availableManagers}
-									onSuccess={employeeData.refetch}
-								/>
-							)}
-							{isOrgAdmin && <EmployeeAssignedLocationsCard employeeId={employeeId} />}
-							{isOrgAdmin && (
-								<EmployeeCustomRolesCard
-									employeeId={employeeId}
-									organizationId={employee.organizationId}
-									isAdmin={isOrgAdmin}
-								/>
-							)}
-							<EmployeeSkillsCard
+					{/* Tab 4: Access & Roles */}
+					<TabsContent value="assignments" className="card-grid [--card-grid-min:26rem]">
+						{isOrgAdmin && availableManagers.length > 0 && (
+							<ManagerAssignment
+								employeeId={employeeId}
+								currentManagers={employee.managers || []}
+								availableManagers={availableManagers}
+								onSuccess={employeeData.refetch}
+							/>
+						)}
+						{isOrgAdmin && <EmployeeAssignedLocationsCard employeeId={employeeId} />}
+						{isOrgAdmin && (
+							<EmployeeCustomRolesCard
 								employeeId={employeeId}
 								organizationId={employee.organizationId}
-								canManageSkills={isOrgAdminOrManager}
+								isAdmin={isOrgAdmin}
 							/>
-							<EmployeeKioskCard employeeId={employeeId} />
+						)}
+						<EmployeeSkillsCard
+							employeeId={employeeId}
+							organizationId={employee.organizationId}
+							canManageSkills={isOrgAdminOrManager}
+						/>
+						<EmployeeKioskCard employeeId={employeeId} />
+					</TabsContent>
+
+					{/* Tab 5: Leaving Date & Offboarding (Org Admin only per Story 22) */}
+					{isOrgAdmin && (
+						<TabsContent value="offboarding" className="flex flex-col gap-4">
+							<LeavingDatePanel organizationId={employee.organizationId} employeeId={employeeId} />
+							<EmployeeOffboardingSection
+								organizationId={employee.organizationId}
+								employeeId={employeeId}
+								highlightedReviewId={highlightedReviewId}
+								managers={availableManagers.map((manager) => ({
+									id: manager.id,
+									name: buildAuthUserDisplayName(manager.user) || manager.id,
+								}))}
+								workPolicies={workPolicies.map((policy) => ({
+									id: policy.id,
+									name: policy.name,
+								}))}
+							/>
+							{/* Admin export (#1166): org admins only, never for their own record. */}
+							<EmployeePersonalDataExportCard
+								organizationId={employee.organizationId}
+								employeeId={employeeId}
+								isOwnRecord={employee.userId === currentUserId}
+							/>
 						</TabsContent>
+					)}
 
-						{/* Tab 5: Leaving Date & Offboarding (Org Admin only per Story 22) */}
-						{isOrgAdmin && (
-							<TabsContent value="offboarding" className="flex flex-col gap-4">
-								<LeavingDatePanel
-									organizationId={employee.organizationId}
-									employeeId={employeeId}
-								/>
-								<EmployeeOffboardingSection
-									organizationId={employee.organizationId}
-									employeeId={employeeId}
-									highlightedReviewId={highlightedReviewId}
-									managers={availableManagers.map((manager) => ({
-										id: manager.id,
-										name: buildAuthUserDisplayName(manager.user) || manager.id,
-									}))}
-									workPolicies={workPolicies.map((policy) => ({
-										id: policy.id,
-										name: policy.name,
-									}))}
-								/>
-								{/* Admin export (#1166): org admins only, never for their own record. */}
-								<EmployeePersonalDataExportCard
-									organizationId={employee.organizationId}
-									employeeId={employeeId}
-									isOwnRecord={employee.userId === currentUserId}
-								/>
-							</TabsContent>
-						)}
-
-						{/* Tab 6: Personnel File (server-capability gated) */}
-						{personnelFile && (
-							<TabsContent value="personnel-file">
-								<PersonnelFilePanel capability={personnelFile} />
-							</TabsContent>
-						)}
-					</Tabs>
-				) : (
-					<div className="flex flex-col gap-4">
-						<EmployeeReadNotices data={employeeData} />
-						<div className="grid gap-4 lg:grid-cols-3">
-							<EmployeeOverviewCard employee={employee} schedule={employeeData.schedule} t={t} />
-							{canEditDraftDetails && editForm}
-						</div>
-						<EmployeeInvitationActions employee={employee} settingsAccess={settingsAccess} />
+					{/* Tab 6: Personnel File (server-capability gated) */}
+					{personnelFile && (
+						<TabsContent value="personnel-file">
+							<PersonnelFilePanel capability={personnelFile} layout="split" />
+						</TabsContent>
+					)}
+				</Tabs>
+			) : (
+				<div className="flex flex-col gap-4">
+					<EmployeeReadNotices data={employeeData} />
+					<div className="grid gap-4 @5xl/main:grid-cols-3">
+						<EmployeeOverviewCard employee={employee} schedule={employeeData.schedule} t={t} />
+						{canEditDraftDetails && editForm}
 					</div>
-				)}
-			</div>
+					<EmployeeInvitationActions employee={employee} settingsAccess={settingsAccess} />
+				</div>
+			)}
 		</div>
 	);
 }
@@ -648,14 +642,11 @@ export function EmployeeDetailPageClient({
 function EmployeeDetailMissing() {
 	const { t } = useTranslate();
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<EmployeeDetailHeader t={t} />
-				<NoEmployeeError
-					className="w-full max-w-xl"
-					feature={t("settings.employees.detailView.manageEmployees", "manage employees")}
-				/>
-			</div>
+		<div className="page-standard space-y-6">
+			<EmployeeDetailHeader t={t} />
+			<NoEmployeeError
+				feature={t("settings.employees.detailView.manageEmployees", "manage employees")}
+			/>
 		</div>
 	);
 }
@@ -663,33 +654,31 @@ function EmployeeDetailMissing() {
 function EmployeeDetailLoadError({ data }: { data: ReturnType<typeof useEmployee> }) {
 	const { t } = useTranslate();
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<EmployeeDetailHeader t={t} />
-				<div
-					role="alert"
-					className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4"
-				>
-					<p className="text-sm">
-						{data.error?.message ||
-							t("settings.employees.detailView.loadFailed", "Employee data could not be loaded")}
-					</p>
-					<Button variant="outline" onClick={() => void data.refetch()} disabled={data.isFetching}>
-						{t("common.retry", "Try again")}
-					</Button>
-				</div>
+		<div className="page-standard space-y-6">
+			<EmployeeDetailHeader t={t} />
+			<div
+				role="alert"
+				className="max-w-xl space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4"
+			>
+				<p className="text-sm">
+					{data.error?.message ||
+						t("settings.employees.detailView.loadFailed", "Employee data could not be loaded")}
+				</p>
+				<Button variant="outline" onClick={() => void data.refetch()} disabled={data.isFetching}>
+					{t("common.retry", "Try again")}
+				</Button>
 			</div>
 		</div>
 	);
 }
 
-/** Same frame and geometry as the loaded page: heading, then overview and edit form. */
+/** Same frame and geometry as the loaded page: heading, tab strip, then overview and edit form. */
 function EmployeeDetailLoading() {
 	const { t } = useTranslate();
 	return (
-		<div className="page-frame">
+		<div className="page-standard">
 			<output
-				className="page-measure block space-y-6"
+				className="block space-y-6"
 				aria-label={t("settings.employees.detailView.loadingEmployeeData", "Loading employee data")}
 			>
 				<div className="space-y-2" aria-hidden="true">
@@ -697,9 +686,12 @@ function EmployeeDetailLoading() {
 					<Skeleton className="h-8 w-56" />
 					<Skeleton className="h-5 w-72 max-w-full" />
 				</div>
-				<div className="grid gap-4 lg:grid-cols-3" aria-hidden="true">
-					<Skeleton className="h-72 w-full" />
-					<Skeleton className="h-72 w-full lg:col-span-2" />
+				<div className="space-y-4" aria-hidden="true">
+					<Skeleton className="h-9 w-full max-w-xl" />
+					<div className="grid gap-4 @5xl/main:grid-cols-3">
+						<Skeleton className="h-72 w-full" />
+						<Skeleton className="h-72 w-full @5xl/main:col-span-2" />
+					</div>
 				</div>
 			</output>
 		</div>

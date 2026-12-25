@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import type { PlatformOrganization } from "@/lib/effect/services/platform-admin.service";
 import { Link, useRouter } from "@/navigation";
 import {
@@ -530,6 +531,7 @@ function OrganizationTableRow({
 	reactivateOrganizationLabel: string;
 	deleteOrganizationLabel: string;
 }) {
+	const locale = useFormattingLocale();
 	const usersHref = `/platform-admin/users?organizationId=${encodeURIComponent(organization.id)}`;
 
 	return (
@@ -572,7 +574,7 @@ function OrganizationTableRow({
 				<OrganizationStatusBadge t={t} organization={organization} />
 			</TableCell>
 			<TableCell>
-				{DateTime.fromJSDate(organization.createdAt).toLocaleString(DateTime.DATE_MED)}
+				{DateTime.fromJSDate(organization.createdAt).toLocaleString(DateTime.DATE_MED, { locale })}
 			</TableCell>
 			<TableCell className="text-right">
 				<OrganizationRowActions
@@ -597,6 +599,7 @@ function OrganizationStatusBadge({
 	t: TFunction;
 	organization: PlatformOrganization;
 }) {
+	const locale = useFormattingLocale();
 	if (organization.deletedAt) {
 		return (
 			<div>
@@ -605,7 +608,7 @@ function OrganizationStatusBadge({
 					{t("admin:admin.organizations.badges.deleted", "Deleted")}
 				</Badge>
 				<div className="text-xs text-muted-foreground mt-1">
-					{DateTime.fromJSDate(organization.deletedAt).toRelative()}
+					{DateTime.fromJSDate(organization.deletedAt).toRelative({ locale })}
 				</div>
 			</div>
 		);

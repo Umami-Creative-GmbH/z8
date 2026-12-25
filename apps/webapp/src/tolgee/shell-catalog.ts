@@ -366,6 +366,8 @@ export const SHELL_CATALOG_KEYS: readonly ShellCatalogKey[] = [
 	...keys("settings/integrations", [
 		"settings.calendar.description",
 		"settings.calendar.title",
+		"settings.calendarConnections.description",
+		"settings.calendarConnections.title",
 		"settings.discord.description",
 		"settings.discord.title",
 		"settings.slack.description",
@@ -385,7 +387,7 @@ export const SHELL_CATALOG_KEYS: readonly ShellCatalogKey[] = [
 		"settings.personnelFiles.settings.title",
 		"settings.roles.description",
 		"settings.roles.title",
-		"settings.skills.description",
+		"settings.skills.pageDescription",
 		"settings.skills.title",
 		"settings.teams.description",
 		"settings.teams.title",

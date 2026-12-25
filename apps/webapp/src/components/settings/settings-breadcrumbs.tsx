@@ -149,7 +149,7 @@ export function SettingsBreadcrumbs() {
 	return (
 		<Breadcrumb
 			aria-label={t("settings.breadcrumbs.label", "Settings breadcrumb")}
-			className="min-w-0 flex-1"
+			className="w-full min-w-0 flex-1"
 		>
 			<BreadcrumbList className="gap-2 sm:gap-2">
 				{breadcrumbs.map((crumb, index) => {

@@ -6,6 +6,7 @@ import type { ShiftTemplate } from "@/app/[locale]/(app)/scheduling/types";
 import { useTimeFormat } from "@/components/providers/user-preferences-provider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { formatTimeStringForPreference } from "@/lib/user-preferences/time-format";
 
 interface TemplateSidebarProps {
@@ -49,6 +50,7 @@ function handleDragStart(e: React.DragEvent, template: ShiftTemplate) {
 function TemplateCard({ template, onDragStart, onSelect }: TemplateCardProps) {
 	// The planner's chosen time format, as the shift list and dialog use it.
 	const timeFormat = useTimeFormat();
+	const locale = useFormattingLocale();
 	const duration = calculateDuration(template.startTime, template.endTime);
 
 	const backgroundColor = template.color || "#3b82f6";
@@ -74,8 +76,8 @@ function TemplateCard({ template, onDragStart, onSelect }: TemplateCardProps) {
 					<div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground tabular-nums">
 						<IconClock className="size-3" />
 						<span>
-							{formatTimeStringForPreference(template.startTime, timeFormat)} –{" "}
-							{formatTimeStringForPreference(template.endTime, timeFormat)}
+							{formatTimeStringForPreference(template.startTime, timeFormat, locale)} –{" "}
+							{formatTimeStringForPreference(template.endTime, timeFormat, locale)}
 						</span>
 						<span className="text-muted-foreground/60">({duration})</span>
 					</div>
@@ -91,7 +93,7 @@ export function TemplateSidebar({ templates, onSelectTemplate }: TemplateSidebar
 
 	if (activeTemplates.length === 0) {
 		return (
-			<Card className="w-full min-w-0 shrink-0 lg:w-64">
+			<Card className="w-full min-w-0 shrink-0 @3xl/main:w-64">
 				<CardHeader className="pb-3">
 					<CardTitle className="text-sm font-medium">
 						{t("scheduling:scheduling.templates.title", "Shift Templates")}
@@ -110,7 +112,7 @@ export function TemplateSidebar({ templates, onSelectTemplate }: TemplateSidebar
 	}
 
 	return (
-		<Card className="w-full min-w-0 shrink-0 lg:w-64">
+		<Card className="w-full min-w-0 shrink-0 @3xl/main:w-64">
 			<CardHeader className="pb-3">
 				<CardTitle className="text-sm font-medium">
 					{t("scheduling:scheduling.templates.title", "Shift Templates")}
@@ -123,7 +125,7 @@ export function TemplateSidebar({ templates, onSelectTemplate }: TemplateSidebar
 				</p>
 			</CardHeader>
 			<CardContent className="p-0">
-				<ScrollArea className="h-40 lg:h-[calc(100vh-320px)]">
+				<ScrollArea className="h-40 @3xl/main:h-[calc(100vh-320px)]">
 					<ul className="flex flex-col gap-2 px-4 pb-4">
 						{activeTemplates.map((template) => (
 							<TemplateCard

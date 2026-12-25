@@ -85,7 +85,7 @@ export function EmployeeEditFormCard({
 	const orgAdminFieldsDisabled = !canEditOrgAdminFields || isUpdating;
 
 	return (
-		<Card className="lg:col-span-2">
+		<Card className="@5xl/main:col-span-2">
 			<EmployeeEditFormHeader canEditManagerFields={canEditManagerFields} t={t} />
 			<CardContent>
 				<form
@@ -100,7 +100,7 @@ export function EmployeeEditFormCard({
 
 					<PronounsEditField form={form} disabled={managerFieldsDisabled} t={t} />
 
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 @2xl/main:grid-cols-2">
 						<TextField
 							form={form}
 							name="position"
@@ -166,7 +166,7 @@ type EmployeeFieldProps = {
 
 function EmployeeNameFields({ form, disabled, t }: EmployeeFieldProps) {
 	return (
-		<div className="grid gap-4 md:grid-cols-2">
+		<div className="grid gap-4 @2xl/main:grid-cols-2">
 			<TextField
 				form={form}
 				name="firstName"
@@ -418,7 +418,7 @@ function DraftContractFields({ form, disabled, t }: EmployeeFieldProps) {
 					contractType === "hourly" && (
 						<form.Field name="hourlyRate">
 							{(field) => (
-								<TFormItem>
+								<TFormItem className="max-w-md">
 									<TFormLabel hasError={fieldHasError(field)}>
 										{t("settings.employees.detailView.hourlyRate", "Hourly Rate")}
 									</TFormLabel>

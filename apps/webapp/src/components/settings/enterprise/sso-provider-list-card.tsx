@@ -106,8 +106,8 @@ function DetailRow({
 	mono?: boolean;
 }) {
 	return (
-		<div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-			<dt className="shrink-0 text-xs font-medium text-muted-foreground sm:w-28">{label}</dt>
+		<div className="flex min-w-0 flex-col gap-1 @xl/main:flex-row @xl/main:items-center @xl/main:gap-3">
+			<dt className="shrink-0 text-xs font-medium text-muted-foreground @xl/main:w-28">{label}</dt>
 			<dd className="flex min-w-0 flex-1 items-center gap-1">
 				<span
 					className={cn(

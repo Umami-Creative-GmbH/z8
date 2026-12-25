@@ -105,6 +105,7 @@ vi.mock("@/lib/organization/driving-licence/verifier-actions", () => ({
 		return { success: true, data: { grantId: "grant" } };
 	},
 }));
+const { AppLocaleProvider } = await import("@/components/providers/app-locale-provider");
 const { VerifierResponsibility, VerifierSettings } = await import(
 	"./verifier-settings"
 );
@@ -130,6 +131,21 @@ function renderWithClient(children: ReactNode) {
 	);
 	return client;
 }
+// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+it.each([
+	{ language: "de", granted: "Granted by admin at 16. Okt. 2026, 12:00 UTC" },
+	{ language: "en", granted: "Granted by admin at Oct 16, 2026, 12:00 PM UTC" },
+])(
+	"shows the grant time in UTC and in the page language ($language)",
+	async ({ language, granted }) => {
+		renderWithClient(
+			<AppLocaleProvider locale={language}>
+				<VerifierSettings />
+			</AppLocaleProvider>,
+		);
+		expect(await screen.findByText(granted)).toBeTruthy();
+	},
+);
 it("lets an administrator edit verifier scope and confirm revocation", async () => {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

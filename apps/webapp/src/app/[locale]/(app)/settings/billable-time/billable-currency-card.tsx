@@ -48,8 +48,8 @@ export function BillableCurrencyCard({
 	}
 
 	return (
-		<Card>
-			<CardHeader className="pb-3">
+		<Card layout="split">
+			<CardHeader>
 				<CardTitle role="heading" aria-level={2} className="text-base">
 					{t("settings.billableTime.currency.title", "Billable currency")}
 				</CardTitle>

@@ -33,6 +33,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardAction,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatDateOnly } from "@/components/ui/date-picker-utils";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -528,7 +536,7 @@ function RetentionRecords({
 		});
 	return (
 		<div className="min-w-0 space-y-6">
-			<div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+			<div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
 				<p>
 					{t(
 						"settings.personnelFiles.due.evaluatedDay",
@@ -548,57 +556,66 @@ function RetentionRecords({
 					{t("common.refresh", "Refresh")}
 				</Button>
 			</div>
-			<section aria-labelledby="due-records" className="space-y-4">
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<h2 id="due-records" className="text-lg font-semibold">
-						{t("settings.personnelFiles.due.documents", "Due documents")}{" "}
-						<span className="text-muted-foreground tabular-nums">({data.documents.length})</span>
-					</h2>
-					{data.documents.length > 0 ? (
-						<label htmlFor={`${instance}-select-due`} className="flex items-center gap-2 text-sm">
-							<Checkbox
-								id={`${instance}-select-due`}
-								checked={
-									selectedDue === data.documents.length
-										? true
-										: selectedDue > 0
-											? "indeterminate"
-											: false
-								}
-								disabled={disabled}
-								onCheckedChange={(checked) =>
-									setSelected((previous) => {
-										const next = new Set([...previous].filter((id) => available.has(id)));
-										for (const document of data.documents) {
-											if (checked === true && next.size < MAX_SELECTION) next.add(document.id);
-											else if (checked !== true) next.delete(document.id);
+			<section aria-labelledby="due-records">
+				<Card layout="split">
+					<CardHeader>
+						<CardTitle as="h2" id="due-records">
+							{t("settings.personnelFiles.due.documents", "Due documents")}{" "}
+							<span className="text-muted-foreground tabular-nums">({data.documents.length})</span>
+						</CardTitle>
+						{data.documents.length > 0 ? (
+							<CardAction>
+								<label
+									htmlFor={`${instance}-select-due`}
+									className="flex items-center gap-2 text-muted-foreground text-sm"
+								>
+									<Checkbox
+										id={`${instance}-select-due`}
+										checked={
+											selectedDue === data.documents.length
+												? true
+												: selectedDue > 0
+													? "indeterminate"
+													: false
 										}
-										return next;
-									})
-								}
+										disabled={disabled}
+										onCheckedChange={(checked) =>
+											setSelected((previous) => {
+												const next = new Set([...previous].filter((id) => available.has(id)));
+												for (const document of data.documents) {
+													if (checked === true && next.size < MAX_SELECTION) next.add(document.id);
+													else if (checked !== true) next.delete(document.id);
+												}
+												return next;
+											})
+										}
+									/>
+									{t("settings.personnelFiles.due.selectDue", "Select due documents (up to 500)")}
+								</label>
+							</CardAction>
+						) : null}
+					</CardHeader>
+					<CardContent>
+						{data.documents.length > 0 ? (
+							<ReviewRecords
+								documents={data.documents}
+								selected={currentSelected}
+								onToggle={toggle}
+								disabled={disabled}
+								label={t("settings.personnelFiles.due.documents", "Due documents")}
 							/>
-							{t("settings.personnelFiles.due.selectDue", "Select due documents (up to 500)")}
-						</label>
-					) : null}
-				</div>
-				{data.documents.length > 0 ? (
-					<ReviewRecords
-						documents={data.documents}
-						selected={currentSelected}
-						onToggle={toggle}
-						disabled={disabled}
-						label={t("settings.personnelFiles.due.documents", "Due documents")}
-					/>
-				) : (
-					<p className="text-sm text-muted-foreground">
-						{t(
-							"settings.personnelFiles.due.empty",
-							"No documents in your scope are due for deletion.",
+						) : (
+							<p className="text-sm text-muted-foreground">
+								{t(
+									"settings.personnelFiles.due.empty",
+									"No documents in your scope are due for deletion.",
+								)}
+							</p>
 						)}
-					</p>
-				)}
+					</CardContent>
+				</Card>
 			</section>
-			<div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-4">
+			<div className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border bg-muted/30 p-4">
 				<div className="space-y-1 text-sm">
 					<p className="font-medium tabular-nums">
 						{t("settings.personnelFiles.due.selectionCount", "Selected: {count} of 500 maximum", {
@@ -633,24 +650,32 @@ function RetentionRecords({
 				</div>
 			</div>
 			{data.unknownStart.length > 0 ? (
-				<section aria-labelledby="due-unknown-start" className="space-y-4 border-t pt-6">
-					<h2 id="due-unknown-start" className="text-lg font-semibold">
-						{t("settings.personnelFiles.due.unknownTitle", "Retention start unknown")}{" "}
-						<span className="text-muted-foreground tabular-nums">({data.unknownStart.length})</span>
-					</h2>
-					<p className="max-w-3xl text-sm text-muted-foreground">
-						{t(
-							"settings.personnelFiles.due.unknownReviewExplanation",
-							"These former employees' employment end is unknown, so their retention period cannot be calculated. These documents are not known to be due. Review them individually before selecting any for irreversible purge; leave them unselected to keep them.",
-						)}
-					</p>
-					<ReviewRecords
-						documents={data.unknownStart}
-						selected={currentSelected}
-						onToggle={toggle}
-						disabled={disabled}
-						label={t("settings.personnelFiles.due.unknownTitle", "Retention start unknown")}
-					/>
+				<section aria-labelledby="due-unknown-start">
+					<Card layout="split">
+						<CardHeader>
+							<CardTitle as="h2" id="due-unknown-start">
+								{t("settings.personnelFiles.due.unknownTitle", "Retention start unknown")}{" "}
+								<span className="text-muted-foreground tabular-nums">
+									({data.unknownStart.length})
+								</span>
+							</CardTitle>
+							<CardDescription>
+								{t(
+									"settings.personnelFiles.due.unknownReviewExplanation",
+									"These former employees' employment end is unknown, so their retention period cannot be calculated. These documents are not known to be due. Review them individually before selecting any for irreversible purge; leave them unselected to keep them.",
+								)}
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<ReviewRecords
+								documents={data.unknownStart}
+								selected={currentSelected}
+								onToggle={toggle}
+								disabled={disabled}
+								label={t("settings.personnelFiles.due.unknownTitle", "Retention start unknown")}
+							/>
+						</CardContent>
+					</Card>
 				</section>
 			) : null}
 		</div>

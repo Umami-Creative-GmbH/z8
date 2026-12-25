@@ -297,12 +297,12 @@ async function seed() {
 	// ---- Integrations ----
 	await admin.query(
 		`insert into calendar_connection (employee_id, organization_id, provider, provider_account_id, access_token,
-			refresh_token, expires_at, scope, calendar_id, is_active, push_enabled, conflict_detection_enabled, last_sync_at,
+			refresh_token, expires_at, scope, calendar_id, is_active, push_enabled, last_sync_at,
 			last_sync_error, consecutive_failures, created_at, updated_at) values
 		 ($1, $2, 'google', 'ada@gmail.example', 'vault:managed', 'refresh-secret-t1170', '2026-10-01T00:00:00Z',
-			'scope-secret-t1170', 'primary', true, true, false, '2026-09-30T08:00:00Z', 'sync-error-t1170', 2,
+			'scope-secret-t1170', 'primary', true, true, '2026-09-30T08:00:00Z', 'sync-error-t1170', 2,
 			'2026-08-01T08:00:00Z', '2026-09-30T08:00:00Z'),
-		 ($3, $4, 'google', 'other-account-t1170', 'vault:managed', null, null, null, 'primary', true, true, true, null,
+		 ($3, $4, 'google', 'other-account-t1170', 'vault:managed', null, null, null, 'primary', true, true, null,
 			null, 0, now(), now())`,
 		[ids.ada, ORG, ids.adaOther, OTHER],
 	);
@@ -713,7 +713,6 @@ describe("personal data export: position stamps, notifications and integrations 
 				calendar_id: "primary",
 				is_active: true,
 				push_enabled: true,
-				conflict_detection_enabled: false,
 				last_sync_at: "2026-09-30T08:00:00Z",
 				created_at: "2026-08-01T08:00:00Z",
 				updated_at: "2026-09-30T08:00:00Z",

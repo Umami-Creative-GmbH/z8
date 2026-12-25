@@ -229,7 +229,7 @@ function OperationalDrivingEmployees({
 			: null;
 	return (
 		<Card
-			className="min-w-0"
+			layout="split"
 			role="region"
 			aria-labelledby={`${id}-title`}
 			aria-busy={query.isFetching}
@@ -281,6 +281,7 @@ function OperationalDrivingEmployees({
 					)}
 				</Button>
 				<EmployeeSingleSelect
+					className="max-w-md"
 					id={id}
 					label={t("drivingLicence.operational.search", "Find employee")}
 					placeholder={t(

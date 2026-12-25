@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type * as authSchema from "@/db/auth-schema";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import {
 	meetsSettingsAccess,
 	type SettingsAccess,
@@ -55,6 +56,7 @@ function RecoverOrganizationCard({
 	organization,
 }: Pick<OrganizationDangerZoneCardProps, "organization">) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	const router = useRouter();
 	const [recoverDialogOpen, setRecoverDialogOpen] = useState(false);
 	const [recoverError, setRecoverError] = useState<string | null>(null);
@@ -102,7 +104,7 @@ function RecoverOrganizationCard({
 
 	return (
 		<>
-			<Card className="border-warning/40">
+			<Card layout="split" className="border-warning/40">
 				<CardHeader>
 					<CardTitle as="h2" className="flex items-center gap-2">
 						<IconAlertTriangle aria-hidden="true" className="size-5 shrink-0 text-warning" />
@@ -133,10 +135,10 @@ function RecoverOrganizationCard({
 										)}
 									</p>
 								</div>
-								<div className="text-sm text-muted-foreground sm:text-right">
+								<div className="text-sm text-muted-foreground @2xl/main:text-right">
 									<p>{t("organization.delete.permanentDeletionOn", "Permanent deletion on:")}</p>
 									<p className="font-medium">
-										{permanentDeletionDate?.toLocaleString(DateTime.DATETIME_MED)}
+										{permanentDeletionDate?.toLocaleString(DateTime.DATETIME_MED, { locale })}
 									</p>
 								</div>
 							</div>
@@ -153,7 +155,7 @@ function RecoverOrganizationCard({
 							<Button
 								variant="default"
 								onClick={() => setRecoverDialogOpen(true)}
-								className="w-full sm:w-auto"
+								className="w-full @2xl/main:w-auto"
 							>
 								<IconRestore aria-hidden="true" className="size-4" />
 								{t("organization.recover.button", "Recover Organization")}
@@ -265,7 +267,7 @@ function DeleteOrganizationCard({
 	// Show delete UI for active organization
 	return (
 		<>
-			<Card className="border-destructive/50">
+			<Card layout="split" className="border-destructive/50">
 				<CardHeader>
 					<CardTitle as="h2" className="flex items-center gap-2 text-destructive">
 						<IconAlertTriangle aria-hidden="true" className="size-5 shrink-0" />
@@ -311,7 +313,7 @@ function DeleteOrganizationCard({
 							<Button
 								variant="destructive"
 								onClick={() => setDeleteDialogOpen(true)}
-								className="w-full sm:w-auto"
+								className="w-full @2xl/main:w-auto"
 							>
 								<IconTrash aria-hidden="true" className="size-4" />
 								{t("organization.delete.button", "Delete Organization")}

@@ -8,6 +8,7 @@ export default function LocationPresenceError({ retry }: { error: unknown; retry
 		<AppErrorState
 			variant="error"
 			recovery="workspace"
+			width="standard"
 			titleKey="team.presence.unavailable"
 			titleDefault="Presence unavailable"
 			descriptionKey="team.presence.loadFailed"

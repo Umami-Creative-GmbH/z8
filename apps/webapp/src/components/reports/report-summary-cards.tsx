@@ -8,40 +8,26 @@ import {
 	IconWallet,
 } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import type { ReportData } from "@/lib/reports/types";
 
 interface ReportSummaryCardsProps {
 	reportData: ReportData;
 }
 
-const currencyFormatters = new Map<string, Intl.NumberFormat>();
-
-function getCurrencyFormatter(currency: string) {
-	const cachedFormatter = currencyFormatters.get(currency);
-	if (cachedFormatter) {
-		return cachedFormatter;
-	}
-
-	const formatter = Intl.NumberFormat(undefined, {
-		style: "currency",
-		currency,
-	});
-	currencyFormatters.set(currency, formatter);
-	return formatter;
-}
-
-function formatCurrency(amount: number, currency: string): string {
-	return getCurrencyFormatter(currency).format(amount);
+function formatCurrency(amount: number, currency: string, locale: string): string {
+	return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
 }
 
 export function ReportSummaryCards({ reportData }: ReportSummaryCardsProps) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	// Earnings come from the hourly terms in force during the period, whatever the contract is now.
 	const hasEarnings = reportData.hourlyEarnings !== undefined;
 
 	return (
 		<div
-			className={`grid divide-y rounded-xl border bg-card md:grid-cols-2 md:divide-y-0 ${hasEarnings ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}
+			className={`grid divide-y rounded-xl border bg-card @2xl/main:grid-cols-2 @2xl/main:divide-y-0 ${hasEarnings ? "@4xl/main:grid-cols-5" : "@4xl/main:grid-cols-4"}`}
 		>
 			{/* Total Work Hours */}
 			<section className="min-w-0 space-y-3 p-4">
@@ -165,6 +151,7 @@ export function ReportSummaryCards({ reportData }: ReportSummaryCardsProps) {
 							{formatCurrency(
 								reportData.hourlyEarnings.totalEarnings,
 								reportData.hourlyEarnings.currency,
+								locale,
 							)}
 						</div>
 						<p className="text-sm text-muted-foreground">
@@ -174,6 +161,7 @@ export function ReportSummaryCards({ reportData }: ReportSummaryCardsProps) {
 									reportData.hourlyEarnings.totalEarnings /
 										reportData.hourlyEarnings.totalHours || 0,
 									reportData.hourlyEarnings.currency,
+									locale,
 								),
 							})}
 						</p>

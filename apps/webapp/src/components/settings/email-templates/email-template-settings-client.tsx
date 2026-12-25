@@ -76,7 +76,7 @@ function EmailTemplateActions({
 	const resetting = isPending && pendingAction === "reset";
 
 	return (
-		<div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+		<div className="flex flex-col-reverse gap-2 border-t pt-4 @xl/main:flex-row @xl/main:flex-wrap @xl/main:justify-end">
 			<ConfirmActionDialog
 				open={resetOpen}
 				onOpenChange={(open) => {
@@ -175,7 +175,7 @@ export function EmailTemplateSettingsClient({
 		: t("settings.emailTemplates.status.default", "Default");
 
 	return (
-		<div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(260px,360px)_minmax(0,1fr)]">
+		<div className="grid min-w-0 grid-cols-1 gap-6 @3xl/main:grid-cols-[15rem_minmax(0,1fr)] @5xl/main:grid-cols-[18rem_minmax(0,1fr)]">
 			<Card className="min-w-0 gap-4 py-4">
 				<CardHeader className="px-4">
 					<CardTitle as="h2" className="text-base">
@@ -188,12 +188,13 @@ export function EmailTemplateSettingsClient({
 						selectedKey={selectedTemplate.definition.key}
 						onSelect={selectTemplate}
 						headingLevel="h3"
+						inPageContainer
 					/>
 				</CardContent>
 			</Card>
 
 			<Card className="min-w-0">
-				<CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+				<CardHeader className="gap-4 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 					<div className="min-w-0 space-y-2">
 						<CardTitle as="h2" className="text-xl">
 							{selectedTemplate.definition.label}
@@ -232,6 +233,7 @@ export function EmailTemplateSettingsClient({
 						}
 						onInsertVariable={handleInsertVariable}
 						onSubjectFocus={() => undefined}
+						inPageContainer
 					/>
 
 					<EmailTemplateActions

@@ -16,6 +16,7 @@ export type PlainDateFormatPreset =
 	| "monthDayLong"
 	| "monthLong"
 	| "monthYear"
+	| "monthYearShort"
 	| "weekdayShort"
 	| "weekdayLong"
 	| "weekdayMonthDay"
@@ -93,6 +94,7 @@ const PLAIN_DATE_FORMAT_OPTIONS: Readonly<
 	monthDayLong: { month: "long", day: "numeric" },
 	monthLong: { month: "long" },
 	monthYear: { year: "numeric", month: "long" },
+	monthYearShort: { year: "numeric", month: "short" },
 	weekdayShort: { weekday: "short" },
 	weekdayLong: { weekday: "long" },
 	weekdayMonthDay: { weekday: "short", month: "short", day: "numeric" },

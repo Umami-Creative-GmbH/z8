@@ -136,8 +136,8 @@ export function ShiftTemplateList({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
-			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4 pb-4">
+		<Card layout="split">
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4 pb-4 @5xl/main:flex-col @5xl/main:items-start @5xl/main:justify-start">
 				<div className="min-w-0">
 					<CardTitle className="text-base font-medium">
 						<h2>{t("settings.shiftTemplates.list.title", "Templates")}</h2>
@@ -234,7 +234,7 @@ export function ShiftTemplateList({
 												aria-hidden="true"
 											/>
 											<span
-												className="max-w-64 truncate font-medium"
+												className="max-w-64 truncate font-medium @3xl/main:max-w-80"
 												title={template.name}
 											>
 												{template.name}

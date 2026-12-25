@@ -124,7 +124,7 @@ export function OrganizationDetailsCard({
 		<>
 			<Card>
 				<CardHeader>
-					<div className="flex items-start justify-between gap-3">
+					<div className="flex min-w-0 flex-wrap items-start justify-between gap-3 @2xl/main:flex-nowrap @5xl/main:justify-start @5xl/main:gap-8">
 						<div className="flex min-w-0 items-start gap-4">
 							{/* Hidden file input */}
 							<input
@@ -149,7 +149,7 @@ export function OrganizationDetailsCard({
 							</div>
 							<div className="min-w-0">
 								<CardTitle className="text-xl">
-									<h2>{organization.name}</h2>
+									<h2 className="break-words">{organization.name}</h2>
 								</CardTitle>
 								<CardDescription className="mt-1">
 									{organization.slug && (
@@ -163,7 +163,7 @@ export function OrganizationDetailsCard({
 										<Button
 											variant="ghost"
 											size="sm"
-											className="h-7 px-2 text-xs text-muted-foreground"
+											className="h-auto min-h-7 whitespace-normal px-2 text-left text-xs text-muted-foreground"
 											onClick={() => inputRef.current?.click()}
 											disabled={isUploading}
 										>
@@ -176,7 +176,7 @@ export function OrganizationDetailsCard({
 											<Button
 												variant="ghost"
 												size="sm"
-												className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+												className="h-auto min-h-7 whitespace-normal px-2 text-left text-xs text-muted-foreground hover:text-destructive"
 												onClick={handleRemoveLogo}
 												disabled={isRemovingLogo || isUploading}
 											>

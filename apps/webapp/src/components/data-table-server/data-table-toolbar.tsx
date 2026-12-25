@@ -93,91 +93,93 @@ export function DataTableToolbar({
 	};
 
 	return (
-		<div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-			<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-				{onSearchChange && (
-					<div className="relative w-full min-w-0 sm:max-w-sm sm:flex-1">
-						<IconSearch
-							aria-hidden="true"
-							className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"
-						/>
-						<Input
-							aria-label={
-								searchLabel ??
-								searchPlaceholder ??
-								t("table.searchPlaceholder", "Search...")
-							}
-							name="search"
-							autoComplete="off"
-							aria-busy={isSearching || undefined}
-							placeholder={
-								searchPlaceholder ?? t("table.searchPlaceholder", "Search...")
-							}
-							value={currentSearch}
-							onChange={(e) => onSearchChange(e.target.value)}
-							className="h-9 w-full pl-8 pr-8"
-						/>
-						{currentSearch && (
-							<Button
-								variant="ghost"
-								size="icon"
-								className="absolute right-0 top-0 size-9 hover:bg-transparent"
-								onClick={() => {
-									onSearchChange("");
-								}}
-							>
-								<IconX className="size-4" />
-								<span className="sr-only">
-									{t("common.clearSearch", "Clear search")}
-								</span>
-							</Button>
-						)}
-					</div>
-				)}
+		<div className="@container min-w-0">
+			<div className="flex min-w-0 flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+				<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+					{onSearchChange && (
+						<div className="relative w-full min-w-0 @xl:min-w-48 @xl:max-w-sm @xl:flex-1">
+							<IconSearch
+								aria-hidden="true"
+								className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"
+							/>
+							<Input
+								aria-label={
+									searchLabel ??
+									searchPlaceholder ??
+									t("table.searchPlaceholder", "Search...")
+								}
+								name="search"
+								autoComplete="off"
+								aria-busy={isSearching || undefined}
+								placeholder={
+									searchPlaceholder ?? t("table.searchPlaceholder", "Search...")
+								}
+								value={currentSearch}
+								onChange={(e) => onSearchChange(e.target.value)}
+								className="h-9 w-full pl-8 pr-8"
+							/>
+							{currentSearch && (
+								<Button
+									variant="ghost"
+									size="icon"
+									className="absolute right-0 top-0 size-9 hover:bg-transparent"
+									onClick={() => {
+										onSearchChange("");
+									}}
+								>
+									<IconX className="size-4" />
+									<span className="sr-only">
+										{t("common.clearSearch", "Clear search")}
+									</span>
+								</Button>
+							)}
+						</div>
+					)}
 
-				{filters?.map((filter) => (
-					<Select
-						key={filter.key}
-						value={filterValues?.[filter.key] ?? filter.defaultValue ?? "all"}
-						onValueChange={(value) => onFilterChange?.(filter.key, value)}
-					>
-						<SelectTrigger
-							aria-label={filter.label}
-							className="h-9 w-[140px] max-w-full"
+					{filters?.map((filter) => (
+						<Select
+							key={filter.key}
+							value={filterValues?.[filter.key] ?? filter.defaultValue ?? "all"}
+							onValueChange={(value) => onFilterChange?.(filter.key, value)}
 						>
-							<SelectValue placeholder={filter.label} />
-						</SelectTrigger>
-						<SelectContent>
-							{filter.options.map((option) => (
-								<SelectItem key={option.value} value={option.value}>
-									<div className="flex flex-wrap items-center gap-2">
-										{option.icon && (
-											<option.icon className="size-4 text-muted-foreground" />
-										)}
-										{option.label}
-									</div>
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				))}
-				{filterControls}
+							<SelectTrigger
+								aria-label={filter.label}
+								className="h-9 w-[140px] max-w-full"
+							>
+								<SelectValue placeholder={filter.label} />
+							</SelectTrigger>
+							<SelectContent>
+								{filter.options.map((option) => (
+									<SelectItem key={option.value} value={option.value}>
+										<div className="flex flex-wrap items-center gap-2">
+											{option.icon && (
+												<option.icon className="size-4 text-muted-foreground" />
+											)}
+											{option.label}
+										</div>
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					))}
+					{filterControls}
 
-				{(hasActiveFilters || currentSearch) && (
-					<Button
-						variant="ghost"
-						onClick={clearAllFilters}
-						className="h-9 px-2 lg:px-3"
-					>
-						{t("table.clearFilters", "Clear filters")}
-						<IconX className="ml-2 size-4" />
-					</Button>
-				)}
-			</div>
+					{(hasActiveFilters || currentSearch) && (
+						<Button
+							variant="ghost"
+							onClick={clearAllFilters}
+							className="h-9 px-2 lg:px-3"
+						>
+							{t("table.clearFilters", "Clear filters")}
+							<IconX className="ml-2 size-4" />
+						</Button>
+					)}
+				</div>
 
-			<div className="flex flex-wrap items-center gap-2">
-				{bulkActions}
-				{actions}
+				<div className="flex flex-wrap items-center gap-2">
+					{bulkActions}
+					{actions}
+				</div>
 			</div>
 		</div>
 	);

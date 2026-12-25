@@ -21,6 +21,14 @@ import {
 	getCalendarProvider,
 	isProviderSupported,
 } from "@/lib/calendar-sync/providers";
+import {
+	CALENDAR_CONNECTIONS_PATH,
+	type ConnectionError,
+} from "@/lib/calendar-sync/connection-result";
+import {
+	isProviderEnabled,
+	loadCalendarSyncSettings,
+} from "@/lib/calendar-sync/organization-settings";
 import { storeCalendarTokens } from "@/lib/calendar-sync/token-store";
 import type { CalendarProvider } from "@/lib/calendar-sync/types";
 
@@ -55,13 +63,13 @@ async function handleCalendarOAuthCallback(
 
 	// Validate provider
 	if (providerParam !== "google" && providerParam !== "microsoft365") {
-		return redirectWithError("Invalid provider");
+		return redirectWithError("not_available");
 	}
 
 	const provider = providerParam as CalendarProvider;
 
 	if (!isProviderSupported(provider)) {
-		return redirectWithError(`${provider} calendar sync is not configured`);
+		return redirectWithError("not_available");
 	}
 
 	try {
@@ -73,13 +81,12 @@ async function handleCalendarOAuthCallback(
 
 		// Check for OAuth error
 		if (error) {
-			const errorDescription = searchParams.get("error_description") || error;
-			return redirectWithError(errorDescription);
+			return redirectWithError(error === "access_denied" ? "cancelled" : "failed");
 		}
 
 		// Validate required parameters
 		if (!code || !state) {
-			return redirectWithError("Missing authorization code or state");
+			return redirectWithError("failed");
 		}
 
 		// Parse and verify signed state
@@ -109,25 +116,31 @@ async function handleCalendarOAuthCallback(
 			);
 
 			if (!isValid) {
-				return redirectWithError("Invalid state signature");
+				return redirectWithError("failed");
 			}
 
 			statePayload = JSON.parse(signedState.payload);
 
 			// Verify timestamp is not too old (prevent replay attacks)
 			if (Date.now() - statePayload.timestamp > STATE_MAX_AGE_MS) {
-				return redirectWithError("Authorization request has expired");
+				return redirectWithError("expired");
 			}
 		} catch (e) {
-			if (e instanceof Error && e.message.includes("state")) {
-				return redirectWithError(e.message);
-			}
-			return redirectWithError("Invalid state parameter");
+			console.error("Invalid calendar OAuth state:", e);
+			return redirectWithError("failed");
 		}
 
 		const actor = await getVerifiedOrgContext(statePayload.organizationId);
 		if (!actor || actor.employeeId !== statePayload.employeeId)
-			return redirectWithError("Organization access denied");
+			return redirectWithError("not_allowed");
+
+		// An admin may have turned the provider off since the connection was started.
+		const settings = await loadCalendarSyncSettings(
+			db,
+			statePayload.organizationId,
+		);
+		if (!isProviderEnabled(settings, provider))
+			return redirectWithError("not_available");
 
 		// Build redirect URI (must match the one used to initiate)
 		const baseUrl = getDefaultAppBaseUrl();
@@ -148,7 +161,7 @@ async function handleCalendarOAuthCallback(
 		]);
 
 		if (!emp) {
-			return redirectWithError("Employee not found");
+			return redirectWithError("not_allowed");
 		}
 
 		// Check if connection already exists
@@ -206,7 +219,6 @@ async function handleCalendarOAuthCallback(
 					calendarId: "primary", // Default to primary calendar
 					isActive: true,
 					pushEnabled: true,
-					conflictDetectionEnabled: true,
 					updatedAt: new Date(),
 				})
 				.returning({ id: calendarConnection.id });
@@ -220,11 +232,11 @@ async function handleCalendarOAuthCallback(
 
 		// Redirect to settings page with success message
 		return NextResponse.redirect(
-			`${baseUrl}/settings/calendar?connected=${provider}`,
+			`${baseUrl}${CALENDAR_CONNECTIONS_PATH}?connected=${provider}`,
 		);
 	} catch (error) {
 		console.error("Error completing calendar OAuth:", error);
-		return redirectWithError("Failed to connect calendar");
+		return redirectWithError("failed");
 	}
 }
 
@@ -234,10 +246,8 @@ export { handleCalendarOAuthCallback as GET };
 // HELPERS
 // ============================================
 
-function redirectWithError(message: string): NextResponse {
-	const baseUrl = getDefaultAppBaseUrl();
-	const encodedMessage = encodeURIComponent(message);
+function redirectWithError(error: ConnectionError): NextResponse {
 	return NextResponse.redirect(
-		`${baseUrl}/settings/calendar?error=${encodedMessage}`,
+		`${getDefaultAppBaseUrl()}${CALENDAR_CONNECTIONS_PATH}?error=${error}`,
 	);
 }

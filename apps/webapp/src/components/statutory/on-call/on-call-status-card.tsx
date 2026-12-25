@@ -11,7 +11,14 @@ import {
 } from "@/app/[locale]/(app)/settings/contracts/on-call-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	type CardLayout,
+	CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
@@ -44,12 +51,15 @@ export function OnCallStatusCard({
 	organizationId,
 	employeeId,
 	showErrors = false,
+	layout,
 }: {
 	/** Part of the query key: cached on-call data never shows under another organization. */
 	readonly organizationId: string;
 	readonly employeeId: string;
 	/** Employee Detail shows a failed load; self-service pages stay quiet. */
 	readonly showErrors?: boolean;
+	/** The card's layout; pages on the standard width pass `split`. */
+	readonly layout?: CardLayout;
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
@@ -80,13 +90,13 @@ export function OnCallStatusCard({
 	// Most employees are never on call: show nothing until the status says otherwise.
 	if (status.isPending) return null;
 	if (status.isError) {
-		return showErrors ? <OnCallStatusError message={status.error.message} /> : null;
+		return showErrors ? <OnCallStatusError message={status.error.message} layout={layout} /> : null;
 	}
 	const data = status.data;
 	if (!data.hasOnCallTerms) return null;
 
 	return (
-		<Card>
+		<Card layout={layout}>
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconPhoneCall aria-hidden="true" className="size-5" />
@@ -181,10 +191,16 @@ type OnCallStatus = Extract<
 >["data"];
 type FormatDay = (value: string) => string;
 
-function OnCallStatusError({ message }: { readonly message: string }) {
+function OnCallStatusError({
+	message,
+	layout,
+}: {
+	readonly message: string;
+	readonly layout?: CardLayout;
+}) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout={layout}>
 			<CardHeader>
 				<CardTitle>{t("common.onCall.title", "On-call work (§ 12 TzBfG)")}</CardTitle>
 				<CardDescription role="alert">{message}</CardDescription>

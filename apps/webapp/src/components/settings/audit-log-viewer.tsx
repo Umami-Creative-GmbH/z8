@@ -693,7 +693,7 @@ function AuditLogFilters({
 						</div>
 						<Select value={entityType} onValueChange={onEntityTypeChange}>
 							<SelectTrigger
-								className="w-full sm:w-[180px]"
+								className="w-full @xl/main:w-[180px]"
 								aria-label={t("settings.auditLog.entityTypePlaceholder", "Entity Type")}
 							>
 								<SelectValue
@@ -716,7 +716,7 @@ function AuditLogFilters({
 							onValueChange={onActionCategoryChange}
 						>
 							<SelectTrigger
-								className="w-full sm:w-[180px]"
+								className="w-full @xl/main:w-[180px]"
 								aria-label={t(
 									"settings.auditLog.actionCategoryPlaceholder",
 									"Action Category",

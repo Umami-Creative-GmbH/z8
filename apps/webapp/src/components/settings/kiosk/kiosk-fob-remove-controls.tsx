@@ -57,7 +57,7 @@ export function KioskFobRemoveControls({
 					{confirmText}
 				</p>
 			)}
-			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:flex-wrap">
 				{confirming ? (
 					<>
 						<Button variant="outline" onClick={() => setConfirming(false)} disabled={busy}>

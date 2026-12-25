@@ -525,8 +525,12 @@ describe("independent time tracking region components", () => {
 			membershipRole: null,
 		});
 		const result = element(await TimeTrackingPageContent({ searchParams: searchParams() }));
-		expect(element(result.props.children).type).toBe(NoEmployeeError);
-		expect(element(result.props.children).props.feature).toBe("track time");
+		const [heading, message] = result.props.children as unknown as ReactElement<{
+			feature?: string;
+		}>[];
+		expect(heading.type).toBe("h1");
+		expect(message.type).toBe(NoEmployeeError);
+		expect(message.props.feature).toBe("track time");
 		expect(readActiveWorkPeriod).not.toHaveBeenCalled();
 		expect(readSummaryRegion).not.toHaveBeenCalled();
 		expect(readHistoryRegion).not.toHaveBeenCalled();
@@ -534,9 +538,9 @@ describe("independent time tracking region components", () => {
 	});
 
 	it.each([
-		{ Loading: ClockLoading, height: "h-40", count: 1 },
+		{ Loading: ClockLoading, height: "h-50", count: 1 },
 		{ Loading: TimelineLoading, height: "h-64", count: 1 },
-		{ Loading: SummaryLoading, height: "h-28", count: 4 },
+		{ Loading: SummaryLoading, height: "h-32", count: 4 },
 		{ Loading: HistoryLoading, height: "h-80", count: 1 },
 	])("keeps accessible $height loading geometry", ({ Loading, height, count }) => {
 		const { container } = render(<Loading />);

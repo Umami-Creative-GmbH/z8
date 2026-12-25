@@ -2,9 +2,10 @@
 
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { TolgeeProvider } from "@tolgee/react";
 import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "@/test/render-with-translations";
+import { createTestTolgee, render } from "@/test/render-with-translations";
 import { HeaderTimezoneControl } from "./header-timezone-control";
 import { formatHeaderTimezone } from "./header-timezone-control-utils";
 
@@ -71,6 +72,7 @@ describe("formatHeaderTimezone", () => {
 				now,
 				timezone: "Europe/Berlin",
 				timeFormat: "24h",
+				locale: "en",
 			}),
 		).toEqual({
 			displayTimezone: "Europe/Berlin",
@@ -79,19 +81,25 @@ describe("formatHeaderTimezone", () => {
 		});
 	});
 
-	it("formats 12-hour local time without seconds", () => {
+	it.each([
+		{ locale: "en", timeLabel: "8:34 AM" },
+		{ locale: "el", timeLabel: "8:34 π.μ." },
+		{ locale: "tr", timeLabel: "ÖÖ 8:34" },
+	])("formats 12-hour local time without seconds in $locale", ({ locale, timeLabel }) => {
 		const now = DateTime.fromISO("2026-05-29T12:34:56.000Z", { zone: "utc" });
 
-		expect(
-			formatHeaderTimezone({
-				now,
-				timezone: "America/New_York",
-				timeFormat: "12h",
-			}),
-		).toEqual({
+		const display = formatHeaderTimezone({
+			now,
+			timezone: "America/New_York",
+			timeFormat: "12h",
+			locale,
+		});
+
+		// Runtimes differ on the kind of space before "AM".
+		expect({ ...display, timeLabel: display.timeLabel.replace(/\s/g, " ") }).toEqual({
 			displayTimezone: "America/New_York",
 			offsetLabel: "UTC-04:00",
-			timeLabel: "8:34 AM",
+			timeLabel,
 		});
 	});
 
@@ -99,7 +107,7 @@ describe("formatHeaderTimezone", () => {
 		const now = DateTime.fromISO("2026-05-29T12:34:56.000Z", { zone: "utc" });
 
 		expect(
-			formatHeaderTimezone({ now, timezone: "Not/AZone", timeFormat: "24h" }),
+			formatHeaderTimezone({ now, timezone: "Not/AZone", timeFormat: "24h", locale: "en" }),
 		).toEqual({
 			displayTimezone: "UTC",
 			offsetLabel: "UTC+00:00",
@@ -133,6 +141,18 @@ describe("HeaderTimezoneControl", () => {
 		expect(screen.getByText("14:34")).toBeTruthy();
 		expect(screen.getByText("UTC+02:00")).toBeTruthy();
 		expect(screen.queryByText(/14:34:56/)).toBeNull();
+	});
+
+	it("shows the 12-hour time in the page language", () => {
+		mocks.timeFormat = "12h";
+		const tolgee = createTestTolgee("el");
+		render(
+			<TolgeeProvider tolgee={tolgee}>
+				<HeaderTimezoneControl />
+			</TolgeeProvider>,
+		);
+
+		expect(screen.getByText("2:34 μ.μ.")).toBeTruthy();
 	});
 
 	it("keeps only the UTC offset visible in the mobile trigger", () => {

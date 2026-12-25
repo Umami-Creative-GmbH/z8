@@ -126,16 +126,18 @@ export function SurchargeAssignmentManager({
 	);
 
 	if (isLoading) {
-		return <AssignmentManagerSkeleton />;
+		return <AssignmentManagerSkeleton layout="split" />;
 	}
 
 	if (error) {
 		return (
-			<SettingsLoadError
-				message={t("settings.surcharges.loadError", "Failed to load assignments")}
-				onRetry={() => void refetch()}
-				isRetrying={isFetching}
-			/>
+			<div className="max-w-xl">
+				<SettingsLoadError
+					message={t("settings.surcharges.loadError", "Failed to load assignments")}
+					onRetry={() => void refetch()}
+					isRetrying={isFetching}
+				/>
+			</div>
 		);
 	}
 
@@ -143,7 +145,7 @@ export function SurchargeAssignmentManager({
 		<>
 			<div className="space-y-6">
 				{/* Organization Level */}
-				<Card>
+				<Card layout="split">
 					<AssignmentLevelCardHeader
 						icon={IconBuilding}
 						title={t("settings.surcharges.orgLevel", "Organization Level")}

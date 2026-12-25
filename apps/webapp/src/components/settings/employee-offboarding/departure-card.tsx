@@ -48,7 +48,7 @@ export function DepartureCard(props: DepartureCardProps) {
 	const { capabilities, followUp } = view;
 
 	return (
-		<Card id="offboarding">
+		<Card layout="split" id="offboarding">
 			<CardHeader>
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<CardTitle className="flex items-center gap-2">

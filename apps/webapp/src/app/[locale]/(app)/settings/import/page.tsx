@@ -11,18 +11,16 @@ async function ImportPageContent() {
 	const [, t] = await Promise.all([requireOrgAdminSettingsAccess(), getTranslate()]);
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.import.title", "Import Data")}
-					description={t(
-						"settings.import.supportedSources",
-						"Import work from CSV files or connect supported providers such as Clockodo and Clockin.",
-					)}
-				/>
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.import.title", "Import Data")}
+				description={t(
+					"settings.import.supportedSources",
+					"Import work from CSV files or connect supported providers such as Clockodo and Clockin.",
+				)}
+			/>
 
-				<ImportHub />
-			</div>
+			<ImportHub />
 		</div>
 	);
 }
@@ -30,21 +28,19 @@ async function ImportPageContent() {
 function ImportPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame"
+			className="page-standard space-y-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.importSettings",
 				labelDefault: "Loading import settings",
 			}}
 		>
-			<div className="page-measure space-y-6">
-				<div className="space-y-2">
-					<Skeleton aria-hidden="true" className="h-8 w-48" />
-					<Skeleton aria-hidden="true" className="h-4 w-96 max-w-full" />
-				</div>
-				<Skeleton aria-hidden="true" className="h-10 w-64" />
-				<Skeleton aria-hidden="true" className="h-64 w-full" />
+			<div className="space-y-2">
+				<Skeleton aria-hidden="true" className="h-8 w-48" />
+				<Skeleton aria-hidden="true" className="h-4 w-96 max-w-full" />
 			</div>
+			<Skeleton aria-hidden="true" className="h-10 w-64" />
+			<Skeleton aria-hidden="true" className="h-64 w-full" />
 		</LoadingRegion>
 	);
 }

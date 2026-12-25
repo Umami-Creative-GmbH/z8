@@ -39,7 +39,6 @@ export interface CalendarSettings {
 
 	// Sync settings
 	autoSyncOnApproval: boolean;
-	conflictDetectionRequired: boolean;
 
 	// Event customization
 	eventTitleTemplate: string;
@@ -60,7 +59,6 @@ export interface CalendarConnectionSummary {
 	providerAccountId: string;
 	calendarId: string;
 	pushEnabled: boolean;
-	conflictDetectionEnabled: boolean;
 	lastSyncAt: Date | null;
 	lastSyncError: string | null;
 	isActive: boolean;
@@ -90,7 +88,6 @@ const calendarSettingsSchema = z.strictObject({
 	icsFeedsEnabled: z.boolean(),
 	teamIcsFeedsEnabled: z.boolean(),
 	autoSyncOnApproval: z.boolean(),
-	conflictDetectionRequired: z.boolean(),
 	eventTitleTemplate: z.string().min(1).max(200),
 	eventDescriptionTemplate: z.string().max(500).nullable(),
 });
@@ -273,7 +270,6 @@ function relevantCalendarConnections(actor: OrganizationActor, organizationId: s
 								providerAccountId: connection.providerAccountId,
 								calendarId: connection.calendarId,
 								pushEnabled: connection.pushEnabled,
-								conflictDetectionEnabled: connection.conflictDetectionEnabled,
 								lastSyncAt: connection.lastSyncAt,
 								lastSyncError: connection.lastSyncError,
 								isActive: connection.isActive,
@@ -317,7 +313,6 @@ export const getCalendarSettings = organizationAction(
 				icsFeedsEnabled: settings?.icsFeedsEnabled ?? true,
 				teamIcsFeedsEnabled: settings?.teamIcsFeedsEnabled ?? true,
 				autoSyncOnApproval: settings?.autoSyncOnApproval ?? true,
-				conflictDetectionRequired: settings?.conflictDetectionRequired ?? false,
 				eventTitleTemplate: settings?.eventTitleTemplate ?? "Out of Office - {categoryName}",
 				eventDescriptionTemplate: settings?.eventDescriptionTemplate ?? null,
 				// Provider availability from env config
@@ -353,7 +348,6 @@ export const updateCalendarSettings = organizationAction(
 				icsFeedsEnabled: input.icsFeedsEnabled,
 				teamIcsFeedsEnabled: input.teamIcsFeedsEnabled,
 				autoSyncOnApproval: input.autoSyncOnApproval,
-				conflictDetectionRequired: input.conflictDetectionRequired,
 				eventTitleTemplate: input.eventTitleTemplate,
 				eventDescriptionTemplate: input.eventDescriptionTemplate,
 			};

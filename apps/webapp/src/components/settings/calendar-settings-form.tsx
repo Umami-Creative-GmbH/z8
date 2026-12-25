@@ -43,7 +43,6 @@ const READ_ONLY_CALENDAR_SETTINGS_DEFAULTS: CalendarSettingsFormValues = {
 	icsFeedsEnabled: false,
 	teamIcsFeedsEnabled: false,
 	autoSyncOnApproval: false,
-	conflictDetectionRequired: false,
 	eventTitleTemplate: "",
 	eventDescriptionTemplate: null,
 };
@@ -64,8 +63,6 @@ function useCalendarSettingsForm(manageableSettings: CalendarSettings | null) {
 					icsFeedsEnabled: manageableSettings.icsFeedsEnabled,
 					teamIcsFeedsEnabled: manageableSettings.teamIcsFeedsEnabled,
 					autoSyncOnApproval: manageableSettings.autoSyncOnApproval,
-					conflictDetectionRequired:
-						manageableSettings.conflictDetectionRequired,
 					eventTitleTemplate: manageableSettings.eventTitleTemplate,
 					eventDescriptionTemplate: manageableSettings.eventDescriptionTemplate,
 				}
@@ -155,8 +152,8 @@ export function CalendarSettingsForm({
 			<SyncBehaviorCard form={form} controlsDisabled={controlsDisabled} />
 			<EventCustomizationCard form={form} controlsDisabled={controlsDisabled} />
 
-			{/* Save Button */}
-			<div className="flex justify-end">
+			{/* Save button: below the fields once the split cards show their two columns */}
+			<div className="flex justify-end @5xl/main:justify-start @5xl/main:pl-[calc(20rem+1.5rem+1px)]">
 				<Button type="submit" disabled={controlsDisabled || !isDirty}>
 					{loading && (
 						<IconLoader2
@@ -209,7 +206,7 @@ function CalendarProvidersCard({
 	];
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconCalendarShare className="size-5" aria-hidden="true" />
@@ -314,7 +311,7 @@ function IcsFeedsCard({
 	];
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconCalendarShare className="size-5" aria-hidden="true" />
@@ -376,7 +373,7 @@ function SyncBehaviorCard({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.calendar.syncBehavior.title", "Sync Behavior")}
@@ -404,22 +401,6 @@ function SyncBehaviorCard({
 					)}
 					disabled={controlsDisabled}
 				/>
-				<div className="h-px bg-border" />
-				<CalendarSwitchField
-					form={form}
-					name="conflictDetectionRequired"
-					labelId="conflict-check-label"
-					descriptionId="conflict-check-desc"
-					label={t(
-						"settings.calendar.syncBehavior.conflictRequired",
-						"Require conflict check",
-					)}
-					description={t(
-						"settings.calendar.syncBehavior.conflictRequiredDesc",
-						"Require employees to check for calendar conflicts before submitting absences",
-					)}
-					disabled={controlsDisabled}
-				/>
 			</CardContent>
 		</Card>
 	);
@@ -435,7 +416,7 @@ function CalendarSwitchField({
 	disabled,
 }: {
 	form: CalendarSettingsFormApi;
-	name: "autoSyncOnApproval" | "conflictDetectionRequired";
+	name: "autoSyncOnApproval";
 	labelId: string;
 	descriptionId: string;
 	label: string;
@@ -476,7 +457,7 @@ function EventCustomizationCard({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.calendar.customization.title", "Event Customization")}
@@ -499,6 +480,7 @@ function EventCustomizationCard({
 								)}
 							</Label>
 							<Input
+								className="max-w-md"
 								id="eventTitleTemplate"
 								value={field.state.value}
 								onChange={(event) => field.handleChange(event.target.value)}
@@ -556,7 +538,7 @@ function CalendarConnectionsCard({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.calendar.integrations.title", "Relevant Integrations")}
@@ -580,7 +562,7 @@ function CalendarConnectionsCard({
 					relevantConnections.map((connection) => (
 						<div
 							key={connection.id}
-							className="flex flex-col gap-2 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+							className="flex flex-col gap-2 rounded-lg border p-4 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 						>
 							<div className="min-w-0 space-y-1">
 								<p className="truncate font-medium" title={connection.employeeName}>

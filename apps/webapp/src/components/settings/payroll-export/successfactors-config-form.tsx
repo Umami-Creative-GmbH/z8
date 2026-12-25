@@ -148,7 +148,7 @@ function SuccessFactorsSettingsView({
 		<Card>
 			<SuccessFactorsHeader configured={Boolean(initialConfig)} t={t} />
 			<form className="flex flex-col gap-6" action={() => form.handleSubmit()}>
-				<CardContent className="space-y-4">
+				<CardContent className="space-y-4 *:max-w-4xl">
 					<form.Field name="instanceUrl">
 						{(field) => (
 							<HelpInput
@@ -271,6 +271,7 @@ function SuccessFactorsSettingsView({
 									)}
 								/>
 								<Input
+									className="max-w-md"
 									id="batchSize"
 									type="number"
 									autoComplete="off"
@@ -441,6 +442,7 @@ function HelpInput({
 		<div className="space-y-2">
 			<HelpLabel htmlFor={id} label={label} helpLabel={helpLabel} help={help} />
 			<Input
+				className="max-w-md"
 				id={id}
 				type={type}
 				autoComplete={autoComplete}

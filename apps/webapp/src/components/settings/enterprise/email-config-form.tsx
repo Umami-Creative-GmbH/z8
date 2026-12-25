@@ -338,7 +338,7 @@ function ProviderFieldsSection({
 				</form.Field>
 			</div>
 			<Separator />
-			<div className="grid gap-4 md:grid-cols-2">
+			<div className="grid gap-4 @xl/main:grid-cols-2">
 				<form.Field name="fromEmail">
 					{(field) => (
 						<div className="space-y-2">
@@ -406,6 +406,7 @@ function ProviderFieldsSection({
 										<Input
 											id="resendApiKey"
 											type="password"
+											className="max-w-md"
 											placeholder={
 												initialConfig?.hasResendApiKey ? "••••••••" : "re_..."
 											}
@@ -445,7 +446,7 @@ function SmtpConfigurationSection({ controller }: { controller: EmailConfigContr
 							{t("settings.enterprise.email.smtpConfig", "SMTP Configuration")}
 						</h4>
 
-						<div className="grid gap-4 md:grid-cols-2">
+						<div className="grid gap-4 @xl/main:grid-cols-2">
 							<form.Field name="smtpHost">
 								{(field) => (
 									<div className="space-y-2">
@@ -496,7 +497,7 @@ function SmtpConfigurationSection({ controller }: { controller: EmailConfigContr
 											"settings.enterprise.email.smtpIpMode",
 											"IP mode",
 										)}
-										className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+										className="h-10 w-full max-w-md rounded-md border border-input bg-background px-3 py-2 text-sm"
 										value={field.state.value ?? "auto"}
 										onChange={(event) =>
 											field.handleChange(
@@ -531,7 +532,7 @@ function SmtpConfigurationSection({ controller }: { controller: EmailConfigContr
 							)}
 						</form.Field>
 
-						<div className="grid gap-4 md:grid-cols-2">
+						<div className="grid gap-4 @xl/main:grid-cols-2">
 							<form.Field name="smtpUsername">
 								{(field) => (
 									<div className="space-y-2">
@@ -708,7 +709,7 @@ function EmailStatusSection({ controller }: { controller: EmailConfigController 
 								"Send Test Email",
 							)}
 						</Label>
-						<div className="flex flex-col gap-2 sm:flex-row">
+						<div className="flex max-w-md flex-col gap-2 @xl/main:flex-row">
 							<Input
 								id="testEmail"
 								type="email"
@@ -789,7 +790,7 @@ export function EmailConfigForm(props: EmailConfigFormProps) {
 	return (
 		<>
 			<form action={() => controller.form.handleSubmit()}>
-				<Card>
+				<Card layout="split">
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<IconMail className="size-5" aria-hidden="true" />

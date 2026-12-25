@@ -87,7 +87,7 @@ export function DrivingLicenceSettings({ data }: { data: DrivingLicenceSettingsD
 	const { t } = useTranslate();
 	if (!data.policy)
 		return (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>{t("drivingLicence.policyTitle", "Organization policy")}</CardTitle>
 					<CardDescription>
@@ -111,7 +111,7 @@ export function DrivingLicenceSettings({ data }: { data: DrivingLicenceSettingsD
 function PolicyScheduleCard({ policy }: { policy: DrivingLicencePolicyInput }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("drivingLicence.settingsTabs.scheduleTitle", "Check schedule")}</CardTitle>
 				<CardDescription>
@@ -122,7 +122,7 @@ function PolicyScheduleCard({ policy }: { policy: DrivingLicencePolicyInput }) {
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-6">
-				<dl className="grid gap-4 sm:grid-cols-2">
+				<dl className="grid gap-4 @xl/main:grid-cols-2">
 					<div className="space-y-1">
 						<dt className="text-sm text-muted-foreground">
 							{t("drivingLicence.interval", "Routine check interval (months)")}
@@ -157,7 +157,7 @@ function PolicyFormCard({ policy }: { policy: DrivingLicencePolicyInput }) {
 	const { t } = useTranslate();
 	const form = usePolicyForm(policy);
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("drivingLicence.settingsTabs.remindersTitle", "Reminders and retention")}
@@ -205,6 +205,7 @@ function PolicyReminderField({ form, t }: { form: PolicyForm; t: Translate }) {
 					<TFormLabel>{t("drivingLicence.reminders", "Reminder lead days")}</TFormLabel>
 					<TFormControl>
 						<Input
+							className="max-w-md"
 							name={field.name}
 							autoComplete="off"
 							required
@@ -229,7 +230,7 @@ function PolicyReminderField({ form, t }: { form: PolicyForm; t: Translate }) {
 /** The finite evidence retention period and its justification. */
 function PolicyRetentionFields({ form, t }: { form: PolicyForm; t: Translate }) {
 	return (
-		<div className="grid gap-5 sm:grid-cols-2">
+		<div className="grid gap-5 @xl/main:grid-cols-2">
 			<form.Field name="retentionMonths">
 				{(field) => (
 					<TFormItem>

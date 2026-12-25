@@ -223,7 +223,7 @@ function WorkdayCredentialsCard({
 					)}
 				</CardDescription>
 			</CardHeader>
-			<CardContent className="space-y-4">
+			<CardContent className="space-y-4 *:max-w-4xl">
 				{showForm ? (
 					<>
 						<CredentialInput
@@ -285,7 +285,7 @@ function WorkdayCredentialsCard({
 				)}
 			</CardContent>
 			{showForm ? (
-				<CardFooter className="flex gap-2">
+				<CardFooter className="flex flex-wrap gap-2">
 					<Button
 						type="button"
 						onClick={onSave}
@@ -336,6 +336,7 @@ function CredentialInput({
 		<div className="space-y-2">
 			<Label htmlFor={id}>{label}</Label>
 			<Input
+				className="max-w-md"
 				id={id}
 				type={type}
 				autoComplete={type === "password" ? "new-password" : "off"}
@@ -492,7 +493,7 @@ function WorkdaySettingsCard({
 				</CardDescription>
 			</CardHeader>
 			<form className="flex flex-col gap-6" action={() => form.handleSubmit()}>
-				<CardContent className="space-y-4">
+				<CardContent className="space-y-4 *:max-w-4xl">
 					<form.Field name="instanceUrl">
 						{(field) => (
 							<TextField
@@ -621,7 +622,7 @@ function WorkdaySettingsCard({
 						)}
 					</form.Field>
 				</CardContent>
-				<CardFooter className="flex gap-2">
+				<CardFooter className="flex flex-wrap gap-2">
 					<Button type="submit" disabled={isPending}>
 						{isPending ? (
 							<>
@@ -691,6 +692,7 @@ function TextField({
 		<div className="space-y-2">
 			<Label htmlFor={id}>{label}</Label>
 			<Input
+				className="max-w-md"
 				id={id}
 				type={type}
 				autoComplete={autoComplete}
@@ -725,6 +727,7 @@ function NumberField({
 		<div className="space-y-2">
 			<Label htmlFor={id}>{label}</Label>
 			<Input
+				className="max-w-md"
 				id={id}
 				type="number"
 				autoComplete="off"

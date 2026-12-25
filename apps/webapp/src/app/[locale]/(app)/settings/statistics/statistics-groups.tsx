@@ -31,10 +31,10 @@ export function StatisticsGroup({
 }
 
 const GRID_COLUMNS: Record<number, string> = {
-	1: "sm:max-w-sm",
-	2: "sm:grid-cols-2",
-	3: "sm:grid-cols-3",
-	4: "sm:grid-cols-2 xl:grid-cols-4",
+	1: "@xl/main:max-w-sm",
+	2: "@xl/main:grid-cols-2",
+	3: "@2xl/main:grid-cols-3",
+	4: "@xl/main:grid-cols-2 @5xl/main:grid-cols-4",
 };
 
 /** The cards of one group on a shared surface, never leaving an empty cell. */

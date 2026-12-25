@@ -119,12 +119,12 @@ export function WorkPolicyAssignmentManager({
 		});
 
 	if (isLoading) {
-		return <AssignmentManagerSkeleton />;
+		return <AssignmentManagerSkeleton layout="split" />;
 	}
 
 	if (error) {
 		return (
-			<Card>
+			<Card className="max-w-xl">
 				<CardContent className="flex flex-col items-center gap-4 py-8 text-center">
 					<p role="alert" className="text-destructive">
 						{t("settings.workPolicies.assignmentsLoadError", "Failed to load assignments")}

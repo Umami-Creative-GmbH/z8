@@ -9,7 +9,7 @@
  */
 
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
@@ -17,6 +17,8 @@ import { employee } from "@/db/schema";
 import { env } from "@/env";
 import { getDefaultAppBaseUrl } from "@/lib/app-url";
 import { auth } from "@/lib/auth";
+import { CALENDAR_CONNECTIONS_PATH } from "@/lib/calendar-sync/connection-result";
+import { isProviderEnabled, loadCalendarSyncSettings } from "@/lib/calendar-sync/organization-settings";
 import { getCalendarProvider, isProviderSupported } from "@/lib/calendar-sync/providers";
 import type { CalendarProvider } from "@/lib/calendar-sync/types";
 
@@ -65,11 +67,17 @@ async function handleCalendarOAuthInitiation(
 
 		// Get employee record
 		const emp = await db.query.employee.findFirst({
-			where: eq(employee.userId, session.user.id),
+			where: and(eq(employee.userId, session.user.id), eq(employee.organizationId, activeOrgId)),
 		});
 
 		if (!emp) {
 			return NextResponse.json({ error: "Employee not found" }, { status: 404 });
+		}
+
+		if (!isProviderEnabled(await loadCalendarSyncSettings(db, activeOrgId), provider)) {
+			return NextResponse.redirect(
+				`${getDefaultAppBaseUrl()}${CALENDAR_CONNECTIONS_PATH}?error=not_available`,
+			);
 		}
 
 		// Generate state token for CSRF protection with HMAC signature

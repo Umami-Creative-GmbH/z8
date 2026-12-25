@@ -20,6 +20,7 @@ import {
 } from "@/components/settings/import/import-review-table";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 
 export interface ImportReviewSummary {
@@ -74,8 +75,6 @@ const summaryItems = [
 	{ labelKey: "settings.import.review.summary.issues", fallback: "Issues", key: "issueCount" },
 ] as const;
 
-const numberFormatter = new Intl.NumberFormat();
-
 export function ImportReviewPage({
 	batchId,
 	summary,
@@ -86,6 +85,7 @@ export function ImportReviewPage({
 	supplement,
 }: ImportReviewPageProps) {
 	const { t } = useTranslate();
+	const numberFormatter = new Intl.NumberFormat(useFormattingLocale());
 	const [isPending, startTransition] = useTransition();
 	const [confirmOpen, setConfirmOpen] = useState(false);
 	const [commitError, setCommitError] = useState<string | null>(null);

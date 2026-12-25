@@ -109,7 +109,7 @@ export function CsvWorkMapping({
 									label: `${vehicle.name} · ${vehicle.licencePlate}`,
 								}));
 					return (
-						<div className="grid items-end gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
+						<div className="grid items-end gap-3 @3xl/main:grid-cols-[1fr_1fr_1fr_auto]">
 							<TFormItem>
 								<TFormLabel id={`${labelId}-kind`}>
 									{t("settings.import.csv.mappingType", "Mapping type")}

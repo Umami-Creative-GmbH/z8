@@ -110,7 +110,7 @@ export function TravelExpenseReceiptExceptionSettingsCard() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.travelExpenses.receiptExceptions.title", "Missing receipts")}

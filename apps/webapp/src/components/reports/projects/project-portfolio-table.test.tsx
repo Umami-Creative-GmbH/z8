@@ -2,9 +2,11 @@
 
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { TolgeeProvider } from "@tolgee/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ProjectSummary } from "@/lib/reports/project-types";
-import { render } from "@/test/render-with-translations";
+import { createTestTolgee, render } from "@/test/render-with-translations";
+import { setRuntimeTimeZone } from "@/test/runtime-time-zone";
 
 vi.mock("@/hooks/use-display-context", () => ({
 	useDisplayContext: () => ({
@@ -57,6 +59,24 @@ describe("ProjectPortfolioTable", () => {
 			screen.getByRole("button", { name: "View project details" }),
 		);
 		expect(onSelect).toHaveBeenLastCalledWith("project-2");
+	});
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", deadline: "31.10.2026" },
+		{ language: "en", deadline: "10/31/2026" },
+	])("shows the stored deadline day to a $language viewer west of UTC", ({ language, deadline }) => {
+		setRuntimeTimeZone("America/Los_Angeles");
+		const tolgee = createTestTolgee(language);
+		render(
+			<TolgeeProvider tolgee={tolgee}>
+				<ProjectPortfolioTable
+					projects={[{ ...project, deadline: new Date("2026-10-31T00:00:00.000Z"), daysUntilDeadline: 30 }]}
+					onProjectSelect={() => {}}
+				/>
+			</TolgeeProvider>,
+		);
+
+		expect(screen.getByText(deadline)).toBeTruthy();
 	});
 	it("shows each project's hours and budget in the viewer's locale", () => {
 		render(

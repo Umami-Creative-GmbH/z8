@@ -219,7 +219,7 @@ function CopyValue({
 	copyLabel?: string;
 }) {
 	return (
-		<div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+		<div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 			<div className="min-w-0 space-y-0.5">
 				<p className="text-muted-foreground text-xs">{label}</p>
 				<code translate="no" className="block break-all font-mono text-sm">
@@ -258,7 +258,7 @@ function SectionHeading({ number, children }: { number?: number; children: React
 function ProviderIdentifierFields({ controller }: { controller: IdentitySetupController }) {
 	const { providerForm, t } = controller;
 	return (
-		<div className="grid min-w-0 gap-5 sm:grid-cols-2">
+		<div className="grid min-w-0 gap-5 @2xl/main:grid-cols-2">
 			<providerForm.Field
 				name="domain"
 				validators={{
@@ -438,7 +438,7 @@ export function ProviderStep({ controller }: { controller: IdentitySetupControll
 									field.handleChange(value as EnterpriseIdentityProviderPresetId);
 									providerForm.setFieldValue("protocol", nextPreset.defaultProtocol);
 								}}
-								className="grid gap-2 sm:grid-cols-2"
+								className="grid gap-2 @2xl/main:grid-cols-2"
 							>
 								{PROVIDER_OPTIONS.map((option) => {
 									const optionId = `${ids}-preset-${option.id}`;
@@ -496,7 +496,7 @@ export function ProviderStep({ controller }: { controller: IdentitySetupControll
 												onValueChange={(value) =>
 													field.handleChange(value as EnterpriseIdentityProtocol)
 												}
-												className="grid gap-2 sm:grid-cols-2"
+												className="grid gap-2 @2xl/main:grid-cols-2"
 											>
 												{formPreset.supportedProtocols.map((option) => {
 													const optionId = `${ids}-protocol-${option}`;
@@ -680,7 +680,7 @@ function SsoConnectionForm({ controller }: { controller: IdentitySetupController
 				</ssoForm.Field>
 
 				{protocol === "oidc" ? (
-					<div className="grid min-w-0 gap-5 sm:grid-cols-2">
+					<div className="grid min-w-0 gap-5 @2xl/main:grid-cols-2">
 						<ssoForm.Field
 							name="clientId"
 							validators={{
@@ -1453,7 +1453,7 @@ export function AccessPolicyStep({ controller }: { controller: IdentitySetupCont
 
 function SummaryRow({ label, children }: { label: string; children: ReactNode }) {
 	return (
-		<div className="grid min-w-0 gap-1 py-2.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-4">
+		<div className="grid min-w-0 gap-1 py-2.5 @2xl/main:grid-cols-[12rem_minmax(0,1fr)] @2xl/main:gap-4">
 			<dt className="text-muted-foreground text-sm">{label}</dt>
 			<dd className="min-w-0 break-words text-sm">{children}</dd>
 		</div>

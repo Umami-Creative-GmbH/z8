@@ -18,6 +18,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { runWithCleanup } from "@/lib/run-with-cleanup";
 import { useRouter } from "@/navigation";
 import { formatHeaderTimezone } from "./header-timezone-control-utils";
@@ -34,6 +35,7 @@ export function HeaderTimezoneControl({
 	trigger?: ReactElement;
 } = {}) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	const router = useRouter();
 	const savedTimezone = useUserTimezone();
 	const timeFormat = useTimeFormat();
@@ -66,6 +68,7 @@ export function HeaderTimezoneControl({
 		now,
 		timezone: savedTimezone,
 		timeFormat,
+		locale,
 	});
 	const selectedTimezone = open ? draftTimezone : savedTimezone;
 	const hasChanges = selectedTimezone !== savedTimezone;

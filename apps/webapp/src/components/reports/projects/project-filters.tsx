@@ -111,7 +111,7 @@ export function ProjectFilters({ onGenerate, isGenerating = false }: ProjectFilt
 						void form.handleSubmit({ generation: lifetime.current });
 					}}
 				>
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 @2xl/main:grid-cols-2">
 						{/* Date Range Picker */}
 						<fieldset disabled={isGenerating} className="min-w-0 space-y-2">
 							<legend className="text-sm font-medium leading-none">
@@ -161,7 +161,7 @@ export function ProjectFilters({ onGenerate, isGenerating = false }: ProjectFilt
 							type="submit"
 							disabled={isGenerating || !dateRange}
 							size="default"
-							className="w-full sm:w-auto"
+							className="w-full @xl/main:w-auto"
 						>
 							<IconChartBar aria-hidden="true" className="mr-2 size-4" />
 							{isGenerating

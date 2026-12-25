@@ -178,7 +178,7 @@ function BotConnectionCard({
 	const disconnection = useConfirmedAction<"bot">();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconBrandTelegram className="size-5" aria-hidden="true" />
@@ -267,11 +267,12 @@ function BotConnectionCard({
 								{t("settings.telegram.botToken", "Bot Token")}
 							</Label>
 							<Input
+								className="max-w-md"
 								id={botTokenInputId}
 								type="password"
 								value={botToken}
 								onChange={(e) => setBotToken(e.target.value)}
-								placeholder="123456:ABC-DEF\u2026"
+								placeholder="123456:ABC-DEF…"
 								disabled={setupMutation.isPending}
 								autoComplete="off"
 								spellCheck={false}
@@ -369,7 +370,7 @@ function FeatureSettingsCard(props: Parameters<typeof useTelegramFeatureForm>[0]
 	const escalationTimeoutErrorId = `${fieldPrefix}-escalationTimeout-error`;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.telegram.features.title", "Features")}</CardTitle>
 				<CardDescription>
@@ -479,7 +480,7 @@ function FeatureSettingsCard(props: Parameters<typeof useTelegramFeatureForm>[0]
 						<form.Subscribe<boolean> selector={(state) => state.values.enableDailyDigest}>
 							{(digestEnabled: typeof form.state.values.enableDailyDigest) =>
 								digestEnabled && (
-									<div className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
+									<div className="grid gap-3 rounded-lg border bg-muted/30 p-3 @xl/main:grid-cols-2">
 										<form.Field name="digestTime">
 											{(field) => (
 												<div className="space-y-1">
@@ -791,7 +792,7 @@ function AccountLinkingCard(props: Parameters<typeof useTelegramAccountLink>[0])
 		useTelegramAccountLink(props);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconBrandTelegram className="size-5" aria-hidden="true" />

@@ -20,18 +20,16 @@ async function ApiKeyDetailPageContent({ params }: ApiKeyDetailPageProps) {
 function ApiKeyDetailPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame"
+			className="page-standard space-y-6"
 			label={{ labelKey: "settings.apiKeys.detail.loading", labelDefault: "Loading API key" }}
 		>
-			<div className="page-measure space-y-6">
-				<div className="space-y-2">
-					<Skeleton aria-hidden="true" className="h-8 w-32" />
-					<Skeleton aria-hidden="true" className="h-9 w-56 max-w-full" />
-					<Skeleton aria-hidden="true" className="h-5 w-40 max-w-full" />
-				</div>
-				<Skeleton aria-hidden="true" className="h-40 w-full rounded-xl" />
-				<Skeleton aria-hidden="true" className="h-[320px] w-full rounded-xl" />
+			<div className="space-y-2">
+				<Skeleton aria-hidden="true" className="h-8 w-32" />
+				<Skeleton aria-hidden="true" className="h-9 w-56 max-w-full" />
+				<Skeleton aria-hidden="true" className="h-5 w-40 max-w-full" />
 			</div>
+			<Skeleton aria-hidden="true" className="h-40 w-full rounded-xl" />
+			<Skeleton aria-hidden="true" className="h-[320px] w-full rounded-xl" />
 		</LoadingRegion>
 	);
 }

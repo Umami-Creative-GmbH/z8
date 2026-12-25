@@ -121,7 +121,7 @@ export function PayrollAbsenceList({
 
 	return (
 		<div className="flex min-w-0 flex-col gap-3">
-			<div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
+			<div className="grid gap-3 @xl/main:grid-cols-2 @3xl/main:max-w-2xl">
 				<div className="flex min-w-0 flex-col gap-1.5">
 					<Label htmlFor="payroll-absence-employee-filter">
 						{t("payroll.absences.filter.employee", "Employee")}

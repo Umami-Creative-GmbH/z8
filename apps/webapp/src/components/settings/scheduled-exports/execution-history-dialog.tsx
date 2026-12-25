@@ -223,7 +223,7 @@ export function ExecutionHistoryDialog({
 										</TableCell>
 										<TableCell>
 											{execution.recordCount !== null
-												? execution.recordCount.toLocaleString()
+												? execution.recordCount.toLocaleString(locale)
 												: "-"}
 										</TableCell>
 										<TableCell>

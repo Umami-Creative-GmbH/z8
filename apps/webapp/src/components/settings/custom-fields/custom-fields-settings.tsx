@@ -32,6 +32,14 @@ import { toast } from "sonner";
 import { changeCustomFields } from "@/app/[locale]/(app)/settings/custom-fields/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardAction,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useServerDataState } from "@/hooks/use-server-data-state";
 import {
@@ -43,6 +51,12 @@ import type { CustomFieldDefinitionView } from "@/lib/organization/custom-fields
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { CustomFieldDialog } from "./custom-field-dialog";
 import { CUSTOM_FIELD_REFUSALS, entityLabel, levelLabel, typeLabel } from "./custom-field-labels";
+
+/**
+ * A row's name and details beside its buttons. The name wraps in full, as touch
+ * devices show no tooltip; the buttons move below it when it would get too narrow.
+ */
+const FIELD_TEXT = "min-w-0 grow basis-24";
 
 export type RunCustomFieldChange = (change: CustomFieldChange) => Promise<boolean>;
 
@@ -227,97 +241,105 @@ function EntityFields({
 	}
 
 	return (
-		<section className="space-y-4" aria-label={entityLabel(t, entity)}>
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<p className="text-sm text-muted-foreground">
-					{t("settings.customFields.activeCount", "{count} of {max} active fields", {
-						count: active.length,
-						max: MAX_ACTIVE_CUSTOM_FIELDS,
-					})}
-				</p>
-				<Button type="button" size="sm" onClick={onAdd} disabled={atCap || pending}>
-					<IconPlus aria-hidden="true" className="size-4" />
-					{t("settings.customFields.add", "Add custom field")}
-				</Button>
-			</div>
-			{atCap ? (
-				<p className="text-sm text-muted-foreground">
-					{t(
-						"settings.customFields.capReached",
-						"Each record type can have at most 25 active custom fields. Archive one to add another.",
-					)}
-				</p>
-			) : null}
+		<section aria-label={entityLabel(t, entity)}>
+			<Card layout="split">
+				<CardHeader>
+					<CardTitle>{entityLabel(t, entity)}</CardTitle>
+					<CardDescription>
+						{t("settings.customFields.activeCount", "{count} of {max} active fields", {
+							count: active.length,
+							max: MAX_ACTIVE_CUSTOM_FIELDS,
+						})}
+					</CardDescription>
+					<CardAction>
+						<Button type="button" size="sm" onClick={onAdd} disabled={atCap || pending}>
+							<IconPlus aria-hidden="true" className="size-4" />
+							{t("settings.customFields.add", "Add custom field")}
+						</Button>
+					</CardAction>
+				</CardHeader>
+				<CardContent className="space-y-4">
+					{atCap ? (
+						<p className="text-sm text-muted-foreground">
+							{t(
+								"settings.customFields.capReached",
+								"Each record type can have at most 25 active custom fields. Archive one to add another.",
+							)}
+						</p>
+					) : null}
 
-			{active.length === 0 ? (
-				<p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-					{t("settings.customFields.empty", "No custom fields yet.")}
-				</p>
-			) : (
-				<DndContext
-					id={dndId}
-					sensors={sensors}
-					collisionDetection={closestCenter}
-					modifiers={[restrictToVerticalAxis]}
-					onDragEnd={handleDragEnd}
-				>
-					<SortableContext
-						items={active.map((field) => field.id)}
-						strategy={verticalListSortingStrategy}
-					>
-						<ul
-							aria-label={t("settings.customFields.activeList", "Active custom fields")}
-							className="divide-y rounded-lg border"
+					{active.length === 0 ? (
+						<p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+							{t("settings.customFields.empty", "No custom fields yet.")}
+						</p>
+					) : (
+						<DndContext
+							id={dndId}
+							sensors={sensors}
+							collisionDetection={closestCenter}
+							modifiers={[restrictToVerticalAxis]}
+							onDragEnd={handleDragEnd}
 						>
-							{active.map((field) => (
-								<SortableFieldRow
-									key={field.id}
-									field={field}
-									pending={pending}
-									onEdit={() => onEdit(field.id)}
-									onArchive={() => void runChange({ kind: "archive", fieldId: field.id })}
-								/>
-							))}
-						</ul>
-					</SortableContext>
-				</DndContext>
-			)}
-
-			{archived.length > 0 ? (
-				<div className="space-y-2">
-					<h2 className="text-sm font-medium">
-						{t("settings.customFields.archivedTitle", "Archived")}
-					</h2>
-					<ul
-						aria-label={t("settings.customFields.archivedList", "Archived custom fields")}
-						className="divide-y rounded-lg border"
-					>
-						{archived.map((field) => (
-							<li key={field.id} className="flex items-center gap-3 p-3">
-								<div className="min-w-0 flex-1">
-									<p className="truncate font-medium text-muted-foreground" title={field.name}>
-										{field.name}
-									</p>
-									<p className="text-xs text-muted-foreground">{typeLabel(t, field.type)}</p>
-								</div>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									disabled={pending}
-									onClick={() => void runChange({ kind: "restore", fieldId: field.id })}
-									aria-label={t("settings.customFields.restoreField", "Restore {name}", {
-										name: field.name,
-									})}
+							<SortableContext
+								items={active.map((field) => field.id)}
+								strategy={verticalListSortingStrategy}
+							>
+								<ul
+									aria-label={t("settings.customFields.activeList", "Active custom fields")}
+									className="divide-y rounded-lg border"
 								>
-									<IconRestore aria-hidden="true" className="size-4" />
-									{t("settings.customFields.restore", "Restore")}
-								</Button>
-							</li>
-						))}
-					</ul>
-				</div>
-			) : null}
+									{active.map((field) => (
+										<SortableFieldRow
+											key={field.id}
+											field={field}
+											pending={pending}
+											onEdit={() => onEdit(field.id)}
+											onArchive={() => void runChange({ kind: "archive", fieldId: field.id })}
+										/>
+									))}
+								</ul>
+							</SortableContext>
+						</DndContext>
+					)}
+
+					{archived.length > 0 ? (
+						<div className="space-y-2">
+							<h2 className="text-sm font-medium">
+								{t("settings.customFields.archivedTitle", "Archived")}
+							</h2>
+							<ul
+								aria-label={t("settings.customFields.archivedList", "Archived custom fields")}
+								className="divide-y rounded-lg border"
+							>
+								{archived.map((field) => (
+									<li key={field.id} className="flex flex-wrap items-center gap-3 p-3">
+										<div className={FIELD_TEXT}>
+											<p className="wrap-anywhere font-medium text-muted-foreground">
+												{field.name}
+											</p>
+											<p className="text-xs text-muted-foreground">{typeLabel(t, field.type)}</p>
+										</div>
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											className="ml-auto max-w-full"
+											disabled={pending}
+											onClick={() => void runChange({ kind: "restore", fieldId: field.id })}
+											aria-label={t("settings.customFields.restoreField", "Restore {name}", {
+												name: field.name,
+											})}
+										>
+											<IconRestore aria-hidden="true" className="size-4" />
+											{t("settings.customFields.restore", "Restore")}
+										</Button>
+									</li>
+								))}
+							</ul>
+						</div>
+					) : null}
+				</CardContent>
+			</Card>
 		</section>
 	);
 }
@@ -348,7 +370,7 @@ function SortableFieldRow({
 		<li
 			ref={setNodeRef}
 			style={{ transform: CSS.Transform.toString(transform), transition }}
-			className={`flex items-center gap-2 bg-card p-3 sm:gap-3 ${isDragging ? "relative z-10 shadow-md" : ""}`}
+			className={`flex flex-wrap items-center gap-2 bg-card p-3 first:rounded-t-lg last:rounded-b-lg sm:gap-3 ${isDragging ? "relative z-10 shadow-md" : ""}`}
 		>
 			<button
 				type="button"
@@ -360,12 +382,11 @@ function SortableFieldRow({
 			>
 				<IconGripVertical aria-hidden="true" className="size-4" />
 			</button>
-			<div className="min-w-0 flex-1 space-y-1">
+			<div className={`${FIELD_TEXT} space-y-1`}>
 				<div className="flex flex-wrap items-center gap-2">
 					<span
 						data-testid="custom-field-name"
-						className="min-w-0 max-w-full truncate font-medium"
-						title={field.name}
+						className="min-w-0 max-w-full wrap-anywhere font-medium"
 					>
 						{field.name}
 					</span>
@@ -388,26 +409,30 @@ function SortableFieldRow({
 					)}
 				</p>
 			</div>
-			<Button
-				type="button"
-				variant="ghost"
-				size="sm"
-				disabled={pending}
-				onClick={onEdit}
-				aria-label={t("settings.customFields.editField", "Edit {name}", { name: field.name })}
-			>
-				<IconPencil aria-hidden="true" className="size-4" />
-			</Button>
-			<Button
-				type="button"
-				variant="ghost"
-				size="sm"
-				disabled={pending}
-				onClick={onArchive}
-				aria-label={t("settings.customFields.archiveField", "Archive {name}", { name: field.name })}
-			>
-				<IconArchive aria-hidden="true" className="size-4" />
-			</Button>
+			<div className="ml-auto flex items-center gap-2 sm:gap-3">
+				<Button
+					type="button"
+					variant="ghost"
+					size="sm"
+					disabled={pending}
+					onClick={onEdit}
+					aria-label={t("settings.customFields.editField", "Edit {name}", { name: field.name })}
+				>
+					<IconPencil aria-hidden="true" className="size-4" />
+				</Button>
+				<Button
+					type="button"
+					variant="ghost"
+					size="sm"
+					disabled={pending}
+					onClick={onArchive}
+					aria-label={t("settings.customFields.archiveField", "Archive {name}", {
+						name: field.name,
+					})}
+				>
+					<IconArchive aria-hidden="true" className="size-4" />
+				</Button>
+			</div>
 		</li>
 	);
 }

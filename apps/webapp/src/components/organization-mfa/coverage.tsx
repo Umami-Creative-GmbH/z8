@@ -50,7 +50,7 @@ export function MfaCoverageSummary({
 	return (
 		<section
 			aria-labelledby="mfa-coverage-summary-title"
-			className="grid rounded-xl border bg-card text-card-foreground shadow-sm sm:grid-cols-3 sm:divide-x max-sm:divide-y"
+			className="grid rounded-xl border bg-card text-card-foreground shadow-sm divide-y @2xl/main:grid-cols-3 @2xl/main:divide-x @2xl/main:divide-y-0"
 		>
 			<h2 id="mfa-coverage-summary-title" className="sr-only">
 				{t("mfa.summary.title", "Enrollment summary")}

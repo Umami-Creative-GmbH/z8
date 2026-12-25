@@ -66,7 +66,7 @@ export function PayrollSettlementTab({
 		<div className="flex flex-col gap-6">
 			<section
 				aria-label={t("payroll.settle.countsLabel", "Days of this period by settlement")}
-				className="grid grid-cols-2 divide-x divide-y rounded-lg border bg-card sm:grid-cols-4 sm:divide-y-0"
+				className="grid grid-cols-2 divide-x divide-y rounded-lg border bg-card @xl/main:grid-cols-4 @xl/main:divide-y-0"
 			>
 				<StatusFigure
 					icon={

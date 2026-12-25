@@ -162,7 +162,7 @@ export function SocialAccounts({ enabledProviderIds }: SocialAccountsProps) {
 	if (visibleProviders.length === 0 && !accountsQuery.isError) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle as="h2">{t("settings.socialAccounts.title", "Social Accounts")}</CardTitle>
 				<CardDescription>

@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import type { CreateApiKeyResponse } from "@/lib/validations/api-key";
 
 interface ApiKeyShowDialogProps {
@@ -36,6 +37,7 @@ function ApiKeyReveal({
 	onOpenChange,
 }: ApiKeyShowDialogProps & { apiKey: CreateApiKeyResponse }) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	const [copied, setCopied] = useState(false);
 	const [hasConfirmed, setHasConfirmed] = useState(false);
 	const [visible, setVisible] = useState(true);
@@ -162,7 +164,7 @@ function ApiKeyReveal({
 							</span>
 							<span className="ml-2 font-medium">
 								{apiKey.expiresAt
-									? Temporal.Instant.from(apiKey.expiresAt).toLocaleString(undefined, {
+									? Temporal.Instant.from(apiKey.expiresAt).toLocaleString(locale, {
 											timeZone: "UTC",
 											year: "numeric",
 											month: "short",

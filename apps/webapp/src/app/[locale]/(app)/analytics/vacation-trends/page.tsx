@@ -111,7 +111,7 @@ function VacationUtilizationCard({
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<dl className="grid divide-y sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4">
+				<dl className="grid divide-y @xl/main:grid-cols-2 @xl/main:divide-y-0 @4xl/main:grid-cols-4">
 					{[
 						[
 							t(
@@ -135,7 +135,7 @@ function VacationUtilizationCard({
 					].map(([label, value]) => (
 						<div
 							key={label}
-							className="min-w-0 space-y-2 py-4 sm:px-4 sm:border-r last:border-r-0"
+							className="min-w-0 space-y-2 py-4 @xl/main:px-4 @xl/main:border-r last:border-r-0"
 						>
 							<dt className="text-sm text-muted-foreground">{label}</dt>
 							<dd className="text-2xl font-semibold tabular-nums">{value}</dd>
@@ -907,7 +907,7 @@ function VacationContent({
 					)}
 					<VacationUtilizationCard overallData={overallData} t={t} />
 					<VacationBalanceCard employees={employees} t={t} />
-					<div className="grid min-w-0 gap-6 xl:grid-cols-2">
+					<div className="grid min-w-0 gap-6 @4xl/main:grid-cols-2">
 						<MonthlyUsageCard data={monthlyUsageData} t={t} />
 						<PeakMonthsCard data={peakMonthsData} t={t} />
 					</div>

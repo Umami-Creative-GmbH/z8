@@ -8,6 +8,7 @@ import {
 	employee,
 	syncedAbsence,
 } from "@/db/schema";
+import type { CalendarSyncSettings } from "../organization-settings";
 import { generateZ8EventId } from "../providers/base";
 
 const mocks = vi.hoisted(() => {
@@ -19,7 +20,7 @@ const mocks = vi.hoisted(() => {
 	};
 
 	return {
-		calendarConnectionFindFirst: vi.fn(),
+		calendarConnectionFindMany: vi.fn(),
 		createEvent: vi.fn(),
 		dbInsert: vi.fn(),
 		dbSelect: vi.fn(),
@@ -28,6 +29,7 @@ const mocks = vi.hoisted(() => {
 		getCalendarTokens: vi.fn(),
 		insertValues: vi.fn(),
 		isTokenExpired: vi.fn(),
+		loadCalendarSyncSettings: vi.fn(),
 		loggerError: vi.fn(),
 		loggerInfo: vi.fn(),
 		loggerWarn: vi.fn(),
@@ -50,7 +52,7 @@ vi.mock("drizzle-orm", async (importOriginal) => ({
 vi.mock("@/db", () => ({
 	db: {
 		query: {
-			calendarConnection: { findFirst: mocks.calendarConnectionFindFirst },
+			calendarConnection: { findMany: mocks.calendarConnectionFindMany },
 			syncedAbsence: { findFirst: mocks.syncedAbsenceFindFirst },
 		},
 		insert: mocks.dbInsert,
@@ -77,6 +79,11 @@ vi.mock("../providers", async () => {
 		isTokenExpired: mocks.isTokenExpired,
 	};
 });
+
+vi.mock("../organization-settings", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../organization-settings")>()),
+	loadCalendarSyncSettings: mocks.loadCalendarSyncSettings,
+}));
 
 vi.mock("../token-store", () => ({
 	getCalendarTokens: mocks.getCalendarTokens,
@@ -106,6 +113,23 @@ const connection = {
 	isActive: true,
 	pushEnabled: true,
 	consecutiveFailures: 0,
+};
+
+const microsoftConnection = {
+	...connection,
+	id: "connection-2",
+	provider: "microsoft365" as const,
+	calendarId: "primary",
+};
+
+const settings = {
+	googleEnabled: true,
+	microsoft365Enabled: true,
+	icsFeedsEnabled: true,
+	teamIcsFeedsEnabled: true,
+	autoSyncOnApproval: true,
+	eventTitleTemplate: null,
+	eventDescriptionTemplate: null,
 };
 
 const absenceRow = {
@@ -146,6 +170,7 @@ describe("processCalendarSyncJob", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.selectRows = [];
+		mocks.loadCalendarSyncSettings.mockResolvedValue(settings);
 		mocks.selectQuery.from.mockReturnValue(mocks.selectQuery);
 		mocks.selectQuery.innerJoin.mockReturnValue(mocks.selectQuery);
 		mocks.selectQuery.where.mockReturnValue(mocks.selectQuery);
@@ -168,14 +193,14 @@ describe("processCalendarSyncJob", () => {
 	});
 
 	it("scopes connection lookup and skips safely when no scoped connection exists", async () => {
-		mocks.calendarConnectionFindFirst.mockResolvedValue(null);
+		mocks.calendarConnectionFindMany.mockResolvedValue([]);
 
 		await expect(processCalendarSyncJob(job)).resolves.toEqual({
 			success: true,
 			message: "No calendar connection found, skipping sync",
 		});
 
-		expect(mocks.calendarConnectionFindFirst).toHaveBeenCalledWith({
+		expect(mocks.calendarConnectionFindMany).toHaveBeenCalledWith({
 			where: {
 				and: [
 					{ eq: [calendarConnection.organizationId, "org-1"] },
@@ -199,8 +224,71 @@ describe("processCalendarSyncJob", () => {
 		);
 	});
 
+	it("adds an absence to every connected calendar, even when one of them fails", async () => {
+		mocks.calendarConnectionFindMany.mockResolvedValue([connection, microsoftConnection]);
+		mocks.selectRows = [absenceRow];
+		mocks.createEvent.mockReturnValueOnce(Effect.fail(new Error("Google is down")));
+
+		await expect(processCalendarSyncJob(job)).resolves.toEqual({
+			success: false,
+			error: "Google is down",
+		});
+
+		expect(mocks.createEvent.mock.calls.map(([, calendarId]) => calendarId)).toEqual([
+			"calendar-1",
+			"primary",
+		]);
+	});
+
+	it("skips a provider the organization turned off", async () => {
+		mocks.calendarConnectionFindMany.mockResolvedValue([connection, microsoftConnection]);
+		mocks.loadCalendarSyncSettings.mockResolvedValue({ ...settings, googleEnabled: false });
+		mocks.selectRows = [absenceRow];
+
+		await expect(processCalendarSyncJob(job)).resolves.toMatchObject({ success: true });
+
+		expect(mocks.createEvent).toHaveBeenCalledOnce();
+		expect(mocks.getCalendarProvider).toHaveBeenCalledWith("microsoft365");
+	});
+
+	it.each(["create", "update"] as const)(
+		"does not %s events while the organization has turned the sync off",
+		async (action) => {
+			mocks.calendarConnectionFindMany.mockResolvedValue([connection]);
+			mocks.loadCalendarSyncSettings.mockResolvedValue({ ...settings, autoSyncOnApproval: false });
+
+			await expect(processCalendarSyncJob({ ...job, action })).resolves.toMatchObject({
+				success: true,
+			});
+
+			expect(mocks.getCalendarProvider).not.toHaveBeenCalled();
+		},
+	);
+
+	it("still removes an event after the organization turned the sync off", async () => {
+		const deleteEvent = vi.fn(() => Effect.succeed(undefined));
+		mocks.getCalendarProvider.mockReturnValue({ deleteEvent });
+		mocks.calendarConnectionFindMany.mockResolvedValue([connection]);
+		mocks.loadCalendarSyncSettings.mockResolvedValue({
+			...settings,
+			autoSyncOnApproval: false,
+			googleEnabled: false,
+		});
+		mocks.syncedAbsenceFindFirst.mockResolvedValue({
+			id: "sync-1",
+			externalEventId: "external-event-1",
+			syncStatus: "synced",
+		});
+
+		await expect(processCalendarSyncJob({ ...job, action: "delete" })).resolves.toMatchObject({
+			success: true,
+		});
+
+		expect(deleteEvent).toHaveBeenCalledOnce();
+	});
+
 	it("rejects create when no fully tenant-scoped absence exists", async () => {
-		mocks.calendarConnectionFindFirst.mockResolvedValue(connection);
+		mocks.calendarConnectionFindMany.mockResolvedValue([connection]);
 
 		await expect(processCalendarSyncJob(job)).resolves.toEqual({
 			success: false,
@@ -224,7 +312,7 @@ describe("processCalendarSyncJob", () => {
 	});
 
 	it("passes the deterministic organization-scoped key to provider create", async () => {
-		mocks.calendarConnectionFindFirst.mockResolvedValue(connection);
+		mocks.calendarConnectionFindMany.mockResolvedValue([connection]);
 		mocks.selectRows = [absenceRow];
 
 		await expect(processCalendarSyncJob(job)).resolves.toEqual({
@@ -247,7 +335,7 @@ describe("processCalendarSyncJob", () => {
 	});
 
 	it("upserts local sync state on the schema unique key", async () => {
-		mocks.calendarConnectionFindFirst.mockResolvedValue(connection);
+		mocks.calendarConnectionFindMany.mockResolvedValue([connection]);
 		mocks.selectRows = [absenceRow];
 
 		await processCalendarSyncJob(job);
@@ -287,7 +375,7 @@ describe("processCalendarSyncJob", () => {
 	});
 
 	it("scopes update absence lookup to the job organization and employee", async () => {
-		mocks.calendarConnectionFindFirst.mockResolvedValue(connection);
+		mocks.calendarConnectionFindMany.mockResolvedValue([connection]);
 		mocks.syncedAbsenceFindFirst.mockResolvedValue({
 			id: "sync-1",
 			externalEventId: "external-event-1",
@@ -305,15 +393,67 @@ describe("processCalendarSyncJob", () => {
 				{ eq: [absenceEntry.organizationId, "org-1"] },
 				{ eq: [absenceEntry.employeeId, "employee-1"] },
 				{ eq: [absenceCategory.organizationId, "org-1"] },
+				{ eq: [employee.organizationId, "org-1"] },
 			],
 		});
 		expect(mocks.getCalendarTokens).not.toHaveBeenCalled();
 		expect(mocks.getCalendarProvider).not.toHaveBeenCalled();
 	});
 
+	describe.each(["create", "update"] as const)("event text on %s (#2473)", (action) => {
+		const updateEvent = vi.fn();
+
+		async function syncedEvent(templates: Partial<CalendarSyncSettings>) {
+			updateEvent.mockReturnValue(Effect.succeed(undefined));
+			mocks.getCalendarProvider.mockReturnValue({ createEvent: mocks.createEvent, updateEvent });
+			mocks.calendarConnectionFindMany.mockResolvedValue([connection]);
+			mocks.loadCalendarSyncSettings.mockResolvedValue({ ...settings, ...templates });
+			mocks.selectRows = [
+				{ ...absenceRow, absence: { ...absenceRow.absence, notes: "Knee surgery" } },
+			];
+			if (action === "update") {
+				mocks.syncedAbsenceFindFirst.mockResolvedValue({
+					id: "sync-1",
+					externalEventId: "external-event-1",
+					syncStatus: "synced",
+				});
+			}
+
+			await expect(processCalendarSyncJob({ ...job, action })).resolves.toMatchObject({
+				success: true,
+			});
+			const send = action === "create" ? mocks.createEvent : updateEvent;
+			expect(send).toHaveBeenCalledOnce();
+			return send.mock.calls[0]?.[2];
+		}
+
+		it("follows the organization's templates and leaves the note out", async () => {
+			const event = await syncedEvent({
+				eventTitleTemplate: "{employeeName}: {categoryName}",
+				eventDescriptionTemplate: "{categoryName} is {status}",
+			});
+
+			expect(event).toMatchObject({
+				title: "Ada Lovelace: Vacation",
+				description: "Vacation is approved",
+			});
+			expect(JSON.stringify(event)).not.toContain("Knee surgery");
+		});
+
+		it("uses neutral defaults instead of the note without templates", async () => {
+			const event = await syncedEvent({});
+
+			expect(event).toMatchObject({
+				title: "Out of Office - Vacation",
+				description: "Absence recorded in Z8",
+			});
+			expect(JSON.stringify(event)).not.toContain("Knee surgery");
+		});
+	});
+
 	it("includes organization context in failure logs", async () => {
 		const error = new Error("database unavailable");
-		mocks.calendarConnectionFindFirst.mockRejectedValue(error);
+		mocks.calendarConnectionFindMany.mockRejectedValue(error);
 
 		await expect(processCalendarSyncJob(job)).resolves.toEqual({
 			success: false,

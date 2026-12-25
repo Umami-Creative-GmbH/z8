@@ -107,7 +107,7 @@ export function DrivingLicenceStatusSummary({
 											timezone={entry.deadlineTimezone}
 										/>
 									</TableCell>
-									<TableCell className="break-words">
+									<TableCell className="whitespace-normal break-words">
 										{entry.restrictions || "—"}
 									</TableCell>
 								</TableRow>
@@ -183,7 +183,7 @@ export function MyDrivingLicence({
 					)}
 				</p>
 			) : null}
-			<div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+			<div className="grid min-w-0 items-start gap-6 @5xl/main:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
 				<div className="min-w-0 space-y-6">
 					<DrivingLicenceStatusSummary record={record} />
 					{intendedDriver ? (
@@ -196,7 +196,7 @@ export function MyDrivingLicence({
 				</div>
 				{intendedDriver ? <ReportDrivingImpediment /> : null}
 			</div>
-			<DrivingLicenceCheckEvidence record={record} />
+			<DrivingLicenceCheckEvidence record={record} layout="split" />
 			<DrivingLicenceHistoryPanel employeeId={employeeId} />
 		</div>
 	);

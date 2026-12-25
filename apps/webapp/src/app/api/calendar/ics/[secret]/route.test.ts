@@ -21,6 +21,7 @@ const mockState = vi.hoisted(() => ({
 	mapAbsencesToICSEvents: vi.fn(() => []),
 	generateICS: vi.fn(() => "BEGIN:VCALENDAR\nEND:VCALENDAR"),
 	checkRateLimit: vi.fn(),
+	settings: { icsFeedsEnabled: true, teamIcsFeedsEnabled: true },
 }));
 
 vi.mock("@/lib/app-url", () => ({
@@ -135,6 +136,12 @@ vi.mock("@/db", () => ({
 	},
 }));
 
+vi.mock("@/lib/calendar-sync/organization-settings", () => ({
+	loadCalendarSyncSettings: async () => mockState.settings,
+	isFeedTypeEnabled: (settings: typeof mockState.settings, feedType: "user" | "team") =>
+		feedType === "team" ? settings.teamIcsFeedsEnabled : settings.icsFeedsEnabled,
+}));
+
 vi.mock("@/lib/calendar-sync/domain", () => ({
 	generateICS: mockState.generateICS,
 	mapAbsencesToICSEvents: mockState.mapAbsencesToICSEvents,
@@ -192,6 +199,7 @@ function buildSelectQuery() {
 describe("GET /api/calendar/ics/[secret]", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mockState.settings = { icsFeedsEnabled: true, teamIcsFeedsEnabled: true };
 		mockState.updateWherePredicates.length = 0;
 		mockState.selectWherePredicates.length = 0;
 		mockState.connection.mockResolvedValue(undefined);
@@ -226,6 +234,16 @@ describe("GET /api/calendar/ics/[secret]", () => {
 		expectEq(feedWhere, "icsFeed.secretDigest", digestIcsFeedSecret(SECRET));
 		expect(JSON.stringify(feedWhere)).not.toContain(SECRET);
 		expect(feedWhere.args).toContainEqual({ op: "isNull", left: "icsFeed.revokedAt" });
+	});
+
+	it("stops answering when the organization turned that kind of feed off (#2470)", async () => {
+		mockState.settings = { icsFeedsEnabled: false, teamIcsFeedsEnabled: true };
+		mockState.icsFeedFindFirst.mockResolvedValue(
+			makeFeed({ feedType: "user", employeeId: "employee-feed" }),
+		);
+
+		expect((await fetchFeed()).status).toBe(404);
+		expect(mockState.generateICS).not.toHaveBeenCalled();
 	});
 
 	it("counts a known feed's fetches against that feed, not the caller's IP", async () => {

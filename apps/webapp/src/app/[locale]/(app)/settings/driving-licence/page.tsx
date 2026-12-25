@@ -27,12 +27,14 @@ async function DrivingLicenceSettingsContent() {
 		return <DrivingLicenceSettingsTabs settings={settings} panels={{ retention }} />;
 	const [result, t] = await Promise.all([getDrivingLicenceAdminDataAction(), getTranslate()]);
 	const loadError = (
-		<SettingsLoadError
-			message={t(
-				"drivingLicence.loadError",
-				"Driving licence control could not be loaded. Check your organization access.",
-			)}
-		/>
+		<div className="max-w-xl">
+			<SettingsLoadError
+				message={t(
+					"drivingLicence.loadError",
+					"Driving licence control could not be loaded. Check your organization access.",
+				)}
+			/>
+		</div>
 	);
 	return (
 		<DrivingLicenceSettingsTabs
@@ -59,16 +61,14 @@ async function DrivingLicenceSettingsContent() {
 }
 function DrivingLicenceSettingsLoading() {
 	return (
-		<div className="page-frame" aria-busy="true">
-			<div className="page-measure flex min-w-0 flex-col gap-6">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-64" />
-					<Skeleton className="h-5 w-full max-w-xl" />
-				</div>
-				<div className="space-y-4">
-					<Skeleton className="h-9 w-96 max-w-full" />
-					<Skeleton className="h-72 w-full" />
-				</div>
+		<div className="page-standard flex min-w-0 flex-col gap-6" aria-busy="true">
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-64" />
+				<Skeleton className="h-5 w-full max-w-xl" />
+			</div>
+			<div className="space-y-4">
+				<Skeleton className="h-9 w-96 max-w-full" />
+				<Skeleton className="h-72 w-full" />
 			</div>
 		</div>
 	);

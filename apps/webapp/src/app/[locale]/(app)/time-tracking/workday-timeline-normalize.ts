@@ -73,6 +73,8 @@ export interface NormalizeWorkdayTimelineInput {
 	timezone: string;
 	/** The zone shift dates and wall times are read in. */
 	organizationTimezone: string;
+	/** The reader's app language. */
+	locale: string;
 	timeFormat?: TimeFormat;
 	workPeriods: WorkdayWorkPeriodSource[];
 	shifts: WorkdayShiftSource[];
@@ -90,6 +92,7 @@ export function normalizeWorkdayTimeline({
 	selectedDate,
 	timezone,
 	organizationTimezone,
+	locale,
 	timeFormat = "24h",
 	workPeriods,
 	shifts,
@@ -134,8 +137,8 @@ export function normalizeWorkdayTimeline({
 				subtitle: shift.notes ?? undefined,
 				startTime,
 				endTime,
-				startLabel: formatTimeStringForPreference(shift.startTime, timeFormat),
-				endLabel: formatTimeStringForPreference(shift.endTime, timeFormat),
+				startLabel: formatTimeStringForPreference(shift.startTime, timeFormat, locale),
+				endLabel: formatTimeStringForPreference(shift.endTime, timeFormat, locale),
 				...statusBadge(shift.status),
 				status: shift.status,
 			};
@@ -149,9 +152,9 @@ export function normalizeWorkdayTimeline({
 			subtitle: formatDuration(period.durationMinutes),
 			startTime: period.startTime,
 			endTime: period.endTime,
-			startLabel: formatTimeInZone(period.startTime, timezone, false, timeFormat),
+			startLabel: formatTimeInZone(period.startTime, timezone, locale, false, timeFormat),
 			endLabel: period.endTime
-				? formatTimeInZone(period.endTime, timezone, false, timeFormat)
+				? formatTimeInZone(period.endTime, timezone, locale, false, timeFormat)
 				: undefined,
 			...(period.endTime
 				? statusBadge(period.approvalStatus)
@@ -171,7 +174,13 @@ export function normalizeWorkdayTimeline({
 							type: "pending-request",
 							...pendingRequestText(request),
 							startTime: request.submittedAt,
-							startLabel: formatTimeInZone(request.submittedAt, timezone, false, timeFormat),
+							startLabel: formatTimeInZone(
+								request.submittedAt,
+								timezone,
+								locale,
+								false,
+								timeFormat,
+							),
 							...statusBadge(request.status),
 							severity: "info",
 							link: {

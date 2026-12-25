@@ -29,7 +29,7 @@ async function TeamDrivingLicenceContent() {
 				roles={roles}
 				panels={{
 					checks: roles.checks && (
-						<div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+						<div className="grid min-w-0 items-start gap-6 @5xl/main:grid-cols-[minmax(0,1fr)_20rem]">
 							<DrivingLicenceVerifierWorklist
 								key={identity}
 								emptyGuidance={{

@@ -35,6 +35,7 @@ import {
 import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { Textarea } from "@/components/ui/textarea";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
@@ -48,7 +49,7 @@ import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { formatCents, formatMonth, SHORT_TERM_REFUSALS } from "./short-term-format";
 import { shortTermMonitorQueryKey } from "./short-term-query-keys";
-import { type Translate, useFormattingLocale, VerificationStatusBadge } from "./short-term-shared";
+import { type Translate, VerificationStatusBadge } from "./short-term-shared";
 
 type PriorKind = ShortTermPriorEmployment["kind"];
 
@@ -300,7 +301,7 @@ function PriorEmploymentForm({
 					year,
 				})}
 			</p>
-			<div className="grid gap-3 sm:grid-cols-2">
+			<div className="grid gap-3 @2xl/main:grid-cols-2">
 				<form.Field name="kind">
 					{(field) => (
 						<TFormItem>
@@ -366,7 +367,7 @@ function PriorEmploymentForm({
 				</form.Field>
 				<form.Field name="sourceEmployer">
 					{(field) => (
-						<TFormItem className="sm:col-span-2">
+						<TFormItem className="@2xl/main:col-span-2">
 							<TFormLabel>
 								{t(
 									"settings.contracts.shortTerm.prior.sourceEmployer",
@@ -394,7 +395,7 @@ function PriorEmploymentForm({
 					}}
 				>
 					{(field) => (
-						<TFormItem className="sm:col-span-2">
+						<TFormItem className="@2xl/main:col-span-2">
 							<TFormLabel hasError={fieldHasError(field)}>
 								{t("settings.contracts.shortTerm.prior.note", "Evidence")}
 							</TFormLabel>
@@ -526,7 +527,7 @@ function AgriculturalDeclarationForm({
 			</form.Field>
 			<form.Field name="effectiveFrom">
 				{(f) => (
-					<TFormItem>
+					<TFormItem className="max-w-md">
 						<TFormLabel htmlFor={f.name}>
 							{t("settings.contracts.shortTerm.declaration.from", "Effective from")}
 						</TFormLabel>
@@ -542,7 +543,7 @@ function AgriculturalDeclarationForm({
 			</form.Field>
 			<form.Field name="establishmentNumber">
 				{(f) => (
-					<TFormItem>
+					<TFormItem className="max-w-md">
 						<TFormLabel htmlFor={f.name}>
 							{t("settings.contracts.shortTerm.declaration.number", "Betriebsnummer (8 digits)")}
 						</TFormLabel>
@@ -770,7 +771,7 @@ export function ShortTermMonitorCard({
 	const shownYear = year ?? thisYear;
 
 	return (
-		<Card id="short-term">
+		<Card layout="split" id="short-term">
 			<CardHeader>
 				<div className="flex flex-wrap items-start justify-between gap-3">
 					<div className="space-y-1.5">

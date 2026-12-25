@@ -81,7 +81,7 @@ export function DateRangePicker({
 	const end = parsePlainDate(endDate);
 
 	return (
-		<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+		<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:flex-wrap @xl/main:items-center">
 			{/* Preset Selector */}
 			<Select
 				value={preset}
@@ -91,7 +91,7 @@ export function DateRangePicker({
 				<SelectTrigger
 					aria-describedby={!isHydrated ? loadingDescriptionId : undefined}
 					aria-label={t("reports.filter.period", "Period")}
-					className="w-full sm:w-[200px]"
+					className="w-full @xl/main:w-[200px]"
 				>
 					<SelectValue placeholder={t("reports.filter.selectPeriod", "Select period")} />
 				</SelectTrigger>
@@ -128,7 +128,7 @@ export function DateRangePicker({
 					<PopoverTrigger asChild>
 						<Button
 							variant="field"
-							className="w-full justify-start text-left sm:w-[280px]"
+							className="w-full justify-start text-left @xl/main:w-[280px]"
 							data-placeholder={startDate ? undefined : ""}
 						>
 							<IconCalendar aria-hidden="true" className="mr-2 size-4" />

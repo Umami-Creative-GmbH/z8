@@ -95,7 +95,7 @@ export function StatutoryMonitorFindingsSection({
 	const pending = queries.some((query) => query.isPending);
 	if (items.length === 0 && errors.size === 0 && (pending || !showWhenEmpty)) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconGauge className="size-5 text-primary" aria-hidden="true" />

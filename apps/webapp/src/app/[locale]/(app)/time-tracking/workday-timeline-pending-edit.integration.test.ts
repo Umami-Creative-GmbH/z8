@@ -309,6 +309,7 @@ describe("workday timeline pending edit warning (PostgreSQL)", () => {
 			employeeId: ids.requester,
 			organizationId: ids.organization,
 			timezone: "UTC",
+			locale: "en",
 			dateParam: DAY,
 		});
 		if (!result.success) throw new Error(`Timeline unavailable: ${result.error}`);

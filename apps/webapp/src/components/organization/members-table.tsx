@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserAvatar } from "@/components/user-avatar";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { formatRelative as formatDistanceToNow } from "@/lib/datetime/luxon-utils";
 import {
 	meetsSettingsAccess,
@@ -90,6 +91,7 @@ function useMembersTableController({
 	isRefreshing,
 }: MembersTableProps) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	const { refresh } = useRouter();
 	const queryClient = useQueryClient();
 	const [membersState, setMembersState] = useState(() => ({
@@ -391,7 +393,7 @@ function useMembersTableController({
 			header: t("organization.members.sent", "Sent"),
 			cell: ({ row }) => (
 				<span className="text-sm text-muted-foreground">
-					{formatDistanceToNow(new Date(row.original.createdAt))}
+					{formatDistanceToNow(new Date(row.original.createdAt), locale)}
 				</span>
 			),
 		},
@@ -404,7 +406,7 @@ function useMembersTableController({
 					<Badge variant="destructive">{t("organization.members.expired", "Expired")}</Badge>
 				) : (
 					<span className="text-sm text-muted-foreground">
-						{formatDistanceToNow(new Date(row.original.expiresAt))}
+						{formatDistanceToNow(new Date(row.original.expiresAt), locale)}
 					</span>
 				);
 			},

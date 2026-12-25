@@ -164,7 +164,7 @@ function AnalyticsToolbar({
 							)}
 						</p>
 					)}
-					<div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+					<div className="grid min-w-0 gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-4">
 						<FilterSelect
 							label={t("analytics.common.team", "Team")}
 							ariaLabel={t(
@@ -339,7 +339,7 @@ function SummaryCards({
 }) {
 	const locale = useLocale();
 	return (
-		<dl className="grid divide-y rounded-xl border bg-card sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4">
+		<dl className="grid divide-y rounded-xl border bg-card @xl/main:grid-cols-2 @xl/main:divide-y-0 @4xl/main:grid-cols-4">
 			<SummaryCard
 				title={t(
 					"analytics.overtimeBurnDown.currentOvertime",
@@ -395,7 +395,7 @@ function SummaryCard({
 	description: string;
 }) {
 	return (
-		<div className="min-w-0 space-y-2 p-5 sm:border-r last:border-r-0">
+		<div className="min-w-0 space-y-2 p-5 @xl/main:border-r last:border-r-0">
 			<dt className="text-sm text-muted-foreground">{title}</dt>
 			<dd className="text-2xl font-semibold tabular-nums">{value}</dd>
 			<dd className="text-sm text-muted-foreground">{description}</dd>

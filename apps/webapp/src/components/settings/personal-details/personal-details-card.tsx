@@ -22,6 +22,7 @@ import type {
 	PersonalDetailsPart,
 	PersonalDetailsView,
 } from "@/lib/organization/personal-details/types";
+import { PART_ACTIONS } from "./action-row";
 import { BankAccountForm } from "./bank-account-form";
 import { BankAccountHistoryList, CurrentBankAccount } from "./bank-account-history";
 import { EmployeeChildrenSection } from "./children-section";
@@ -106,7 +107,7 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconUserShield className="size-5 text-primary" aria-hidden="true" />
@@ -134,7 +135,7 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 					<h3 className="text-sm font-semibold">
 						{t("settings.personalDetails.bankAccount.title", "Bank account")}
 					</h3>
-					<div className="flex flex-wrap gap-2">
+					<div className={PART_ACTIONS}>
 						{canReveal ? (
 							<Button
 								type="button"
@@ -212,7 +213,7 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 							<h3 className="text-sm font-semibold">
 								{t("settings.personalDetails.healthInsurance.title", "Health insurance")}
 							</h3>
-							<div className="flex flex-wrap gap-2">
+							<div className={PART_ACTIONS}>
 								{mayEdit ? (
 									<Button
 										type="button"
@@ -268,7 +269,7 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 						<h3 className="text-sm font-semibold">
 							{t("settings.personalDetails.homeAddress.title", "Home address")}
 						</h3>
-						<div className="flex flex-wrap gap-2">
+						<div className={PART_ACTIONS}>
 							{mayEdit ? (
 								<Button
 									type="button"

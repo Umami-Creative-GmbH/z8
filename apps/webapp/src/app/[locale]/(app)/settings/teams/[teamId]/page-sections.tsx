@@ -119,7 +119,7 @@ export function TeamInfoCard(props: {
 			</CardHeader>
 			<CardContent className="space-y-4">
 				{isEditing ? (
-					<div className="space-y-4">
+					<div className="max-w-md space-y-4">
 						<form.Field
 							name="name"
 							validators={{
@@ -296,7 +296,7 @@ export function TeamMembersCard(props: {
 	);
 
 	return (
-		<Card className="lg:col-span-2">
+		<Card className="@5xl/main:col-span-2">
 			<CardHeader>
 				<div className="flex flex-wrap items-start justify-between gap-3">
 					<div className="min-w-0">
@@ -507,9 +507,7 @@ export function RemoveMemberDialog(props: {
 			description={
 				<>
 					{memberName ? (
-						<span className="mb-1 block break-words font-medium text-foreground">
-							{memberName}
-						</span>
+						<span className="mb-1 block break-words font-medium text-foreground">{memberName}</span>
 					) : null}
 					{t(
 						"settings.teams.detail.removeMember.description",
@@ -545,9 +543,7 @@ export function DeleteTeamDialog(props: {
 			description={
 				<>
 					{teamName ? (
-						<span className="mb-1 block break-words font-medium text-foreground">
-							{teamName}
-						</span>
+						<span className="mb-1 block break-words font-medium text-foreground">{teamName}</span>
 					) : null}
 					{t(
 						"settings.teams.detail.delete.description",

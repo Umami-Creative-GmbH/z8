@@ -169,7 +169,7 @@ export function ReimbursementChannelSettingsCard() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("travelExpenses.settings.reimbursementChannel.title", "Reimbursement channel")}

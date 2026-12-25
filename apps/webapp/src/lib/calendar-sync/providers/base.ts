@@ -14,7 +14,6 @@ import type {
 	CalendarProviderCredentials,
 	CalendarProviderError,
 	CreateEventResult,
-	ExternalCalendarEvent,
 	OAuthAuthorizationParams,
 	OAuthCallbackParams,
 	OAuthTokens,
@@ -72,17 +71,6 @@ export interface ICalendarProvider {
 	// ============================================
 
 	/**
-	 * Fetch events from external calendar in a date range
-	 * Used for conflict detection (read-only)
-	 */
-	fetchEvents(
-		credentials: CalendarProviderCredentials,
-		calendarId: string,
-		startDate: Date,
-		endDate: Date,
-	): Effect.Effect<ExternalCalendarEvent[], CalendarProviderError>;
-
-	/**
 	 * Create a new event in external calendar
 	 * Used to push approved absences
 	 */
@@ -111,21 +99,6 @@ export interface ICalendarProvider {
 		calendarId: string,
 		eventId: string,
 	): Effect.Effect<void, CalendarProviderError>;
-
-	/**
-	 * Validate that credentials are still valid
-	 * Returns false if tokens are expired/invalid
-	 */
-	validateCredentials(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<boolean, CalendarProviderError>;
-
-	/**
-	 * List available calendars for the user
-	 */
-	listCalendars(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<Array<{ id: string; name: string; primary: boolean }>, CalendarProviderError>;
 }
 
 // ============================================

@@ -19,6 +19,11 @@ import {
 import { createLogger } from "@/lib/logger";
 import type { CalendarSyncJobData, JobResult } from "@/lib/queue";
 import { mapAbsenceToCalendarEvent } from "../domain/event-mapper";
+import {
+	type CalendarSyncSettings,
+	isProviderEnabled,
+	loadCalendarSyncSettings,
+} from "../organization-settings";
 import { generateZ8EventId, getCalendarProvider, isTokenExpired } from "../providers";
 import { getCalendarTokens, storeCalendarTokens } from "../token-store";
 
@@ -37,8 +42,8 @@ export async function processCalendarSyncJob(data: CalendarSyncJobData): Promise
 	logger.info({ organizationId, absenceId, employeeId, action }, "Processing calendar sync job");
 
 	try {
-		// Get calendar connection for the employee
-		const connection = await db.query.calendarConnection.findFirst({
+		// An employee can connect one calendar per provider
+		const connections = await db.query.calendarConnection.findMany({
 			where: and(
 				eq(calendarConnection.organizationId, organizationId),
 				eq(calendarConnection.employeeId, employeeId),
@@ -47,19 +52,53 @@ export async function processCalendarSyncJob(data: CalendarSyncJobData): Promise
 			),
 		});
 
-		if (!connection) {
+		if (connections.length === 0) {
 			return {
 				success: true,
 				message: "No calendar connection found, skipping sync",
 			};
 		}
 
-		// Handle different actions
+		// The organization can turn the sync or a provider off. Events that are already in a
+		// calendar are still removed when the absence is.
+		const settings = await loadCalendarSyncSettings(db, organizationId);
+		const targets =
+			action === "delete"
+				? connections
+				: connections.filter(
+						(connection) =>
+							settings.autoSyncOnApproval && isProviderEnabled(settings, connection.provider),
+					);
+		if (targets.length === 0) {
+			return {
+				success: true,
+				message: "Calendar sync is turned off by the organization, skipping sync",
+			};
+		}
+
+		const results: JobResult[] = [];
+		for (const connection of targets) {
+			results.push(await syncConnection(data, connection, settings));
+		}
+		// A calendar that already has the event is skipped on a retry, so one failure repeats the job.
+		return results.find((result) => !result.success) ?? results[0];
+	} catch (error) {
+		return failedJob(data, error);
+	}
+}
+
+async function syncConnection(
+	data: CalendarSyncJobData,
+	connection: typeof calendarConnection.$inferSelect,
+	settings: CalendarSyncSettings,
+): Promise<JobResult> {
+	const { absenceId, action } = data;
+	try {
 		switch (action) {
 			case "create":
-				return await handleCreate(organizationId, employeeId, absenceId, connection);
+				return await handleCreate(data, connection, settings);
 			case "update":
-				return await handleUpdate(organizationId, employeeId, absenceId, connection);
+				return await handleUpdate(data, connection, settings);
 			case "delete":
 				return await handleDelete(absenceId, connection);
 			default:
@@ -69,29 +108,28 @@ export async function processCalendarSyncJob(data: CalendarSyncJobData): Promise
 				};
 		}
 	} catch (error) {
-		logger.error(
-			{ organizationId, absenceId, employeeId, action, error },
-			"Calendar sync job failed",
-		);
-		return {
-			success: false,
-			error: error instanceof Error ? error.message : "Unknown error",
-		};
+		return failedJob(data, error);
 	}
+}
+
+function failedJob(data: CalendarSyncJobData, error: unknown): JobResult {
+	const { organizationId, absenceId, employeeId, action } = data;
+	logger.error(
+		{ organizationId, absenceId, employeeId, action, error },
+		"Calendar sync job failed",
+	);
+	return {
+		success: false,
+		error: error instanceof Error ? error.message : "Unknown error",
+	};
 }
 
 // ============================================
 // ACTION HANDLERS
 // ============================================
 
-async function handleCreate(
-	organizationId: string,
-	employeeId: string,
-	absenceId: string,
-	connection: typeof calendarConnection.$inferSelect,
-): Promise<JobResult> {
-	// Get absence with category and employee details
-	const absence = await db
+async function loadAbsence({ organizationId, employeeId, absenceId }: CalendarSyncJobData) {
+	return db
 		.select({
 			absence: absenceEntry,
 			category: absenceCategory,
@@ -113,7 +151,53 @@ async function handleCreate(
 		)
 		.limit(1)
 		.then((rows) => rows[0]);
+}
 
+/** The event as the organization wants it to read, for a new event and for a changed one. */
+function toCalendarEvent(
+	organizationId: string,
+	absence: NonNullable<Awaited<ReturnType<typeof loadAbsence>>>,
+	settings: CalendarSyncSettings,
+) {
+	return mapAbsenceToCalendarEvent(
+		{
+			id: absence.absence.id,
+			employeeId: absence.absence.employeeId,
+			startDate: absence.absence.startDate,
+			startPeriod: absence.absence.startPeriod,
+			endDate: absence.absence.endDate,
+			endPeriod: absence.absence.endPeriod,
+			status: absence.absence.status as "pending" | "approved" | "rejected",
+			notes: absence.absence.notes,
+			sickDetail: absence.absence.sickDetail,
+			category: {
+				id: absence.category.id,
+				name: absence.category.name,
+				type: absence.category.type,
+				color: absence.category.color,
+				countsAgainstVacation: absence.category.countsAgainstVacation,
+			},
+			approvedBy: absence.absence.approvedBy,
+			approvedAt: absence.absence.approvedAt,
+			rejectionReason: absence.absence.rejectionReason,
+			createdAt: absence.absence.createdAt,
+		},
+		{
+			organizationId,
+			employeeName: absence.user.name,
+			titleTemplate: settings.eventTitleTemplate,
+			descriptionTemplate: settings.eventDescriptionTemplate,
+		},
+	);
+}
+
+async function handleCreate(
+	data: CalendarSyncJobData,
+	connection: typeof calendarConnection.$inferSelect,
+	settings: CalendarSyncSettings,
+): Promise<JobResult> {
+	const { organizationId, absenceId } = data;
+	const absence = await loadAbsence(data);
 	if (!absence) {
 		return {
 			success: false,
@@ -146,34 +230,7 @@ async function handleCreate(
 	}
 
 	// Map absence to calendar event
-	const eventToCreate = mapAbsenceToCalendarEvent(
-		{
-			id: absence.absence.id,
-			employeeId: absence.absence.employeeId,
-			startDate: absence.absence.startDate,
-			startPeriod: absence.absence.startPeriod,
-			endDate: absence.absence.endDate,
-			endPeriod: absence.absence.endPeriod,
-			status: absence.absence.status as "pending" | "approved" | "rejected",
-			notes: absence.absence.notes,
-			sickDetail: absence.absence.sickDetail,
-			category: {
-				id: absence.category.id,
-				name: absence.category.name,
-				type: absence.category.type,
-				color: absence.category.color,
-				countsAgainstVacation: absence.category.countsAgainstVacation,
-			},
-			approvedBy: absence.absence.approvedBy,
-			approvedAt: absence.absence.approvedAt,
-			rejectionReason: absence.absence.rejectionReason,
-			createdAt: absence.absence.createdAt,
-		},
-		{
-			organizationId,
-			employeeName: absence.user.name,
-		},
-	);
+	const eventToCreate = toCalendarEvent(organizationId, absence, settings);
 	eventToCreate.idempotencyKey = generateZ8EventId({
 		organizationId,
 		calendarConnectionId: connection.id,
@@ -239,11 +296,11 @@ async function handleCreate(
 }
 
 async function handleUpdate(
-	organizationId: string,
-	employeeId: string,
-	absenceId: string,
+	data: CalendarSyncJobData,
 	connection: typeof calendarConnection.$inferSelect,
+	settings: CalendarSyncSettings,
 ): Promise<JobResult> {
+	const { organizationId, absenceId } = data;
 	// Get sync record
 	const syncRecord = await db.query.syncedAbsence.findFirst({
 		where: and(
@@ -254,28 +311,10 @@ async function handleUpdate(
 
 	if (!syncRecord || syncRecord.syncStatus === "deleted") {
 		// No existing sync, create instead
-		return handleCreate(organizationId, employeeId, absenceId, connection);
+		return handleCreate(data, connection, settings);
 	}
 
-	// Get updated absence
-	const absence = await db
-		.select({
-			absence: absenceEntry,
-			category: absenceCategory,
-		})
-		.from(absenceEntry)
-		.innerJoin(absenceCategory, eq(absenceEntry.categoryId, absenceCategory.id))
-		.where(
-			and(
-				eq(absenceEntry.id, absenceId),
-				eq(absenceEntry.organizationId, organizationId),
-				eq(absenceEntry.employeeId, employeeId),
-				eq(absenceCategory.organizationId, organizationId),
-			),
-		)
-		.limit(1)
-		.then((rows) => rows[0]);
-
+	const absence = await loadAbsence(data);
 	if (!absence) {
 		return {
 			success: false,
@@ -294,11 +333,13 @@ async function handleUpdate(
 
 	// Update event in external calendar
 	const provider = getCalendarProvider(connection.provider);
+	const event = toCalendarEvent(organizationId, absence, settings);
 	const updateEffect = provider.updateEvent(credentials, connection.calendarId, {
 		id: syncRecord.externalEventId,
-		title: `Out of Office - ${absence.category.name}`,
-		startDate: new Date(absence.absence.startDate),
-		endDate: new Date(absence.absence.endDate),
+		title: event.title,
+		description: event.description,
+		startDate: event.startDate,
+		endDate: event.endDate,
 		status: absence.absence.status === "rejected" ? "cancelled" : "confirmed",
 	});
 

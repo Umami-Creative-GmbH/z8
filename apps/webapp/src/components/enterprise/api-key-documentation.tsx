@@ -4,18 +4,20 @@ import { IconExternalLink } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HOSTED_DOCS_URL } from "@/lib/hosted-domain";
 
 export function ApiKeyDocumentation({ children }: { children?: ReactNode }) {
 	const { t } = useTranslate();
 
 	return (
-		<Card>
-			<CardContent className="space-y-4">
-				<h3 className="font-semibold">
+		<Card layout="split">
+			<CardHeader>
+				<CardTitle as="h3">
 					{t("settings.apiKeys.documentation.title", "Public API v1")}
-				</h3>
+				</CardTitle>
+			</CardHeader>
+			<CardContent className="space-y-4">
 				<div className="space-y-2 text-sm text-muted-foreground">
 					<p>
 						{t(

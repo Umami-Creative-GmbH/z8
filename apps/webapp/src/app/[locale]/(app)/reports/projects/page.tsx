@@ -30,9 +30,7 @@ async function ProjectReportsPageContent() {
 		return (
 			<>
 				{header}
-				<div className="flex flex-1 items-center justify-center p-6">
-					<NoEmployeeError feature={t("reports.projects.page.feature", "view project reports")} />
-				</div>
+				<NoEmployeeError feature={t("reports.projects.page.feature", "view project reports")} />
 			</>
 		);
 	}
@@ -41,18 +39,16 @@ async function ProjectReportsPageContent() {
 		return (
 			<>
 				{header}
-				<div className="flex flex-1 items-center justify-center p-6">
-					<div className="text-center">
-						<h2 className="text-xl font-semibold">
-							{t("reports.projects.page.accessDenied", "Access Denied")}
-						</h2>
-						<p className="text-muted-foreground mt-2">
-							{t(
-								"reports.projects.page.noPermission",
-								"You don't have permission to view project reports.",
-							)}
-						</p>
-					</div>
+				<div className="max-w-xl">
+					<h2 className="text-xl font-semibold">
+						{t("reports.projects.page.accessDenied", "Access Denied")}
+					</h2>
+					<p className="text-muted-foreground mt-2">
+						{t(
+							"reports.projects.page.noPermission",
+							"You don't have permission to view project reports.",
+						)}
+					</p>
 				</div>
 			</>
 		);
@@ -85,7 +81,7 @@ function ProjectReportsPageLoading() {
 	);
 }
 
-// The shared layout owns page-frame geometry; translations and access are
+// The shared layout owns page width; translations and access are
 // request reads behind the Suspense boundary.
 export default function ProjectReportsPage() {
 	return (

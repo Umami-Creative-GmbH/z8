@@ -295,7 +295,7 @@ export function WorkPolicyPresetImport({
 	if (isLoading) {
 		return (
 			<div
-				className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+				className="card-grid [--card-grid-min:24rem]"
 				aria-busy="true"
 				data-testid="work-policy-presets-loading"
 			>
@@ -344,7 +344,7 @@ export function WorkPolicyPresetImport({
 
 	return (
 		<div className="space-y-4">
-			<div className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-3 rounded-lg border bg-card p-4 @2xl/main:flex-row @2xl/main:items-center @2xl/main:justify-between">
 				<div>
 					<h2 className="font-semibold text-base">
 						{t("settings.workPolicies.presetLibrary", "Preset library")}
@@ -365,7 +365,7 @@ export function WorkPolicyPresetImport({
 				</Button>
 			</div>
 
-			<div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+			<div className="grid gap-3 @2xl/main:grid-cols-[minmax(0,28rem)_auto_auto] @2xl/main:justify-start">
 				<Input
 					aria-label={t(
 						"settings.workPolicies.searchPresets",
@@ -392,7 +392,7 @@ export function WorkPolicyPresetImport({
 					}
 				>
 					<SelectTrigger
-						className="w-full sm:w-36"
+						className="w-full @2xl/main:w-36"
 						aria-label={t(
 							"settings.workPolicies.presets.presetSource",
 							"Preset source",
@@ -419,7 +419,7 @@ export function WorkPolicyPresetImport({
 					}
 				>
 					<SelectTrigger
-						className="w-full sm:w-36"
+						className="w-full @2xl/main:w-36"
 						aria-label={t(
 							"settings.workPolicies.presets.presetCountry",
 							"Preset country",
@@ -471,7 +471,7 @@ export function WorkPolicyPresetImport({
 					</CardContent>
 				</Card>
 			) : (
-				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				<div className="card-grid [--card-grid-min:24rem]">
 					{filteredPresets.map((preset) => {
 						const source = getPresetSource(preset);
 						const isArchiving =
@@ -522,7 +522,7 @@ export function WorkPolicyPresetImport({
 										))}
 									</div>
 
-									<div className="grid gap-2">
+									<div className="grid grid-cols-1 gap-2">
 										<Button
 											size="sm"
 											aria-describedby={titleId}
@@ -535,6 +535,7 @@ export function WorkPolicyPresetImport({
 											<Button
 												variant="outline"
 												size="sm"
+												className="h-auto min-h-8 whitespace-normal"
 												aria-describedby={titleId}
 												onClick={() => openReviewDialog("copySystem", preset)}
 											>
@@ -545,7 +546,7 @@ export function WorkPolicyPresetImport({
 												)}
 											</Button>
 										) : (
-											<div className="grid grid-cols-2 gap-2">
+											<div className="flex flex-wrap gap-2 *:flex-1">
 												<Button
 													variant="outline"
 													size="sm"

@@ -156,12 +156,12 @@ export function WorkCategorySetsTable({ organizationId, canManage }: WorkCategor
 
 	return (
 		<>
-			<Card>
+			<Card layout="split">
 				<CardHeader>
-					<div className="flex flex-wrap items-start justify-between gap-4">
-						<div className="space-y-1.5">
+					<div className="flex flex-wrap items-start justify-between gap-4 @5xl/main:flex-col">
+						<div className="min-w-0 space-y-1.5">
 							<CardTitle className="flex items-center gap-2">
-								<IconTag className="size-5" aria-hidden="true" />
+								<IconTag className="size-5 shrink-0" aria-hidden="true" />
 								{t("settings.workCategories.tab.sets", "Category Sets")}
 							</CardTitle>
 							<CardDescription>
@@ -223,7 +223,7 @@ export function WorkCategorySetsTable({ organizationId, canManage }: WorkCategor
 													{set.name}
 												</span>
 											</TableCell>
-											<TableCell className="break-words text-muted-foreground">
+											<TableCell className="whitespace-normal break-words text-muted-foreground">
 												{set.description || "-"}
 											</TableCell>
 											<TableCell>

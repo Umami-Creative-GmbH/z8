@@ -34,7 +34,7 @@ export function VacationPolicyPreview({ organizationId }: { organizationId: stri
 	});
 	const result = preview.data;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="text-base">
 					{t("settings.vacation.history.previewTitle", "Policy on a date")}
@@ -48,7 +48,7 @@ export function VacationPolicyPreview({ organizationId }: { organizationId: stri
 			</CardHeader>
 			<CardContent className="space-y-4">
 				<form
-					className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]"
+					className="grid items-end gap-4 @2xl/main:grid-cols-[1fr_1fr_auto]"
 					onSubmit={(event) => {
 						event.preventDefault();
 						void form.handleSubmit();

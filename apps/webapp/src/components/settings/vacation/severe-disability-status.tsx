@@ -98,14 +98,16 @@ export function SevereDisabilityStatusCard({
 
 	if (isError)
 		return (
-			<SettingsLoadError
-				message={t(
-					"settings.vacation.severeDisability.loadFailed",
-					"The severe disability status could not be loaded.",
-				)}
-				onRetry={() => void refetch()}
-				isRetrying={isFetching}
-			/>
+			<div className="max-w-xl">
+				<SettingsLoadError
+					message={t(
+						"settings.vacation.severeDisability.loadFailed",
+						"The severe disability status could not be loaded.",
+					)}
+					onRetry={() => void refetch()}
+					isRetrying={isFetching}
+				/>
+			</div>
 		);
 	if (!data) return null;
 
@@ -119,7 +121,7 @@ export function SevereDisabilityStatusCard({
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconShieldHeart aria-hidden="true" className="size-5" />

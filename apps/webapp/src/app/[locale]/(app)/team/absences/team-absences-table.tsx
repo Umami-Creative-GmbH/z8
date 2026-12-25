@@ -224,8 +224,8 @@ function TeamAbsencesFilters({
 	const { t } = useTranslate();
 
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
-			<form className="flex w-full gap-2 sm:max-w-md" onSubmit={onSearchSubmit}>
+		<div className="flex flex-col gap-3 rounded-lg border bg-card p-3 @3xl/main:flex-row @3xl/main:items-center @3xl/main:justify-between">
+			<form className="flex w-full gap-2 @xl/main:max-w-md" onSubmit={onSearchSubmit}>
 				<div className="relative flex-1">
 					<IconSearch
 						className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -247,10 +247,10 @@ function TeamAbsencesFilters({
 				</Button>
 			</form>
 
-			<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+			<div className="flex w-full flex-col gap-2 @xl/main:flex-row @xl/main:flex-wrap @3xl/main:w-auto">
 				<Select value={data.teamId ?? "all"} onValueChange={onTeamChange} disabled={isPending}>
 					<SelectTrigger
-						className="w-full sm:w-44"
+						className="w-full @xl/main:w-44"
 						aria-label={t("team.absences.filters.teamLabel", "Filter by team")}
 					>
 						<SelectValue placeholder={t("team.absences.filters.teamPlaceholder", "Team")} />
@@ -267,7 +267,7 @@ function TeamAbsencesFilters({
 
 				<Select value={String(data.year)} onValueChange={onYearChange} disabled={isPending}>
 					<SelectTrigger
-						className="w-full sm:w-36"
+						className="w-full @xl/main:w-36"
 						aria-label={t("team.absences.filters.yearLabel", "Filter by year")}
 					>
 						<SelectValue placeholder={t("team.absences.filters.yearPlaceholder", "Year")} />
@@ -554,7 +554,7 @@ function TeamAbsencesPagination({
 	const { t } = useTranslate();
 
 	return (
-		<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+		<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 			<p className="text-muted-foreground text-sm">
 				{t("team.absences.pagination.showing", "Showing {firstItem} to {lastItem} of {total}", {
 					firstItem,
@@ -609,10 +609,10 @@ export function TeamAbsencesTableLoading() {
 				translationKey="common:loading.teamAbsences"
 				fallback="Loading team absences table"
 			/>
-			<div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:flex-row">
-				<Skeleton className="h-10 flex-1" />
-				<Skeleton className="h-10 w-full sm:w-44" />
-				<Skeleton className="h-10 w-full sm:w-36" />
+			<div className="flex flex-col gap-3 rounded-lg border bg-card p-3 @3xl/main:flex-row">
+				<Skeleton className="h-10 @3xl/main:flex-1" />
+				<Skeleton className="h-10 w-full @xl/main:w-44" />
+				<Skeleton className="h-10 w-full @xl/main:w-36" />
 			</div>
 			<div className="space-y-3 rounded-lg border bg-card p-4">
 				<Skeleton className="h-10 w-full" />

@@ -127,7 +127,6 @@ describe("combined Approval settings access and tabs", () => {
 	it("composes all seven panels for an org admin who manages approvals", async () => {
 		const page = await content(ApprovalSettingsPage());
 		expect(page.key).toBe("org-1");
-		expect(page.props.measure).toBe(true);
 		expect(tabValues(page)).toEqual([
 			"policies",
 			"groups",
@@ -180,12 +179,12 @@ describe("combined Approval settings access and tabs", () => {
 		expect(mocks.loadApprovalSettings).not.toHaveBeenCalled();
 	});
 
-	it("renders one page heading inside the shared measured frame with horizontal tab scrolling and lazy panels", async () => {
+	it("renders one page heading inside the standard page width with horizontal tab scrolling and lazy panels", async () => {
 		const { container } = render(await content(ApprovalSettingsPage()));
 		const headings = screen.getAllByRole("heading", { level: 1 });
 		expect(headings).toHaveLength(1);
 		expect(headings[0]?.textContent).toBe("Approval");
-		expect(container.querySelector(".page-frame .page-measure")).toBeTruthy();
+		expect(container.querySelector(".page-standard h1")).toBeTruthy();
 
 		const tablist = screen.getByRole("tablist", { name: "Approval" });
 		expect(tablist.parentElement?.className).toContain("max-w-full");

@@ -34,7 +34,7 @@ export function DrivingLicenceTeamTabs({
 	const { active, select, mounted } = useLinkedTabs(tabs);
 
 	return (
-		<div className="page-frame flex min-w-0 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-col gap-6">
 			<PageHeader
 				title={<DrivingLicencePageTitle kind="team" />}
 				description={t(

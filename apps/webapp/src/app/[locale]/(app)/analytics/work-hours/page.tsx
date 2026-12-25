@@ -256,7 +256,7 @@ function WorkHours() {
 
 			{!loading && workHoursData && (
 				<>
-					<div className="grid min-w-0 gap-6 xl:grid-cols-2">
+					<div className="grid min-w-0 gap-6 @4xl/main:grid-cols-2">
 						<DailyWorkHoursCard data={workHoursData.distribution} t={t} />
 						<VarianceTrendCard data={workHoursData.distribution} t={t} />
 					</div>

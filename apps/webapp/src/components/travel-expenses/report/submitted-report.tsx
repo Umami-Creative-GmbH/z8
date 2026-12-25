@@ -17,6 +17,7 @@ import { TravelExpenseLoadError } from "../travel-expense-load-error";
 import { ExpenseSummaryList, TripSummaryList } from "./expense-summary-list";
 import { formatRecordedInstant } from "./format";
 import { AdjustmentNotice, ReportAdjustmentsPanel } from "./report-adjustments";
+import { ReportColumns } from "./report-columns";
 import { ReportHeader } from "./report-header";
 import { useReportQueryKey } from "./report-read-scope";
 import { ReopenedNotice, ReopenReportPanel } from "./report-reopen";
@@ -172,28 +173,42 @@ export function SubmittedTravelExpenseReport({
 			<SubmissionNotices reportId={reportId} data={data} latest={latest} />
 			<DecisionNotice decision={data.decision} />
 
-			{data.facts.trip && <SubmittedTrip trip={data.facts.trip} />}
-			<SubmittedExpenses
-				maxReceiptBytes={maxReceiptBytes}
-				reportId={reportId}
-				data={data}
-				refreshSubmission={() => queryClient.invalidateQueries({ queryKey, exact: true })}
-			/>
-			<ReportTotals
-				id={`${reportId}-submitted`}
-				totals={{ ...data.facts.totals, excludedItemCount: 0 }}
-			/>
-			{latest && data.status === "approved" && (
-				<ApprovedReportPanels reportId={reportId} access={data.access} />
-			)}
-			<SubmissionHistory reportId={reportId} data={data} />
-			{data.cycles.length > 1 && (
-				<SubmissionCycleLinks
+			<ReportColumns
+				side={
+					<>
+						<ReportTotals
+							id={`${reportId}-submitted`}
+							totals={{ ...data.facts.totals, excludedItemCount: 0 }}
+						/>
+						{latest && data.status === "approved" && (
+							<ApprovedReportSettlement reportId={reportId} access={data.access} />
+						)}
+					</>
+				}
+				after={
+					<>
+						{latest && data.status === "approved" && data.access === "owner" && (
+							<ReportAdjustmentsPanel key={reportId} reportId={reportId} />
+						)}
+						<SubmissionHistory reportId={reportId} data={data} />
+						{data.cycles.length > 1 && (
+							<SubmissionCycleLinks
+								reportId={reportId}
+								cycles={data.cycles}
+								current={data.submissionCycle}
+							/>
+						)}
+					</>
+				}
+			>
+				{data.facts.trip && <SubmittedTrip trip={data.facts.trip} />}
+				<SubmittedExpenses
+					maxReceiptBytes={maxReceiptBytes}
 					reportId={reportId}
-					cycles={data.cycles}
-					current={data.submissionCycle}
+					data={data}
+					refreshSubmission={() => queryClient.invalidateQueries({ queryKey, exact: true })}
 				/>
-			)}
+			</ReportColumns>
 		</div>
 	);
 }
@@ -429,8 +444,8 @@ function SubmittedExpenses({
 	);
 }
 
-/** After approval: the settlement, reopening for reviewers, the owner's adjustments. */
-function ApprovedReportPanels({
+/** After approval: the settlement and, for reviewers, reopening. */
+function ApprovedReportSettlement({
 	reportId,
 	access,
 }: {
@@ -443,7 +458,6 @@ function ApprovedReportPanels({
 			    including a reviewer who also has finance permission. */}
 			<SettlementPanel source={{ type: "report", id: reportId }} />
 			{access !== "owner" && <ReopenReportPanel reportId={reportId} />}
-			{access === "owner" && <ReportAdjustmentsPanel key={reportId} reportId={reportId} />}
 		</>
 	);
 }
