@@ -146,6 +146,27 @@ describe("PlatformAnalyticsCharts", () => {
 		]);
 	});
 
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", records: "1.204", mrr: "304 €", cents: "16,50 €" },
+		{ language: "en", records: "1,204", mrr: "€304", cents: "€16.50" },
+	])(
+		"shows numbers and euro amounts in the page language ($language)",
+		({ language, records, mrr, cents }) => {
+			page.language = language;
+			const data = createAnalyticsData();
+			const { container, rerender } = render(<PlatformAnalyticsCharts data={data} />);
+			const text = () => container.textContent?.replace(/\s/g, " ");
+
+			expect(text()).toContain(`Operations summary: ${records} time records.`);
+			expect(text()).toContain(`Commercial summary: 76 seats and ${mrr} estimated MRR.`);
+			expect(screen.getByText(records)).toBeTruthy();
+
+			rerender(<PlatformAnalyticsCharts data={{ ...data, kpis: { ...data.kpis, mrr: 16.5 } }} />);
+			expect(text()).toContain(`Commercial summary: 76 seats and ${cents} estimated MRR.`);
+		},
+	);
+
 	it("shows cents of an MRR with yearly kiosk seats instead of rounding to whole euros", () => {
 		const data = createAnalyticsData();
 		render(<PlatformAnalyticsCharts data={{ ...data, kpis: { ...data.kpis, mrr: 16.5 } }} />);
