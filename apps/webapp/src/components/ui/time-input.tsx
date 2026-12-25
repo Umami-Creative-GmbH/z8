@@ -22,7 +22,7 @@ import {
 	timeFormatToPickerType,
 } from "@/lib/user-preferences/time-format";
 import { cn } from "@/lib/utils";
-import { parsePastedTime } from "./parse-pasted-time";
+import { parsePastedTime, startsLikePeriod } from "./parse-pasted-time";
 import { useTimePickerLabels } from "./use-time-picker-labels";
 
 type TimeInputProps = Omit<
@@ -112,6 +112,17 @@ function formatTypedTimeInput(value: string): string {
 	}
 
 	return `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
+/** A time followed by a letter, such as the first one of a period (`5:30P`). */
+const TIME_THEN_LETTER = /^\s*(?:\d{1,2}[:.]\d{2}|\d{4}).*\p{L}/u;
+
+/** Digits with at most one separator, whole or partial, such as `14:3`. The mask reads these. */
+const PLAIN_TIME = /^\s*(?:\d{0,4}|\d{0,2}[:.]\d{0,2})\s*$/;
+
+/** Whether text says something the mask would drop, so that it could read a different time. */
+function isMoreThanPlainTime(text: string): boolean {
+	return !PLAIN_TIME.test(text) && /[\d\p{L}]/u.test(text);
 }
 
 /** `8:00` as `08:00`; anything else unchanged. */
@@ -214,15 +225,15 @@ function TimeInput({
 	const [period, setPeriod] = useState<Period>(() =>
 		getPeriodFromTime(value ?? defaultValue),
 	);
+	/** The field shows text as entered, unmasked, because it is not one whole time. */
+	const [isDraft, setIsDraft] = useState(false);
 	// The picker parses this value, so its period stays AM or PM in every language.
 	const pickerAnchorValue =
-		typeof displayValue === "string" &&
-		displayValue !== "" &&
-		pickerFormat === "12h"
-			? `${padHour(displayValue)} ${period}`
-			: typeof displayValue === "string"
-				? padHour(displayValue)
-				: "";
+		typeof displayValue !== "string" || displayValue === "" || isDraft
+			? ""
+			: pickerFormat === "12h"
+				? `${padHour(displayValue)} ${period}`
+				: padHour(displayValue);
 
 	useLayoutEffect(() => {
 		onChangeRef.current = onChange;
@@ -256,6 +267,7 @@ function TimeInput({
 		const timeout = window.setTimeout(() => {
 			setDisplayValue(nextDisplayValue);
 			setPeriod(nextPeriod);
+			setIsDraft(false);
 		}, 0);
 
 		return () => window.clearTimeout(timeout);
@@ -294,6 +306,7 @@ function TimeInput({
 					startTransition(() => {
 						setDisplayValue(formatTimeForMaskedInput(nextValue, pickerFormat));
 						setPeriod(getPeriodFromTime(nextValue));
+						setIsDraft(false);
 					});
 					emitPickerChange(nextValue);
 				},
@@ -305,7 +318,43 @@ function TimeInput({
 		return () => picker.destroy({ keepInputValue: true });
 	}, [modalRootId, pickerFormat, pickerLabels]);
 
-	function handleMaskedValueChange(nextRawDisplayValue: string) {
+	function readWholeTime(text: string): string | null {
+		return parsePastedTime(text, {
+			timeFormat: pickerFormat,
+			currentPeriod: period,
+			labels: dayPeriods,
+		});
+	}
+
+	function showWholeTime(time: string) {
+		setDisplayValue(formatTimeForMaskedInput(time, pickerFormat));
+		setPeriod(getPeriodFromTime(time));
+		setIsDraft(false);
+		emitChange(time);
+	}
+
+	/** Keeps the text visible as entered and stores nothing, rather than a time it does not say. */
+	function showDraft(text: string) {
+		setDisplayValue(text);
+		setIsDraft(true);
+		emitChange("");
+	}
+
+	/**
+	 * Typing is masked until a letter follows a time or a period starts the text. From then on the
+	 * text is a draft, until it is one whole time or a plain partial one.
+	 */
+	function handleTextChange(nextRawDisplayValue: string) {
+		if (
+			isDraft ||
+			TIME_THEN_LETTER.test(nextRawDisplayValue) ||
+			startsLikePeriod(nextRawDisplayValue, dayPeriods)
+		) {
+			const wholeTime = readWholeTime(nextRawDisplayValue);
+			if (wholeTime) return showWholeTime(wholeTime);
+			if (!PLAIN_TIME.test(nextRawDisplayValue)) return showDraft(nextRawDisplayValue);
+		}
+		setIsDraft(false);
 		const nextDisplayValue = formatTypedTimeInput(nextRawDisplayValue);
 		setDisplayValue(nextDisplayValue);
 		const nextValue = parseMaskedTime(nextDisplayValue, pickerFormat, period);
@@ -320,22 +369,22 @@ function TimeInput({
 		props.onBlur?.(event);
 	}
 
-	/** A pasted whole time replaces the field and sets the period; other text is masked like typing. */
+	/**
+	 * A pasted whole time replaces the field and sets the period. A plain partial time is masked like
+	 * typing; any other text replaces the field as a draft.
+	 */
 	function handlePaste(event: React.ClipboardEvent<HTMLInputElement>) {
 		props.onPaste?.(event);
 		if (event.defaultPrevented || props.disabled) return;
 
-		const pastedTime = parsePastedTime(event.clipboardData.getData("text"), {
-			timeFormat: pickerFormat,
-			currentPeriod: period,
-			labels: dayPeriods,
-		});
-		if (!pastedTime) return;
+		// The field has one line, so line breaks become spaces.
+		const text = event.clipboardData.getData("text").replace(/\s+/g, " ").trim();
+		const pastedTime = readWholeTime(text);
+		if (!pastedTime && !isMoreThanPlainTime(text)) return;
 
 		event.preventDefault();
-		setDisplayValue(formatTimeForMaskedInput(pastedTime, pickerFormat));
-		setPeriod(getPeriodFromTime(pastedTime));
-		emitChange(pastedTime);
+		if (pastedTime) showWholeTime(pastedTime);
+		else showDraft(text);
 	}
 
 	function handlePeriodToggle() {
@@ -368,9 +417,7 @@ function TimeInput({
 					data-slot="time-input-field"
 					inputMode={props.inputMode ?? "numeric"}
 					onBlur={handleBlur}
-					onChange={(event) =>
-						handleMaskedValueChange(event.currentTarget.value)
-					}
+					onChange={(event) => handleTextChange(event.currentTarget.value)}
 					onPaste={handlePaste}
 					ref={inputRef}
 					type="text"

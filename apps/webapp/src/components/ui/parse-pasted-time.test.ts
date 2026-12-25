@@ -49,6 +49,13 @@ describe("parsePastedTime", () => {
 		expect(parse("8:00", { currentPeriod: "PM", timeFormat: "24h" })).toBe("08:00");
 	});
 
+	it("reads the German Uhr after a time like no word at all", () => {
+		expect(parse("17:30 Uhr", { locale: "de" })).toBe("17:30");
+		expect(parse("17.30 uhr", { locale: "de", timeFormat: "24h" })).toBe("17:30");
+		expect(parse("5:30 Uhr", { locale: "de", timeFormat: "24h" })).toBe("05:30");
+		expect(parse("5:30 Uhr", { locale: "de", currentPeriod: "PM" })).toBe("17:30");
+	});
+
 	it("reads the app language's period before or after the time, and English in every language", () => {
 		expect(parse("ÖS 5:30", { locale: "tr" })).toBe("17:30");
 		expect(parse("5:30 μ.μ.", { locale: "el" })).toBe("17:30");
@@ -65,7 +72,9 @@ describe("parsePastedTime", () => {
 		"17:60",
 		"17:30 PM",
 		"0:30 AM",
-		"5:30 Uhr",
+		"Uhr",
+		"5:30 PM Uhr",
+		"5:30 h",
 		"AM 5:30 PM",
 		"5:30 - 6:30",
 		"05.10.2026",

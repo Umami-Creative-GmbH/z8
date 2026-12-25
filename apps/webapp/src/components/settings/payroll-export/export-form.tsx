@@ -450,7 +450,7 @@ function DateSection({
 					</TabsTrigger>
 				</TabsList>
 				<TabsContent value="month" className="space-y-4 pt-4">
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 @xl/main:grid-cols-2">
 						<NumberSelect
 							label={t("settings.payrollExport.export.year", "Year")}
 							value={year}
@@ -466,7 +466,7 @@ function DateSection({
 					</div>
 				</TabsContent>
 				<TabsContent value="custom" className="space-y-4 pt-4">
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 @xl/main:grid-cols-2">
 						<div className="space-y-2">
 							<Label>{t("settings.payrollExport.export.startDate", "Start Date")}</Label>
 							<DatePicker value={start} onChange={onStartChange} />
@@ -575,7 +575,7 @@ function FiltersSection({
 					)}
 				</p>
 			)}
-			<div className="grid gap-4 md:grid-cols-3">
+			<div className="grid gap-4 @2xl/main:grid-cols-3">
 				<EmployeeMultiSelect
 					label={t("settings.payrollExport.export.employees", "Employees")}
 					placeholder={t("settings.payrollExport.export.allEmployees", "All Employees")}

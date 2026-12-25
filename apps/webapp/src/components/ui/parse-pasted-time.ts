@@ -2,12 +2,24 @@ import type { TimeFormat } from "@/lib/user-preferences/time-format";
 
 type Period = "AM" | "PM";
 
+/** Follows a time in German and says nothing about its period. */
+const CLOCK_WORD = "uhr";
+
 /** `5:30`, `05.30`, `0530` or `05:30:00`, with an optional word before or after it. */
 const PASTED_TIME = /^(\D*?)(?:(\d{1,2})[:.](\d{2})(?::[0-5]\d)?|(\d{2})(\d{2}))(\D*)$/;
 
 /** Ignores case, dots and spaces, so `p. m.`, `p.m.` and `PM` are the same. */
 function normalizePeriod(text: string): string {
 	return text.replace(/[.\s]/g, "").toLowerCase();
+}
+
+/** Whether text starts with a period or its first letters, such as `P`, `p.m. 5` or `ÖS 5:30`. */
+export function startsLikePeriod(text: string, labels: Record<Period, string>): boolean {
+	const word = normalizePeriod(/^\s*\p{L}[\p{L}.\s]*/u.exec(text)?.[0] ?? "");
+	if (!word) return false;
+	return ["am", "pm", normalizePeriod(labels.AM), normalizePeriod(labels.PM)].some((period) =>
+		period.startsWith(word),
+	);
 }
 
 /**
@@ -33,7 +45,7 @@ export function parsePastedTime(
 	let period: Period | null = null;
 	if (word === "am" || word === normalizePeriod(labels.AM)) period = "AM";
 	else if (word === "pm" || word === normalizePeriod(labels.PM)) period = "PM";
-	else if (word !== "") return null;
+	else if (word !== "" && !(match[1] === "" && word === CLOCK_WORD)) return null;
 
 	const isTwelveHourTime = hour >= 1 && hour <= 12;
 	if (period && !isTwelveHourTime) return null;

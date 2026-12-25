@@ -77,39 +77,41 @@ export function AllowanceOverrideNotice({
 								)}
 					</p>
 				)}
-				<dl className="grid gap-x-3 gap-y-0.5 text-sm sm:grid-cols-[auto_1fr]">
-					<dt className="text-muted-foreground">
-						{t("travelExpenses.allowanceOverride.amount", "Amount")}
-					</dt>
-					<dd className="font-medium tabular-nums text-foreground">
-						{formatMoney(locale, override.amount, override.currency)}
-					</dd>
-					<dt className="text-muted-foreground">
-						{t("travelExpenses.allowanceOverride.situationLabel", "Why not calculated")}
-					</dt>
-					<dd>{allowanceSituationLabel(t, override.situation)}</dd>
-					<dt className="text-muted-foreground">
-						{t("travelExpenses.allowanceOverride.reason", "Reason")}
-					</dt>
-					<dd className="break-words">{override.reason}</dd>
-					<dt className="text-muted-foreground">
-						{t("travelExpenses.allowanceOverride.evidence", "Evidence")}
-					</dt>
-					<dd className="break-words">{override.evidence}</dd>
-					<dt className="text-muted-foreground">
-						{t("travelExpenses.allowanceOverride.basis", "Calculation")}
-					</dt>
-					<dd className="break-words">{override.calculationBasis}</dd>
-					<dt className="text-muted-foreground">
-						{t("travelExpenses.allowanceOverride.authorizedBy", "Authorized by")}
-					</dt>
-					<dd>
-						{t("travelExpenses.allowanceOverride.authorizedByValue", "{name}, {date}", {
-							name: override.authorizedBy.name,
-							date: formatRecordedInstant(locale, override.authorizedAt),
-						})}
-					</dd>
-				</dl>
+				<div className="@container w-full">
+					<dl className="grid gap-x-3 gap-y-0.5 text-sm @sm:grid-cols-[auto_1fr]">
+						<dt className="text-muted-foreground">
+							{t("travelExpenses.allowanceOverride.amount", "Amount")}
+						</dt>
+						<dd className="font-medium tabular-nums text-foreground">
+							{formatMoney(locale, override.amount, override.currency)}
+						</dd>
+						<dt className="text-muted-foreground">
+							{t("travelExpenses.allowanceOverride.situationLabel", "Why not calculated")}
+						</dt>
+						<dd>{allowanceSituationLabel(t, override.situation)}</dd>
+						<dt className="text-muted-foreground">
+							{t("travelExpenses.allowanceOverride.reason", "Reason")}
+						</dt>
+						<dd className="break-words">{override.reason}</dd>
+						<dt className="text-muted-foreground">
+							{t("travelExpenses.allowanceOverride.evidence", "Evidence")}
+						</dt>
+						<dd className="break-words">{override.evidence}</dd>
+						<dt className="text-muted-foreground">
+							{t("travelExpenses.allowanceOverride.basis", "Calculation")}
+						</dt>
+						<dd className="break-words">{override.calculationBasis}</dd>
+						<dt className="text-muted-foreground">
+							{t("travelExpenses.allowanceOverride.authorizedBy", "Authorized by")}
+						</dt>
+						<dd>
+							{t("travelExpenses.allowanceOverride.authorizedByValue", "{name}, {date}", {
+								name: override.authorizedBy.name,
+								date: formatRecordedInstant(locale, override.authorizedAt),
+							})}
+						</dd>
+					</dl>
+				</div>
 				<p className="text-muted-foreground">
 					{ordinary
 						? t(

@@ -394,7 +394,7 @@ describe("PayrollAccessForm", () => {
 
 		await user.click(screen.getByRole("button", { name: "Add payroll officer" }));
 
-		expect(screen.getByTestId("payroll-access-team-grid").className).toContain("sm:grid-cols-2");
+		expect(screen.getByTestId("payroll-access-team-grid").className).toContain("@sm:grid-cols-2");
 
 		await user.click(screen.getByTestId("payroll-access-team-team-ops"));
 

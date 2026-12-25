@@ -78,9 +78,9 @@ export function OrganizationTrackingImpact({
 				aria-label={t("organization.tracking.employee-impacts", "Employee balance impacts")}
 			>
 				{impact.employees.map((row) => (
-					<article key={row.employeeId} className="space-y-3 rounded-md border p-4">
+					<article key={row.employeeId} className="@container space-y-3 rounded-md border p-4">
 						<h3 className="font-medium">{row.employeeName}</h3>
-						<dl className="grid gap-1 text-sm sm:grid-cols-2">
+						<dl className="grid gap-1 text-sm @sm:grid-cols-2">
 							<div>
 								<dt className="text-muted-foreground">
 									{t("organization.tracking.old-boundary", "Current calculation start")}

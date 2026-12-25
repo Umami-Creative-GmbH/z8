@@ -100,57 +100,63 @@ export function TaxTreatmentFields({
 	const rated = isRatedTaxTreatment(value.kind);
 
 	return (
-		<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-			<div className="flex-1 space-y-2">
-				<Label htmlFor={`${id}-kind`}>
-					{t("settings.billableTime.accounting.tax.kind", "Tax treatment")}
-				</Label>
-				<Select
-					value={value.kind}
-					disabled={disabled}
-					onValueChange={(kind) => {
-						if (!isTaxTreatmentKind(kind)) return;
-						onChange({
-							kind,
-							rate: isRatedTaxTreatment(kind) ? (DEFAULT_RATES[kind] ?? value.rate) : "",
-						});
-					}}
-				>
-					<SelectTrigger id={`${id}-kind`} className="w-full" aria-invalid={hasError || undefined}>
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						{TAX_TREATMENT_KINDS.map((kind) => (
-							<SelectItem key={kind} value={kind}>
-								{labelFor(kind)}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-			</div>
-			{rated && (
-				<div className="space-y-2 sm:w-32">
-					<Label htmlFor={`${id}-rate`}>
-						{t("settings.billableTime.accounting.tax.rate", "VAT rate")}
+		<div className="@container">
+			<div className="flex flex-col gap-3 @sm:flex-row @sm:items-end">
+				<div className="flex-1 space-y-2">
+					<Label htmlFor={`${id}-kind`}>
+						{t("settings.billableTime.accounting.tax.kind", "Tax treatment")}
 					</Label>
-					<div className="relative">
-						<Input
-							id={`${id}-rate`}
-							inputMode="decimal"
-							autoComplete="off"
-							value={value.rate}
-							disabled={disabled}
+					<Select
+						value={value.kind}
+						disabled={disabled}
+						onValueChange={(kind) => {
+							if (!isTaxTreatmentKind(kind)) return;
+							onChange({
+								kind,
+								rate: isRatedTaxTreatment(kind) ? (DEFAULT_RATES[kind] ?? value.rate) : "",
+							});
+						}}
+					>
+						<SelectTrigger
+							id={`${id}-kind`}
+							className="w-full"
 							aria-invalid={hasError || undefined}
-							onChange={(event) => onChange({ ...value, rate: event.target.value })}
-							onBlur={onBlur}
-							className="pr-8"
-						/>
-						<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
-							%
-						</span>
-					</div>
+						>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{TAX_TREATMENT_KINDS.map((kind) => (
+								<SelectItem key={kind} value={kind}>
+									{labelFor(kind)}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				</div>
-			)}
+				{rated && (
+					<div className="space-y-2 @sm:w-32">
+						<Label htmlFor={`${id}-rate`}>
+							{t("settings.billableTime.accounting.tax.rate", "VAT rate")}
+						</Label>
+						<div className="relative">
+							<Input
+								id={`${id}-rate`}
+								inputMode="decimal"
+								autoComplete="off"
+								value={value.rate}
+								disabled={disabled}
+								aria-invalid={hasError || undefined}
+								onChange={(event) => onChange({ ...value, rate: event.target.value })}
+								onBlur={onBlur}
+								className="pr-8"
+							/>
+							<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
+								%
+							</span>
+						</div>
+					</div>
+				)}
+			</div>
 		</div>
 	);
 }

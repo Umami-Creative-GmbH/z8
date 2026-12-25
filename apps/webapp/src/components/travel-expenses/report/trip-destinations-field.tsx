@@ -62,7 +62,7 @@ export function TripDestinationsField({
 						{destinationsField.state.value.map((destination, index) => {
 							const number = index + 1;
 							return (
-								<li key={destination.key} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+								<li key={destination.key} className="grid gap-2 @xl/main:grid-cols-[1fr_1fr_auto]">
 									<form.Field name={`destinations[${index}].place`}>
 										{(field) => (
 											<Input

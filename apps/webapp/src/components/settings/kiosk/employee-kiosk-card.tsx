@@ -198,7 +198,7 @@ function KioskPinSection({
 				</div>
 			)}
 
-			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:flex-wrap">
 				{!state.hasPin ? (
 					<Button onClick={() => pinMutation.mutate("issue")} disabled={busy}>
 						{pinMutation.isPending && <IconLoader2 className="mr-2 size-4 animate-spin" />}

@@ -94,7 +94,6 @@ const PURE_LUXON_LEGACY_ALLOWLIST = [
 	"components/organization/members-table.tsx",
 	"components/organization/organization-danger-zone-card.tsx",
 	"components/organization/organization-deletion-banner.tsx",
-	"components/time-tracking/project-selector.tsx",
 	"lib/absences/date-utils.ts",
 	"lib/absences/duration.ts",
 	"lib/analytics/approval-performance.ts",

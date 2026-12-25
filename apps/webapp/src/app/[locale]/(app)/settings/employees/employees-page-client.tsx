@@ -194,7 +194,7 @@ function EmployeeAdministration(props: EmployeeAdministrationProps) {
 						</TabsContent>
 
 						<TabsContent value="invitations" className="space-y-4" keepMounted>
-							<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+							<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 								<div>
 									<h2 className="text-lg font-semibold">
 										{t("settings.employees.invitations.title", "Invitations")}
@@ -439,7 +439,7 @@ function EmployeeDirectoryTab(props: {
 
 	return (
 		<Card>
-			<CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<CardHeader className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<div>
 					<CardTitle>{t("settings.employees.directory.title", "Employee Directory")}</CardTitle>
 					<CardDescription aria-live="polite">

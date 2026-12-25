@@ -189,7 +189,7 @@ export function KioskBadgeSection({
 				</p>
 			)}
 
-			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:flex-wrap">
 				<BadgeButtons
 					badge={badge}
 					confirming={confirming}
@@ -224,7 +224,7 @@ function IssuedBadgeFile({
 					"Save the PDF now: Z8 cannot show this badge again. You can reprint a saved copy. If the file or the badge is lost, replace the badge.",
 				)}
 			</p>
-			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:flex-wrap">
 				<Button asChild>
 					<a href={issued.url} download={issued.filename}>
 						<IconDownload className="mr-2 size-4" aria-hidden="true" />

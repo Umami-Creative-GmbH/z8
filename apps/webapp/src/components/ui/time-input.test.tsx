@@ -711,6 +711,226 @@ describe("TimeInput", () => {
 		});
 	});
 
+	describe("text that is not one whole time", () => {
+		function DraftTimeInput({
+			start,
+			timeFormat,
+			language,
+		}: {
+			start: string;
+			timeFormat: "12h" | "24h";
+			language: string;
+		}) {
+			const [value, setValue] = useState(start);
+			const [tolgee] = useState(() => createTestTolgee(language));
+			return (
+				<TolgeeProvider tolgee={tolgee}>
+					<TimeInput
+						aria-label="Start time"
+						onChange={(event) => setValue(event.target.value)}
+						timeFormat={timeFormat}
+						value={value}
+					/>
+					<output aria-label="Submitted time">{value}</output>
+				</TolgeeProvider>
+			);
+		}
+		const field = () => screen.getByLabelText<HTMLInputElement>("Start time");
+		const submitted = () => screen.getByLabelText("Submitted time").textContent;
+		/** The parent's echo is applied in a timeout, so wait before reading the field. */
+		const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+		const paste = (text: string) =>
+			fireEvent.paste(field(), { clipboardData: { getData: () => text } });
+
+		it.each([
+			{ timeFormat: "24h", language: "en", keys: "5:30 PM", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "en", keys: "5:30 am", shown: "05:30", stored: "05:30" },
+			{ timeFormat: "24h", language: "en", keys: "5:30 p.m.", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "en", keys: "0530 PM", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "en", keys: "12:00 AM", shown: "00:00", stored: "00:00" },
+			{ timeFormat: "24h", language: "tr", keys: "5:30 ÖS", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "tr", keys: "5:30 pm", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "12h", language: "en", keys: "5:30 PM", shown: "05:30", stored: "17:30" },
+			{ timeFormat: "12h", language: "tr", keys: "5:30 ÖS", shown: "05:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "en", keys: "5:30 P", shown: "5:30P", stored: "" },
+			{ timeFormat: "12h", language: "en", keys: "5:30 P", shown: "5:30P", stored: "" },
+			{ timeFormat: "24h", language: "tr", keys: "5:30 Ö", shown: "5:30Ö", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "5:30 PMx", shown: "17:30x", stored: "" },
+			{ timeFormat: "12h", language: "en", keys: "5:30 PMx", shown: "05:30x", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "5:30 amx", shown: "05:30x", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "17:30 PM", shown: "17:30PM", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "x5b:3c0", shown: "5:30", stored: "05:30" },
+			{ timeFormat: "24h", language: "en", keys: "PM 5:30", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "12h", language: "en", keys: "PM 5:30", shown: "05:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "en", keys: "am 5:30", shown: "05:30", stored: "05:30" },
+			{ timeFormat: "24h", language: "en", keys: "p.m. 0530", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "tr", keys: "ÖS 5:30", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "12h", language: "tr", keys: "ÖS 5:30", shown: "05:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "en", keys: "PM 5:3", shown: "PM 5:3", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "PM 17:30", shown: "PM 17:30", stored: "" },
+			{ timeFormat: "24h", language: "de", keys: "17:30 Uhr", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "de", keys: "8:00 Uhr", shown: "08:00", stored: "08:00" },
+		] as const)(
+			"reads typed $keys in the $timeFormat setting ($language)",
+			async ({ timeFormat, language, keys, shown, stored }) => {
+				const user = userEvent.setup();
+				render(<DraftTimeInput language={language} start="" timeFormat={timeFormat} />);
+
+				await user.type(field(), keys);
+				await settle();
+
+				expect(field().value).toBe(shown);
+				expect(submitted()).toBe(stored);
+				if (timeFormat === "12h" && stored === "17:30") {
+					expect(screen.getByText(language === "tr" ? "ÖS" : "PM")).toBeTruthy();
+				}
+			},
+		);
+
+		it("reads a period typed in front of the shown time", async () => {
+			const user = userEvent.setup();
+			render(<DraftTimeInput language="en" start="05:30" timeFormat="24h" />);
+
+			await user.type(field(), "PM ", { initialSelectionStart: 0, initialSelectionEnd: 0 });
+			await settle();
+
+			expect(submitted()).toBe("17:30");
+		});
+
+		it("stores the time again once the added letters are deleted", async () => {
+			const user = userEvent.setup();
+			render(<DraftTimeInput language="en" start="" timeFormat="24h" />);
+
+			await user.type(field(), "5:30 PMx");
+			expect(submitted()).toBe("");
+			await user.keyboard("{Backspace}");
+			await settle();
+
+			expect(field().value).toBe("17:30");
+			expect(submitted()).toBe("17:30");
+		});
+
+		it("keeps an unfinished period after leaving the field and gives the picker no text", async () => {
+			const user = userEvent.setup();
+			render(<DraftTimeInput language="en" start="" timeFormat="12h" />);
+
+			await user.type(field(), "5:30 P");
+			await user.tab();
+			await settle();
+
+			expect(field().value).toBe("5:30P");
+			expect(submitted()).toBe("");
+			expect(instances[0]?.input.value).toBe("");
+		});
+
+		it.each([
+			{ text: "5:30 PM CET", draft: "5:30 PM CET" },
+			{ text: "05:30 PM CET", draft: "05:30 PM CET" },
+			{ text: "5:30 PM - 6:00 PM", draft: "5:30 PM - 6:00 PM" },
+			{ text: "8:00 - 17:00", draft: "8:00 - 17:00" },
+			{ text: "08 - 17", draft: "08 - 17" },
+			{ text: "1.5.26", draft: "1.5.26" },
+			{ text: "2026-12-25 17:30", draft: "2026-12-25 17:30" },
+			{ text: " 5:30\n6:00\n", draft: "5:30 6:00" },
+			{ text: "noon", draft: "noon" },
+		])("shows a pasted $text and stores nothing", async ({ text, draft }) => {
+			for (const timeFormat of ["24h", "12h"] as const) {
+				for (const language of ["en", "tr"]) {
+					const { unmount } = render(
+						<DraftTimeInput language={language} start="09:00" timeFormat={timeFormat} />,
+					);
+
+					expect(paste(text)).toBe(false);
+					await settle();
+
+					expect(field().value).toBe(draft);
+					expect(submitted()).toBe("");
+					unmount();
+				}
+			}
+		});
+
+		it.each([
+			{ timeFormat: "24h", shown: "17:30" },
+			{ timeFormat: "12h", shown: "05:30" },
+		] as const)(
+			"stores a pasted time in the $timeFormat setting after the rest is deleted",
+			async ({ timeFormat, shown }) => {
+				const user = userEvent.setup();
+				render(<DraftTimeInput language="en" start="09:00" timeFormat={timeFormat} />);
+				paste("5:30 PM CET");
+				await settle();
+
+				await user.type(field(), "{Backspace}{Backspace}");
+				expect(field().value).toBe("5:30 PM C");
+				expect(submitted()).toBe("");
+				await user.keyboard("{Backspace}");
+
+				expect(field().value).toBe(shown);
+				expect(submitted()).toBe("17:30");
+			},
+		);
+
+		it.each([
+			{ text: "17:30 CET", removed: 3, shown: "05:30", stored: "17:30" },
+			{ text: "8.15 CET", removed: 3, shown: "08:15", stored: "08:15" },
+		])(
+			"reads $text without its last letters like a pasted time in the 12h setting",
+			async ({ text, removed, shown, stored }) => {
+				const user = userEvent.setup();
+				render(<DraftTimeInput language="en" start="09:00" timeFormat="12h" />);
+				paste(text);
+				await user.type(field(), "{Backspace}".repeat(removed));
+				await settle();
+
+				expect(field().value).toBe(shown);
+				expect(submitted()).toBe(stored);
+			},
+		);
+		it("never reads part of a pasted date as the time while it is edited", async () => {
+			const user = userEvent.setup();
+			render(<DraftTimeInput language="en" start="09:00" timeFormat="24h" />);
+			paste("2026-12-25 17:30");
+			await settle();
+
+			await user.type(field(), "{Backspace}");
+			expect(field().value).toBe("2026-12-25 17:3");
+			expect(submitted()).toBe("");
+			await user.type(field(), "0");
+			field().setSelectionRange(0, "2026-12-25 ".length);
+			await user.keyboard("{Delete}");
+
+			expect(field().value).toBe("17:30");
+			expect(submitted()).toBe("17:30");
+		});
+
+		it("masks digits again after a draft is replaced or cleared", async () => {
+			const user = userEvent.setup();
+			render(<DraftTimeInput language="en" start="09:00" timeFormat="24h" />);
+			paste("5:30 PM CET");
+			await user.clear(field());
+			expect(field().value).toBe("");
+			await user.type(field(), "0800");
+
+			expect(field().value).toBe("08:00");
+			expect(submitted()).toBe("08:00");
+		});
+
+		it("replaces a draft when the picker confirms a time", async () => {
+			const user = userEvent.setup();
+			render(<DraftTimeInput language="en" start="09:00" timeFormat="24h" />);
+			paste("2026-12-25 17:30");
+			act(() => {
+				instances[0]?.options.callbacks?.onConfirm?.({ hour: "14", minutes: "30" });
+			});
+			expect(field().value).toBe("14:30");
+
+			await user.type(field(), "{Backspace}-0");
+			expect(field().value).toBe("14:30");
+			expect(submitted()).toBe("14:30");
+		});
+	});
+
 	it("emits an empty string when clearing a populated time", () => {
 		const handleChange = vi.fn();
 		render(

@@ -2,7 +2,6 @@
 
 import { IconBriefcase, IconLoader2 } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
-import { DateTime } from "luxon";
 import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import {
@@ -13,8 +12,12 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useFormattingLocale } from "@/hooks/use-formatting-locale";
+import { systemClock } from "@/lib/datetime/temporal-core";
+import { formatPlainDate } from "@/lib/datetime/temporal-format";
+import { daysUntilProjectDeadline, projectDeadlineDay } from "@/lib/projects/project-deadline-days";
 import { type AssignedProject, useAssignedProjects } from "@/lib/query/use-assigned-projects";
 import { cn } from "@/lib/utils";
+import { useOrganizationTimezone } from "@/stores/organization-settings-store";
 import { ClockChoiceReadError } from "./clock-choice-read-error";
 import { writeLastProjectId } from "./selection-preferences";
 
@@ -169,12 +172,13 @@ function ProjectOption({
 	compact?: boolean;
 }) {
 	const locale = useFormattingLocale();
+	const timeZone = useOrganizationTimezone();
 	if (!project) {
 		return <span>{unknownLabel}</span>;
 	}
 
 	const budgetBadge = getBudgetBadge(project);
-	const deadlineBadge = getDeadlineBadge(project, locale);
+	const deadlineBadge = getDeadlineBadge(project, locale, timeZone);
 	const hasBadges = budgetBadge || deadlineBadge;
 
 	return (
@@ -203,8 +207,9 @@ function ProjectOption({
 function ProjectDetails({ project }: { project: AssignedProject }) {
 	const { t } = useTranslate();
 	const locale = useFormattingLocale();
+	const timeZone = useOrganizationTimezone();
 	const budgetBadge = getBudgetBadge(project);
-	const deadlineBadge = getDeadlineBadge(project, locale);
+	const deadlineBadge = getDeadlineBadge(project, locale, timeZone);
 
 	if (!budgetBadge && !deadlineBadge) return null;
 
@@ -248,22 +253,27 @@ function getBudgetBadge(project: AssignedProject): { text: string; color: string
 	return { text: `${pct}% · ${hrs}h ${suffix}`, color };
 }
 
+/** The deadline day and the days left from today in the organization's timezone, not the viewer's. */
 function getDeadlineBadge(
 	project: AssignedProject,
 	locale: string,
+	timeZone: string,
 ): { text: string; color: string } | null {
 	if (!project.deadline) return null;
 
-	const dt = DateTime.fromISO(project.deadline);
-	const now = DateTime.now();
-	const diffDays = Math.ceil(dt.diff(now, "days").days);
+	const deadline = new Date(project.deadline);
+	const diffDays = daysUntilProjectDeadline({
+		deadline,
+		now: systemClock.nowInstant(),
+		timeZone,
+	});
 
 	let color = "text-green-600 dark:text-green-400";
 	if (diffDays < 0) color = "text-red-600 dark:text-red-400";
 	else if (diffDays <= 7) color = "text-amber-600 dark:text-amber-400";
 	else if (diffDays <= 14) color = "text-yellow-600 dark:text-yellow-400";
 
-	const dateStr = dt.toLocaleString({ month: "short", day: "numeric" }, { locale });
+	const dateStr = formatPlainDate(projectDeadlineDay(deadline), locale, "monthDay");
 	const daysStr =
 		diffDays < 0
 			? `${Math.abs(diffDays)}d overdue`

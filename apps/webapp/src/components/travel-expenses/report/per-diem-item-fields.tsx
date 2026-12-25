@@ -147,7 +147,7 @@ function PerDiemTimeFields({
 }) {
 	return (
 		// The zone gets its own row: its labels do not fit a third column of the editor card.
-		<div className="grid gap-4 sm:grid-cols-2">
+		<div className="grid gap-4 @xl/main:grid-cols-2">
 			<form.Field name={dateName}>
 				{(field) => (
 					<TFormItem>
@@ -183,7 +183,7 @@ function PerDiemTimeFields({
 			</form.Field>
 			<form.Field name={zoneName}>
 				{(field) => (
-					<TFormItem className="sm:col-span-2">
+					<TFormItem className="@xl/main:col-span-2">
 						<TFormLabel hasError={!!fieldError(zoneName)}>{labels.zone}</TFormLabel>
 						<TFormControl hasError={!!fieldError(zoneName)}>
 							<TimezonePicker value={field.state.value} onChange={field.handleChange} />
@@ -411,7 +411,7 @@ function PerDiemDayMeals({
 	const { t } = useTranslate();
 	const locale = useLocale();
 	return (
-		<div className="grid gap-3 sm:grid-cols-3">
+		<div className="grid gap-3 @xl/main:grid-cols-3">
 			{PER_DIEM_MEALS.map((meal) => (
 				<div key={meal} className="space-y-1">
 					<Label className="flex items-center gap-2 font-normal">

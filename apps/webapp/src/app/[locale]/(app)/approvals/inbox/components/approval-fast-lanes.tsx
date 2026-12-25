@@ -99,7 +99,7 @@ export function ApprovalFastLanes({
 				</p>
 			</div>
 
-			<div className="grid gap-4 lg:grid-cols-2">
+			<div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-2">
 				{groups.map((group) => {
 					const label = getGroupLabel(t, group.key);
 					const actionLabel = label.toLowerCase();
@@ -278,7 +278,7 @@ export function ApprovalFastLanes({
 											<Button
 												variant="ghost"
 												size="sm"
-												className="px-0 text-muted-foreground"
+												className="h-auto min-h-8 max-w-full whitespace-normal px-0 text-left text-muted-foreground"
 												aria-label={t(
 													"approvals:fastLanes.expandGroup",
 													"Expand {label}",

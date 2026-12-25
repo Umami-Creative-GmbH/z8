@@ -6,6 +6,7 @@ import { TolgeeProvider } from "@tolgee/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ProjectSummary } from "@/lib/reports/project-types";
 import { createTestTolgee, render } from "@/test/render-with-translations";
+import { setRuntimeTimeZone } from "@/test/runtime-time-zone";
 
 vi.mock("@/hooks/use-display-context", () => ({
 	useDisplayContext: () => ({
@@ -63,12 +64,13 @@ describe("ProjectPortfolioTable", () => {
 	it.each([
 		{ language: "de", deadline: "31.10.2026" },
 		{ language: "en", deadline: "10/31/2026" },
-	])("shows the deadline in the page language ($language)", ({ language, deadline }) => {
+	])("shows the stored deadline day to a $language viewer west of UTC", ({ language, deadline }) => {
+		setRuntimeTimeZone("America/Los_Angeles");
 		const tolgee = createTestTolgee(language);
 		render(
 			<TolgeeProvider tolgee={tolgee}>
 				<ProjectPortfolioTable
-					projects={[{ ...project, deadline: new Date(2026, 9, 31), daysUntilDeadline: 30 }]}
+					projects={[{ ...project, deadline: new Date("2026-10-31T00:00:00.000Z"), daysUntilDeadline: 30 }]}
 					onProjectSelect={() => {}}
 				/>
 			</TolgeeProvider>,

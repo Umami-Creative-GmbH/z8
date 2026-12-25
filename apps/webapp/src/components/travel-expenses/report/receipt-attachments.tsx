@@ -270,7 +270,7 @@ export function ReceiptAttachments({
 					{t("travelExpenses.report.receipts.none", "No receipt attached yet.")}
 				</p>
 			) : (
-				<ul className="grid gap-3 sm:grid-cols-2">
+				<ul className="grid gap-3 @2xl/main:grid-cols-2">
 					{receipts.map((receipt) => {
 						const href = receiptHref(reportId, receipt.id);
 						const isImage = isTravelExpenseImageMime(receipt.mimeType);
