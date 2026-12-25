@@ -9,7 +9,7 @@
  */
 
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
@@ -65,7 +65,7 @@ async function handleCalendarOAuthInitiation(
 
 		// Get employee record
 		const emp = await db.query.employee.findFirst({
-			where: eq(employee.userId, session.user.id),
+			where: and(eq(employee.userId, session.user.id), eq(employee.organizationId, activeOrgId)),
 		});
 
 		if (!emp) {
