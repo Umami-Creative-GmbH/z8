@@ -272,7 +272,7 @@ function BotConnectionCard({
 								type="password"
 								value={botToken}
 								onChange={(e) => setBotToken(e.target.value)}
-								placeholder="123456:ABC-DEF\u2026"
+								placeholder="123456:ABC-DEF…"
 								disabled={setupMutation.isPending}
 								autoComplete="off"
 								spellCheck={false}
