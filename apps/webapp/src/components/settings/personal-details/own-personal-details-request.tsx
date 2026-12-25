@@ -14,6 +14,7 @@ import type {
 	PersonalDetailsPart,
 } from "@/lib/organization/personal-details/types";
 import { Link } from "@/navigation";
+import { PART_ACTIONS } from "./action-row";
 import { BankAccountForm } from "./bank-account-form";
 import { CurrentBankAccount } from "./bank-account-history";
 import { HealthInsuranceForm } from "./health-insurance-form";
@@ -168,20 +169,22 @@ export function OwnPersonalDetailsRequestPanel({
 							{ date: formatDay(open.validFrom) },
 						)}
 					</div>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={withdrawing}
-						onClick={() => withdraw(open.id)}
-					>
-						{withdrawing ? (
-							<IconLoader2 className="size-4 animate-spin" aria-hidden="true" />
-						) : (
-							<IconX className="size-4" aria-hidden="true" />
-						)}
-						{t("settings.profile.personalDetails.request.withdraw", "Withdraw request")}
-					</Button>
+					<div className={PART_ACTIONS}>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={withdrawing}
+							onClick={() => withdraw(open.id)}
+						>
+							{withdrawing ? (
+								<IconLoader2 className="size-4 animate-spin" aria-hidden="true" />
+							) : (
+								<IconX className="size-4" aria-hidden="true" />
+							)}
+							{t("settings.profile.personalDetails.request.withdraw", "Withdraw request")}
+						</Button>
+					</div>
 				</div>
 				<AskedValue request={open} />
 				{open.reason ? (
@@ -223,10 +226,12 @@ export function OwnPersonalDetailsRequestPanel({
 				/>
 			) : (
 				<div className="flex flex-wrap items-center gap-3">
-					<Button type="button" variant="outline" size="sm" onClick={() => setRequesting(true)}>
-						<IconPencil className="size-4" aria-hidden="true" />
-						{t("settings.profile.personalDetails.request.start", "Request a change")}
-					</Button>
+					<div className={PART_ACTIONS}>
+						<Button type="button" variant="outline" size="sm" onClick={() => setRequesting(true)}>
+							<IconPencil className="size-4" aria-hidden="true" />
+							{t("settings.profile.personalDetails.request.start", "Request a change")}
+						</Button>
+					</div>
 					{partRequests.length > 0 ? (
 						<Link href="/my-requests" className="text-sm text-muted-foreground underline">
 							{t("settings.profile.personalDetails.request.allRequests", "See your requests")}
