@@ -54,7 +54,7 @@ it.each([
 		});
 		setRuntimeTimeZone("America/Los_Angeles");
 		vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
-		useOrganizationSettings.setState({ timezone });
+		useOrganizationSettings.setState({ timezone, isHydrated: true });
 		const project = {
 			id: "project-1",
 			name: "Website",
@@ -79,3 +79,35 @@ it.each([
 		expect(screen.getAllByText(deadline).length).toBeGreaterThan(0);
 	},
 );
+
+it("shows only the deadline day until the organization's timezone is known", () => {
+	onTestFinished(() => {
+		vi.useRealTimers();
+		useOrganizationSettings.getState().reset();
+	});
+	// Still October 31 in UTC, the store's initial timezone, but already November 1 in Berlin.
+	vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-31T23:01:00Z") });
+	useOrganizationSettings.getState().reset();
+	const project = {
+		id: "project-1",
+		name: "Website",
+		color: null,
+		budgetHours: null,
+		totalHoursBooked: 0,
+		deadline: "2026-10-31T00:00:00.000Z",
+	} as AssignedProject;
+	render(
+		<TolgeeProvider tolgee={createTestTolgee("en")}>
+			<ProjectSelectorView
+				value={project.id}
+				onValueChange={vi.fn()}
+				projects={[project]}
+				isLoading={false}
+				isError={false}
+			/>
+		</TolgeeProvider>,
+	);
+
+	expect(screen.getAllByText("Oct 31").length).toBeGreaterThan(0);
+	expect(screen.queryByText(/today|left|overdue/)).toBeNull();
+});

@@ -17,7 +17,7 @@ import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { daysUntilProjectDeadline, projectDeadlineDay } from "@/lib/projects/project-deadline-days";
 import { type AssignedProject, useAssignedProjects } from "@/lib/query/use-assigned-projects";
 import { cn } from "@/lib/utils";
-import { useOrganizationTimezone } from "@/stores/organization-settings-store";
+import { useOrganizationSettings } from "@/stores/organization-settings-store";
 import { ClockChoiceReadError } from "./clock-choice-read-error";
 import { writeLastProjectId } from "./selection-preferences";
 
@@ -172,7 +172,7 @@ function ProjectOption({
 	compact?: boolean;
 }) {
 	const locale = useFormattingLocale();
-	const timeZone = useOrganizationTimezone();
+	const timeZone = useKnownOrganizationTimezone();
 	if (!project) {
 		return <span>{unknownLabel}</span>;
 	}
@@ -207,7 +207,7 @@ function ProjectOption({
 function ProjectDetails({ project }: { project: AssignedProject }) {
 	const { t } = useTranslate();
 	const locale = useFormattingLocale();
-	const timeZone = useOrganizationTimezone();
+	const timeZone = useKnownOrganizationTimezone();
 	const budgetBadge = getBudgetBadge(project);
 	const deadlineBadge = getDeadlineBadge(project, locale, timeZone);
 
@@ -253,15 +253,26 @@ function getBudgetBadge(project: AssignedProject): { text: string; color: string
 	return { text: `${pct}% · ${hrs}h ${suffix}`, color };
 }
 
-/** The deadline day and the days left from today in the organization's timezone, not the viewer's. */
+/** The organization's timezone, or null while its settings load and the store still says UTC. */
+function useKnownOrganizationTimezone(): string | null {
+	return useOrganizationSettings((state) => (state.isHydrated ? state.timezone : null));
+}
+
+/**
+ * The deadline day and the days left from today in the organization's timezone, not the viewer's.
+ * Without that timezone only the day is certain.
+ */
 function getDeadlineBadge(
 	project: AssignedProject,
 	locale: string,
-	timeZone: string,
+	timeZone: string | null,
 ): { text: string; color: string } | null {
 	if (!project.deadline) return null;
 
 	const deadline = new Date(project.deadline);
+	const dateStr = formatPlainDate(projectDeadlineDay(deadline), locale, "monthDay");
+	if (!timeZone) return { text: dateStr, color: "text-muted-foreground" };
+
 	const diffDays = daysUntilProjectDeadline({
 		deadline,
 		now: systemClock.nowInstant(),
@@ -273,7 +284,6 @@ function getDeadlineBadge(
 	else if (diffDays <= 7) color = "text-amber-600 dark:text-amber-400";
 	else if (diffDays <= 14) color = "text-yellow-600 dark:text-yellow-400";
 
-	const dateStr = formatPlainDate(projectDeadlineDay(deadline), locale, "monthDay");
 	const daysStr =
 		diffDays < 0
 			? `${Math.abs(diffDays)}d overdue`

@@ -41,7 +41,10 @@ export function parsePastedTime(
 	const minute = Number(match[3] ?? match[5]);
 	if (hour > 23 || minute > 59) return null;
 
-	const word = normalizePeriod(`${match[1]}${match[6]}`);
+	const around = `${match[1]}${match[6]}`.trim();
+	const word = normalizePeriod(around);
+	// Dots belong to a period; alone they make a date such as `5.12.`.
+	if (word === "" && around !== "") return null;
 	let period: Period | null = null;
 	if (word === "am" || word === normalizePeriod(labels.AM)) period = "AM";
 	else if (word === "pm" || word === normalizePeriod(labels.PM)) period = "PM";

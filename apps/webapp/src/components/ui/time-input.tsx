@@ -114,8 +114,8 @@ function formatTypedTimeInput(value: string): string {
 	return `${digits.slice(0, 2)}:${digits.slice(2)}`;
 }
 
-/** A time followed by a letter, such as the first one of a period (`5:30P`). */
-const TIME_THEN_LETTER = /^\s*(?:\d{1,2}[:.]\d{2}|\d{4}).*\p{L}/u;
+/** A time followed by more than digits, such as a period (`5:30P`) or the end of a range (`8:00-`). */
+const TIME_THEN_MORE = /^\s*(?:\d{1,2}[:.]\d{2}|\d{4}).*[^\d\s:.]/u;
 
 /** Digits with at most one separator, whole or partial, such as `14:3`. The mask reads these. */
 const PLAIN_TIME = /^\s*(?:\d{0,4}|\d{0,2}[:.]\d{0,2})\s*$/;
@@ -227,6 +227,7 @@ function TimeInput({
 	);
 	/** The field shows text as entered, unmasked, because it is not one whole time. */
 	const [isDraft, setIsDraft] = useState(false);
+	const isDraftRef = useRef(isDraft);
 	// The picker parses this value, so its period stays AM or PM in every language.
 	const pickerAnchorValue =
 		typeof displayValue !== "string" || displayValue === "" || isDraft
@@ -237,7 +238,8 @@ function TimeInput({
 
 	useLayoutEffect(() => {
 		onChangeRef.current = onChange;
-	}, [onChange]);
+		isDraftRef.current = isDraft;
+	}, [onChange, isDraft]);
 
 	const emitChange = (value: string) => {
 		if (lastEmittedValueRef.current === value) {
@@ -257,7 +259,8 @@ function TimeInput({
 
 		// A parent echo acknowledges the canonical value, not a replacement draft.
 		// In particular, an invalid draft emits "" but must retain its text and period.
-		if (!formatChanged && value === lastEmittedValueRef.current) {
+		// The other time format changes how a time looks, but nothing about text that is none.
+		if ((!formatChanged || isDraftRef.current) && value === lastEmittedValueRef.current) {
 			return;
 		}
 
@@ -341,13 +344,13 @@ function TimeInput({
 	}
 
 	/**
-	 * Typing is masked until a letter follows a time or a period starts the text. From then on the
+	 * Typing is masked until more than digits follow a time or a period starts the text. From then on the
 	 * text is a draft, until it is one whole time or a plain partial one.
 	 */
 	function handleTextChange(nextRawDisplayValue: string) {
 		if (
 			isDraft ||
-			TIME_THEN_LETTER.test(nextRawDisplayValue) ||
+			TIME_THEN_MORE.test(nextRawDisplayValue) ||
 			startsLikePeriod(nextRawDisplayValue, dayPeriods)
 		) {
 			const wholeTime = readWholeTime(nextRawDisplayValue);

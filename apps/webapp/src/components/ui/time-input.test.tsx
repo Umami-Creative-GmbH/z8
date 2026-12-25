@@ -768,6 +768,10 @@ describe("TimeInput", () => {
 			{ timeFormat: "12h", language: "tr", keys: "ÖS 5:30", shown: "05:30", stored: "17:30" },
 			{ timeFormat: "24h", language: "en", keys: "PM 5:3", shown: "PM 5:3", stored: "" },
 			{ timeFormat: "24h", language: "en", keys: "PM 17:30", shown: "PM 17:30", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "8:00 - 17:00", shown: "8:00- 17:00", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "08:00–17:00", shown: "08:00–17:00", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "2026-12-25 17:30", shown: "20:26-12-25 17:30", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "8:00:45", shown: "8:00", stored: "08:00" },
 			{ timeFormat: "24h", language: "de", keys: "17:30 Uhr", shown: "17:30", stored: "17:30" },
 			{ timeFormat: "24h", language: "de", keys: "8:00 Uhr", shown: "08:00", stored: "08:00" },
 		] as const)(
@@ -786,6 +790,37 @@ describe("TimeInput", () => {
 				}
 			},
 		);
+
+		it("never reads a time from a pasted date whose first digit is deleted", async () => {
+			const user = userEvent.setup();
+			render(<DraftTimeInput language="de" start="09:00" timeFormat="24h" />);
+			paste("1.5.26");
+			await settle();
+
+			await user.type(field(), "{Delete}", { initialSelectionStart: 0, initialSelectionEnd: 0 });
+			await settle();
+
+			expect(field().value).toBe(".5.26");
+			expect(submitted()).toBe("");
+		});
+
+		it("keeps a draft when the time format changes, until the parent sets a time", async () => {
+			const view = (timeFormat: "12h" | "24h", value: string) => (
+				<TimeInput aria-label="Start time" onChange={() => {}} timeFormat={timeFormat} value={value} />
+			);
+			const { rerender } = render(view("24h", "09:00"));
+			paste("5:30 PM CET");
+			rerender(view("24h", ""));
+			await settle();
+
+			rerender(view("12h", ""));
+			await settle();
+			expect(field().value).toBe("5:30 PM CET");
+
+			rerender(view("12h", "17:30"));
+			await settle();
+			expect(field().value).toBe("05:30");
+		});
 
 		it("reads a period typed in front of the shown time", async () => {
 			const user = userEvent.setup();
@@ -830,6 +865,7 @@ describe("TimeInput", () => {
 			{ text: "8:00 - 17:00", draft: "8:00 - 17:00" },
 			{ text: "08 - 17", draft: "08 - 17" },
 			{ text: "1.5.26", draft: "1.5.26" },
+			{ text: "5.12.", draft: "5.12." },
 			{ text: "2026-12-25 17:30", draft: "2026-12-25 17:30" },
 			{ text: " 5:30\n6:00\n", draft: "5:30 6:00" },
 			{ text: "noon", draft: "noon" },
