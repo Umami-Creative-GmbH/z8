@@ -55,6 +55,7 @@ import {
 	TFormMessage,
 } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import {
@@ -374,7 +375,7 @@ function formatValue(
 				value: number(row.value),
 			});
 		case "minute_of_day":
-			return formatMinuteOfDayForPreference(row.value, timeFormat);
+			return formatMinuteOfDayForPreference(row.value, timeFormat, locale);
 	}
 }
 
@@ -444,10 +445,12 @@ function BaselinesCard({
 						<TableBody>
 							{visible.map((row) => (
 								<TableRow key={`${row.key}:${row.effectiveFromDate}`}>
-									<TableCell className="text-muted-foreground text-xs">
+									<TableCell className="whitespace-normal text-muted-foreground text-xs">
 										{domainLabel(row.domain, t)}
 									</TableCell>
-									<TableCell className="font-medium">{thresholdLabel(row.key, t)}</TableCell>
+									<TableCell className="min-w-48 whitespace-normal font-medium">
+										{thresholdLabel(row.key, t)}
+									</TableCell>
 									<TableCell className="text-right tabular-nums">
 										{formatValue(row, t, locale, timeFormat, numberFormat)}
 									</TableCell>
@@ -619,7 +622,7 @@ function JarbschgPreferenceFields({ form }: { form: PreferencesForm }) {
 				{(field) => (
 					<div className="flex items-start justify-between gap-4 rounded-lg border p-4">
 						<div className="space-y-1">
-							<Label htmlFor="statutory-block-jarbschg" className="font-medium">
+							<Label htmlFor="statutory-block-jarbschg" className="font-medium leading-snug">
 								{t(
 									"settings.contracts.statutory.preferences.blockJarbschg",
 									"Block publishing shifts that break youth protection limits",
@@ -647,9 +650,9 @@ function JarbschgPreferenceFields({ form }: { form: PreferencesForm }) {
 						<div className="space-y-1">
 							<Label
 								htmlFor="statutory-jarbschg-minor-contractors"
-								className="flex items-center gap-2 font-medium"
+								className="flex items-center gap-2 font-medium leading-snug"
 							>
-								<IconUserShield className="size-4 text-primary" aria-hidden="true" />
+								<IconUserShield className="size-4 shrink-0 text-primary" aria-hidden="true" />
 								{t(
 									"settings.contracts.statutory.preferences.minorContractors",
 									"Apply youth protection (JArbSchG) to minor contractors",
@@ -677,6 +680,7 @@ function JarbschgPreferenceFields({ form }: { form: PreferencesForm }) {
 function DaytimeBandFieldset({ form }: { form: PreferencesForm }) {
 	const { t } = useTranslate();
 	const timeFormat = useTimeFormat();
+	const locale = useFormattingLocale();
 
 	const bandOrderError = (startMinute: number, endMinute: number) =>
 		startMinute < endMinute
@@ -712,7 +716,7 @@ function DaytimeBandFieldset({ form }: { form: PreferencesForm }) {
 					)}
 				</p>
 			</div>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @2xl/main:grid-cols-2">
 				<form.Field
 					name="workingStudentDaytimeStartMinute"
 					validators={{
@@ -741,7 +745,7 @@ function DaytimeBandFieldset({ form }: { form: PreferencesForm }) {
 								<SelectContent>
 									{BAND_STARTS.map((minute) => (
 										<SelectItem key={minute} value={minute} className="tabular-nums">
-											{formatMinuteOfDayForPreference(minute, timeFormat)}
+											{formatMinuteOfDayForPreference(minute, timeFormat, locale)}
 										</SelectItem>
 									))}
 								</SelectContent>
@@ -768,7 +772,7 @@ function DaytimeBandFieldset({ form }: { form: PreferencesForm }) {
 								<SelectContent>
 									{BAND_ENDS.map((minute) => (
 										<SelectItem key={minute} value={minute} className="tabular-nums">
-											{formatMinuteOfDayForPreference(minute, timeFormat)}
+											{formatMinuteOfDayForPreference(minute, timeFormat, locale)}
 										</SelectItem>
 									))}
 								</SelectContent>
@@ -856,9 +860,9 @@ function ArbzgDeviationFieldset({ form }: { form: PreferencesForm }) {
 						<div className="space-y-1">
 							<Label
 								htmlFor="statutory-arbzg-deviation"
-								className="flex items-center gap-2 font-medium"
+								className="flex items-center gap-2 font-medium leading-snug"
 							>
-								<IconCalendarStats className="size-4 text-primary" aria-hidden="true" />
+								<IconCalendarStats className="size-4 shrink-0 text-primary" aria-hidden="true" />
 								{t(
 									"settings.contracts.statutory.preferences.arbzgDeviation",
 									"Apply a collective or works agreement (§ 7 ArbZG)",
@@ -918,7 +922,7 @@ function ArbzgDeviationFieldset({ form }: { form: PreferencesForm }) {
 									</TFormItem>
 								)}
 							</form.Field>
-							<div className="grid gap-4 sm:grid-cols-2">
+							<div className="grid gap-4 @2xl/main:grid-cols-2">
 								{weeksField(
 									"arbzgDeviationStandardWindowWeeks",
 									t(
@@ -976,7 +980,7 @@ function PreferencesCard({
 				);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.contracts.statutory.preferences.title", "Statutory warning settings")}
@@ -999,7 +1003,7 @@ function PreferencesCard({
 						void form.handleSubmit();
 					}}
 				>
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid gap-4 @2xl/main:grid-cols-2">
 						<form.Field
 							name="warningThresholdPercent"
 							validators={{

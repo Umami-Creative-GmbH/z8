@@ -2,13 +2,53 @@ import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * The two columns of a split card. The header is the first column and spans all
+ * rows; everything else stacks in the second, so a form may wrap the content and
+ * footer. The last row absorbs a header taller than the fields, which keeps the
+ * footer directly below them. Margins replace the row gap because empty rows
+ * would otherwise still add one. The children keep the 56rem limit while stacked.
+ * The header is as tall as the card, so its own rows are packed at the top. Its
+ * title wraps there and on phones, so it needs a line height above the default 1.
+ * An icon in it keeps its size and stays on the first line.
+ * A `CardAction` moves below the help text, because the header column is too
+ * narrow to hold both beside each other. So is a stacked card on a phone.
+ */
+const SPLIT_LAYOUT = [
+	"*:max-w-4xl",
+	"@5xl/main:grid @5xl/main:grid-cols-[20rem_minmax(0,56rem)] @5xl/main:grid-rows-[auto_auto_auto_1fr] @5xl/main:gap-0",
+	"@5xl/main:*:col-start-2 @5xl/main:*:data-[slot=card-header]:col-start-1 @5xl/main:*:data-[slot=card-header]:row-span-full",
+	"@5xl/main:[&>[data-slot=card-header]~*~*]:mt-6",
+	"@5xl/main:*:data-[slot=card-header]:grid-cols-1! @5xl/main:*:data-[slot=card-header]:content-start",
+	"[&>[data-slot=card-header]_[data-slot=card-title]]:leading-snug",
+	"@5xl/main:[&>[data-slot=card-header]_[data-slot=card-title]]:items-start [&>[data-slot=card-header]_[data-slot=card-title]>svg]:shrink-0",
+	"@5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:col-start-1 @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-span-1 @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-start-auto @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:mt-2 @5xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:justify-self-start",
+	"@max-xl/main:*:data-[slot=card-header]:grid-cols-1!",
+	"@max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:col-start-1 @max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-span-1 @max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:row-start-auto @max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:mt-2 @max-xl/main:[&>[data-slot=card-header]_[data-slot=card-action]]:justify-self-start",
+];
+
+type CardLayout = "default" | "split";
+
+/**
+ * `layout="split"` puts the title and help text beside the content and footer
+ * when the page's main container has room, and stacks them otherwise. Use it on
+ * a full-width card, with `CardHeader` as the first child. See
+ * docs/refs/ux-language.md for what belongs in one.
+ */
+function Card({
+	className,
+	layout = "default",
+	...props
+}: React.ComponentProps<"div"> & { layout?: CardLayout }) {
+	const isSplit = layout === "split";
 	return (
 		<div
 			className={cn(
 				"flex min-w-0 flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
+				isSplit && SPLIT_LAYOUT,
 				className,
 			)}
+			data-layout={isSplit ? "split" : undefined}
 			data-slot="card"
 			{...props}
 		/>
@@ -82,4 +122,5 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
+export type { CardLayout };
 export { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };

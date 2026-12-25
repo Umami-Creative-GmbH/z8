@@ -122,11 +122,13 @@ export function CurrencyConversionField({
 			</h3>
 			{applied && original.amount ? (
 				<div className="flex flex-wrap items-start justify-between gap-2">
-					<ConversionSummary
-						original={{ amount: original.amount, currency: original.currency }}
-						conversion={applied}
-						receipts={receipts}
-					/>
+					<div className="min-w-0 grow basis-72">
+						<ConversionSummary
+							original={{ amount: original.amount, currency: original.currency }}
+							conversion={applied}
+							receipts={receipts}
+						/>
+					</div>
 					{applied.basis === "card_charge" && (
 						<Button
 							type="button"

@@ -70,7 +70,7 @@ function ItemFacts({
 				<h2 className="font-semibold leading-none">{title}</h2>
 			</CardHeader>
 			<CardContent>
-				<dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm @3xl/main:grid-cols-3">
+				<dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm @3xl/main:grid-cols-3 @7xl/main:grid-cols-4">
 					<Fact label={t("settings.equipment.handover.identifier", "Equipment identifier")}>
 						<span translate="no">{item.identifier}</span>
 					</Fact>
@@ -386,7 +386,6 @@ export function EquipmentItemDetail({
 			/>
 			<div className="grid items-start gap-6 @5xl/main:grid-cols-[minmax(0,1fr)_20rem]">
 				<div className="flex min-w-0 flex-col gap-6">
-					{photos}
 					<ItemFacts item={item} timezone={data.timezone} />
 					<div className="flex flex-wrap items-center gap-2">
 						{!item.archived ? (
@@ -452,6 +451,7 @@ export function EquipmentItemDetail({
 						) : null}
 						{labelAction}
 					</div>
+					{photos}
 					<ItemAccessories
 						item={item}
 						pending={pending}

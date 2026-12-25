@@ -104,60 +104,56 @@ export default async function ProfilePage() {
 	};
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.profile.title", "Profile Settings")}
-					description={t(
-						"settings.profile.description",
-						"Manage your personal information and preferences",
-					)}
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.profile.title", "Profile Settings")}
+				description={t(
+					"settings.profile.description",
+					"Manage your personal information and preferences",
+				)}
+			/>
+
+			<ProfileForm user={user} />
+
+			{ownCustomFields.success ? <OwnCustomFieldsCard section={ownCustomFields.data} /> : null}
+
+			{ownPersonalDetails?.viewer.own ? (
+				<OwnPersonalDetailsCard view={ownPersonalDetails} requests={ownRequests} />
+			) : null}
+
+			{ownEmergencyContacts?.viewer.own ? (
+				<EmergencyContactsCard layout="split" view={ownEmergencyContacts} />
+			) : null}
+
+			{ownSkills && ownSkills.skills.length > 0 ? <OwnSkillsCard ownSkills={ownSkills} /> : null}
+
+			{/* Own § 12 TzBfG on-call status and reference hours (#1992); nothing when never on call. */}
+			{ownEmployee ? (
+				<OnCallStatusCard
+					layout="split"
+					organizationId={ownEmployee.organizationId}
+					employeeId={ownEmployee.id}
 				/>
+			) : null}
 
-				<ProfileForm user={user} />
+			{ownWorkingStudent ? <OwnWorkingStudentCard status={ownWorkingStudent} /> : null}
 
-				{ownCustomFields.success ? <OwnCustomFieldsCard section={ownCustomFields.data} /> : null}
+			{ownEmployee ? (
+				<ApprenticeReleaseCard view="self" organizationId={ownEmployee.organizationId} />
+			) : null}
 
-				{ownPersonalDetails?.viewer.own ? (
-					<OwnPersonalDetailsCard view={ownPersonalDetails} requests={ownRequests} />
-				) : null}
-
-				{ownEmergencyContacts?.viewer.own ? (
-					<EmergencyContactsCard view={ownEmergencyContacts} />
-				) : null}
-
-				{ownSkills && ownSkills.skills.length > 0 ? <OwnSkillsCard ownSkills={ownSkills} /> : null}
-
-				{/* Own § 12 TzBfG on-call status and reference hours (#1992); nothing when never on call. */}
-				{ownEmployee ? (
-					<OnCallStatusCard
-						organizationId={ownEmployee.organizationId}
-						employeeId={ownEmployee.id}
-					/>
-				) : null}
-
-				{ownWorkingStudent ? <OwnWorkingStudentCard status={ownWorkingStudent} /> : null}
-
-				{ownEmployee ? (
-					<ApprenticeReleaseCard view="self" organizationId={ownEmployee.organizationId} />
-				) : null}
-
-				{/* Her own maternity protection records (#2115); nothing when she has none. */}
-				{ownEmployee ? (
-					<MaternityProtectionCard
-						view="self"
-						organizationId={ownEmployee.organizationId}
-						employeeId={ownEmployee.id}
-					/>
-				) : null}
-
-				<TimezoneSettings currentTimezone={currentTimezone} onUpdate={updateTimezone} />
-				<WeekStartSettings
-					currentWeekStartDay={currentWeekStartDay}
-					onUpdate={updateWeekStartDay}
+			{/* Her own maternity protection records (#2115); nothing when she has none. */}
+			{ownEmployee ? (
+				<MaternityProtectionCard
+					view="self"
+					organizationId={ownEmployee.organizationId}
+					employeeId={ownEmployee.id}
 				/>
-				<TimeFormatSettings currentTimeFormat={currentTimeFormat} onUpdate={updateTimeFormat} />
-			</div>
+			) : null}
+
+			<TimezoneSettings currentTimezone={currentTimezone} onUpdate={updateTimezone} />
+			<WeekStartSettings currentWeekStartDay={currentWeekStartDay} onUpdate={updateWeekStartDay} />
+			<TimeFormatSettings currentTimeFormat={currentTimeFormat} onUpdate={updateTimeFormat} />
 		</div>
 	);
 }

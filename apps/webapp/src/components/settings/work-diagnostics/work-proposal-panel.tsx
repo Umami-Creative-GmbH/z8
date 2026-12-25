@@ -131,7 +131,7 @@ export function WorkProposalPanel({
 	const employeeLabel = (employeeId: string) => employeeLabels[employeeId] ?? employeeId;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex flex-wrap items-center gap-2">
 					{t("settings.workDiagnostics.proposals.title", "Repair and continuation proposals")}
@@ -283,7 +283,7 @@ function RepairProposalForm({
 							<div
 								// oxlint-disable-next-line react/no-array-index-key -- rows have no identity until submitted
 								key={index}
-								className="grid gap-2 sm:grid-cols-[10rem_12rem_1fr_auto] sm:items-end"
+								className="grid gap-2 rounded-lg border p-3 @xl/main:grid-cols-2 @xl/main:items-end"
 							>
 								<form.Field name={`changes[${index}].target`}>
 									{(field) => (
@@ -912,7 +912,7 @@ function RepairDetails({ proposal, t }: { proposal: HistoricalRepairProposal; t:
 						"Evidence, uncertainty and consequences",
 					)}
 				</summary>
-				<dl className="mt-2 grid gap-1 sm:grid-cols-[12rem_1fr]">
+				<dl className="mt-2 grid gap-1 @xl/main:grid-cols-[12rem_1fr]">
 					<dt className="text-muted-foreground">
 						{t("settings.workDiagnostics.proposals.evidence", "Evidence")}
 					</dt>
@@ -969,7 +969,7 @@ function ContinuationDetails({
 						"Evidence, uncertainty and consequences",
 					)}
 				</summary>
-				<dl className="mt-2 grid gap-1 sm:grid-cols-[12rem_1fr]">
+				<dl className="mt-2 grid gap-1 @xl/main:grid-cols-[12rem_1fr]">
 					<dt className="text-muted-foreground">
 						{t("settings.workDiagnostics.proposals.candidates", "Competing heads")}
 					</dt>

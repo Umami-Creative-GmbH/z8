@@ -90,9 +90,9 @@ export function ContractorDetailsForm({
 					if (form.state.isSubmitting) return;
 					void form.handleSubmit();
 				}}
-				className="space-y-4"
+				className="@container space-y-4"
 			>
-				<div className="grid gap-4 sm:grid-cols-3">
+				<div className="grid gap-4 @lg:grid-cols-3">
 					{fields.map((entry) => (
 						<form.Field key={entry.name} name={entry.name}>
 							{(field) => (

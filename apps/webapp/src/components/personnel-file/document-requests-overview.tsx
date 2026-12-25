@@ -7,6 +7,7 @@ import { useId, useTransition } from "react";
 import { DataTableToolbar } from "@/components/data-table-server/data-table-toolbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Select,
 	SelectContent,
@@ -79,150 +80,161 @@ export function DocumentRequestsOverview(props: DocumentRequestsOverviewProps) {
 	}
 
 	return (
-		<section className="min-w-0 space-y-4" aria-labelledby={titleId} aria-busy={isPending}>
-			<div className="flex flex-wrap items-baseline justify-between gap-2">
-				<h2 id={titleId} className="text-lg font-semibold">
-					{t("settings.personnelFiles.requests.page.records", "Request records")}
-				</h2>
-				<p className="text-sm text-muted-foreground tabular-nums">
-					{t(
-						"settings.personnelFiles.requests.page.pageRecords",
-						"{count, plural, one {# request on this page} other {# requests on this page}}",
-						{ count: props.rows.length },
+		<section className="min-w-0" aria-labelledby={titleId} aria-busy={isPending}>
+			<Card layout="split">
+				<CardHeader>
+					<CardTitle as="h2" id={titleId}>
+						{t("settings.personnelFiles.requests.page.records", "Request records")}
+					</CardTitle>
+					<CardDescription className="tabular-nums">
+						{t(
+							"settings.personnelFiles.requests.page.pageRecords",
+							"{count, plural, one {# request on this page} other {# requests on this page}}",
+							{ count: props.rows.length },
+						)}
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="space-y-4">
+					<DataTableToolbar
+						filterControls={
+							<div className="flex min-w-0 flex-wrap items-end gap-3">
+								<div className="flex min-w-48 flex-col gap-1.5">
+									<span id={statusId} className="text-sm font-medium">
+										{t("settings.personnelFiles.requests.page.filters.status", "Status")}
+									</span>
+									<Select
+										value={filters.status}
+										onValueChange={(status) =>
+											update({ status: status === DEFAULT_STATUS ? null : status })
+										}
+										disabled={isPending}
+									>
+										<SelectTrigger aria-labelledby={statusId} className="w-full">
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											{DOCUMENT_REQUEST_STATUS_FILTERS.map((status) => (
+												<SelectItem key={status} value={status}>
+													{statusLabels[status]}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
+								<Button
+									type="button"
+									variant={filters.overdue ? "default" : "outline"}
+									aria-pressed={filters.overdue}
+									disabled={isPending}
+									onClick={() => update({ overdue: filters.overdue ? null : "1" })}
+								>
+									<IconAlertTriangle aria-hidden="true" className="size-4" />
+									{t("settings.personnelFiles.requests.page.filters.overdue", "Only overdue")}
+								</Button>
+							</div>
+						}
+					/>
+
+					{props.rows.length === 0 ? (
+						<p className="text-sm text-muted-foreground">
+							{t(
+								"settings.personnelFiles.requests.page.empty",
+								"No document requests match the filters.",
+							)}
+						</p>
+					) : (
+						<DocumentRequestList
+							requests={props.rows}
+							timezone={props.timezone}
+							subject={(request) => (
+								<div className="flex flex-wrap items-center gap-2 text-sm">
+									<Link
+										href={personnelFilePath(request.employeeId)}
+										className="font-medium underline-offset-4 hover:underline"
+									>
+										{request.employeeName}
+									</Link>
+									{request.employeeNumber ? (
+										<span className="text-muted-foreground tabular-nums">
+											{t(
+												"settings.personnelFiles.requests.page.employeeNumber",
+												"Personnel no. {number}",
+												{ number: request.employeeNumber },
+											)}
+										</span>
+									) : null}
+									{request.overdue ? (
+										<Badge variant="outline">{labels.statuses[request.status]}</Badge>
+									) : null}
+									{request.status === "open" &&
+									request.history.some((event) => event.kind === "returned") ? (
+										<Badge variant="outline">
+											{t(
+												"settings.personnelFiles.requests.page.returned",
+												"Returned for resubmission",
+											)}
+										</Badge>
+									) : null}
+									{request.isFormer ? (
+										<Badge variant="secondary">
+											{t("settings.personnelFiles.area.former", "Former employee")}
+										</Badge>
+									) : null}
+								</div>
+							)}
+							actions={
+								props.decisionsAvailable === false
+									? undefined
+									: (request) => (
+											<DocumentRequestOfficerActions
+												request={request}
+												today={props.today}
+												onChanged={refresh}
+											/>
+										)
+							}
+						/>
 					)}
-				</p>
-			</div>
-			<DataTableToolbar
-				filterControls={
-					<div className="flex min-w-0 flex-wrap items-end gap-3">
-						<div className="flex min-w-48 flex-col gap-1.5">
-							<span id={statusId} className="text-sm font-medium">
-								{t("settings.personnelFiles.requests.page.filters.status", "Status")}
-							</span>
-							<Select
-								value={filters.status}
-								onValueChange={(status) =>
-									update({ status: status === DEFAULT_STATUS ? null : status })
-								}
-								disabled={isPending}
-							>
-								<SelectTrigger aria-labelledby={statusId} className="w-full">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{DOCUMENT_REQUEST_STATUS_FILTERS.map((status) => (
-										<SelectItem key={status} value={status}>
-											{statusLabels[status]}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-						<Button
-							type="button"
-							variant={filters.overdue ? "default" : "outline"}
-							aria-pressed={filters.overdue}
-							disabled={isPending}
-							onClick={() => update({ overdue: filters.overdue ? null : "1" })}
+
+					{props.pageCount > 1 ? (
+						<nav
+							aria-label={t("settings.personnelFiles.requests.page.pages", "Request pages")}
+							className="flex flex-wrap items-center justify-end gap-2 border-t pt-4 text-sm"
 						>
-							<IconAlertTriangle aria-hidden="true" className="size-4" />
-							{t("settings.personnelFiles.requests.page.filters.overdue", "Only overdue")}
-						</Button>
-					</div>
-				}
-			/>
-
-			{props.rows.length === 0 ? (
-				<p className="text-sm text-muted-foreground">
-					{t(
-						"settings.personnelFiles.requests.page.empty",
-						"No document requests match the filters.",
-					)}
-				</p>
-			) : (
-				<DocumentRequestList
-					requests={props.rows}
-					timezone={props.timezone}
-					subject={(request) => (
-						<div className="flex flex-wrap items-center gap-2 text-sm">
-							<Link
-								href={personnelFilePath(request.employeeId)}
-								className="font-medium underline-offset-4 hover:underline"
+							<span className="tabular-nums">
+								{t(
+									"settings.personnelFiles.requests.page.pagination",
+									"Page {page} of {pageCount}",
+									{
+										page,
+										pageCount: props.pageCount,
+									},
+								)}
+							</span>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon"
+								disabled={isPending || page <= 1}
+								onClick={() => update({ page: page - 1 })}
+								aria-label={t("settings.personnelFiles.requests.page.previous", "Previous page")}
 							>
-								{request.employeeName}
-							</Link>
-							{request.employeeNumber ? (
-								<span className="text-muted-foreground tabular-nums">
-									{t(
-										"settings.personnelFiles.requests.page.employeeNumber",
-										"Personnel no. {number}",
-										{ number: request.employeeNumber },
-									)}
-								</span>
-							) : null}
-							{request.overdue ? (
-								<Badge variant="outline">{labels.statuses[request.status]}</Badge>
-							) : null}
-							{request.status === "open" &&
-							request.history.some((event) => event.kind === "returned") ? (
-								<Badge variant="outline">
-									{t("settings.personnelFiles.requests.page.returned", "Returned for resubmission")}
-								</Badge>
-							) : null}
-							{request.isFormer ? (
-								<Badge variant="secondary">
-									{t("settings.personnelFiles.area.former", "Former employee")}
-								</Badge>
-							) : null}
-						</div>
-					)}
-					actions={
-						props.decisionsAvailable === false
-							? undefined
-							: (request) => (
-									<DocumentRequestOfficerActions
-										request={request}
-										today={props.today}
-										onChanged={refresh}
-									/>
-								)
-					}
-				/>
-			)}
-
-			{props.pageCount > 1 ? (
-				<nav
-					aria-label={t("settings.personnelFiles.requests.page.pages", "Request pages")}
-					className="flex flex-wrap items-center justify-end gap-2 border-t pt-4 text-sm"
-				>
-					<span className="tabular-nums">
-						{t("settings.personnelFiles.requests.page.pagination", "Page {page} of {pageCount}", {
-							page,
-							pageCount: props.pageCount,
-						})}
-					</span>
-					<Button
-						type="button"
-						variant="outline"
-						size="icon"
-						disabled={isPending || page <= 1}
-						onClick={() => update({ page: page - 1 })}
-						aria-label={t("settings.personnelFiles.requests.page.previous", "Previous page")}
-					>
-						<IconChevronLeft aria-hidden="true" className="size-4" />
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="icon"
-						disabled={isPending || page >= props.pageCount}
-						onClick={() => update({ page: page + 1 })}
-						aria-label={t("settings.personnelFiles.requests.page.next", "Next page")}
-					>
-						<IconChevronRight aria-hidden="true" className="size-4" />
-					</Button>
-				</nav>
-			) : null}
+								<IconChevronLeft aria-hidden="true" className="size-4" />
+							</Button>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon"
+								disabled={isPending || page >= props.pageCount}
+								onClick={() => update({ page: page + 1 })}
+								aria-label={t("settings.personnelFiles.requests.page.next", "Next page")}
+							>
+								<IconChevronRight aria-hidden="true" className="size-4" />
+							</Button>
+						</nav>
+					) : null}
+				</CardContent>
+			</Card>
 		</section>
 	);
 }

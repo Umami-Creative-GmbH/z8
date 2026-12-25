@@ -19,28 +19,28 @@ async function WellnessPageContent() {
 	]);
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.wellness.title", "Wellness Settings")}
-					description={t(
-						"settings.wellness.description",
-						"Configure water reminders and hydration tracking during your work sessions",
-					)}
-				/>
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.wellness.title", "Wellness Settings")}
+				description={t(
+					"settings.wellness.description",
+					"Configure water reminders and hydration tracking during your work sessions",
+				)}
+			/>
 
-				{settingsResult.success ? (
-					<WellnessSettingsForm initialSettings={settingsResult.data} />
-				) : (
-					// Editing defaults here would overwrite the saved reminders on save.
+			{settingsResult.success ? (
+				<WellnessSettingsForm initialSettings={settingsResult.data} />
+			) : (
+				// Editing defaults here would overwrite the saved reminders on save.
+				<div className="max-w-xl">
 					<SettingsLoadError
 						message={t(
 							"settings.wellness.loadFailed",
 							"Your water reminder settings could not be loaded. Try again.",
 						)}
 					/>
-				)}
-			</div>
+				</div>
+			)}
 		</div>
 	);
 }
@@ -48,20 +48,18 @@ async function WellnessPageContent() {
 function WellnessPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame"
+			className="page-standard flex-1 space-y-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.wellnessSettings",
 				labelDefault: "Loading wellness settings",
 			}}
 		>
-			<div className="page-measure space-y-6">
-				<div className="space-y-2">
-					<Skeleton aria-hidden="true" className="h-8 w-56 sm:h-9" />
-					<Skeleton aria-hidden="true" className="h-4 w-full max-w-lg" />
-				</div>
-				<Skeleton aria-hidden="true" className="h-80 w-full" />
+			<div className="space-y-2">
+				<Skeleton aria-hidden="true" className="h-8 w-56 sm:h-9" />
+				<Skeleton aria-hidden="true" className="h-4 w-full max-w-lg" />
 			</div>
+			<Skeleton aria-hidden="true" className="h-80 w-full" />
 		</LoadingRegion>
 	);
 }

@@ -45,7 +45,7 @@ export function EmployeeSickNoteSetting({
 	}
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconFileText aria-hidden="true" className="size-5" />

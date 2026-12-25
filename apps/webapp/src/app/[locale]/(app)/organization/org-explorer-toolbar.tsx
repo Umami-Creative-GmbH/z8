@@ -213,7 +213,7 @@ export function EmployeeSearch({
 
 	return (
 		<search
-			className="relative w-full min-w-0 sm:w-64"
+			className="relative w-full min-w-0 @xl/main:w-64"
 			onKeyDown={(event) => {
 				if (event.key === "Escape" && query) {
 					event.stopPropagation();

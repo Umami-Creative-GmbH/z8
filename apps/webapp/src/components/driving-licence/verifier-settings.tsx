@@ -63,17 +63,16 @@ const EMPTY: SaveDrivingLicenceVerifierGrantInput = {
 	until: null,
 };
 const UNTIL_FIELD_ID = "driving-verifier-until";
-const grantTimeFormatter = new Intl.DateTimeFormat(undefined, {
-	year: "numeric",
-	month: "short",
-	day: "numeric",
-	hour: "2-digit",
-	minute: "2-digit",
-	timeZone: "UTC",
-	timeZoneName: "short",
-});
-function grantTime(value: string): string {
-	return grantTimeFormatter.format(parseInstant(value).epochMilliseconds);
+function grantTime(value: string, locale: string): string {
+	return new Intl.DateTimeFormat(locale, {
+		year: "numeric",
+		month: "short",
+		day: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		timeZone: "UTC",
+		timeZoneName: "short",
+	}).format(parseInstant(value).epochMilliseconds);
 }
 function VerifierGrantSummary({
 	grant,
@@ -117,7 +116,7 @@ function VerifierGrantSummary({
 				{t(
 					"settings.drivingLicence.verifiers.attribution",
 					"Granted by {actor} at {time}",
-					{ actor: grant.grantedBy, time: grantTime(grant.grantedAt) },
+					{ actor: grant.grantedBy, time: grantTime(grant.grantedAt, locale) },
 				)}
 			</p>
 			{grant.until && (
@@ -487,6 +486,7 @@ function RevokedGrantHistory({
 	nameOf: (employeeId: string) => string;
 }) {
 	const { t } = useTranslate();
+	const locale = useAppLocale();
 	if (!grants.length) return null;
 	return (
 		<details className="text-sm">
@@ -502,9 +502,9 @@ function RevokedGrantHistory({
 							"Granted by {grantor} at {granted}; revoked by {revoker} at {revoked}",
 							{
 								grantor: g.grantedBy,
-								granted: grantTime(g.grantedAt),
+								granted: grantTime(g.grantedAt, locale),
 								revoker: g.revokedBy ?? "",
-								revoked: g.revokedAt ? grantTime(g.revokedAt) : "",
+								revoked: g.revokedAt ? grantTime(g.revokedAt, locale) : "",
 							},
 						)}
 					</li>
@@ -532,7 +532,7 @@ export function VerifierSettings() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle as="h2">
 					{t(

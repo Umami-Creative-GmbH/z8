@@ -146,10 +146,10 @@ export function WorkCategoryTable({ organizationId, canManage }: WorkCategoryTab
 
 	if (isLoading) {
 		return (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<Skeleton className="h-6 w-48" />
-					<Skeleton className="h-4 w-64" />
+					<Skeleton className="h-4 w-64 max-w-full" />
 				</CardHeader>
 				<CardContent>
 					<div className="space-y-2">
@@ -180,9 +180,9 @@ export function WorkCategoryTable({ organizationId, canManage }: WorkCategoryTab
 
 	return (
 		<>
-			<Card>
+			<Card layout="split">
 				<CardHeader>
-					<div className="flex flex-wrap items-start justify-between gap-4">
+					<div className="flex flex-wrap items-start justify-between gap-4 @5xl/main:flex-col">
 						<div className="min-w-0 space-y-1.5">
 							<CardTitle>
 								{t("settings.workCategories.categoriesTitle", "Work Categories")}

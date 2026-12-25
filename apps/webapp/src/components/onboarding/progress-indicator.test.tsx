@@ -57,6 +57,8 @@ describe("ProgressIndicator", () => {
 		const label = screen.getByText("Notifications");
 		expect(label.className).toContain("sr-only");
 		expect(label.className).toContain("sm:not-sr-only");
+		// A full-width hidden label makes phones scroll sideways (#2422).
+		expect(label.classList.contains("w-full")).toBe(false);
 	});
 
 	it("does not guess admin status from admin-only step slugs when isAdmin and provider are omitted", () => {

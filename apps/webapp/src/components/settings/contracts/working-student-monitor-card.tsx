@@ -275,7 +275,7 @@ function LectureFreeForm({
 		<form
 			noValidate
 			aria-busy={mutation.isPending}
-			className="grid gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-end"
+			className="grid gap-3 @2xl/main:grid-cols-[repeat(3,minmax(0,1fr))_auto] @2xl/main:items-end"
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
@@ -387,7 +387,7 @@ function PriorWeeksForm({
 		<form
 			noValidate
 			aria-busy={mutation.isPending}
-			className="grid gap-3 sm:grid-cols-2"
+			className="grid gap-3 @2xl/main:grid-cols-2"
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
@@ -505,7 +505,7 @@ function PriorWeeksForm({
 					/>
 				)}
 			</form.Field>
-			<div className="flex justify-end sm:col-span-2">
+			<div className="flex justify-end @2xl/main:col-span-2">
 				<Button type="submit" disabled={mutation.isPending}>
 					{mutation.isPending ? (
 						<IconLoader2
@@ -807,8 +807,13 @@ export function WorkingStudentMonitorCard({
 									start: formatMinuteOfDayForPreference(
 										query.data.daytimeBand.startMinute,
 										timeFormat,
+										locale,
 									),
-									end: formatMinuteOfDayForPreference(query.data.daytimeBand.endMinute, timeFormat),
+									end: formatMinuteOfDayForPreference(
+										query.data.daytimeBand.endMinute,
+										timeFormat,
+										locale,
+									),
 								},
 							)
 						: t(

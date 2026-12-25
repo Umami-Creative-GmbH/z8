@@ -43,7 +43,7 @@ export function CalendarControls({
 	);
 
 	return (
-		<div className="min-w-0 space-y-4 xl:overflow-y-auto">
+		<div className="min-w-0 space-y-4 @4xl/main:overflow-y-auto">
 			<div data-testid="calendar-work-balance">
 				<WorkBalanceCard
 					balance={workBalance}

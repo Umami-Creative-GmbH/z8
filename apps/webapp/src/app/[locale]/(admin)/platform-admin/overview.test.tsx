@@ -5,6 +5,7 @@ import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
+	locale: "en",
 	billing: "false",
 	counts: [209, 3, 2, 1],
 	read: 0,
@@ -55,7 +56,7 @@ vi.mock("@/db", () => ({
 		}),
 	},
 }));
-vi.mock("next-intl/server", () => ({ getLocale: async () => "en" }));
+vi.mock("next-intl/server", () => ({ getLocale: async () => state.locale }));
 vi.mock("@/lib/fair-use/notice", () => ({
 	getFairUseNotice: async () => {
 		state.fairUseReads++;
@@ -116,6 +117,8 @@ async function openOverview() {
 
 describe("platform overview composition", () => {
 	beforeEach(() => {
+		state.locale = "en";
+		state.counts = [209, 3, 2, 1];
 		state.billing = "false";
 		state.read = 0;
 		state.denied = false;
@@ -164,6 +167,16 @@ describe("platform overview composition", () => {
 		]);
 		expect(screen.queryByRole("navigation", { name: "Billing and subscriptions" })).toBeNull();
 		expect(screen.queryByRole("link", { name: /Licensed Seats/ })).toBeNull();
+	});
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ locale: "de", users: "12.345" },
+		{ locale: "en", users: "12,345" },
+	])("shows counts in the page language ($locale)", async ({ locale, users }) => {
+		state.locale = locale;
+		state.counts = [12345, 3, 2, 1];
+		await openOverview();
+		expect(screen.getByRole("link", { name: /Total Users/ }).textContent).toContain(users);
 	});
 	it("uses the authoritative full/kiosk revenue and licensed seat values when billing is enabled", async () => {
 		state.billing = "true";

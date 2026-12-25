@@ -129,7 +129,7 @@ export function AssignmentListCard({
 							<p className="text-xs text-muted-foreground">{noOptionsText}</p>
 						) : (
 							<form
-								className="flex flex-col gap-2 sm:flex-row"
+								className="flex flex-col gap-2 @xl/main:flex-row"
 								onSubmit={(event) => {
 									event.preventDefault();
 									form.handleSubmit();
@@ -138,7 +138,7 @@ export function AssignmentListCard({
 								<form.Field name="selectedId">
 									{(field) =>
 										renderPicker ? (
-											<div className="sm:flex-1">
+											<div className="@xl/main:flex-1">
 												{renderPicker({
 													value: field.state.value,
 													onChange: field.handleChange,
@@ -147,7 +147,7 @@ export function AssignmentListCard({
 											</div>
 										) : (
 											<Select value={field.state.value} onValueChange={field.handleChange}>
-												<SelectTrigger className="sm:flex-1" aria-label={selectLabel}>
+												<SelectTrigger className="@xl/main:flex-1" aria-label={selectLabel}>
 													<SelectValue placeholder={selectPlaceholder} />
 												</SelectTrigger>
 												<SelectContent>

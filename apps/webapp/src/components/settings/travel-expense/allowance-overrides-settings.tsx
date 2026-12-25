@@ -458,7 +458,7 @@ export function AllowanceOverridesSettingsCard() {
 	const [editing, setEditing] = useState<AllowanceExceptionItem | null>(null);
 	const { data, isLoading, isError, isFetching, refetch } = useQuery(allowanceExceptionsQuery);
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.travelExpenses.allowanceOverrides.title", "Exceptional allowances")}

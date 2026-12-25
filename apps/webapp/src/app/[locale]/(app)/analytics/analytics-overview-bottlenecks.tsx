@@ -323,7 +323,7 @@ function ApprovalBottlenecksCard({
 						)}
 					</p>
 				) : hasApprovalBottlenecks ? (
-					<div className="grid gap-6 md:grid-cols-3">
+					<div className="grid gap-6 @2xl/main:grid-cols-3">
 						{managerBottleneckRows.length ? (
 							<BottleneckList
 								title={t("analytics.overview.approvalBottlenecks.byManager", "By Manager")}

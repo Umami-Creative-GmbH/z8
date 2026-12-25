@@ -52,7 +52,7 @@ function PersonalRow({
 			defaultOpen={defaultOpen}
 			className="[content-visibility:auto]"
 		>
-			<CollapsibleTrigger className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-6 @4xl/main:grid-cols-[minmax(0,1fr)_9rem_10rem_10rem_auto]">
+			<CollapsibleTrigger className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
 				<span className="min-w-0 [&_.truncate]:whitespace-normal [&_.truncate]:wrap-anywhere">
 					<ItemIdentity assignment={assignment} />
 				</span>
@@ -95,7 +95,7 @@ function PersonalRow({
 				</span>
 			</CollapsibleTrigger>
 			<CollapsibleContent className="space-y-4 border-t bg-muted/20 px-4 py-5 wrap-anywhere sm:px-6">
-				<dl className="grid gap-3 text-sm sm:grid-cols-3">
+				<dl className="grid gap-3 text-sm @xl/main:grid-cols-3">
 					<div>
 						<dt className="text-muted-foreground">
 							{t(

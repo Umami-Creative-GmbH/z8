@@ -146,7 +146,7 @@ export function BillableFiguresCard({ figures, context, description }: BillableF
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+				<div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-3 @4xl/main:grid-cols-6">
 					<Figure
 						label={t("reports.projects.billable.billableHours", "Billable hours")}
 						value={format.hours(figures.billableHours)}
@@ -181,7 +181,7 @@ export function BillableFiguresCard({ figures, context, description }: BillableF
 					)}
 				</div>
 				{figures.invoicing && (
-					<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+					<div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-4">
 						<Figure
 							label={t("reports.projects.billable.invoicedHours", "Invoiced hours")}
 							value={format.hours(figures.invoicing.invoicedHours)}

@@ -27,7 +27,7 @@ export function ApprovalInboxErrorState({
 	onRefresh: () => void;
 }) {
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<ApprovalInboxPageHeader
 				t={t}
 				bulkState={IDLE_BULK_STATE}

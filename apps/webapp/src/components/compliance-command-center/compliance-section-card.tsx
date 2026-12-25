@@ -20,7 +20,7 @@ export function ComplianceSectionCard({
 	return (
 		<article
 			aria-labelledby={`compliance-${section.key}`}
-			className="grid gap-4 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]"
+			className="grid gap-4 p-4 sm:p-5 @3xl/main:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]"
 		>
 			<div className="min-w-0 space-y-2">
 				<div className="flex flex-wrap items-center gap-2">

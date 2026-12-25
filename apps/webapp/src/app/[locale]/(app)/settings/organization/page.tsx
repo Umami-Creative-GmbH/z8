@@ -55,19 +55,17 @@ async function OrganizationsPageContent() {
 
 	if (!organization) {
 		return (
-			<div className="page-frame flex-1">
-				<div className="page-measure space-y-6">
-					<PageHeader
-						title={t(
-							"settings.organizations.notFound.title",
-							"Organization Not Found",
-						)}
-						description={t(
-							"settings.organizations.notFound.description",
-							"The organization could not be found or you don't have access to it.",
-						)}
-					/>
-				</div>
+			<div className="page-standard flex-1 space-y-6">
+				<PageHeader
+					title={t(
+						"settings.organizations.notFound.title",
+						"Organization Not Found",
+					)}
+					description={t(
+						"settings.organizations.notFound.description",
+						"The organization could not be found or you don't have access to it.",
+					)}
+				/>
 			</div>
 		);
 	}
@@ -90,15 +88,13 @@ async function OrganizationsPageContent() {
 
 function OrganizationsPageLoading() {
 	return (
-		<div className="page-frame flex-1">
-			<div className="page-measure space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-9 w-56 max-w-full" />
-					<Skeleton className="h-5 w-96 max-w-full" />
-				</div>
-				<Skeleton className="h-[180px] w-full" />
-				<Skeleton className="h-[420px] w-full" />
+		<div className="page-standard flex-1 space-y-6">
+			<div className="space-y-2">
+				<Skeleton className="h-9 w-56 max-w-full" />
+				<Skeleton className="h-5 w-96 max-w-full" />
 			</div>
+			<Skeleton className="h-[180px] w-full" />
+			<Skeleton className="h-[420px] w-full" />
 		</div>
 	);
 }

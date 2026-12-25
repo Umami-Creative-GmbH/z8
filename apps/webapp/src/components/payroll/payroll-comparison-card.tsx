@@ -269,7 +269,7 @@ function ComparisonSelection({
 					)}
 				</p>
 			) : null}
-			<dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+			<dl className="grid gap-3 text-sm @xl/main:grid-cols-2 @3xl/main:grid-cols-3">
 				<Fact
 					label={t("payroll.comparison.format", "Payroll format")}
 					value={payrollFormatLabel(baseline.formatId)}
@@ -525,7 +525,7 @@ function ReviewedComparison({
 			className="space-y-4"
 			aria-label={t("payroll.comparison.reviewed", "Reviewed comparison")}
 		>
-			<dl className="grid gap-3 text-sm sm:grid-cols-2">
+			<dl className="grid gap-3 text-sm @xl/main:grid-cols-2">
 				<Fact
 					label={t(
 						"payroll.comparison.preparedAt",
@@ -560,7 +560,7 @@ function ReviewedComparison({
 							"No supported payroll changes found.",
 						)}
 			</p>
-			<dl className="grid gap-3 text-sm sm:grid-cols-3">
+			<dl className="grid gap-3 text-sm @xl/main:grid-cols-3">
 				<Fact
 					label={t("payroll.comparison.addedRows", "Added rows")}
 					value={String(comparison.summary.addedRows)}
@@ -702,7 +702,7 @@ function ReviewedComparison({
 									{employeeChange.employeeId}
 								</p>
 								<p>{changeLabel(employeeChange.status, t)}</p>
-								<dl className="grid gap-2 sm:grid-cols-2">
+								<dl className="grid gap-2 @xl/main:grid-cols-2">
 									<Fact
 										label={t(
 											"payroll.comparison.oldPersonnel",

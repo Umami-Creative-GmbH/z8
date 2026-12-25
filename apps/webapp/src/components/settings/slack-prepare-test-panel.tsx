@@ -484,7 +484,7 @@ function ManifestSection(props: PanelState & { setup: NonNullable<PanelState["se
 						<Label htmlFor={urlItem.id} className="text-xs">
 							{urlItem.label}
 						</Label>
-						<div className="flex flex-col gap-2 sm:flex-row">
+						<div className="flex flex-col gap-2 @xl/main:flex-row">
 							<Input
 								id={urlItem.id}
 								value={urlItem.value}
@@ -531,7 +531,7 @@ function CredentialsSection(props: PanelState & { setup: NonNullable<PanelState[
 			aria-labelledby={`${idPrefix}-credentials-heading`}
 			className="min-w-0 space-y-4 border-t pt-4"
 		>
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<div className="min-w-0 space-y-1">
 					<h3 id={`${idPrefix}-credentials-heading`} className="text-sm font-semibold">
 						{t("settings.slack.orgOwned.credentials.heading", "2. Enter credentials (write-only)")}
@@ -559,7 +559,7 @@ function CredentialsSection(props: PanelState & { setup: NonNullable<PanelState[
 					credentialsForm.handleSubmit();
 				}}
 			>
-				<div className="grid gap-4 sm:grid-cols-2">
+				<div className="grid gap-4 @xl/main:grid-cols-2">
 					<credentialsForm.Field
 						name="botToken"
 						validators={{
@@ -819,7 +819,7 @@ function VerificationSection(props: PanelState & { setup: NonNullable<PanelState
 														"Your Slack Member ID",
 													)}
 												</TFormLabel>
-												<div className="flex flex-col gap-2 sm:flex-row">
+												<div className="flex flex-col gap-2 @xl/main:flex-row">
 													<TFormControl hasError={hasError}>
 														<Input
 															id={slackUserIdInputId}
@@ -832,7 +832,7 @@ function VerificationSection(props: PanelState & { setup: NonNullable<PanelState
 															}}
 															onBlur={field.handleBlur}
 															disabled={isSendingTest}
-															className="min-w-0 font-mono text-xs"
+															className="min-w-0 max-w-md font-mono text-xs"
 															autoComplete="off"
 															spellCheck={false}
 														/>
@@ -889,7 +889,7 @@ function VerificationSection(props: PanelState & { setup: NonNullable<PanelState
 					className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"
 				>
 					<IconShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-					<p className="break-words text-xs sm:text-sm">
+					<p className="break-words text-xs @xl/main:text-sm">
 						{t(
 							"settings.slack.orgOwned.readyBanner",
 							"Your organization-owned Slack app passed identity, signed inbound event, and private test delivery checks. Existing Slack traffic remains on your current connection until you review and confirm a switch.",
@@ -905,9 +905,9 @@ export function SlackPrepareTestPanel(props: SlackPrepareTestPanelProps) {
 	const model = useSlackPrepareTestPanel(props);
 	const { t, setup, announcement, prepareMutation } = model;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1">
 						<CardTitle className="flex items-center gap-2 text-base">
 							<IconBrandSlack className="size-4 shrink-0" aria-hidden="true" />

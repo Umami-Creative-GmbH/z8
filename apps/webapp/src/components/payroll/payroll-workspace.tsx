@@ -239,7 +239,7 @@ function PayrollWorkspaceContent({
 
 	return (
 		<PayrollSettlementRefreshProvider refreshSummary={refreshWorkspaceSummary}>
-			<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-4">
+			<div className="page-wide flex min-w-0 flex-1 flex-col gap-4">
 				<PayrollHeader organizationName={summary.organizationName} isOrgAdmin={isOrgAdmin} t={t} />
 				<PayrollPeriodBar
 					dateMode={dateMode}

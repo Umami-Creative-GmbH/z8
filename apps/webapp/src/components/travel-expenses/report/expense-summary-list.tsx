@@ -68,49 +68,54 @@ export interface TripSummary {
 	destinations: { place: string | null; countryCode: string | null }[];
 }
 
-/** Read-only shared trip facts, with travel dates as entered in their zone. */
+/**
+ * Read-only shared trip facts, with travel dates as entered in their zone. It has its
+ * own container because it also renders in the submit dialog, outside the page's.
+ */
 export function TripSummaryList({ trip }: { trip: TripSummary }) {
 	const { t } = useTranslate();
 	const locale = useLocale();
 	const dates = formatPlainDateRange(locale, trip.startDate, trip.endDate);
 	return (
-		<dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
-			<dt className="text-muted-foreground">
-				{t("travelExpenses.report.trip.purpose", "Purpose of the trip")}
-			</dt>
-			<dd>{trip.purpose}</dd>
-			<dt className="text-muted-foreground">
-				{t("travelExpenses.report.trip.dates", "Travel dates")}
-			</dt>
-			<dd>
-				{dates}{" "}
-				<span className="text-muted-foreground">
-					{t(
-						"travelExpenses.report.trip.datesZone",
-						"(calendar days in {timeZone})",
-						{
-							timeZone: trip.timeZone,
-						},
-					)}
-				</span>
-			</dd>
-			<dt className="text-muted-foreground">
-				{t("travelExpenses.report.trip.destinations", "Destinations")}
-			</dt>
-			<dd>
-				{trip.destinations
-					.map((destination) =>
-						[
-							destination.place,
-							destination.countryCode &&
-								formatCountry(locale, destination.countryCode),
-						]
-							.filter(Boolean)
-							.join(", "),
-					)
-					.join("; ")}
-			</dd>
-		</dl>
+		<div className="@container">
+			<dl className="grid gap-x-4 gap-y-1 text-sm @sm:grid-cols-[auto_1fr]">
+				<dt className="text-muted-foreground">
+					{t("travelExpenses.report.trip.purpose", "Purpose of the trip")}
+				</dt>
+				<dd>{trip.purpose}</dd>
+				<dt className="text-muted-foreground">
+					{t("travelExpenses.report.trip.dates", "Travel dates")}
+				</dt>
+				<dd>
+					{dates}{" "}
+					<span className="text-muted-foreground">
+						{t(
+							"travelExpenses.report.trip.datesZone",
+							"(calendar days in {timeZone})",
+							{
+								timeZone: trip.timeZone,
+							},
+						)}
+					</span>
+				</dd>
+				<dt className="text-muted-foreground">
+					{t("travelExpenses.report.trip.destinations", "Destinations")}
+				</dt>
+				<dd>
+					{trip.destinations
+						.map((destination) =>
+							[
+								destination.place,
+								destination.countryCode &&
+									formatCountry(locale, destination.countryCode),
+							]
+								.filter(Boolean)
+								.join(", "),
+						)
+						.join("; ")}
+				</dd>
+			</dl>
+		</div>
 	);
 }
 
@@ -183,22 +188,27 @@ export function ExpenseSummaryList({ items }: { items: ExpenseSummary[] }) {
 					{item.receipts.length > 0 && (
 						<ul className="mt-2 flex flex-wrap gap-2 text-sm">
 							{item.receipts.map((receipt) => (
-								<li key={receipt.id} className="flex items-center gap-1">
+								<li
+									key={receipt.id}
+									className="flex min-w-0 items-center gap-1"
+								>
 									<IconFileText
 										aria-hidden="true"
-										className="size-4 text-muted-foreground"
+										className="size-4 shrink-0 text-muted-foreground"
 									/>
 									{receipt.href ? (
 										<a
 											href={receipt.href}
 											target="_blank"
 											rel="noopener noreferrer"
-											className="text-primary underline underline-offset-4 hover:text-primary/80"
+											className="min-w-0 break-all text-primary underline underline-offset-4 hover:text-primary/80"
 										>
 											{receipt.fileName}
 										</a>
 									) : (
-										<span>{receipt.fileName}</span>
+										<span className="min-w-0 break-all">
+											{receipt.fileName}
+										</span>
 									)}
 								</li>
 							))}

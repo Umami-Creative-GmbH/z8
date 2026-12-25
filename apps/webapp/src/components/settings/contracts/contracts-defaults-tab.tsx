@@ -317,7 +317,7 @@ export function ContractsDefaultsTab({
 			)}
 
 			{hasOrgDefault && !showQuickSetup && (
-				<div className="flex justify-end">
+				<div className="flex">
 					<Button type="button" variant="outline" size="sm" onClick={() => setShowQuickSetup(true)}>
 						<IconRocket className="mr-1.5 size-4" aria-hidden="true" />
 						{t("settings.contracts.defaults.openQuickSetup", "1-Step Quick Setup")}
@@ -326,7 +326,7 @@ export function ContractsDefaultsTab({
 			)}
 
 			{/* Date-Effective Org / Primary Team Default Editor */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>
 						{t("settings.contracts.defaults.editorTitle", "Schedule Default Contract")}
@@ -347,7 +347,7 @@ export function ContractsDefaultsTab({
 							void form.handleSubmit();
 						}}
 					>
-						<div className="grid gap-4 sm:grid-cols-3">
+						<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 							<form.Field name="scope">
 								{(field) => (
 									<div className="space-y-1.5">
@@ -361,7 +361,7 @@ export function ContractsDefaultsTab({
 												if (val === "organization") form.setFieldValue("teamId", "");
 											}}
 										>
-											<SelectTrigger id="contract-default-scope">
+											<SelectTrigger id="contract-default-scope" className="w-full">
 												<SelectValue />
 											</SelectTrigger>
 											<SelectContent>
@@ -385,7 +385,7 @@ export function ContractsDefaultsTab({
 												{t("settings.contracts.defaults.primaryTeam", "Primary team")}
 											</Label>
 											<Select value={field.state.value} onValueChange={field.handleChange}>
-												<SelectTrigger id="contract-default-team">
+												<SelectTrigger id="contract-default-team" className="w-full">
 													<SelectValue
 														placeholder={t("settings.contracts.defaults.selectTeam", "Select team")}
 													/>
@@ -421,7 +421,7 @@ export function ContractsDefaultsTab({
 							</form.Field>
 						</div>
 
-						<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+						<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 							<form.Field name="workPolicyId">
 								{(field) => (
 									<div className="space-y-1.5">
@@ -429,7 +429,7 @@ export function ContractsDefaultsTab({
 											{t("settings.contracts.fields.workPolicy", "Work policy")}
 										</Label>
 										<Select value={field.state.value} onValueChange={field.handleChange}>
-											<SelectTrigger id="contract-default-policy">
+											<SelectTrigger id="contract-default-policy" className="w-full">
 												<SelectValue />
 											</SelectTrigger>
 											<SelectContent>
@@ -479,7 +479,7 @@ export function ContractsDefaultsTab({
 											value={field.state.value}
 											onValueChange={(val) => field.handleChange(val as TemplateScheduleMode)}
 										>
-											<SelectTrigger id="contract-default-schedule-mode">
+											<SelectTrigger id="contract-default-schedule-mode" className="w-full">
 												<SelectValue />
 											</SelectTrigger>
 											<SelectContent>
@@ -515,7 +515,7 @@ export function ContractsDefaultsTab({
 												}
 											}}
 										>
-											<SelectTrigger id="contract-default-work-model">
+											<SelectTrigger id="contract-default-work-model" className="w-full">
 												<SelectValue />
 											</SelectTrigger>
 											<SelectContent>
@@ -542,7 +542,7 @@ export function ContractsDefaultsTab({
 											value={field.state.value}
 											onValueChange={(val) => field.handleChange(val as PresenceOverride)}
 										>
-											<SelectTrigger id="contract-default-presence">
+											<SelectTrigger id="contract-default-presence" className="w-full">
 												<SelectValue />
 											</SelectTrigger>
 											<SelectContent>
@@ -569,7 +569,7 @@ export function ContractsDefaultsTab({
 											value={field.state.value}
 											onValueChange={(val) => field.handleChange(val as BalanceMode)}
 										>
-											<SelectTrigger id="contract-default-balance-mode">
+											<SelectTrigger id="contract-default-balance-mode" className="w-full">
 												<SelectValue />
 											</SelectTrigger>
 											<SelectContent>
@@ -595,7 +595,7 @@ export function ContractsDefaultsTab({
 												field.handleChange(val as "policy" | "published_shifts")
 											}
 										>
-											<SelectTrigger id="contract-default-schedule-source">
+											<SelectTrigger id="contract-default-schedule-source" className="w-full">
 												<SelectValue />
 											</SelectTrigger>
 											<SelectContent>
@@ -813,7 +813,7 @@ export function ContractsDefaultsTab({
 			</Card>
 
 			{/* Configured Org & Primary Team Defaults Timeline */}
-			<div className="grid gap-4 lg:grid-cols-2">
+			<div className="grid gap-4 @3xl/main:grid-cols-2">
 				<DefaultsListCard
 					title={t("settings.contracts.defaults.orgTimelineTitle", "Organization Defaults")}
 					icon={<IconBuilding className="size-4" aria-hidden="true" />}
@@ -880,7 +880,7 @@ function QuickOrgDefaultSetupCard({
 	});
 
 	return (
-		<Card className="border-primary/30 bg-primary/5">
+		<Card layout="split" className="border-primary/30 bg-primary/5">
 			<CardHeader>
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<CardTitle className="flex items-center gap-2 text-base">
@@ -902,7 +902,7 @@ function QuickOrgDefaultSetupCard({
 			</CardHeader>
 			<CardContent>
 				<form
-					className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
+					className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2"
 					onSubmit={(event) => {
 						event.preventDefault();
 						event.stopPropagation();
@@ -936,7 +936,7 @@ function QuickOrgDefaultSetupCard({
 									{t("settings.contracts.fields.workPolicy", "Work policy")}
 								</Label>
 								<Select value={field.state.value} onValueChange={field.handleChange}>
-									<SelectTrigger id="quick-default-policy">
+									<SelectTrigger id="quick-default-policy" className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -964,7 +964,7 @@ function QuickOrgDefaultSetupCard({
 									value={field.state.value}
 									onValueChange={(v) => field.handleChange(v as WorkModel)}
 								>
-									<SelectTrigger id="quick-default-model">
+									<SelectTrigger id="quick-default-model" className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -988,7 +988,7 @@ function QuickOrgDefaultSetupCard({
 									value={field.state.value}
 									onValueChange={(v) => field.handleChange(v as BalanceMode)}
 								>
-									<SelectTrigger id="quick-default-balance">
+									<SelectTrigger id="quick-default-balance" className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -1000,8 +1000,8 @@ function QuickOrgDefaultSetupCard({
 						)}
 					</quickForm.Field>
 
-					<div className="flex items-end">
-						<Button type="submit" className="w-full" disabled={isPending}>
+					<div className="flex justify-end @2xl/main:col-span-2">
+						<Button type="submit" disabled={isPending}>
 							{isPending && (
 								<IconLoader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
 							)}

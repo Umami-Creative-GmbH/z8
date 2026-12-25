@@ -1,3 +1,5 @@
+import { Temporal } from "temporal-polyfill";
+
 export type TimeFormat = "24h" | "12h";
 
 export const DEFAULT_TIME_FORMAT: TimeFormat = "24h";
@@ -25,7 +27,28 @@ export function getTimeFormatDateTimeOptions(timeFormat: TimeFormat): Intl.DateT
 		: { hour: "2-digit", minute: "2-digit", hour12: false };
 }
 
-export function formatTimeStringForPreference(value: string, timeFormat: TimeFormat): string {
+/** AM and PM as the given language writes them in 12h times, for controls that show them alone. */
+export function getDayPeriodLabels(locale: string): Record<"AM" | "PM", string> {
+	const format = new Intl.DateTimeFormat(locale, {
+		hour: "numeric",
+		hour12: true,
+		timeZone: "UTC",
+	});
+	const label = (hour: number, fallback: string) =>
+		format.formatToParts(Date.UTC(2000, 0, 1, hour)).find((part) => part.type === "dayPeriod")
+			?.value ?? fallback;
+	return { AM: label(9, "AM"), PM: label(15, "PM") };
+}
+
+/**
+ * A stored `HH:mm` wall-clock time in the reader's 12h/24h preference and app language. It is no
+ * instant, so no time zone applies. Anything else is returned unchanged.
+ */
+export function formatTimeStringForPreference(
+	value: string,
+	timeFormat: TimeFormat,
+	locale: string,
+): string {
 	const match = /^(\d{2}):(\d{2})$/.exec(value);
 	if (!match) {
 		return value;
@@ -41,7 +64,8 @@ export function formatTimeStringForPreference(value: string, timeFormat: TimeFor
 		return value;
 	}
 
-	const suffix = hour >= 12 ? "PM" : "AM";
-	const displayHour = hour % 12 || 12;
-	return `${displayHour}:${match[2]} ${suffix}`;
+	return new Temporal.PlainTime(hour, minute).toLocaleString(
+		locale,
+		getTimeFormatDateTimeOptions(timeFormat),
+	);
 }

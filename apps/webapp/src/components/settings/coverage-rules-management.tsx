@@ -251,14 +251,16 @@ export function CoverageRulesManagement({
 		<div className="flex flex-col gap-4">
 			{canManageCoverageSettings ? (
 				settingsFailed && !settings ? (
-					<SettingsLoadError
-						message={t(
-							"settings.coverageRules.settingsLoadFailed",
-							"Publishing settings could not be loaded.",
-						)}
-						onRetry={() => void refetchSettings()}
-						isRetrying={settingsFetching}
-					/>
+					<div className="max-w-xl">
+						<SettingsLoadError
+							message={t(
+								"settings.coverageRules.settingsLoadFailed",
+								"Publishing settings could not be loaded.",
+							)}
+							onRetry={() => void refetchSettings()}
+							isRetrying={settingsFetching}
+						/>
+					</div>
 				) : (
 					<CoveragePublishingSettingsCard
 						allowPublishWithGaps={settings?.allowPublishWithGaps ?? true}
@@ -280,14 +282,16 @@ export function CoverageRulesManagement({
 
 			{/* A failed background refresh keeps showing the rules already loaded. */}
 			{rulesFailed && !rulesResult ? (
-				<SettingsLoadError
-					message={t(
-						"settings.coverageRules.loadFailed",
-						"Coverage rules could not be loaded.",
-					)}
-					onRetry={() => void refetchRules()}
-					isRetrying={rulesFetching}
-				/>
+				<div className="max-w-xl">
+					<SettingsLoadError
+						message={t(
+							"settings.coverageRules.loadFailed",
+							"Coverage rules could not be loaded.",
+						)}
+						onRetry={() => void refetchRules()}
+						isRetrying={rulesFetching}
+					/>
+				</div>
 			) : visibleRules.length === 0 ? (
 				<Card>
 					<CardContent className="flex flex-col items-center justify-center py-10 text-center">
@@ -409,10 +413,10 @@ function CoveragePublishingSettingsCard({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-base">
-					<IconShieldCheck className="size-5" aria-hidden="true" />
+					<IconShieldCheck className="size-5 shrink-0" aria-hidden="true" />
 					{t("settings.coverageRules.publishSettings", "Publishing Settings")}
 				</CardTitle>
 				<CardDescription>
@@ -475,7 +479,7 @@ function CoverageRuleGroups({
 	return (
 		<div className="space-y-4">
 			{Object.values(rulesBySubarea).map((group) => (
-				<Card key={group.subareaId}>
+				<Card key={group.subareaId} layout="split">
 					<CardHeader>
 						<CardTitle className="text-lg break-words">
 							<h2>{group.subareaName}</h2>

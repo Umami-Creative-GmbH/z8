@@ -33,7 +33,7 @@ export function PayrollReadinessDashboard({ t, data, periodLabel }: PayrollReadi
 
 	return (
 		<div className="space-y-6">
-			<dl className="grid gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-2 xl:grid-cols-3">
+			<dl className="grid gap-px overflow-hidden rounded-lg border bg-border @2xl/main:grid-cols-2 @5xl/main:grid-cols-3">
 				<SummaryCard
 					title={t("settings.payrollReadiness.summary.status", "Status")}
 					value={
@@ -94,7 +94,7 @@ export function PayrollReadinessDashboard({ t, data, periodLabel }: PayrollReadi
 				</Link>
 			</div>
 
-			<div className="grid gap-4 xl:grid-cols-2">
+			<div className="grid gap-4 @5xl/main:grid-cols-2">
 				{checks.map((check) => (
 					<ChecklistCard key={check.id} t={t} check={check} />
 				))}
@@ -128,7 +128,7 @@ function ChecklistCard({ t, check }: { t: TranslateFn; check: PayrollReadinessCh
 	return (
 		<Card>
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 					<div className="space-y-1">
 						<CardTitle>
 							<h2 className="text-base font-semibold">{t(check.titleKey, check.title)}</h2>

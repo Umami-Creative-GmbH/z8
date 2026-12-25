@@ -239,7 +239,7 @@ function HistoryEntryEditor({
 	const { t } = useTranslate();
 	const id = useId();
 	return (
-		<div className="grid items-end gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]">
+		<div className="grid items-end gap-3 rounded-md border p-3 @xl:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]">
 			<div className="grid gap-1.5">
 				<Label htmlFor={`${id}-from`}>
 					{t("settings.customFields.values.history.validFrom", "Valid from")}
@@ -275,7 +275,7 @@ function HistoryEntryEditor({
 				</Button>
 			</div>
 			{editor.error ? (
-				<p role="alert" className="text-sm text-destructive sm:col-span-3">
+				<p role="alert" className="text-sm text-destructive @xl:col-span-3">
 					{editor.error}
 				</p>
 			) : null}

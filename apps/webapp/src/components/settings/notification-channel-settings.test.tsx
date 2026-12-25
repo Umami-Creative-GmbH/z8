@@ -9,6 +9,7 @@ import { NotificationChannelSettings } from "@/components/settings/notification-
 const route = vi.hoisted(() => ({ refresh: vi.fn() }));
 
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => "en" }),
 	useTranslate: () => ({
 		t: (_key: string, defaultValue?: string) => defaultValue ?? _key,
 	}),

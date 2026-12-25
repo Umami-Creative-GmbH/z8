@@ -83,11 +83,11 @@ function LocationSelect({
 			? `special:${location.special}`
 			: location.country;
 	return (
-		<div className="space-y-1">
+		<div className="@container space-y-1">
 			<Label id={`${id}-label`} className="font-normal">
 				{label}
 			</Label>
-			<div className="grid gap-2 sm:grid-cols-2">
+			<div className="grid gap-2 @sm:grid-cols-2">
 				<SearchableSelect
 					aria-labelledby={`${id}-label`}
 					pinnedOptions={[

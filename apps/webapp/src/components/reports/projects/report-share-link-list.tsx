@@ -381,11 +381,12 @@ function ReportShareLinkViews({ linkId, scope }: { linkId: string; scope: ShareR
 		);
 	}
 	return (
-		<ul className="space-y-1 rounded-md bg-muted/40 p-2 text-xs">
+		// Its own container: the list also renders in the share dialog, outside a page.
+		<ul className="@container space-y-1 rounded-md bg-muted/40 p-2 text-xs">
 			{query.data.map((view) => (
 				<li
 					key={`${view.viewedAt}-${view.ipAddress}`}
-					className="grid gap-x-3 sm:grid-cols-[auto_auto_1fr]"
+					className="grid gap-x-3 @md:grid-cols-[auto_auto_1fr]"
 				>
 					<span className="tabular-nums">
 						{formatInstant(Temporal.Instant.from(view.viewedAt), display, "dateTimeMedium")}

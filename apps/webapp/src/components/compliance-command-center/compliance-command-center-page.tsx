@@ -16,7 +16,7 @@ export function CompliancePageLoading() {
 	const { t } = useTranslate();
 	return (
 		<LoadingRegion
-			className="page-frame flex flex-1 flex-col gap-6"
+			className="page-standard flex flex-1 flex-col gap-6"
 			label={{
 				labelKey: "compliance.commandCenter.loading",
 				labelDefault: "Loading compliance signals",
@@ -59,7 +59,7 @@ export function ComplianceCommandCenterPage({
 	}, [refresh]);
 
 	return (
-		<div className="page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<PageHeader
 				title={t("nav.compliance", "Compliance")}
 				scope={t("compliance.commandCenter.scope", "Active organization")}

@@ -2,7 +2,7 @@
 
 import { render, screen } from "@testing-library/react";
 import type React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlatformAnalyticsData } from "@/lib/platform-analytics/types";
 
 const tMock = vi.fn((_key: string, fallback: string, params?: Record<string, string>) =>
@@ -12,14 +12,27 @@ const tMock = vi.fn((_key: string, fallback: string, params?: Record<string, str
 	),
 );
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({ t: tMock }),
 }));
 
 vi.mock("next/dynamic", () => ({
 	default: () =>
-		function DynamicChartMock({ children }: { children?: React.ReactNode }) {
-			return <div data-testid="dynamic-chart">{children}</div>;
+		function DynamicChartMock({
+			children,
+			data,
+		}: {
+			children?: React.ReactNode;
+			data?: { label: string }[];
+		}) {
+			return (
+				<div data-testid="dynamic-chart" data-labels={data?.map((point) => point.label).join("|")}>
+					{children}
+				</div>
+			);
 		},
 }));
 
@@ -42,6 +55,10 @@ import {
 	PlatformAnalyticsPreviewCharts,
 } from "./platform-analytics-charts";
 
+afterEach(() => {
+	page.language = "en";
+});
+
 describe("PlatformAnalyticsCharts", () => {
 	it("loads visible labels through Tolgee translations", () => {
 		render(<PlatformAnalyticsCharts data={createAnalyticsData({ series: [] })} />);
@@ -56,6 +73,29 @@ describe("PlatformAnalyticsCharts", () => {
 			"No data for this range",
 		);
 	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", days: "1. Mai|2. Mai", month: "Feb. 2026" },
+		{ language: "en", days: "May 1|May 2", month: "Feb 2026" },
+	])(
+		"labels day and month buckets in the page language ($language)",
+		({ language, days, month }) => {
+			page.language = language;
+			const data = createAnalyticsData();
+			const labels = () => document.querySelector("[data-labels]")?.getAttribute("data-labels");
+
+			const { rerender } = render(<PlatformAnalyticsCharts data={data} />);
+			expect(labels()).toBe(days);
+
+			rerender(
+				<PlatformAnalyticsCharts
+					data={{ ...data, series: [{ ...data.series[0], bucketKey: "2026-02" }] }}
+				/>,
+			);
+			expect(labels()).toBe(month);
+		},
+	);
 
 	it("renders KPI cards and chart sections from platform analytics data", () => {
 		render(<PlatformAnalyticsCharts data={createAnalyticsData()} />);
@@ -105,6 +145,27 @@ describe("PlatformAnalyticsCharts", () => {
 			["Estimated MRR", "var(--chart-2)"],
 		]);
 	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", records: "1.204", mrr: "304 €", cents: "16,50 €" },
+		{ language: "en", records: "1,204", mrr: "€304", cents: "€16.50" },
+	])(
+		"shows numbers and euro amounts in the page language ($language)",
+		({ language, records, mrr, cents }) => {
+			page.language = language;
+			const data = createAnalyticsData();
+			const { container, rerender } = render(<PlatformAnalyticsCharts data={data} />);
+			const text = () => container.textContent?.replace(/\s/g, " ");
+
+			expect(text()).toContain(`Operations summary: ${records} time records.`);
+			expect(text()).toContain(`Commercial summary: 76 seats and ${mrr} estimated MRR.`);
+			expect(screen.getByText(records)).toBeTruthy();
+
+			rerender(<PlatformAnalyticsCharts data={{ ...data, kpis: { ...data.kpis, mrr: 16.5 } }} />);
+			expect(text()).toContain(`Commercial summary: 76 seats and ${cents} estimated MRR.`);
+		},
+	);
 
 	it("shows cents of an MRR with yearly kiosk seats instead of rounding to whole euros", () => {
 		const data = createAnalyticsData();
@@ -162,7 +223,6 @@ function createAnalyticsData(
 	const series = [
 		{
 			bucketKey: "2026-05-01",
-			label: "May 1",
 			signups: 18,
 			organizations: 4,
 			activeUsers: 88,
@@ -174,7 +234,6 @@ function createAnalyticsData(
 		},
 		{
 			bucketKey: "2026-05-02",
-			label: "May 2",
 			signups: 24,
 			organizations: 7,
 			activeUsers: 40,

@@ -105,6 +105,7 @@ describe("workday timeline pending absence requests (PostgreSQL)", () => {
 			employeeId: worker.employeeId,
 			organizationId,
 			timezone: "Europe/Berlin",
+			locale: "en",
 			dateParam: day,
 		});
 		if (!result.success) throw new Error(`Timeline unavailable: ${result.error}`);
@@ -170,6 +171,7 @@ describe("workday timeline pending absence requests (PostgreSQL)", () => {
 			employeeId: worker.employeeId,
 			organizationId,
 			timezone: "Europe/Berlin",
+			locale: "en",
 			dateParam: day,
 		});
 		if (!result.success) throw new Error(`Timeline unavailable: ${result.error}`);
@@ -233,6 +235,7 @@ describe("workday timeline pending absence requests (PostgreSQL)", () => {
 			employeeId: worker.employeeId,
 			organizationId,
 			timezone: "Europe/Berlin",
+			locale: "en",
 			dateParam: "2026-07-20",
 		});
 

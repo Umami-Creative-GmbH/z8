@@ -154,16 +154,16 @@ export function PeriodSubmissionOverview({
 			) : (
 				<>
 					<ul
-						className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg border bg-card p-4 sm:grid-cols-3 xl:grid-cols-5"
+						className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg border bg-card p-4 @xl/main:grid-cols-3 @4xl/main:grid-cols-5"
 						aria-label={t("team.periodSubmissions.summary", "Statuses")}
 					>
 						{STATUS_ORDER.map((status) => (
 							<li
 								key={status}
-								className="flex min-w-0 items-baseline justify-between gap-3 sm:block sm:space-y-1"
+								className="flex min-w-0 items-baseline justify-between gap-3 @xl/main:block @xl/main:space-y-1"
 							>
 								<p className="text-sm text-muted-foreground">{statusLabel(status)}</p>
-								<p className="text-lg font-semibold tabular-nums sm:text-2xl">
+								<p className="text-lg font-semibold tabular-nums @xl/main:text-2xl">
 									{number.format(counts[status])}
 								</p>
 							</li>

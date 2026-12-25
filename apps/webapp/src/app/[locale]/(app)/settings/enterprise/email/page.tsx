@@ -43,7 +43,6 @@ async function EmailConfigContent() {
 						"settings.enterprise.email.description",
 						"Configure a custom email provider for your organization. All organization emails will use this configuration instead of the system default.",
 					),
-					measure: true,
 					panel: (
 						<EmailConfigForm initialConfig={emailConfig} secretStoreStatus={secretStoreStatus} />
 					),
@@ -72,7 +71,7 @@ async function EmailConfigContent() {
 function EmailConfigLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame flex min-w-0 flex-1 flex-col gap-6"
+			className="page-standard flex min-w-0 flex-1 flex-col gap-6"
 			label={{ labelKey: "settings.loading", labelDefault: "Loading settings" }}
 		>
 			<div className="space-y-2">
@@ -80,7 +79,7 @@ function EmailConfigLoading() {
 				<Skeleton aria-hidden="true" className="h-5 w-96 max-w-full" />
 			</div>
 			<Skeleton aria-hidden="true" className="h-9 w-56 max-w-full" />
-			<Skeleton aria-hidden="true" className="page-measure h-[380px]" />
+			<Skeleton aria-hidden="true" className="h-[380px] w-full" />
 		</LoadingRegion>
 	);
 }

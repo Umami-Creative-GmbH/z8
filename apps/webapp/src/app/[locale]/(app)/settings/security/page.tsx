@@ -59,67 +59,65 @@ export default async function SecuritySettingsPage() {
 	});
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.security.title", "Security Settings")}
-					description={t(
-						"settings.security.description",
-						"Manage your password, two-factor authentication, passkeys, and active sessions",
-					)}
+		<div className="page-standard space-y-6">
+			<PageHeader
+				title={t("settings.security.title", "Security Settings")}
+				description={t(
+					"settings.security.description",
+					"Manage your password, two-factor authentication, passkeys, and active sessions",
+				)}
+			/>
+			<div className="flex gap-3 rounded-lg border bg-muted/40 p-4 text-sm">
+				<IconAlertTriangle
+					className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+					aria-hidden="true"
 				/>
-				<div className="flex gap-3 rounded-lg border bg-muted/40 p-4 text-sm">
-					<IconAlertTriangle
-						className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-						aria-hidden="true"
-					/>
-					<div className="min-w-0 space-y-2">
-						<p>
-							{t(
-								"mfa.security.factorWarning",
-								"Removing a factor can block access to organizations that require it. Verify a replacement first; removing the last factor does not grant new grace.",
-							)}
-						</p>
-						<ul className="space-y-1">
+				<div className="min-w-0 space-y-2">
+					<p className="max-w-3xl">
+						{t(
+							"mfa.security.factorWarning",
+							"Removing a factor can block access to organizations that require it. Verify a replacement first; removing the last factor does not grant new grace.",
+						)}
+					</p>
+					<ul className="space-y-1">
+						<li>
+							<Link
+								href="/mfa"
+								className="font-medium text-primary underline-offset-4 hover:underline"
+							>
+								{t(
+									"mfa.security.link",
+									"Verify authentication and review organization requirements",
+								)}
+							</Link>
+						</li>
+						{canManageOrganizationPolicy ? (
 							<li>
 								<Link
-									href="/mfa"
+									href="/settings/enterprise/identity-setup?tab=local-mfa"
 									className="font-medium text-primary underline-offset-4 hover:underline"
 								>
 									{t(
-										"mfa.security.link",
-										"Verify authentication and review organization requirements",
+										"mfa.security.policyLink",
+										"Organization authentication policy (owners/admins)",
 									)}
 								</Link>
 							</li>
-							{canManageOrganizationPolicy ? (
-								<li>
-									<Link
-										href="/settings/enterprise/identity-setup?tab=local-mfa"
-										className="font-medium text-primary underline-offset-4 hover:underline"
-									>
-										{t(
-											"mfa.security.policyLink",
-											"Organization authentication policy (owners/admins)",
-										)}
-									</Link>
-								</li>
-							) : null}
-						</ul>
-					</div>
+						) : null}
+					</ul>
 				</div>
-				<PasswordChangeForm />
-				<TwoFactorSetup
-					variant="card"
-					isEnabled={userRecord?.twoFactorEnabled ?? false}
-					userEmail={authContext.user.email}
-				/>
-				<PasskeyManagement variant="card" />
-				<OwnKioskPinCard />
-				<OwnKioskFobCard />
-				<SocialAccounts enabledProviderIds={enabledSocialProviderIds} />
-				<SessionManagement />
 			</div>
+			<PasswordChangeForm />
+			<TwoFactorSetup
+				variant="card"
+				isEnabled={userRecord?.twoFactorEnabled ?? false}
+				userEmail={authContext.user.email}
+			/>
+			<PasskeyManagement variant="card" />
+			<OwnKioskPinCard />
+			<OwnKioskFobCard />
+			<SocialAccounts enabledProviderIds={enabledSocialProviderIds} />
+			<SessionManagement />
 		</div>
 	);
 }

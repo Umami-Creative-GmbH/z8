@@ -81,9 +81,9 @@ function ChannelSummaryCard({
 	const disconnected = needsConnection(config);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1">
 						<CardTitle>{channelName}</CardTitle>
 						{description ? <CardDescription>{description}</CardDescription> : null}
@@ -245,7 +245,7 @@ export function NotificationChannelSettings(props: NotificationChannelSettingsPr
 				t={t}
 			/>
 
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>{t("settings.notifications.featureSettings", "Feature Settings")}</CardTitle>
 					<CardDescription>
@@ -334,7 +334,7 @@ export function NotificationChannelSettings(props: NotificationChannelSettingsPr
 								</form.Field>
 							</FeatureToggleRow>
 
-							<div className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
+							<div className="grid gap-3 rounded-lg border bg-muted/30 p-3 @xl/main:grid-cols-2">
 								<form.Field name="digestTime">
 									{(field) => (
 										<div className="space-y-2">

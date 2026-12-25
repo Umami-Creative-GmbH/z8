@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/tanstack-form";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { queryKeys } from "@/lib/query/keys";
+import { AssignmentLevelCardHeader } from "../assignment-level-card-header";
 import { AssignmentManagerSkeleton } from "../assignment-manager-skeleton";
 import { getVacationAssignmentSectionVisibility } from "../policy-assignment-surface";
 import { SettingsLoadError } from "../settings-load-error";
@@ -160,16 +161,21 @@ export function VacationAssignmentManager({
 	});
 
 	if (isLoading) {
-		return <AssignmentManagerSkeleton />;
+		return <AssignmentManagerSkeleton layout="split" />;
 	}
 
 	if (error) {
 		return (
-			<SettingsLoadError
-				message={t("settings.vacation.assignments.loadError", "Failed to load policy assignments")}
-				onRetry={retry}
-				isRetrying={isRefetching}
-			/>
+			<div className="max-w-xl">
+				<SettingsLoadError
+					message={t(
+						"settings.vacation.assignments.loadError",
+						"Failed to load policy assignments",
+					)}
+					onRetry={retry}
+					isRetrying={isRefetching}
+				/>
+			</div>
 		);
 	}
 
@@ -403,12 +409,12 @@ function VacationCompanyDefault({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex items-center gap-2">
-					<IconBuilding className="size-5 text-muted-foreground" />
-					<div className="flex-1">
-						<CardTitle className="text-base flex items-center gap-2">
+				<div className="flex items-center gap-2 @5xl/main:items-start">
+					<IconBuilding className="size-5 shrink-0 text-muted-foreground" />
+					<div className="min-w-0 flex-1">
+						<CardTitle className="flex flex-wrap items-center gap-2 text-base">
 							{t("settings.vacation.assignments.companyDefault", "Company Default")}
 							<Badge variant="default" className="bg-primary">
 								<IconStar className="mr-1 size-3" />
@@ -518,28 +524,16 @@ function VacationTeamAssignments({
 }: AssignmentLevelProps) {
 	const { t } = useTranslate();
 	return (
-		<Card>
-			<CardHeader>
-				<div className="flex items-center gap-2">
-					<IconUsers className="size-5 text-muted-foreground" />
-					<div className="flex-1">
-						<CardTitle className="text-base">
-							{t("settings.vacation.assignments.teamLevel", "Team Overrides")}
-							{assignments.length > 0 && (
-								<Badge variant="secondary" className="ml-2">
-									{assignments.length}
-								</Badge>
-							)}
-						</CardTitle>
-						<CardDescription>
-							{t(
-								"settings.vacation.assignments.teamLevelDescription",
-								"Override the company default for specific teams (e.g., different locations or schedules)",
-							)}
-						</CardDescription>
-					</div>
-				</div>
-			</CardHeader>
+		<Card layout="split">
+			<AssignmentLevelCardHeader
+				icon={IconUsers}
+				title={t("settings.vacation.assignments.teamLevel", "Team Overrides")}
+				description={t(
+					"settings.vacation.assignments.teamLevelDescription",
+					"Override the company default for specific teams (e.g., different locations or schedules)",
+				)}
+				count={assignments.length}
+			/>
 			<CardContent>
 				{canManage ? (
 					<div className="flex justify-end mb-4">
@@ -585,15 +579,15 @@ function VacationTeamAssignment({
 	const { t } = useTranslate();
 	return (
 		<div className="rounded-lg border p-4 hover:bg-accent/50 transition-colors">
-			<div className="flex items-center justify-between">
-				<div className="flex items-center gap-3">
-					<IconUsers className="size-4 text-muted-foreground" />
-					<span className="font-medium">
+			<div className="flex items-center justify-between gap-3">
+				<div className="flex min-w-0 items-center gap-3">
+					<IconUsers className="size-4 shrink-0 text-muted-foreground" />
+					<span className="min-w-0 hyphens-auto break-words font-medium">
 						{assignment.team?.name ?? t("settings.vacation.history.deletedTeam", "Deleted team")}
 					</span>
 				</div>
 				{canManage ? (
-					<div className="flex items-center gap-2">
+					<div className="flex shrink-0 items-center gap-2">
 						<Button
 							type="button"
 							size="sm"
@@ -640,28 +634,16 @@ function VacationEmployeeAssignments({
 }: AssignmentLevelProps) {
 	const { t } = useTranslate();
 	return (
-		<Card>
-			<CardHeader>
-				<div className="flex items-center gap-2">
-					<IconUser className="size-5 text-muted-foreground" />
-					<div className="flex-1">
-						<CardTitle className="text-base">
-							{t("settings.vacation.assignments.employeeLevel", "Employee Overrides")}
-							{assignments.length > 0 && (
-								<Badge variant="secondary" className="ml-2">
-									{assignments.length}
-								</Badge>
-							)}
-						</CardTitle>
-						<CardDescription>
-							{t(
-								"settings.vacation.assignments.employeeLevelDescription",
-								"Override team or company defaults for specific employees (e.g., special contracts)",
-							)}
-						</CardDescription>
-					</div>
-				</div>
-			</CardHeader>
+		<Card layout="split">
+			<AssignmentLevelCardHeader
+				icon={IconUser}
+				title={t("settings.vacation.assignments.employeeLevel", "Employee Overrides")}
+				description={t(
+					"settings.vacation.assignments.employeeLevelDescription",
+					"Override team or company defaults for specific employees (e.g., special contracts)",
+				)}
+				count={assignments.length}
+			/>
 			<CardContent>
 				{canManage ? (
 					<div className="flex justify-end mb-4">
@@ -707,15 +689,15 @@ function VacationEmployeeAssignment({
 	const { t } = useTranslate();
 	return (
 		<div className="rounded-lg border p-4 hover:bg-accent/50 transition-colors">
-			<div className="flex items-center justify-between">
-				<div className="flex items-center gap-3">
-					<IconUser className="size-4 text-muted-foreground" />
-					<span className="font-medium">
+			<div className="flex items-center justify-between gap-3">
+				<div className="flex min-w-0 items-center gap-3">
+					<IconUser className="size-4 shrink-0 text-muted-foreground" />
+					<span className="min-w-0 hyphens-auto break-words font-medium">
 						{assignment.employee?.firstName} {assignment.employee?.lastName}
 					</span>
 				</div>
 				{canManage ? (
-					<div className="flex items-center gap-2">
+					<div className="flex shrink-0 items-center gap-2">
 						<Button
 							type="button"
 							size="sm"
@@ -818,7 +800,7 @@ function VacationOrganizationAssignments({
 			dateStyle: "medium",
 		});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="text-base">
 					{t("settings.vacation.history.organizationLevel", "Organization Assignments")}

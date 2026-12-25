@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import {
 	API_KEY_SCOPES,
@@ -144,12 +145,13 @@ function getApiKeyEditDefaultValues(apiKey: ApiKeyResponse): ApiKeyEditFormValue
 
 function ApiKeyIdentifier({ apiKey }: { apiKey: ApiKeyResponse }) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	return (
 		<div className="flex items-center gap-3 p-3 bg-muted rounded-md">
 			<code className="font-mono text-sm">{apiKey.prefix || "z8_org_***"}</code>
 			<span className="text-muted-foreground text-sm">
 				{t("settings.apiKeys.editCreated", "Created {date}", {
-					date: Temporal.Instant.from(apiKey.createdAt).toLocaleString(undefined, {
+					date: Temporal.Instant.from(apiKey.createdAt).toLocaleString(locale, {
 						timeZone: "UTC",
 						year: "numeric",
 						month: "short",

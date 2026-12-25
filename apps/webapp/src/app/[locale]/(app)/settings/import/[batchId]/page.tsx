@@ -79,7 +79,7 @@ async function ImportReviewRouteContent({
 			paging.page * IMPORT_REVIEW_PAGE_SIZE,
 		);
 		return (
-			<div className="page-frame">
+			<div className="page-standard">
 				<CsvWorkReview
 					batchId={batch.id}
 					view={{ ...view, rows }}
@@ -133,7 +133,7 @@ async function ImportReviewRouteContent({
 		: undefined;
 
 	return (
-		<div className="page-frame">
+		<div className="page-standard">
 			<ImportReviewPage
 				batchId={batch.id}
 				summary={summary}
@@ -158,32 +158,30 @@ async function ImportReviewRouteContent({
 function ImportReviewRouteLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame"
+			className="page-standard space-y-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.importReview",
 				labelDefault: "Loading import review",
 			}}
 		>
-			<div className="space-y-6">
-				<div className="flex flex-wrap items-end justify-between gap-4">
-					<div className="space-y-2">
-						<Skeleton aria-hidden="true" className="h-8 w-56 max-w-full" />
-						<Skeleton aria-hidden="true" className="h-4 w-96 max-w-full" />
-					</div>
-					<Skeleton aria-hidden="true" className="h-9 w-48" />
+			<div className="flex flex-wrap items-end justify-between gap-4">
+				<div className="space-y-2">
+					<Skeleton aria-hidden="true" className="h-8 w-56 max-w-full" />
+					<Skeleton aria-hidden="true" className="h-4 w-96 max-w-full" />
 				</div>
-				<div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border sm:grid-cols-3 lg:grid-cols-6">
-					{IMPORT_REVIEW_SUMMARY_LOADING_KEYS.map((key) => (
-						<Skeleton
-							key={key}
-							aria-hidden="true"
-							className="h-[4.75rem] w-full rounded-none"
-						/>
-					))}
-				</div>
-				<Skeleton aria-hidden="true" className="h-80 w-full" />
+				<Skeleton aria-hidden="true" className="h-9 w-48" />
 			</div>
+			<div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border @xl/main:grid-cols-3 @3xl/main:grid-cols-6">
+				{IMPORT_REVIEW_SUMMARY_LOADING_KEYS.map((key) => (
+					<Skeleton
+						key={key}
+						aria-hidden="true"
+						className="h-[4.75rem] w-full rounded-none"
+					/>
+				))}
+			</div>
+			<Skeleton aria-hidden="true" className="h-80 w-full" />
 		</LoadingRegion>
 	);
 }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { TolgeeProvider } from "@tolgee/react";
 import { Activity } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -9,7 +10,7 @@ import {
 	updateWebhook,
 } from "@/app/[locale]/(app)/settings/enterprise/api-keys/webhook-actions";
 import type { PublicWebhookEndpoint } from "@/lib/webhooks/types";
-import { render } from "@/test/render-with-translations";
+import { createTestTolgee, render } from "@/test/render-with-translations";
 import { WebhookEndpointCard } from "./webhook-endpoint-card";
 import { webhookEndpointLabel } from "./webhook-endpoint-label";
 
@@ -47,6 +48,28 @@ it("names the active switch and actions menu after the endpoint they control", (
 	expect(screen.getByRole("switch", { name: "Active: Payroll webhook" })).toBeTruthy();
 	expect(screen.getByRole("button", { name: "Actions for Payroll webhook" })).toBeTruthy();
 });
+
+// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+it.each([
+	{ language: "de", lastDelivery: "Last: 31.10.2026, 23:30" },
+	{ language: "en", lastDelivery: "Last: Oct 31, 2026, 11:30 PM" },
+])(
+	"shows the last delivery in UTC and in the page language ($language)",
+	({ language, lastDelivery }) => {
+		const tolgee = createTestTolgee(language);
+		const { container } = render(
+			<TolgeeProvider tolgee={tolgee}>
+				<WebhookEndpointCard
+					webhook={{ ...endpoint, lastDeliveredAt: new Date("2026-10-31T23:30:00Z") }}
+					onUpdated={vi.fn()}
+					onDeleted={vi.fn()}
+				/>
+			</TolgeeProvider>,
+		);
+		// Runtimes differ on the kind of space before "PM".
+		expect(container.textContent?.replace(/\s/g, " ")).toContain(lastDelivery);
+	},
+);
 
 it("falls back to a shortened endpoint URL when the endpoint has no name", () => {
 	expect(webhookEndpointLabel({ name: "  ", url: "https://example.com/fixture" })).toBe(

@@ -48,7 +48,7 @@ export function WorkBalancesView({
 	const { t } = useTranslate();
 	if (current.userId !== userId || current.activeOrganizationId !== organizationId) return null;
 	return (
-		<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<WorkBalancesHeader
 				actions={employees.length > 0 ? <OpeningBalanceUploadPanel /> : undefined}
 			/>
@@ -62,9 +62,9 @@ export function WorkBalancesView({
 						<li key={employee.id}>
 							<Link
 								href={`/payroll/work-balances/${employee.id}`}
-								className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+								className="grid min-w-0 items-center justify-items-start gap-x-6 gap-y-3 px-4 py-4 @3xl/main:grid-cols-[minmax(0,24rem)_14rem_auto] @3xl/main:justify-start hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
 							>
-								<span className="min-w-0 flex-[1_1_16rem] space-y-1 break-words">
+								<span className="min-w-0 max-w-full space-y-1 break-words">
 									<span className="block font-medium">{employee.name}</span>
 									{employee.employeeNumber ? (
 										<span className="block text-sm text-muted-foreground tabular-nums">
@@ -77,7 +77,7 @@ export function WorkBalancesView({
 										{t("payroll.workBalances.former", "Former employee")}
 									</Badge>
 								) : null}
-								<span className="inline-flex items-center gap-2 text-sm text-foreground">
+								<span className="inline-flex items-center gap-2 text-sm text-foreground @3xl/main:col-start-3">
 									{t("payroll.workBalances.openEmployee", "Open employee balance")}
 									<IconArrowRight aria-hidden="true" className="size-4 shrink-0" />
 								</span>

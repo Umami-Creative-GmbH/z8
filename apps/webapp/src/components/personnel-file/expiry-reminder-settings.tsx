@@ -31,6 +31,7 @@ export function ExpiryReminderSettingsCard({ leadDays }: { leadDays: number }) {
 	}
 	return (
 		<ExpiryReminderLeadTimeCard
+			layout="split"
 			leadDays={leadDays}
 			onSave={save}
 			labels={{

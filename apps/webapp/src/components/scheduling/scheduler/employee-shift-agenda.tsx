@@ -6,6 +6,7 @@ import { type TouchEvent, useEffect, useRef } from "react";
 import type { ShiftWithRelations } from "@/app/[locale]/(app)/scheduling/types";
 import { useTimeFormat } from "@/components/providers/user-preferences-provider";
 import { Badge } from "@/components/ui/badge";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import type { PlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { shiftEndsNextDay, shiftPlaceLabel } from "@/lib/scheduling/shift-labels";
@@ -137,6 +138,7 @@ function AgendaShift({
 }) {
 	const { t } = useTranslate();
 	const timeFormat = useTimeFormat();
+	const locale = useFormattingLocale();
 	const place = shiftPlaceLabel(shift.subarea?.location.name, shift.subarea?.name);
 
 	return (
@@ -149,8 +151,8 @@ function AgendaShift({
 				<div className="flex items-center gap-1.5 text-sm">
 					<IconClock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
 					<span className="font-medium tabular-nums">
-						{formatTimeStringForPreference(shift.startTime, timeFormat)} –{" "}
-						{formatTimeStringForPreference(shift.endTime, timeFormat)}
+						{formatTimeStringForPreference(shift.startTime, timeFormat, locale)} –{" "}
+						{formatTimeStringForPreference(shift.endTime, timeFormat, locale)}
 					</span>
 					{shiftEndsNextDay(shift) && (
 						<span className="text-muted-foreground text-xs">

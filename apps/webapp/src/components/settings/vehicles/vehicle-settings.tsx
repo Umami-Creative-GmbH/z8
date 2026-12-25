@@ -30,7 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { keepAlertDialogOpen } from "@/components/settings/confirm-action-utils";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useServerDataState } from "@/hooks/use-server-data-state";
 import type { VehicleChangeInput } from "@/lib/organization/vehicles/vehicle-rules";
 import type { OrganizationVehicleView } from "@/lib/organization/vehicles/vehicles";
@@ -272,7 +272,7 @@ function VehicleList({
 				return (
 					<li
 						key={vehicle.id}
-						className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+						className="flex flex-col gap-3 p-4 @2xl/main:flex-row @2xl/main:items-center @2xl/main:justify-between"
 					>
 						<div className="min-w-0 space-y-1">
 							<p className="flex flex-wrap items-baseline gap-x-2">
@@ -294,7 +294,7 @@ function VehicleList({
 								)}
 							</p>
 						</div>
-						<div className="flex flex-wrap gap-2">{actions(vehicle)}</div>
+						<div className="flex flex-wrap gap-2 @2xl/main:shrink-0">{actions(vehicle)}</div>
 					</li>
 				);
 			})}
@@ -321,10 +321,10 @@ function VehiclesListCard({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
-			<CardContent className="space-y-6">
+		<Card layout="split">
+			<CardHeader>
 				{/* The page heading and tab already say "Vehicles": the toolbar carries the count. */}
-				<div className="flex flex-wrap items-start justify-between gap-4">
+				<div className="flex flex-wrap items-start justify-between gap-4 @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1">
 						<p className="font-medium text-sm tabular-nums">
 							{t("settings.vehicles.count", "{count, plural, one {# vehicle} other {# vehicles}}", {
@@ -343,6 +343,8 @@ function VehiclesListCard({
 						{t("settings.vehicles.add", "Add vehicle")}
 					</Button>
 				</div>
+			</CardHeader>
+			<CardContent className="space-y-6">
 				{active.length === 0 ? (
 					<p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground text-sm">
 						{archived.length > 0

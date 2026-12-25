@@ -49,14 +49,13 @@ describe("parsePlatformAnalyticsParams", () => {
 });
 
 describe("buildPlatformAnalyticsBuckets", () => {
-	it("builds daily buckets with ISO keys and labels", () => {
+	it("builds daily buckets with ISO keys", () => {
 		const params = parsePlatformAnalyticsParams({ range: "7d", bucket: "day" }, NOW);
 		const buckets = buildPlatformAnalyticsBuckets(params);
 
 		expect(buckets).toHaveLength(7);
 		expect(buckets[0]).toEqual({
 			key: "2026-05-04",
-			label: "May 4",
 			startIso: "2026-05-04T00:00:00.000Z",
 			endIso: "2026-05-05T00:00:00.000Z",
 		});

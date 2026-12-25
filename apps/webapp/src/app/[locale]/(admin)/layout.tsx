@@ -11,7 +11,11 @@ export default function AdminLayout({
 	params: Promise<{ locale: string }>;
 }) {
 	return (
-		<RouteTranslationBoundary route="/platform-admin" params={params}>
+		<RouteTranslationBoundary
+			route="/platform-admin"
+			params={params}
+			fallback={<AdminLayoutShell />}
+		>
 			<Suspense fallback={<AdminLayoutShell />}>
 				<AdminLayoutContent>{children}</AdminLayoutContent>
 			</Suspense>

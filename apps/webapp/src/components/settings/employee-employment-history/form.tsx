@@ -36,7 +36,7 @@ export function EmploymentHistoryForm({
 			}}
 			className="rounded-lg border bg-muted/20 p-4"
 		>
-			<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+			<div className="grid gap-4 @2xl/main:grid-cols-2 @5xl/main:grid-cols-3">
 				<DateField
 					form={form}
 					name="validFrom"

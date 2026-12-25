@@ -61,7 +61,7 @@ export function ReceiptItemFields({
 			}}
 			className="grid gap-4"
 		>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @xl/main:grid-cols-2">
 				<form.Field name="expenseDate">
 					{(field) => (
 						<TFormItem>
@@ -140,7 +140,7 @@ export function ReceiptItemFields({
 				)}
 			</form.Field>
 
-			<div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+			<div className="grid gap-4 @xl/main:grid-cols-[2fr_1fr]">
 				<form.Field name="amount">
 					{(field) => (
 						<TFormItem>
@@ -225,7 +225,7 @@ export function ReceiptItemFields({
 
 			<form.Field name="accountingReference">
 				{(field) => (
-					<TFormItem>
+					<TFormItem className="max-w-md">
 						<TFormLabel hasError={!!fieldError("accountingReference")}>
 							{t(
 								"travelExpenses.report.fields.accountingReference",

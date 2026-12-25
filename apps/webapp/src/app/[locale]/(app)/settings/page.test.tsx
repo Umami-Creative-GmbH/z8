@@ -60,7 +60,7 @@ describe("SettingsPage", () => {
 
 	async function renderGridProps() {
 		const page = await SettingsPage().props.children.type();
-		return page.props.children.props.children.props;
+		return page.props.children.props;
 	}
 
 	async function settingHrefs() {

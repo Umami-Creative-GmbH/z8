@@ -18,54 +18,52 @@ async function MyDataPageContent() {
 	const state = overview.success ? overview.data : { status: "unavailable" as const };
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<PageHeader
-					title={t("settings.myData.title", "My data")}
-					description={t(
-						"settings.myData.description",
-						"Download a copy of the personal data this organization keeps about you",
-					)}
-				/>
-				{loadFailed ? (
+		<div className="page-standard min-w-0 space-y-6">
+			<PageHeader
+				title={t("settings.myData.title", "My data")}
+				description={t(
+					"settings.myData.description",
+					"Download a copy of the personal data this organization keeps about you",
+				)}
+			/>
+			{loadFailed ? (
+				<div className="max-w-xl">
 					<SettingsLoadError
 						message={t(
 							"settings.myData.loadFailed",
 							"Your data exports could not be loaded. Try again.",
 						)}
 					/>
-				) : state.status === "available" ? (
-					<MyDataPanel exports={state.exports} />
-				) : state.status === "no_employee_record" ? (
-					<p className="text-sm text-muted-foreground">
-						{t(
-							"settings.myData.noEmployeeRecord",
-							"You have no employee record in this organization. To get a copy of the personal data it keeps about you, contact the organization's admins.",
-						)}
-					</p>
-				) : (
-					<p className="text-sm text-muted-foreground">
-						{t(
-							"settings.myData.unavailable",
-							"My data is not available for your account in this organization.",
-						)}
-					</p>
-				)}
-			</div>
+				</div>
+			) : state.status === "available" ? (
+				<MyDataPanel exports={state.exports} />
+			) : state.status === "no_employee_record" ? (
+				<p className="max-w-xl text-sm text-muted-foreground">
+					{t(
+						"settings.myData.noEmployeeRecord",
+						"You have no employee record in this organization. To get a copy of the personal data it keeps about you, contact the organization's admins.",
+					)}
+				</p>
+			) : (
+				<p className="max-w-xl text-sm text-muted-foreground">
+					{t(
+						"settings.myData.unavailable",
+						"My data is not available for your account in this organization.",
+					)}
+				</p>
+			)}
 		</div>
 	);
 }
 
 function MyDataPageLoading() {
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-40 sm:h-9" />
-					<Skeleton className="h-5 w-full max-w-xl" />
-				</div>
-				<Skeleton className="h-56 w-full" />
+		<div className="page-standard min-w-0 space-y-6">
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-40 sm:h-9" />
+				<Skeleton className="h-5 w-full max-w-xl" />
 			</div>
+			<Skeleton className="h-56 w-full" />
 		</div>
 	);
 }

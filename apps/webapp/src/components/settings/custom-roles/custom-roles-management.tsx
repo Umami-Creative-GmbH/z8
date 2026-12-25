@@ -123,7 +123,7 @@ export function CustomRolesManagement({ organizationId }: CustomRolesManagementP
 			) : isError ? (
 				<div
 					role="alert"
-					className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4"
+					className="max-w-xl space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4"
 				>
 					<p className="text-sm">
 						{error?.message || t("settings.roles.loadFailed", "Custom roles could not be loaded.")}

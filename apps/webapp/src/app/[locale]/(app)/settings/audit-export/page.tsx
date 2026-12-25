@@ -69,7 +69,6 @@ async function AuditExportSettingsContent() {
 						"settings.auditExport.description",
 						"GoBD-compliant export hardening with digital signatures and WORM retention",
 					),
-					measure: true,
 					panel: configResult.success ? (
 						<AuditConfigForm initialConfig={config} />
 					) : (
@@ -134,7 +133,6 @@ async function AuditExportSettingsContent() {
 									"settings.navigation.audit.keysDescription",
 									"Manage the signing keys used by audit exports",
 								),
-								measure: true,
 								panel: (
 									<KeyManagement
 										organizationId={organizationId}

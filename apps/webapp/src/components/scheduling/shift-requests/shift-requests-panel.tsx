@@ -186,8 +186,8 @@ function ShiftRequestItem({
 				<h3 id={headingId} className="text-sm font-medium">
 					{t("scheduling:scheduling.shiftRequests.shiftWhen", "{date}, {start}–{end}", {
 						date: shiftDate,
-						start: formatTimeStringForPreference(request.shift.startTime, timeFormat),
-						end: formatTimeStringForPreference(request.shift.endTime, timeFormat),
+						start: formatTimeStringForPreference(request.shift.startTime, timeFormat, locale),
+						end: formatTimeStringForPreference(request.shift.endTime, timeFormat, locale),
 					})}
 				</h3>
 			</div>

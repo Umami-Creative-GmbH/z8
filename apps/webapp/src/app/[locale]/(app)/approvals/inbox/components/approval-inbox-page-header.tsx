@@ -34,7 +34,7 @@ export function ApprovalInboxPageHeader({
 }) {
 	return (
 		// Stacks and wraps on phones so the bulk actions stay on screen (#846).
-		<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+		<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 			<div className="min-w-0">
 				<h1 className="break-words text-2xl font-semibold tracking-tight">
 					{t("approvals:approvals.inbox", "Approval Inbox")}

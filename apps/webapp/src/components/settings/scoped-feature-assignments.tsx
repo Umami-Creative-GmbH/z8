@@ -244,7 +244,7 @@ export function ScopedFeatureAssignments<Value extends string>({
 
 	return (
 		<>
-			<p className="text-sm text-muted-foreground">{description}</p>
+			<p className="max-w-3xl text-sm text-muted-foreground">{description}</p>
 			<FeatureAssignmentSections
 				assignments={assignments}
 				teams={teams}
@@ -505,15 +505,15 @@ function FeatureAssignmentSections<Value extends string>({
 				);
 				const Icon = section.icon;
 				return (
-					<Card key={section.type}>
+					<Card key={section.type} layout="split">
 						<CardHeader>
-							<div className="flex flex-wrap items-center justify-between gap-4">
-								<div className="flex items-center gap-2">
+							<div className="flex flex-wrap items-center justify-between gap-4 @5xl/main:flex-col @5xl/main:items-start">
+								<div className="flex min-w-0 items-center gap-2 @5xl/main:items-start">
 									<Icon
 										className="size-5 shrink-0 text-muted-foreground"
 										aria-hidden="true"
 									/>
-									<div>
+									<div className="min-w-0">
 										<CardTitle className="text-base">
 											{section.title}
 											{section.type !== "organization" && rows.length > 0 ? (

@@ -78,7 +78,7 @@ export function OrganizationLanguageCard({
 	};
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2>{t("organization.language.title", "Notification language")}</h2>
@@ -108,7 +108,7 @@ export function OrganizationLanguageCard({
 						onValueChange={handleLanguageChange}
 						disabled={!canEdit || isPending || isSaving}
 					>
-						<SelectTrigger id="notification-language-select" className="w-full sm:w-72">
+						<SelectTrigger id="notification-language-select" className="w-full @2xl/main:w-72">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>

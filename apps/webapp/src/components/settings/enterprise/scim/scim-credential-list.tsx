@@ -83,7 +83,7 @@ export function ScimCredentialList({
 			{credentials.map((credential) => (
 				<li
 					key={credential.credentialId}
-					className="flex min-w-0 flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
+					className="flex min-w-0 flex-col gap-3 p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 				>
 					<div className="min-w-0">
 						<div className="flex flex-wrap items-center gap-2">

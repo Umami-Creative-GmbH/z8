@@ -16,6 +16,9 @@ import {
 } from "./load-translations";
 import { TolgeeBase } from "./shared";
 
+vi.mock("@tolgee/web", async (importOriginal) =>
+	(await import("@/test/tolgee-web-without-extension")).tolgeeWebWithoutExtension(importOriginal),
+);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
@@ -45,10 +48,7 @@ it("hydrates primary, alias and shared labels on a cold client with only shell a
 		return <p>{labels.join("|")}</p>;
 	}
 	const markup = renderToString(
-		<TolgeeProvider
-			tolgee={server}
-			ssr={{ language: "de", staticData: complete }}
-		>
+		<TolgeeProvider tolgee={server} ssr={{ language: "de", staticData: complete }}>
 			<Labels />
 		</TolgeeProvider>,
 	);
@@ -67,9 +67,7 @@ it("hydrates primary, alias and shared labels on a cold client with only shell a
 		if (!client) {
 			client = instance;
 			initialRecords = getCatalogSlice(instance);
-			initialReport = instance.getRecord({ language: "de" })?.data[
-				"reports.title"
-			];
+			initialReport = instance.getRecord({ language: "de" })?.data["reports.title"];
 		}
 		return null;
 	}
@@ -90,8 +88,7 @@ it("hydrates primary, alias and shared labels on a cold client with only shell a
 				{ onRecoverableError: (error) => errors.push(error) },
 			);
 		});
-		if (!client)
-			throw new Error("Hydration did not render the client provider");
+		if (!client) throw new Error("Hydration did not render the client provider");
 		expect(client).not.toBe(server);
 		expect(initialRecords?.records.de).not.toHaveProperty("reports.title");
 		expect(initialRecords?.namespaces).toEqual([]);
@@ -100,16 +97,12 @@ it("hydrates primary, alias and shared labels on a cold client with only shell a
 		expect(host.innerHTML).toBe(markup);
 		expect(errors).toEqual([]);
 		expect(getCatalogSlice(client)?.namespaces).toEqual(["reports"]);
-		expect(
-			server.getRecord({ language: "de" })?.data["travelExpenses.title"],
-		).toBeTruthy();
-		expect(
-			client?.getRecord({ language: "de" })?.data["travelExpenses.title"],
-		).toBeUndefined();
+		expect(server.getRecord({ language: "de" })?.data["travelExpenses.title"]).toBeTruthy();
+		expect(client?.getRecord({ language: "de" })?.data["travelExpenses.title"]).toBeUndefined();
 		expect(loadClientCatalogSlice).not.toHaveBeenCalled();
-		expect(
-			Buffer.byteLength(JSON.stringify(getCatalogSlice(client)?.records)),
-		).toBeLessThan(Buffer.byteLength(JSON.stringify(complete)));
+		expect(Buffer.byteLength(JSON.stringify(getCatalogSlice(client)?.records))).toBeLessThan(
+			Buffer.byteLength(JSON.stringify(complete)),
+		);
 	} finally {
 		await act(async () => root?.unmount());
 	}

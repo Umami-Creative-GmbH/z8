@@ -341,63 +341,56 @@ export function LocationDetail(props: LocationDetailProps) {
 
 	if (!location) {
 		return (
-			<div className="page-frame">
-				<div className="page-measure space-y-4">
-					{isError ? (
-						<Alert variant="destructive">
-							<IconAlertTriangle aria-hidden="true" />
-							<AlertTitle>
-								{t("settings.locations.detailLoadFailed", "This location could not be loaded")}
-							</AlertTitle>
-							<AlertDescription className="gap-3">
-								<p>
-									{t(
-										"settings.locations.detailLoadFailedDescription",
-										"It may have been deleted, or the connection failed. Try again or go back to the location list.",
-									)}
-								</p>
-								<div className="flex flex-wrap gap-2">
-									<Button
-										variant="outline"
-										size="sm"
-										onClick={() => refetch()}
-										disabled={isFetching}
-									>
-										<IconRefresh
-											className={cn("size-4", isFetching && "motion-safe:animate-spin")}
-											aria-hidden="true"
-										/>
-										{t("common.retry", "Retry")}
-									</Button>
-									<Button asChild variant="ghost" size="sm">
-										<Link href="/settings/locations">
-											<IconArrowLeft className="size-4" aria-hidden="true" />
-											{t("settings.locations.backToList", "Back to Locations")}
-										</Link>
-									</Button>
-								</div>
-							</AlertDescription>
-						</Alert>
-					) : (
-						<div className="flex flex-col items-start gap-4 rounded-lg border border-dashed p-6">
-							<p className="text-muted-foreground">
-								{t("settings.locations.notFound", "Location not found")}
+			<div className="page-standard space-y-4">
+				{isError ? (
+					<Alert variant="destructive" className="max-w-xl">
+						<IconAlertTriangle aria-hidden="true" />
+						<AlertTitle>
+							{t("settings.locations.detailLoadFailed", "This location could not be loaded")}
+						</AlertTitle>
+						<AlertDescription className="gap-3">
+							<p>
+								{t(
+									"settings.locations.detailLoadFailedDescription",
+									"It may have been deleted, or the connection failed. Try again or go back to the location list.",
+								)}
 							</p>
-							<Button asChild variant="outline">
-								<Link href="/settings/locations">
-									<IconArrowLeft className="size-4" aria-hidden="true" />
-									{t("settings.locations.backToList", "Back to Locations")}
-								</Link>
-							</Button>
-						</div>
-					)}
-				</div>
+							<div className="flex flex-wrap gap-2">
+								<Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+									<IconRefresh
+										className={cn("size-4", isFetching && "motion-safe:animate-spin")}
+										aria-hidden="true"
+									/>
+									{t("common.retry", "Retry")}
+								</Button>
+								<Button asChild variant="ghost" size="sm">
+									<Link href="/settings/locations">
+										<IconArrowLeft className="size-4" aria-hidden="true" />
+										{t("settings.locations.backToList", "Back to Locations")}
+									</Link>
+								</Button>
+							</div>
+						</AlertDescription>
+					</Alert>
+				) : (
+					<div className="flex flex-col items-start gap-4 max-w-xl rounded-lg border border-dashed p-6">
+						<p className="text-muted-foreground">
+							{t("settings.locations.notFound", "Location not found")}
+						</p>
+						<Button asChild variant="outline">
+							<Link href="/settings/locations">
+								<IconArrowLeft className="size-4" aria-hidden="true" />
+								{t("settings.locations.backToList", "Back to Locations")}
+							</Link>
+						</Button>
+					</div>
+				)}
 			</div>
 		);
 	}
 
 	return (
-		<div className="page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<LocationDetailHeader
 				canManageLocations={canManageLocations}
 				location={location}
@@ -406,7 +399,7 @@ export function LocationDetail(props: LocationDetailProps) {
 			/>
 
 			{/* Content Grid */}
-			<div className="grid items-start gap-4 lg:grid-cols-2">
+			<div className="grid items-start gap-4 @3xl/main:grid-cols-2">
 				<LocationInfoCard location={location} />
 
 				<LocationEmployeesCard

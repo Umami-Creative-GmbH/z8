@@ -177,7 +177,7 @@ export function ProjectTeamBreakdown({
 					</TabsList>
 
 					<TabsContent value="employees" className="space-y-4">
-						<div className="grid gap-4 lg:grid-cols-2">
+						<div className="grid gap-4 @3xl/main:grid-cols-2">
 							{/* Pie Chart */}
 							<ChartContainer
 								config={employeeChartConfig}
@@ -254,7 +254,7 @@ export function ProjectTeamBreakdown({
 					</TabsContent>
 
 					<TabsContent value="teams" className="space-y-4">
-						<div className="grid gap-4 lg:grid-cols-2">
+						<div className="grid gap-4 @3xl/main:grid-cols-2">
 							{/* Bar Chart */}
 							<ChartContainer config={teamChartConfig} className="h-[300px]">
 								<BarChart

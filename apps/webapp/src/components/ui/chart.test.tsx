@@ -12,6 +12,7 @@ const chartTestState = vi.hoisted(() => ({
 
 afterEach(() => {
 	chartTestState.suspendResponsiveContainer = false;
+	page.language = "en";
 });
 
 vi.mock("recharts", async (importOriginal) => {
@@ -35,7 +36,10 @@ function StatefulTooltipValue({ name }: { name: string }) {
 	return <span data-tooltip-name={name}>{initialName}</span>;
 }
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({
 		t: (key: string, fallback: string) => {
 			const translations: Record<string, string> = {
@@ -210,6 +214,24 @@ describe("ChartContainer", () => {
 		expect(style?.textContent).not.toContain(maliciousId);
 		expect(style?.textContent).not.toContain("</style>");
 		expect(container.querySelector("script")).toBeNull();
+	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", hours: "1.234,5" },
+		{ language: "en", hours: "1,234.5" },
+	])("shows tooltip numbers in the page language ($language)", async ({ language, hours }) => {
+		page.language = language;
+		await renderChart(
+			<ChartContainer config={{ Hours: { label: "Hours" } }}>
+				<ChartTooltipContent
+					active
+					payload={[{ name: "Hours", value: 1234.5, payload: {} }] as never}
+				/>
+			</ChartContainer>,
+		);
+
+		expect(await screen.findByText(hours)).toBeTruthy();
 	});
 
 	it("keeps function-based tooltip series attached to their own rendered state when reordered", async () => {

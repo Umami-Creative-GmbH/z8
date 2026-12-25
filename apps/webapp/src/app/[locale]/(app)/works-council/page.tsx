@@ -131,7 +131,7 @@ function WorksCouncilPageLoading() {
 			}}
 			aria-labelledby="works-council-loading-label"
 			aria-live="polite"
-			className="page-frame flex flex-1 flex-col gap-6"
+			className="page-standard flex flex-1 flex-col gap-6"
 			data-testid="works-council-loading"
 			role="status"
 		>
@@ -142,7 +142,7 @@ function WorksCouncilPageLoading() {
 				<Skeleton aria-hidden="true" className="h-8 w-64" />
 				<Skeleton aria-hidden="true" className="h-4 w-96 max-w-full" />
 			</div>
-			<div className="grid gap-4 md:grid-cols-3">
+			<div className="grid gap-4 @2xl/main:grid-cols-3">
 				<Skeleton aria-hidden="true" className="h-28 w-full" />
 				<Skeleton aria-hidden="true" className="h-28 w-full" />
 				<Skeleton aria-hidden="true" className="h-28 w-full" />

@@ -78,7 +78,7 @@ export function GoLiveGroupCard({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2 className="font-semibold text-base">
@@ -154,7 +154,7 @@ function GoLiveTeamsForm({ group }: { group: GoLiveGroupSettings }) {
 				>
 					<form.Field name="teamIds">
 						{(field) => (
-							<ul className="grid gap-2 sm:grid-cols-2">
+							<ul className="grid gap-2 @2xl/main:grid-cols-2">
 								{group.teams.map((team) => {
 									const labelId = `${headingId}-${team.id}`;
 									const checked = field.state.value.includes(team.id);

@@ -7,13 +7,7 @@ import {
 import { VacationPolicyConfigurationMessage } from "@/components/absences/vacation-policy-configuration-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Table,
 	TableBody,
@@ -25,11 +19,9 @@ import {
 import { PageHeader } from "@/components/ui/page-header";
 import { UserAvatar } from "@/components/user-avatar";
 import { isTotalsOnly } from "@/lib/absences/severe-disability/balance-view";
-import type {
-	VacationBalanceConfiguration,
-	VacationBalanceView,
-} from "@/lib/absences/types";
+import type { VacationBalanceConfiguration, VacationBalanceView } from "@/lib/absences/types";
 import type { VacationAdjustmentSums } from "@/lib/absences/vacation-adjustments";
+import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import type { getTranslate } from "@/tolgee/server";
 
@@ -106,7 +98,7 @@ export function EmployeeAllowancesView({
 	}
 
 	return (
-		<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<PageHeader
 				title={t("settings.vacation.employees.title", "Employee Allowances")}
 				description={t(
@@ -172,13 +164,9 @@ function EmployeeAllowancesCard({
 						</CardDescription>
 					</div>
 					<Badge variant="secondary">
-						{t(
-							"settings.vacation.employees.employeeCount",
-							"{count} employees",
-							{
-								count: employees.length,
-							},
-						)}
+						{t("settings.vacation.employees.employeeCount", "{count} employees", {
+							count: employees.length,
+						})}
 					</Badge>
 				</div>
 			</CardHeader>
@@ -236,29 +224,13 @@ function EmployeeAllowancesTable({
 		["settings.vacation.employees.table.policy", "Policy", ""],
 		["settings.vacation.employees.table.team", "Team", ""],
 		["settings.vacation.employees.table.managers", "Managers", ""],
-		[
-			"settings.vacation.employees.table.defaultDays",
-			"Default Days",
-			"text-right",
-		],
-		[
-			"settings.vacation.employees.table.customDays",
-			"Custom Days",
-			"text-right",
-		],
+		["settings.vacation.employees.table.defaultDays", "Default Days", "text-right"],
+		["settings.vacation.employees.table.customDays", "Custom Days", "text-right"],
 		["settings.vacation.employees.table.allowance", "Allowance", "text-right"],
 		["settings.vacation.employees.table.carryover", "Carryover", "text-right"],
-		[
-			"settings.vacation.employees.table.adjustments",
-			"Adjustments",
-			"text-right",
-		],
+		["settings.vacation.employees.table.adjustments", "Adjustments", "text-right"],
 		["settings.vacation.employees.table.accrued", "Accrued", "text-right"],
-		[
-			"settings.vacation.employees.table.totalAvailable",
-			"Total Available",
-			"text-right",
-		],
+		["settings.vacation.employees.table.totalAvailable", "Total Available", "text-right"],
 		["settings.vacation.employees.table.actions", "Actions", "text-right"],
 	] as const;
 
@@ -268,7 +240,7 @@ function EmployeeAllowancesTable({
 				<TableHeader>
 					<TableRow>
 						{columns.map(([key, fallback, className]) => (
-							<TableHead key={key} className={className}>
+							<TableHead key={key} className={cn("whitespace-normal", className)}>
 								{t(key, fallback)}
 							</TableHead>
 						))}
@@ -329,30 +301,21 @@ function EmployeeAllowanceRow({
 						<div className="truncate font-medium" title={employee.user.name}>
 							{employee.user.name}
 						</div>
-						<div
-							className="truncate text-xs text-muted-foreground"
-							title={employee.user.email}
-						>
+						<div className="truncate text-xs text-muted-foreground" title={employee.user.email}>
 							{employee.user.email}
 						</div>
 					</div>
 				</div>
 			</TableCell>
-			<TableCell>
-				<EmployeeVacationPolicy
-					employee={employee}
-					policyAssignment={policyAssignment}
-					t={t}
-				/>
+			<TableCell className="min-w-40 whitespace-normal">
+				<EmployeeVacationPolicy employee={employee} policyAssignment={policyAssignment} t={t} />
 			</TableCell>
-			<TableCell>{employee.team?.name || "—"}</TableCell>
-			<TableCell>
+			<TableCell className="min-w-28 whitespace-normal">{employee.team?.name || "—"}</TableCell>
+			<TableCell className="min-w-24 whitespace-normal">
 				<EmployeeManagers managers={employee.managers} t={t} />
 			</TableCell>
 			<TableCell className="text-right tabular-nums">
-				<span
-					className={`text-muted-foreground${customDays === null ? "" : " line-through"}`}
-				>
+				<span className={`text-muted-foreground${customDays === null ? "" : " line-through"}`}>
 					{employee.vacationPolicy?.defaultAnnualDays ??
 						(employee.vacationConfiguration ? "—" : defaultDays)}
 				</span>
@@ -394,9 +357,7 @@ function EmployeeAllowanceRow({
 			</TableCell>
 			<TableCell className="text-right font-semibold tabular-nums">
 				{balance ? balance.totalDays : <EmptyCell />}
-				<PreviouslyTakenVacationExplanation
-					days={balance?.previouslyTakenDays}
-				/>
+				<PreviouslyTakenVacationExplanation days={balance?.previouslyTakenDays} />
 				{balance && balance.overdrawnDays > 0 && (
 					<div className="mt-1 font-normal">
 						<OverdrawnVacationBadge overdrawnDays={balance.overdrawnDays} />
@@ -424,10 +385,7 @@ function EmployeeVacationPolicy({
 	t,
 }: Pick<EmployeeAllowanceRowProps, "employee" | "policyAssignment" | "t">) {
 	const configuration = employee.vacationConfiguration;
-	if (
-		configuration?.status === "missing" ||
-		configuration?.status === "conflict"
-	) {
+	if (configuration?.status === "missing" || configuration?.status === "conflict") {
 		return (
 			<VacationPolicyConfigurationMessage
 				configuration={configuration}
@@ -437,7 +395,9 @@ function EmployeeVacationPolicy({
 	}
 	const name = employee.vacationPolicy?.name ?? policyAssignment?.policy?.name;
 	return name ? (
-		<Badge variant="outline">{name}</Badge>
+		<Badge variant="outline" className="shrink whitespace-normal">
+			{name}
+		</Badge>
 	) : (
 		<span className="text-muted-foreground text-sm">
 			{t("settings.vacation.employees.defaultPolicy", "Default")}
@@ -466,13 +426,7 @@ function SignedDays({ days }: { days: number }) {
 	);
 }
 
-function EmployeeManagers({
-	managers,
-	t,
-}: {
-	managers?: EmployeeManager[];
-	t: Translate;
-}) {
+function EmployeeManagers({ managers, t }: { managers?: EmployeeManager[]; t: Translate }) {
 	if (!managers || managers.length === 0) {
 		return <span className="text-muted-foreground">—</span>;
 	}

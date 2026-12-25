@@ -106,7 +106,7 @@ function TeamsView({
 					)}
 				</div>
 			) : (
-				<ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+				<ul className="card-grid">
 					{teams.map((team) => (
 						<li key={team.id} className="min-w-0">
 							<TeamCard

@@ -1041,7 +1041,7 @@ function ConfigurationFields({ controller }: PresentationProps) {
 	} = controller;
 
 	return (
-		<div className="grid gap-6 md:grid-cols-2">
+		<div className="grid gap-6 @2xl/main:grid-cols-2">
 			<div className="space-y-2">
 				<Label htmlFor="dateRange">{t("settings.demo.form.dateRange.label", "Date Range")}</Label>
 				<Select
@@ -1590,7 +1590,7 @@ function ApprovalTestingOptions({ controller }: PresentationProps) {
 	return (
 		<div className="space-y-4">
 			<Label>{t("settings.demo.form.approvalsTesting.label", "Approvals Testing")}</Label>
-			<div className="grid gap-4 md:grid-cols-2">
+			<div className="grid gap-4 @2xl/main:grid-cols-2">
 				<div
 					role="checkbox"
 					aria-checked={includePendingAbsenceApprovals}
@@ -1874,7 +1874,7 @@ function EmployeeGenerationCard({ controller }: PresentationProps) {
 	} = controller;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconUsers className="size-5" />
@@ -1931,7 +1931,7 @@ function EmployeeGenerationCard({ controller }: PresentationProps) {
 						</div>
 					)}
 
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 @2xl/main:grid-cols-2">
 						<div className="space-y-2">
 							<Label htmlFor="employeeCount">
 								{t(
@@ -2045,7 +2045,7 @@ function AvailableDataTypesCard({ controller }: PresentationProps) {
 	const { t } = controller;
 
 	return (
-		<Card className="border-dashed">
+		<Card layout="split" className="border-dashed">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-muted-foreground">
 					<IconDatabase className="size-5" />
@@ -2538,7 +2538,7 @@ function DemoDataGenerationCard({ controller }: PresentationProps) {
 	const { t, wizardStep, result } = controller;
 
 	return (
-		<Card className="lg:col-span-2">
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconDatabase className="size-5" />
@@ -2627,7 +2627,7 @@ function ConfigureWizardStep({ controller }: PresentationProps) {
 			<ConfigurationFields controller={controller} />
 			<div className="space-y-4">
 				<Label>{t("settings.demo.form.dataTypes.label", "Data Types")}</Label>
-				<div className="grid gap-4 md:grid-cols-2">
+				<div className="grid gap-4 @2xl/main:grid-cols-2">
 					<CoreDataTypeOptions controller={controller} />
 					<AdvancedDataTypeOptions controller={controller} />
 				</div>
@@ -2642,7 +2642,7 @@ function DangerZoneCard({ controller }: PresentationProps) {
 	const { t } = controller;
 
 	return (
-		<Card className="border-destructive/50 lg:col-span-2">
+		<Card layout="split" className="border-destructive/50">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-destructive">
 					<IconAlertTriangle className="size-5" />
@@ -2656,7 +2656,7 @@ function DangerZoneCard({ controller }: PresentationProps) {
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<div className="grid gap-6 md:grid-cols-2">
+				<div className="grid gap-6 @2xl/main:grid-cols-2">
 					<ClearDataSection controller={controller} />
 					<DeleteNonAdminSection controller={controller} />
 				</div>

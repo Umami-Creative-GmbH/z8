@@ -23,6 +23,7 @@ export default function SettingsError({
 	return (
 		<AppErrorState
 			variant="error"
+			width="standard"
 			// The shell renders the route title as a paragraph on pages that own their h1.
 			headingLevel={appPageOwnsHeading(pathname) ? 1 : 2}
 			titleKey="settings.error.title"

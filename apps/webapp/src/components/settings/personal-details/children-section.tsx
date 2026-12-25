@@ -23,6 +23,7 @@ import type {
 	OwnChildRequest,
 	OwnPersonalDetailsRequest,
 } from "@/lib/organization/personal-details/types";
+import { PART_ACTIONS } from "./action-row";
 import { ChildForm } from "./child-form";
 import { useFormatDay } from "./history-list";
 import { childGenderLabel, PERSONAL_DETAILS_REFUSALS } from "./personal-details-copy";
@@ -124,7 +125,7 @@ export function EmployeeChildrenSection({
 							<div className="flex flex-wrap items-start justify-between gap-2">
 								<ChildSummary child={child} />
 								{mayChange && editing === null ? (
-									<div className="flex flex-wrap gap-2">
+									<div className={PART_ACTIONS}>
 										<Button
 											type="button"
 											variant="ghost"
@@ -382,7 +383,7 @@ export function OwnChildrenSection({
 								<div className="flex flex-wrap items-start justify-between gap-2">
 									<ChildSummary child={child} />
 									{requestable && !pending && editing === null ? (
-										<div className="flex flex-wrap gap-2">
+										<div className={PART_ACTIONS}>
 											<Button
 												type="button"
 												variant="ghost"

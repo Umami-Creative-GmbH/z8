@@ -54,11 +54,11 @@ export function BalanceAdjustmentHistory({
 	}
 
 	return (
-		<ul className="divide-y rounded-md border">
+		<ul className="@container divide-y rounded-md border">
 			{adjustments.map((adjustment) => (
 				<li
 					key={adjustment.id}
-					className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between"
+					className="flex flex-col gap-2 p-3 @md:flex-row @md:items-start @md:justify-between"
 				>
 					<div className={cn("min-w-0 space-y-1", adjustment.cancellation && "opacity-70")}>
 						<div className="flex flex-wrap items-center gap-2">

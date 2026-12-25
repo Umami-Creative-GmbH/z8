@@ -296,7 +296,7 @@ export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClie
 	const hasSourceErrors = initialResult.failedKinds.length > 0;
 
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6" aria-busy={isRefreshing}>
+		<div className="page-standard flex flex-1 flex-col gap-6" aria-busy={isRefreshing}>
 			<PageHeader
 				title={t("myRequests:myRequests.title", "My Requests")}
 				scope={t(
@@ -432,7 +432,7 @@ function RequestSummary({ counts }: { counts: SelfServiceRequestCounts }) {
 	return (
 		<section
 			aria-label={t("myRequests:myRequests.summary.ariaLabel", "Request summary")}
-			className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4"
+			className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border @4xl/main:grid-cols-4"
 		>
 			<SummaryCell
 				label={t("myRequests:myRequests.summary.requiredFixes", "Required fixes")}
@@ -508,10 +508,10 @@ function RequestFilters({ filters }: { filters: ReturnType<typeof useMyRequestsF
 			aria-label={t("myRequests:myRequests.filters.title", "Find requests")}
 			className="flex flex-col gap-2"
 		>
-			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_12rem_auto] lg:items-end">
+			<div className="grid gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-[minmax(0,1fr)_12rem_12rem_auto] @4xl/main:items-end">
 				<label
 					htmlFor={searchId}
-					className="grid gap-1.5 font-medium text-sm sm:col-span-2 lg:col-span-1"
+					className="grid gap-1.5 font-medium text-sm @xl/main:col-span-2 @4xl/main:col-span-1"
 				>
 					{t("myRequests:myRequests.filters.search", "Search")}
 					<span className="relative block">
@@ -571,7 +571,7 @@ function RequestFilters({ filters }: { filters: ReturnType<typeof useMyRequestsF
 						type="button"
 						variant="ghost"
 						size="sm"
-						className="justify-self-start lg:mb-0.5"
+						className="justify-self-start @4xl/main:mb-0.5"
 						onClick={clearFilters}
 					>
 						<IconX aria-hidden="true" />
@@ -718,7 +718,7 @@ function RequestCard({
 			tabIndex={targetId ? -1 : undefined}
 			className="scroll-mt-24 p-4 outline-none focus:ring-2 focus:ring-ring focus:ring-inset md:px-5"
 		>
-			<div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-6">
+			<div className="grid gap-3 @2xl/main:grid-cols-[minmax(0,1fr)_auto] @2xl/main:items-start @2xl/main:gap-6">
 				<div className="flex min-w-0 gap-3">
 					<RequestTypeIcon sourceType={item.sourceType} />
 					<div className="min-w-0 flex-1 space-y-1">
@@ -1033,8 +1033,8 @@ function RequestAction({
 	}
 
 	return (
-		<div className="grid gap-2 md:justify-items-end">
-			<div className="flex flex-wrap gap-2 md:justify-end">
+		<div className="grid gap-2 @2xl/main:justify-items-end">
+			<div className="flex flex-wrap gap-2 @2xl/main:justify-end">
 				{canCancel ? (
 					<AlertDialog>
 						<AlertDialogTrigger asChild>

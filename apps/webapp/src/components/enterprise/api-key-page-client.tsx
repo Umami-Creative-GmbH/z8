@@ -43,6 +43,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import type { ApiKeyResponse, CreateApiKeyResponse } from "@/lib/validations/api-key";
@@ -61,9 +62,9 @@ const ApiKeyEditDialog = dynamic(() =>
 	import("./api-key-edit-dialog").then((mod) => mod.ApiKeyEditDialog),
 );
 
-function formatDate(dateStr: string | null | undefined) {
+function formatDate(dateStr: string | null | undefined, locale: string) {
 	if (!dateStr) return "-";
-	return Temporal.Instant.from(dateStr).toLocaleString(undefined, {
+	return Temporal.Instant.from(dateStr).toLocaleString(locale, {
 		timeZone: "UTC",
 		year: "numeric",
 		month: "short",
@@ -77,7 +78,11 @@ function formatScopes(scopes: string[], t: ReturnType<typeof useTranslate>["t"])
 	return `${scopes.slice(0, 2).join(", ")} +${scopes.length - 2}`;
 }
 
-function getExpirationStatus(expiresAt: string | null, t: ReturnType<typeof useTranslate>["t"]) {
+function getExpirationStatus(
+	expiresAt: string | null,
+	t: ReturnType<typeof useTranslate>["t"],
+	locale: string,
+) {
 	if (!expiresAt)
 		return {
 			status: "never",
@@ -107,7 +112,7 @@ function getExpirationStatus(expiresAt: string | null, t: ReturnType<typeof useT
 	}
 	return {
 		status: "active",
-		label: formatDate(expiresAt),
+		label: formatDate(expiresAt, locale),
 		variant: "secondary" as const,
 	};
 }
@@ -281,6 +286,7 @@ function ApiKeysCard({ viewModel }: { viewModel: ApiKeyPageViewModel }) {
 		setEditingKey,
 		t,
 	} = viewModel;
+	const locale = useFormattingLocale();
 
 	return (
 		<Card>
@@ -343,7 +349,7 @@ function ApiKeysCard({ viewModel }: { viewModel: ApiKeyPageViewModel }) {
 						</TableHeader>
 						<TableBody>
 							{apiKeys.map((apiKey) => {
-								const expStatus = getExpirationStatus(apiKey.expiresAt, t);
+								const expStatus = getExpirationStatus(apiKey.expiresAt, t, locale);
 								return (
 									<TableRow key={apiKey.id}>
 										<TableCell>
@@ -355,7 +361,7 @@ function ApiKeysCard({ viewModel }: { viewModel: ApiKeyPageViewModel }) {
 											</Link>
 											<div className="text-xs text-muted-foreground">
 												{t("settings.apiKeys.createdOn", "Created {date}", {
-													date: formatDate(apiKey.createdAt),
+													date: formatDate(apiKey.createdAt, locale),
 												})}
 											</div>
 											{apiKey.creator ? (
@@ -433,7 +439,7 @@ function ApiKeysCard({ viewModel }: { viewModel: ApiKeyPageViewModel }) {
 											)}
 										</TableCell>
 										<TableCell>
-											{apiKey.lastRequest ? formatDate(apiKey.lastRequest) : "-"}
+											{apiKey.lastRequest ? formatDate(apiKey.lastRequest, locale) : "-"}
 										</TableCell>
 										<TableCell>
 											<Badge variant={apiKey.enabled ? "default" : "secondary"}>
@@ -589,7 +595,7 @@ function ApiKeyPageView({ viewModel }: { viewModel: ReturnType<typeof useApiKeyP
 									<h3 className="font-medium">
 										{t("settings.apiKeys.security.title", "Security Notice")}
 									</h3>
-									<p className="mt-1 text-sm text-muted-foreground">
+									<p className="mt-1 max-w-3xl text-sm text-muted-foreground">
 										{t(
 											"settings.apiKeys.security.description",
 											"API keys provide full access to your organization data within their permission scope. Keep them secure and never share them in public repositories or client-side code.",

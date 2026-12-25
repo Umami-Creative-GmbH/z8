@@ -202,7 +202,7 @@ export function DomainManagement({
 
 	return (
 		<>
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>{t("settings.enterprise.domains.defaultUrls", "Default URLs")}</CardTitle>
 					<CardDescription>
@@ -221,7 +221,7 @@ export function DomainManagement({
 					].map(({ label, url }) => (
 						<div
 							key={url}
-							className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+							className="flex flex-col gap-3 rounded-lg border p-4 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 						>
 							<div className="min-w-0">
 								<p className="text-sm font-medium">{label}</p>
@@ -249,7 +249,7 @@ export function DomainManagement({
 				</CardContent>
 			</Card>
 
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>{t("settings.enterprise.domains.customDomain", "Custom Domain")}</CardTitle>
 					<CardDescription>

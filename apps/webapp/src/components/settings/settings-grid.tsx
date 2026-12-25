@@ -44,7 +44,9 @@ export function SettingsGrid({
 	return (
 		<div className="space-y-6">
 			<PageHeader title={t("settings.title", "Settings")} />
-			<SettingsSearch value={query} onChange={setQuery} />
+			<div className="max-w-md">
+				<SettingsSearch value={query} onChange={setQuery} />
+			</div>
 			{matchingGroups.length === 0 ? (
 				<SettingsSearchEmpty onClear={() => setQuery("")} className="py-4" />
 			) : null}
@@ -58,7 +60,7 @@ export function SettingsGrid({
 							>
 								{t(group.labelKey, group.labelDefault)}
 							</h2>
-							<ul className="grid gap-4 md:grid-cols-2">
+							<ul className="card-grid [--card-grid-min:24rem]">
 								{group.entries.map((entry) => {
 									const hasFeatureFlag = !!entry.requiredFeature;
 									const isFeatureBypassed = isSettingFeatureBypassed(entry, resolvedCapabilities);

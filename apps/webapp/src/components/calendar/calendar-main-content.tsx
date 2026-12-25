@@ -102,7 +102,7 @@ export function CalendarMainContent({
 							{t("calendar.employeeSelector.myCalendar", "My Calendar")}
 						</p>
 					) : null}
-					<div className="w-full min-w-0 sm:w-auto sm:min-w-72 [&:empty]:hidden">
+					<div className="w-full min-w-0 @xl/main:w-auto @xl/main:min-w-72 [&:empty]:hidden">
 						<CalendarEmployeeSelector
 							currentEmployeeId={currentEmployeeId}
 							selectedEmployeeId={selectedEmployeeId}
@@ -116,8 +116,8 @@ export function CalendarMainContent({
 					<span className="ml-2 font-medium text-foreground">{timeZone}</span>
 				</p>
 			</div>
-			<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_15rem]">
-				<div className="flex min-h-[36rem] min-w-0 flex-col overflow-hidden xl:min-h-0">
+			<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto @4xl/main:grid-cols-[minmax(0,1fr)_15rem]">
+				<div className="flex min-h-[36rem] min-w-0 flex-col overflow-hidden @4xl/main:min-h-0">
 					{viewMode === "year" ? (
 						<YearCalendarView
 							events={completedEvents}

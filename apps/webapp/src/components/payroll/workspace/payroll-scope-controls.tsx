@@ -67,7 +67,7 @@ export function PayrollScopeControls({
 	return (
 		<div
 			data-payroll-scope-controls=""
-			className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+			className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 		>
 			<div className="flex min-w-0 items-start gap-2">
 				<IconUsers aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -77,7 +77,7 @@ export function PayrollScopeControls({
 				</div>
 			</div>
 
-			<div className="grid grid-cols-2 gap-2 sm:flex">
+			<div className="grid grid-cols-2 gap-2 @max-md/main:flex @max-md/main:flex-wrap @max-md/main:*:grow @xl/main:flex">
 				<ScopeSheet
 					description={t(
 						"payroll.scope.specificTeamsDescription",

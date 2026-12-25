@@ -280,7 +280,7 @@ function InstallationIdentityRow({
 
 	return (
 		<div className="min-w-0 space-y-2 rounded-lg border bg-muted/20 p-3">
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 				<div className="min-w-0 space-y-1">
 					<p className="break-words text-sm font-medium">{displayLabel}</p>
 					<div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -404,7 +404,7 @@ function TeamsLegacyTenantsSection({
 			<div className="space-y-2">
 				{tenants.map((tenant) => (
 					<div key={tenant.id} className="min-w-0 space-y-2 rounded-lg border bg-background p-3">
-						<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+						<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 							<div className="min-w-0 space-y-0.5">
 								<p className="break-words text-sm font-medium">
 									{tenant.tenantName ?? tenant.tenantId}
@@ -427,7 +427,7 @@ function TeamsLegacyTenantsSection({
 							</div>
 						</div>
 
-						<dl className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
+						<dl className="grid gap-2 text-xs text-muted-foreground @xl/main:grid-cols-2">
 							<div className="min-w-0">
 								<dt className="inline font-medium text-foreground">
 									{t(
@@ -575,9 +575,9 @@ export function ChatInstallationInventoryCard({
 
 	if (loadFailed || !inventory) {
 		return (
-			<Card className="border-destructive/50">
+			<Card layout="split" className="border-destructive/50">
 				<CardHeader>
-					<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+					<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 						<div className="min-w-0 space-y-1">
 							<CardTitle className="flex items-center gap-2 text-base">
 								<IconAlertTriangle
@@ -703,9 +703,9 @@ function InventoryDetails({
 	})();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1">
 						<CardTitle className="flex items-center gap-2 text-base">
 							<ProviderIcon provider={provider} />
@@ -743,7 +743,7 @@ function InventoryDetails({
 				{connectionState === "unknown_readiness" ? (
 					<div
 						role="status"
-						className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 sm:flex-row sm:items-center sm:justify-between"
+						className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 					>
 						<div className="min-w-0 space-y-1">
 							<p className="text-sm font-medium">

@@ -32,7 +32,7 @@ export function MileageItemFields({
 	const locale = useLocale();
 	return (
 		<>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @xl/main:grid-cols-2">
 				<form.Field name="expenseDate">
 					{(field) => (
 						<TFormItem>
@@ -80,7 +80,7 @@ export function MileageItemFields({
 
 			<form.Field name="route">
 				{(field) => (
-					<TFormItem>
+					<TFormItem className="max-w-2xl">
 						<TFormLabel hasError={!!fieldError("route")}>
 							{t("travelExpenses.report.mileage.fields.route", "Route")}
 						</TFormLabel>
@@ -140,7 +140,7 @@ export function MileageItemFields({
 
 			<form.Field name="accountingReference">
 				{(field) => (
-					<TFormItem>
+					<TFormItem className="max-w-md">
 						<TFormLabel hasError={!!fieldError("accountingReference")}>
 							{t(
 								"travelExpenses.report.fields.accountingReference",

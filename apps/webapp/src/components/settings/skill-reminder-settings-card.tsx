@@ -33,6 +33,7 @@ export function SkillReminderSettingsCard({ leadDays }: { leadDays: number }) {
 	}
 	return (
 		<ExpiryReminderLeadTimeCard
+			layout="split"
 			leadDays={leadDays}
 			onSave={save}
 			labels={{

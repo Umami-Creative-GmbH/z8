@@ -23,6 +23,7 @@ import type {
 	PersonalDetailsRefusalDetails,
 } from "@/lib/organization/personal-details/types";
 import { parseValidFrom } from "@/lib/organization/personal-details/validation";
+import { FORM_ACTIONS } from "./action-row";
 import { fieldRefusalMessage, PERSONAL_DETAILS_REFUSALS } from "./personal-details-copy";
 
 /** The end form's words for each part; one static `t()` call per key for the extractor. */
@@ -150,7 +151,7 @@ export function EndPersonalDetailsForm({
 				}}
 			>
 				{(field) => (
-					<TFormItem className="sm:max-w-xs">
+					<TFormItem className="@lg/main:max-w-xs">
 						<TFormLabel hasError={fieldHasError(field) || !!serverError} required>
 							{t("settings.personalDetails.endFrom", "End from")}
 						</TFormLabel>
@@ -176,7 +177,7 @@ export function EndPersonalDetailsForm({
 			) : null}
 			<form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
 				{([canSubmit, isSubmitting]) => (
-					<div className="flex flex-wrap justify-end gap-2">
+					<div className={FORM_ACTIONS}>
 						<Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
 							{t("common.cancel", "Cancel")}
 						</Button>

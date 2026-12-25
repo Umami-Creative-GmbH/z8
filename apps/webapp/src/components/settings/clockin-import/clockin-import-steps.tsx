@@ -21,6 +21,7 @@ import {
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { Link } from "@/navigation";
 import type { ClockinImportController } from "./clockin-import-controller";
 
@@ -58,7 +59,7 @@ function ClockinConnectStep({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconKey className="size-5" aria-hidden="true" />
@@ -78,6 +79,7 @@ function ClockinConnectStep({
 					</Label>
 					<Input
 						id="clockin-token"
+						className="max-w-md"
 						type="password"
 						value={controller.token}
 						onChange={(event) => controller.setToken(event.target.value)}
@@ -117,7 +119,7 @@ function ClockinPreviewStep({
 	const preview = controller.preview;
 	if (!preview) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.clockinImport.preview.title", "Clockin Preview")}
@@ -130,7 +132,7 @@ function ClockinPreviewStep({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<div className="grid gap-3 sm:grid-cols-3">
+				<div className="grid gap-3 @xl/main:grid-cols-3">
 					<PreviewStat
 						label={t("settings.clockinImport.preview.employees", "Employees")}
 						value={preview.employees}
@@ -176,7 +178,7 @@ function ClockinMappingStep({
 }) {
 	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.clockinImport.mapping.title", "Map Employees")}
@@ -197,13 +199,13 @@ function ClockinMappingStep({
 					{controller.mappings.map((entry) => (
 						<div
 							key={entry.clockinEmployeeId}
-							className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1.3fr_1fr]"
+							className="grid grid-cols-1 gap-2 rounded-lg border p-3 @2xl/main:grid-cols-[1.3fr_1fr]"
 						>
 							<div className="min-w-0">
-								<p className="truncate font-medium" title={entry.clockinEmployeeName}>
+								<p className="break-words font-medium">
 									{entry.clockinEmployeeName}
 								</p>
-								<p className="truncate text-sm text-muted-foreground">
+								<p className="break-words text-sm text-muted-foreground">
 									{entry.clockinEmployeeEmail ??
 										t(
 											"settings.clockinImport.mapping.noEmail",
@@ -264,7 +266,7 @@ function ClockinSelectionStep({
 	const { t } = useTranslate();
 	const selections = controller.selections;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.clockinImport.selection.title", "Import Scope")}
@@ -318,7 +320,7 @@ function ClockinSelectionStep({
 						{t("settings.clockinImport.selection.absences", "Absences")}
 					</span>
 				</label>
-				<div className="grid gap-4 md:grid-cols-2">
+				<div className="grid gap-4 @xl/main:grid-cols-2">
 					<div className="space-y-2">
 						<Label htmlFor="clockin-start-date">
 							{t("settings.clockinImport.selection.startDate", "Start date")}
@@ -403,7 +405,7 @@ function ClockinReviewStep({
 	const reviewBatchId = controller.reviewBatchId;
 	if (!reviewBatchId) return null;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconCheck className="size-5 text-primary" aria-hidden="true" />
@@ -419,7 +421,7 @@ function ClockinReviewStep({
 					)}
 				</CardDescription>
 			</CardHeader>
-			<CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+			<CardContent className="flex flex-col gap-4 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<p className="text-sm text-muted-foreground">
 					{t(
 						"settings.clockinImport.review.noProductionRecords",
@@ -437,10 +439,11 @@ function ClockinReviewStep({
 }
 
 function PreviewStat({ label, value }: { label: string; value: number }) {
+	const locale = useFormattingLocale();
 	return (
 		<div className="rounded-lg border p-4">
 			<p className="text-sm text-muted-foreground">{label}</p>
-			<p className="font-semibold text-2xl tabular-nums">{value.toLocaleString()}</p>
+			<p className="font-semibold text-2xl tabular-nums">{value.toLocaleString(locale)}</p>
 		</div>
 	);
 }

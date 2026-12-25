@@ -10,6 +10,7 @@ import { SplitWorkPeriodDialog } from "./split-work-period-dialog";
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => "en" }),
 	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
 }));
 

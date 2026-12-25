@@ -48,6 +48,7 @@ export function birthdayValueToCalendarDate(value: Date | string | null | undefi
 	return new Date(parsed.year, parsed.month - 1, parsed.day);
 }
 
-export function formatBirthdayDate(date: Date): string {
-	return DateTime.fromJSDate(date).toFormat("LLLL d, yyyy");
+/** The picked calendar day, written out in the given language. */
+export function formatBirthdayDate(date: Date, locale: string): string {
+	return DateTime.fromJSDate(date).toLocaleString(DateTime.DATE_FULL, { locale });
 }

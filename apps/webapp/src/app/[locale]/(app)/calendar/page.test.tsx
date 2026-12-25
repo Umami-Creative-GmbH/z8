@@ -11,14 +11,16 @@ vi.mock("@/lib/auth-helpers", () => ({
 	getAuthContext: mockState.getAuthContext,
 }));
 vi.mock("@/lib/calendar/calendar-employee-context", () => ({
-	resolveAuthorizedCalendarEmployeeContext:
-		mockState.resolveAuthorizedCalendarEmployeeContext,
+	resolveAuthorizedCalendarEmployeeContext: mockState.resolveAuthorizedCalendarEmployeeContext,
 }));
 vi.mock("@/components/calendar/calendar-view", () => ({
 	CalendarView: "CalendarView",
 }));
 vi.mock("@/components/errors/no-employee-error", () => ({
 	NoEmployeeError: "NoEmployeeError",
+}));
+vi.mock("@/tolgee/server", () => ({
+	getTranslate: async () => (key: string, fallback: string) => `${key}|${fallback}`,
 }));
 
 const { CalendarPageContent } = await import("./page");
@@ -44,9 +46,7 @@ describe("CalendarPageContent initial date", () => {
 			requestedDate: "2026-06-12",
 		});
 
-		expect(
-			mockState.resolveAuthorizedCalendarEmployeeContext,
-		).toHaveBeenCalledTimes(1);
+		expect(mockState.resolveAuthorizedCalendarEmployeeContext).toHaveBeenCalledTimes(1);
 		expect(page.props.initialDateKey).toBe("2026-06-12");
 		expect(page.props.initialEmployeeName).toBe("Ada Lovelace");
 	});
@@ -68,7 +68,8 @@ describe("CalendarPageContent initial date", () => {
 			requestedDate: "2026-06-12",
 		});
 
-		expect(page.type).toBe("div");
-		expect(page.props.children.type).toBe("NoEmployeeError");
+		const message = await page.type();
+		expect(message.type).toBe("NoEmployeeError");
+		expect(message.props.feature).toBe("calendar.featureName|view the calendar");
 	});
 });

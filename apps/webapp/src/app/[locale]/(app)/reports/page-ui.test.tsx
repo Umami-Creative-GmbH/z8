@@ -45,6 +45,7 @@ vi.mock("@/app/[locale]/(app)/reports/actions", () => ({
 	generateReport: mocks.generate,
 }));
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => "en" }),
 	useTranslate: () => ({
 		t: (_: string, fallback: string, values?: Record<string, unknown>) =>
 			fallback.replace(/\{(\w+)\}/g, (all, key) => String(values?.[key] ?? all)),

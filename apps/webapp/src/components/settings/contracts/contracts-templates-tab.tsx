@@ -157,7 +157,7 @@ export function ContractsTemplatesTab({
 	return (
 		<div className="space-y-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<p className="text-muted-foreground text-sm">
+				<p className="max-w-3xl text-muted-foreground text-sm">
 					{t(
 						"settings.contracts.templates.intro",
 						"Templates are immutable stamping presets. Publishing a new version never mutates existing employees until you explicitly apply it.",
@@ -184,7 +184,7 @@ export function ContractsTemplatesTab({
 					</CardContent>
 				</Card>
 			) : (
-				<div className="grid gap-4 md:grid-cols-2">
+				<div className="card-grid [--card-grid-min:22rem]">
 					{templates.map((template) => {
 						const v = template.latestVersion;
 						return (

@@ -69,7 +69,7 @@ export function WorkDiagnosticsDashboard({
 				) : null}
 			</div>
 
-			<dl className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-2 xl:grid-cols-4">
+			<dl className="grid gap-px overflow-hidden rounded-xl border bg-border @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
 				<SummaryCard
 					title={t("settings.workDiagnostics.summary.status", "Completeness")}
 					value={

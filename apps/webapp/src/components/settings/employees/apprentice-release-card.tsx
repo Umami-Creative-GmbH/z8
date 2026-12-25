@@ -47,11 +47,6 @@ import { apprenticeReleaseRefusals } from "./apprentice-release-refusals";
 
 type Translate = ReturnType<typeof useTranslate>["t"];
 
-/** A recorded `HH:MM` wall time in the reader's chosen time format (12- or 24-hour). */
-function wallTimeText(value: string, timeFormat: TimeFormat): string {
-	return formatTimeStringForPreference(value, timeFormat);
-}
-
 export type ApprenticeReleaseCardProps = { readonly organizationId: string } & (
 	| { readonly view: "employee"; readonly employeeId: string; readonly canManage: boolean }
 	| { readonly view: "self" }
@@ -80,13 +75,14 @@ function creditText(
 	release: ApprenticeReleaseCreditView,
 	t: Translate,
 	timeFormat: TimeFormat,
+	locale: string,
 ): string {
 	if (release.examStartTime !== null) {
 		return t(
 			"settings.apprenticeRelease.credit.exam",
 			"Exam from {start}: {minutes} min credited",
 			{
-				start: wallTimeText(release.examStartTime, timeFormat),
+				start: formatTimeStringForPreference(release.examStartTime, timeFormat, locale),
 				minutes: release.creditedMinutes,
 			},
 		);
@@ -100,8 +96,8 @@ function creditText(
 			"settings.apprenticeRelease.credit.schoolTime",
 			"School {start}–{end}: {minutes} min credited",
 			{
-				start: wallTimeText(release.schoolStartTime, timeFormat),
-				end: wallTimeText(release.schoolEndTime, timeFormat),
+				start: formatTimeStringForPreference(release.schoolStartTime, timeFormat, locale),
+				end: formatTimeStringForPreference(release.schoolEndTime, timeFormat, locale),
 				minutes: release.creditedMinutes,
 			},
 		);
@@ -151,7 +147,7 @@ export function ApprenticeReleaseCard(props: ApprenticeReleaseCardProps) {
 	if (!data || (!data.isApprentice && data.releases.length === 0)) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconSchool className="size-5" aria-hidden="true" />
@@ -172,7 +168,10 @@ export function ApprenticeReleaseCard(props: ApprenticeReleaseCardProps) {
 				) : (
 					<ul className="divide-y rounded-md border">
 						{data.releases.map((release) => (
-							<li key={release.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
+							<li
+								key={release.id}
+								className="flex flex-col gap-2 p-3 @xl/main:flex-row @xl/main:items-start"
+							>
 								<div className="flex min-w-0 flex-1 flex-col gap-1">
 									<div className="flex flex-wrap items-center gap-2">
 										<IconCalendarCheck
@@ -189,7 +188,7 @@ export function ApprenticeReleaseCard(props: ApprenticeReleaseCardProps) {
 											)}
 										</span>
 									</div>
-									<p className="text-sm">{creditText(release, t, timeFormat)}</p>
+									<p className="text-sm">{creditText(release, t, timeFormat, locale)}</p>
 									{release.releaseKind === "vocational_school_block_week" &&
 									release.fullDays > 0 ? (
 										// #2023: full block days allow 2 h of training a week outside the § 8 totals.
@@ -409,7 +408,7 @@ function ReleaseInputField({
 
 function ReleaseFieldHint({ id, children }: { id: string; children: string }) {
 	return (
-		<p id={id} className="text-muted-foreground text-xs sm:col-span-2">
+		<p id={id} className="text-muted-foreground text-xs @2xl/main:col-span-2">
 			{children}
 		</p>
 	);
@@ -460,7 +459,7 @@ function RecordReleaseForm({
 
 	return (
 		<form
-			className="grid gap-3 rounded-md border p-3 sm:grid-cols-2"
+			className="grid gap-3 rounded-md border p-3 @2xl/main:grid-cols-2"
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
@@ -545,7 +544,10 @@ function RecordReleaseForm({
 									{(field) => (
 										<ReleaseInputField
 											id="apprentice-release-lessons"
-											label={t("settings.apprenticeRelease.fields.lessons", "Lessons (45 min each)")}
+											label={t(
+												"settings.apprenticeRelease.fields.lessons",
+												"Lessons (45 min each)",
+											)}
 											type="number"
 											min={0}
 											max={20}
@@ -559,7 +561,10 @@ function RecordReleaseForm({
 									{(field) => (
 										<ReleaseInputField
 											id="apprentice-release-school-start"
-											label={t("settings.apprenticeRelease.fields.schoolStartTime", "School starts")}
+											label={t(
+												"settings.apprenticeRelease.fields.schoolStartTime",
+												"School starts",
+											)}
 											type="time"
 											value={field.state.value}
 											onChange={field.handleChange}
@@ -630,7 +635,7 @@ function RecordReleaseForm({
 						{kind === "exam_day" ? (
 							<form.Field name="includePreExamDay">
 								{(field) => (
-									<div className="flex items-center gap-2 sm:col-span-2">
+									<div className="flex items-center gap-2 @2xl/main:col-span-2">
 										<Checkbox
 											id="apprentice-release-pre-exam"
 											checked={field.state.value}
@@ -653,14 +658,14 @@ function RecordReleaseForm({
 				{(field) => (
 					<ReleaseInputField
 						id="apprentice-release-note"
-						className="space-y-1.5 sm:col-span-2"
+						className="space-y-1.5 @2xl/main:col-span-2"
 						label={t("settings.apprenticeRelease.fields.note", "Note (optional)")}
 						value={field.state.value}
 						onChange={field.handleChange}
 					/>
 				)}
 			</form.Field>
-			<div className="sm:col-span-2">
+			<div className="@2xl/main:col-span-2">
 				<Button type="submit" disabled={mutation.isPending}>
 					{mutation.isPending ? (
 						<IconLoader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />

@@ -48,7 +48,7 @@ export function ProjectHealthAlerts({ projects, onProjectSelect }: ProjectHealth
 					<ul className="space-y-3">
 						{alertProjects.map((project) => (
 							<li key={project.id} className="rounded-lg border p-4">
-								<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+								<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 									<div className="min-w-0 space-y-2">
 										<div className="flex flex-wrap items-center gap-2">
 											<p className="min-w-0 break-words font-medium">{project.name}</p>

@@ -93,7 +93,8 @@ export function TodayApprovalsPanel({
 	return (
 		<Card className="min-w-0 gap-4" aria-busy={decisions.isBusy}>
 			<TodayApprovalsHeader total={total} unavailable={unavailable} incomplete={incomplete} />
-			<CardContent className="space-y-3">
+			{/* The list sits in one of two columns, so its rows follow its own width, not the page's. */}
+			<CardContent className="@container/approvals space-y-3">
 				<TodayApprovalsNotices
 					error={error}
 					stale={stale}
@@ -380,7 +381,7 @@ function TodayApprovalsHeader({
 	const { t } = useTranslate();
 	return (
 		<CardHeader className="gap-2">
-			<div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+			<div className="flex min-w-0 flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 				<div className="min-w-0 space-y-1">
 					<h2 className="font-semibold text-base leading-none">
 						{t("today.approvals.title", "Approvals")}
@@ -456,7 +457,7 @@ function TodayApprovalRow({
 }) {
 	const { t } = useTranslate();
 	return (
-		<li className="flex min-w-0 flex-col gap-3 rounded-lg border bg-muted/20 p-3 sm:flex-row sm:items-start sm:justify-between">
+		<li className="flex min-w-0 flex-col gap-3 rounded-lg border bg-muted/20 p-3 @xl/approvals:flex-row @xl/approvals:items-start @xl/approvals:justify-between">
 			<div className="flex min-w-0 items-start gap-3">
 				<TodayPersonAvatar person={item.person} />
 				<div className="min-w-0 space-y-1">
@@ -478,7 +479,7 @@ function TodayApprovalRow({
 					{t("today.approvals.decided", "Decision saved. Refresh to load the current queue.")}
 				</p>
 			) : item.ownRequest ? (
-				<p className="shrink-0 font-medium text-muted-foreground text-xs leading-5 sm:max-w-48 sm:text-right">
+				<p className="shrink-0 font-medium text-muted-foreground text-xs leading-5 @xl/approvals:max-w-48 @xl/approvals:text-right">
 					{t("today.approvals.ownRequest", "Your own request: another approver decides it.")}
 				</p>
 			) : (

@@ -46,7 +46,7 @@ export function DeputyDecisionsSetting({ enabled }: { enabled: boolean }) {
 	}
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconUserShare aria-hidden="true" className="size-5" />

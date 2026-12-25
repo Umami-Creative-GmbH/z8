@@ -15,9 +15,7 @@ async function ReportsPageContent() {
 		return (
 			<div className="flex min-w-0 flex-1 flex-col gap-6">
 				<PageHeader title={t("reports.title", "Employee Reports")} />
-				<div className="flex flex-1 items-center justify-center">
-					<NoEmployeeError feature={t("reports.feature", "generate reports")} />
-				</div>
+				<NoEmployeeError feature={t("reports.feature", "generate reports")} />
 			</div>
 		);
 	}

@@ -28,22 +28,20 @@ async function DemoSettingsContent() {
 	const employees = employeesResult.success ? employeesResult.data : [];
 
 	return (
-		<div className="page-frame flex-1">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("settings.demo.title", "Demo Data")}
-					description={t(
-						"settings.demo.description",
-						"Generate sample data for testing or clear existing time-related data",
-					)}
-				/>
+		<div className="page-standard flex-1 space-y-6">
+			<PageHeader
+				title={t("settings.demo.title", "Demo Data")}
+				description={t(
+					"settings.demo.description",
+					"Generate sample data for testing or clear existing time-related data",
+				)}
+			/>
 
-				<DemoDataWizard
-					key={organizationId}
-					employees={employees}
-					employeesLoadFailed={employeesLoadFailed}
-				/>
-			</div>
+			<DemoDataWizard
+				key={organizationId}
+				employees={employees}
+				employeesLoadFailed={employeesLoadFailed}
+			/>
 		</div>
 	);
 }
@@ -51,7 +49,6 @@ async function DemoSettingsContent() {
 function DemoSettingsLoading() {
 	return (
 		<SettingsPageSkeleton
-			measure
 			label={{
 				labelKey: "common.loadingRegions.demoDataSettings",
 				labelDefault: "Loading demo data settings",

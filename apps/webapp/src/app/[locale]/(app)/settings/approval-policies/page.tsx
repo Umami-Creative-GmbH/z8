@@ -122,7 +122,6 @@ async function ApprovalPoliciesSettingsContent() {
 				"settings.approvalSettings.pageDescription",
 				"Configure who approves requests, when overdue approvals escalate, and which approval issues need follow-up.",
 			)}
-			measure
 			tabs={tabs}
 		/>
 	);

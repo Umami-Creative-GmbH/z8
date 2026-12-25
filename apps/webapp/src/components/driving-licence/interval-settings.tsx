@@ -134,7 +134,12 @@ export function DrivingLicenceIntervalSettings({ intervalMonths }: { intervalMon
 				</form.Field>
 				<form.Subscribe selector={(state) => state.isSubmitting}>
 					{(submitting) => (
-						<Button type="submit" variant="outline" disabled={submitting || applying}>
+						<Button
+							type="submit"
+							variant="outline"
+							className="h-auto min-h-9 max-w-full whitespace-normal"
+							disabled={submitting || applying}
+						>
 							{submitting
 								? t("drivingLicence.previewingInterval", "Loading impact…")
 								: t("drivingLicence.previewInterval", "Preview interval impact")}

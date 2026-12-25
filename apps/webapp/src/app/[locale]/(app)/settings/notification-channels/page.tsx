@@ -110,7 +110,6 @@ async function ChatSettingsContent() {
 						"settings.notifications.slack.description",
 						"Configure Slack notifications for your organization.",
 					),
-					measure: true,
 					panel: (
 						<div className="min-w-0 space-y-6">
 							<ChatInstallationInventoryPanel
@@ -149,7 +148,6 @@ async function ChatSettingsContent() {
 						"settings.notifications.teams.description",
 						"Configure Microsoft Teams notifications for your organization.",
 					),
-					measure: true,
 					panel: (
 						<div className="min-w-0 space-y-6">
 							<ChatInstallationInventoryPanel
@@ -187,7 +185,6 @@ async function ChatSettingsContent() {
 						"settings.telegram.description",
 						"Configure Telegram bot integration for notifications and commands",
 					),
-					measure: true,
 					panel: (
 						<div className="min-w-0 space-y-6">
 							<ChatInstallationInventoryPanel
@@ -212,7 +209,6 @@ async function ChatSettingsContent() {
 						"settings.notifications.discord.description",
 						"Configure Discord notifications for your organization.",
 					),
-					measure: true,
 					panel: (
 						<div className="min-w-0 space-y-6">
 							<ChatInstallationInventoryPanel

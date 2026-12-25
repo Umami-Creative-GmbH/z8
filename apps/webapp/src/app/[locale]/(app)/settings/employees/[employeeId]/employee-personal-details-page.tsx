@@ -48,19 +48,18 @@ export function EmployeePersonalDetailsPage({
 					"The bank account and home address on file for this employee. The employee is told about every change.",
 				);
 	return (
-		<div className="page-frame">
-			<div className="page-measure flex flex-col gap-6">
-				<PageHeader title={employeeName.trim() || title} description={description} />
-				{view ? (
-					<PersonalDetailsCard key={`${organizationId}:${view.employeeId}`} view={view} />
-				) : null}
-				{emergencyContacts ? (
-					<EmergencyContactsCard
-						key={`${organizationId}:${emergencyContacts.employeeId}:emergency`}
-						view={emergencyContacts}
-					/>
-				) : null}
-			</div>
+		<div className="page-standard flex min-w-0 flex-col gap-6">
+			<PageHeader title={employeeName.trim() || title} description={description} />
+			{view ? (
+				<PersonalDetailsCard key={`${organizationId}:${view.employeeId}`} view={view} />
+			) : null}
+			{emergencyContacts ? (
+				<EmergencyContactsCard
+					key={`${organizationId}:${emergencyContacts.employeeId}:emergency`}
+					view={emergencyContacts}
+					layout="split"
+				/>
+			) : null}
 		</div>
 	);
 }

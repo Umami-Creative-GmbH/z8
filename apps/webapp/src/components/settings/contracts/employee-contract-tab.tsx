@@ -450,9 +450,9 @@ export function EmployeeContractTab({
 	}, [employmentHistory]);
 
 	return (
-		<div className="space-y-6">
+		<div className="space-y-4">
 			{/* Effective Contract Card with As-Of Date Switcher & Term / Value / Source Table */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<div className="flex flex-wrap items-start justify-between gap-4">
 						<div>
@@ -662,7 +662,7 @@ export function EmployeeContractTab({
 			</Card>
 
 			{/* Fixed-Term Linear Agreement Chain */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<div className="flex flex-wrap items-start justify-between gap-3">
 						<div>
@@ -745,7 +745,7 @@ export function EmployeeContractTab({
 
 			{/* Stint-Grouped Confirmed Contract Change Timeline */}
 			{stintGroups.length > 0 && (
-				<Card>
+				<Card layout="split">
 					<CardHeader>
 						<CardTitle className="text-base">
 							{t("settings.contracts.timeline.title", "Stint-Grouped Contract Timeline")}

@@ -11,16 +11,14 @@ function EmployeesLoadingHeading() {
 	const { t } = useTranslate();
 	const ownsHeading = normalizeAppPath(usePathname()) === "/settings/employees";
 
-	return ownsHeading ? (
-		<PageHeader title={t("settings.employees.title", "Employees")} />
-	) : null;
+	return ownsHeading ? <PageHeader title={t("settings.employees.title", "Employees")} /> : null;
 }
 
 export default function EmployeesLoading() {
 	return (
 		<div
 			data-testid="employees-shell"
-			className="page-frame flex min-w-0 flex-1 flex-col gap-6 overflow-hidden"
+			className="page-standard flex min-w-0 flex-1 flex-col gap-6 overflow-hidden"
 		>
 			<Suspense fallback={null}>
 				<EmployeesLoadingHeading />

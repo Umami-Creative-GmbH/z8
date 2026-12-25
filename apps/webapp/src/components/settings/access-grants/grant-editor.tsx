@@ -22,8 +22,9 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, type CardLayout } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 
 /**
  * Parts of the access grant editors shared by payroll access and expense
@@ -80,6 +81,7 @@ export function GrantList({
 	onEdit,
 	onRevoke,
 	copy,
+	layout,
 }: {
 	rows: GrantListRow[];
 	canAdd: boolean;
@@ -87,11 +89,19 @@ export function GrantList({
 	onEdit: (id: string) => void;
 	onRevoke: (id: string) => void;
 	copy: { add: string; empty: string; edit: string; revoke: string };
+	layout?: CardLayout;
 }) {
 	return (
-		<Card>
-			<CardHeader className="flex justify-end">
-				<Button type="button" onClick={onAdd} disabled={!canAdd}>
+		<Card layout={layout}>
+			<CardHeader
+				className={cn("flex justify-end", layout === "split" && "@5xl/main:justify-start")}
+			>
+				<Button
+					type="button"
+					className="h-auto min-h-9 max-w-full whitespace-normal"
+					onClick={onAdd}
+					disabled={!canAdd}
+				>
 					<IconPlus className="size-4" aria-hidden="true" />
 					{copy.add}
 				</Button>
@@ -106,13 +116,13 @@ export function GrantList({
 						{rows.map((row) => (
 							<div
 								key={row.id}
-								className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+								className="flex flex-col gap-3 p-4 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 							>
-								<div className="space-y-1">
+								<div className="min-w-0 space-y-1">
 									<p className="font-medium text-sm">{row.title}</p>
 									<div className="text-muted-foreground text-sm">{row.details}</div>
 								</div>
-								<div className="flex flex-wrap gap-2">
+								<div className="flex flex-wrap gap-2 @xl/main:shrink-0">
 									<Button type="button" variant="outline" size="sm" onClick={() => onEdit(row.id)}>
 										<IconEdit className="size-4" aria-hidden="true" />
 										{copy.edit}
@@ -204,49 +214,60 @@ export function TeamSwitches({
 	onTeamIdsChange,
 	disabled,
 	testIdPrefix,
+	fitTeams = false,
 }: {
 	teams: GrantTeamOption[];
 	teamIds: string[];
 	onTeamIdsChange: (teamIds: string[]) => void;
 	disabled: boolean;
 	testIdPrefix: string;
+	/** Fits as many team columns as long names allow, instead of always two. */
+	fitTeams?: boolean;
 }) {
 	return (
-		<div className="grid gap-2 sm:grid-cols-2" data-testid={`${testIdPrefix}-grid`}>
-			{teams.map((team) => {
-				const isSelected = teamIds.includes(team.id);
-				return (
-					<button
-						key={team.id}
-						type="button"
-						role="switch"
-						aria-checked={isSelected}
-						aria-label={team.name}
-						data-testid={`${testIdPrefix}-${team.id}`}
-						onClick={() => onTeamIdsChange(toggleId(teamIds, team.id, !isSelected))}
-						disabled={disabled}
-						className={`flex items-center justify-between gap-4 rounded-md border p-3 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-							isSelected ? "border-primary/60 bg-primary/5" : "hover:bg-accent/50"
-						}`}
-					>
-						<span>{team.name}</span>
-						<span
-							aria-hidden="true"
-							className={`inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-colors ${
-								isSelected ? "bg-primary" : "bg-input dark:bg-input/80"
+		<div className="@container">
+			<div
+				className={cn(
+					"grid gap-2",
+					fitTeams ? "grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))]" : "@sm:grid-cols-2",
+				)}
+				data-testid={`${testIdPrefix}-grid`}
+			>
+				{teams.map((team) => {
+					const isSelected = teamIds.includes(team.id);
+					return (
+						<button
+							key={team.id}
+							type="button"
+							role="switch"
+							aria-checked={isSelected}
+							aria-label={team.name}
+							data-testid={`${testIdPrefix}-${team.id}`}
+							onClick={() => onTeamIdsChange(toggleId(teamIds, team.id, !isSelected))}
+							disabled={disabled}
+							className={`flex items-center justify-between gap-4 rounded-md border p-3 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+								isSelected ? "border-primary/60 bg-primary/5" : "hover:bg-accent/50"
 							}`}
 						>
+							<span className="min-w-0 hyphens-auto break-words">{team.name}</span>
 							<span
-								className={`block size-4 rounded-full bg-background ring-0 transition-transform dark:bg-foreground ${
-									isSelected
-										? "translate-x-[calc(100%-2px)] dark:bg-primary-foreground"
-										: "translate-x-0"
+								aria-hidden="true"
+								className={`inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-colors ${
+									isSelected ? "bg-primary" : "bg-input dark:bg-input/80"
 								}`}
-							/>
-						</span>
-					</button>
-				);
-			})}
+							>
+								<span
+									className={`block size-4 rounded-full bg-background ring-0 transition-transform dark:bg-foreground ${
+										isSelected
+											? "translate-x-[calc(100%-2px)] dark:bg-primary-foreground"
+											: "translate-x-0"
+									}`}
+								/>
+							</span>
+						</button>
+					);
+				})}
+			</div>
 		</div>
 	);
 }
@@ -263,6 +284,7 @@ export function GrantScopeFields({
 	employeeOptions,
 	disabled,
 	testIdPrefix,
+	fitTeams = false,
 	copy,
 }: {
 	scope: GrantScope;
@@ -275,6 +297,8 @@ export function GrantScopeFields({
 	employeeOptions: SelectableEmployee[];
 	disabled: boolean;
 	testIdPrefix: string;
+	/** Fits as many team columns as long names allow, instead of always two. */
+	fitTeams?: boolean;
 	copy: GrantScopeCopy;
 }) {
 	return (
@@ -304,37 +328,40 @@ export function GrantScopeFields({
 			</fieldset>
 
 			{scope === "specific" ? (
-				<div className="grid gap-6 lg:grid-cols-2">
-					<fieldset className="space-y-3">
-						<legend className="text-sm font-medium">{copy.teams}</legend>
-						{teams.length === 0 ? (
-							<p className="text-muted-foreground text-sm">{copy.noTeams}</p>
-						) : (
-							<TeamSwitches
-								teams={teams}
-								teamIds={teamIds}
-								onTeamIdsChange={onTeamIdsChange}
-								disabled={disabled}
-								testIdPrefix={testIdPrefix}
-							/>
-						)}
-					</fieldset>
+				<div className="@container">
+					<div className="grid gap-6 @2xl:grid-cols-2">
+						<fieldset className="space-y-3">
+							<legend className="text-sm font-medium">{copy.teams}</legend>
+							{teams.length === 0 ? (
+								<p className="text-muted-foreground text-sm">{copy.noTeams}</p>
+							) : (
+								<TeamSwitches
+									teams={teams}
+									teamIds={teamIds}
+									onTeamIdsChange={onTeamIdsChange}
+									disabled={disabled}
+									testIdPrefix={testIdPrefix}
+									fitTeams={fitTeams}
+								/>
+							)}
+						</fieldset>
 
-					<div className="space-y-2">
-						<EmployeeMultiSelect
-							label={copy.employees}
-							placeholder={copy.selectEmployees}
-							value={employeeIds}
-							onChange={onEmployeeIdsChange}
-							employees={employeeOptions}
-							disabled={disabled}
-						/>
-						{copy.departedNotice ? (
-							<p className="flex items-start gap-2 text-muted-foreground text-sm">
-								<IconUserOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-								{copy.departedNotice}
-							</p>
-						) : null}
+						<div className="space-y-2">
+							<EmployeeMultiSelect
+								label={copy.employees}
+								placeholder={copy.selectEmployees}
+								value={employeeIds}
+								onChange={onEmployeeIdsChange}
+								employees={employeeOptions}
+								disabled={disabled}
+							/>
+							{copy.departedNotice ? (
+								<p className="flex items-start gap-2 text-muted-foreground text-sm">
+									<IconUserOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+									{copy.departedNotice}
+								</p>
+							) : null}
+						</div>
 					</div>
 				</div>
 			) : null}

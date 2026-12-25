@@ -255,7 +255,7 @@ describe("employee detail page sections", () => {
 		expect(screen.getByText("Mitarbeiterinformationen")).toBeTruthy();
 		const displayName = screen.getByText("Johannes Glier (he/him)");
 		expect(displayName).toBeTruthy();
-		expect(displayName.className).toContain("truncate");
+		expect(displayName.className).toContain("break-words");
 		expect(displayName.parentElement?.className).toContain("min-w-0");
 		expect(screen.getByText("Aktiv")).toBeTruthy();
 		expect(screen.getByText("Arbeitszeitmodell")).toBeTruthy();

@@ -20,7 +20,10 @@ function AbsenceEntriesTable({
 	);
 }
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
 }));
 
@@ -124,6 +127,7 @@ function buildAbsence(overrides: Partial<AbsenceWithDays>): AbsenceWithDays {
 
 describe("AbsenceEntriesTable", () => {
 	afterEach(() => {
+		page.language = "en";
 		ownChanges.data = [];
 	});
 
@@ -145,6 +149,21 @@ describe("AbsenceEntriesTable", () => {
 				}) as HTMLButtonElement
 			).disabled,
 		).toBe(true);
+	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", range: "21. Mai - 22. Mai 2026" },
+		{ language: "en", range: "May 21 - May 22, 2026" },
+	])("shows the absence's dates in the page language ($language)", ({ language, range }) => {
+		page.language = language;
+		render(
+			<AbsenceEntriesTable
+				currentDate="2026-05-20"
+				absences={[buildAbsence({ endDate: "2026-05-22" })]}
+			/>,
+		);
+		expect(screen.getByText(range)).toBeTruthy();
 	});
 
 	it("finds absences by the status label the person reads", () => {

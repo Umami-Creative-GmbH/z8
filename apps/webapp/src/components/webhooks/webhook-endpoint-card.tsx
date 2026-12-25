@@ -38,6 +38,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import type { PublicWebhookEndpoint, WebhookEndpoint } from "@/lib/webhooks/types";
 import { useRouter } from "@/navigation";
@@ -61,6 +62,7 @@ function useWebhookEndpointCard({
 	canComplete,
 }: WebhookEndpointCardProps) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	const { refresh } = useRouter();
 	const [isRefreshing, startTransition] = useTransition();
 	const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -111,7 +113,7 @@ function useWebhookEndpointCard({
 	// Format last delivery time
 	const lastDeliveryTime = webhook.lastDeliveredAt
 		? Temporal.Instant.fromEpochMilliseconds(webhook.lastDeliveredAt.getTime()).toLocaleString(
-				undefined,
+				locale,
 				{ timeZone: "UTC", dateStyle: "medium", timeStyle: "short" },
 			)
 		: null;

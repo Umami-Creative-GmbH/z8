@@ -280,7 +280,7 @@ export function TeamAbsenceYearCalendar({
 			className="rounded-lg border bg-card p-4"
 			aria-labelledby="team-absence-year-calendar-title"
 		>
-			<div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+			<div className="mb-4 flex flex-col gap-2 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 				<div>
 					<h2 id="team-absence-year-calendar-title" className="scroll-mt-20 font-semibold text-lg">
 						{t("team.absences.calendar.title", "Year calendar")}
@@ -292,7 +292,7 @@ export function TeamAbsenceYearCalendar({
 						)}
 					</p>
 				</div>
-				<div className="flex flex-wrap gap-4 divide-x text-left sm:text-right">
+				<div className="flex flex-wrap gap-4 divide-x text-left @xl/main:text-right">
 					<div className="pr-4">
 						<p className="font-semibold tabular-nums">{data.year}</p>
 						<p className="text-muted-foreground text-xs">
@@ -323,7 +323,7 @@ export function TeamAbsenceYearCalendar({
 				</div>
 			</div>
 
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+			<div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-2 @4xl/main:grid-cols-4 @6xl/main:grid-cols-6">
 				{MONTH_NUMBERS.map((month) => (
 					<TeamAbsenceMonth
 						key={month}

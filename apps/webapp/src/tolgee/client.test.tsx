@@ -7,17 +7,16 @@ import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryProvider } from "@/lib/query/provider";
 import type { CatalogSlice } from "./catalog-slices";
-import {
-	applyCatalogRecords,
-	hasCatalogNamespaces,
-	type TolgeeInstance,
-} from "./catalog-store";
+import { applyCatalogRecords, hasCatalogNamespaces, type TolgeeInstance } from "./catalog-store";
 import { TolgeeNextProvider, useNamespaces } from "./client";
 import { loadClientCatalogSlice } from "./client-catalog-loader";
 import { loadCatalogSlice } from "./load-translations";
 import { APP_NAMESPACES, type Namespace } from "./shared";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("@tolgee/web", async (importOriginal) =>
+	(await import("@/test/tolgee-web-without-extension")).tolgeeWebWithoutExtension(importOriginal),
+);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
@@ -44,6 +43,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("TolgeeNextProvider with real Tolgee", () => {
+	it("starts no browser-extension handshake, whose timers would outlive jsdom", async () => {
+		const postMessage = vi.spyOn(window, "postMessage");
+		render(
+			<TolgeeNextProvider
+				slice={{ locale: "fr", namespaces: [], keyOwners: {}, records: { fr: {} } }}
+			>
+				<Probe />
+			</TolgeeNextProvider>,
+		);
+		await waitFor(() => expect(current.isRunning()).toBe(true));
+		// The plugin announces itself a microtask after the instance starts running.
+		await act(async () => {});
+		expect(postMessage).not.toHaveBeenCalled();
+		postMessage.mockRestore();
+	});
 	it("keeps the instance and cumulative dictionary during same-locale navigation", () => {
 		let query: QueryClient | undefined;
 		function QueryIdentity() {
@@ -118,12 +132,8 @@ describe("TolgeeNextProvider with real Tolgee", () => {
 		act(() => {
 			applyCatalogRecords(observed[0], slice);
 		});
-		expect(
-			hasCatalogNamespaces(observed[observed.length - 1], ["reports"]),
-		).toBe(true);
-		expect(observed[observed.length - 1].t("reports.title")).not.toBe(
-			"reports.title",
-		);
+		expect(hasCatalogNamespaces(observed[observed.length - 1], ["reports"])).toBe(true);
+		expect(observed[observed.length - 1].t("reports.title")).not.toBe("reports.title");
 	});
 	it("preserves complete-root collision ownership after a smaller lazy slice", async () => {
 		const slice = await loadCatalogSlice("el", APP_NAMESPACES);
@@ -137,9 +147,7 @@ describe("TolgeeNextProvider with real Tolgee", () => {
 		act(() => {
 			applyCatalogRecords(current, common);
 		});
-		expect(current.getRecord({ language: "el" })?.data["common.more"]).toBe(
-			initial,
-		);
+		expect(current.getRecord({ language: "el" })?.data["common.more"]).toBe(initial);
 	});
 	it("gates lazy features until applied and ignores an obsolete locale resolution", async () => {
 		let resolve!: (slice: CatalogSlice) => void;
@@ -162,13 +170,9 @@ describe("TolgeeNextProvider with real Tolgee", () => {
 			</TolgeeNextProvider>,
 		);
 		expect(screen.getByText("Loading feature")).toBeTruthy();
-		await waitFor(() =>
-			expect(loadClientCatalogSlice).toHaveBeenCalledWith("fr", ["reports"]),
-		);
+		await waitFor(() => expect(loadClientCatalogSlice).toHaveBeenCalledWith("fr", ["reports"]));
 		const previous = current;
-		vi.mocked(loadClientCatalogSlice).mockRejectedValue(
-			new Error("de import failed"),
-		);
+		vi.mocked(loadClientCatalogSlice).mockRejectedValue(new Error("de import failed"));
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		rerender(
 			<TolgeeNextProvider
@@ -183,9 +187,7 @@ describe("TolgeeNextProvider with real Tolgee", () => {
 			</TolgeeNextProvider>,
 		);
 		await waitFor(() =>
-			expect(screen.getByTestId("ready").textContent).toBe(
-				'{"isLoading":false,"isLoaded":false}',
-			),
+			expect(screen.getByTestId("ready").textContent).toBe('{"isLoading":false,"isLoaded":false}'),
 		);
 		const destination = current;
 		await act(async () => resolve(await loadCatalogSlice("fr", ["reports"])));
@@ -213,9 +215,7 @@ describe("TolgeeNextProvider with real Tolgee", () => {
 			</TolgeeNextProvider>,
 		);
 		await waitFor(() =>
-			expect(screen.getByTestId("ready").textContent).toContain(
-				'"isLoading":false',
-			),
+			expect(screen.getByTestId("ready").textContent).toContain('"isLoading":false'),
 		);
 		expect(hasCatalogNamespaces(current, ["reports"])).toBe(false);
 		view.unmount();
@@ -239,14 +239,10 @@ describe("TolgeeNextProvider with real Tolgee", () => {
 			</TolgeeNextProvider>,
 		);
 		expect(screen.getByText("Loading feature")).toBeTruthy();
-		await waitFor(() =>
-			expect(loadClientCatalogSlice).toHaveBeenCalledWith("it", ["reports"]),
-		);
+		await waitFor(() => expect(loadClientCatalogSlice).toHaveBeenCalledWith("it", ["reports"]));
 		await act(async () => resolve(slice));
 		expect(hasCatalogNamespaces(current, ["reports"])).toBe(true);
-		expect(screen.getByTestId("ready").textContent).toBe(
-			'{"isLoading":false,"isLoaded":true}',
-		);
+		expect(screen.getByTestId("ready").textContent).toBe('{"isLoading":false,"isLoaded":true}');
 		expect(current.t("reports.title")).not.toBe("reports.title");
 		expect(refresh).not.toHaveBeenCalled();
 		warn.mockRestore();
@@ -268,9 +264,7 @@ describe("TolgeeNextProvider with real Tolgee", () => {
 			</TolgeeNextProvider>,
 		);
 		await waitFor(() =>
-			expect(screen.getByTestId("ready").textContent).toBe(
-				'{"isLoading":false,"isLoaded":false}',
-			),
+			expect(screen.getByTestId("ready").textContent).toBe('{"isLoading":false,"isLoaded":false}'),
 		);
 		view.rerender(
 			<TolgeeNextProvider
@@ -284,9 +278,7 @@ describe("TolgeeNextProvider with real Tolgee", () => {
 				<Probe />
 			</TolgeeNextProvider>,
 		);
-		vi.mocked(loadClientCatalogSlice).mockImplementation(
-			() => new Promise(() => {}),
-		);
+		vi.mocked(loadClientCatalogSlice).mockImplementation(() => new Promise(() => {}));
 		view.rerender(
 			<TolgeeNextProvider
 				slice={{
@@ -299,9 +291,7 @@ describe("TolgeeNextProvider with real Tolgee", () => {
 				<Probe namespaces={["reports"]} />
 			</TolgeeNextProvider>,
 		);
-		expect(screen.getByTestId("ready").textContent).toBe(
-			'{"isLoading":true,"isLoaded":false}',
-		);
+		expect(screen.getByTestId("ready").textContent).toBe('{"isLoading":true,"isLoaded":false}');
 		warn.mockRestore();
 	});
 	it("guards nested catalog injection but refreshes once for an actual permanent edit", async () => {

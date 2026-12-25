@@ -62,7 +62,6 @@ export function buildPlatformAnalyticsBuckets(
 
 		buckets.push({
 			key: formatBucketKey(start, params.bucket),
-			label: formatBucketLabel(start, params.bucket),
 			startIso: toIso(start),
 			endIso: toIso(bucketEnd),
 		});
@@ -127,10 +126,6 @@ function getNextBucketStart(
 
 function formatBucketKey(start: DateTime<boolean>, bucket: PlatformAnalyticsBucket) {
 	return bucket === "month" ? start.toFormat("yyyy-MM") : (start.toISODate() ?? "");
-}
-
-function formatBucketLabel(start: DateTime<boolean>, bucket: PlatformAnalyticsBucket) {
-	return bucket === "month" ? start.toFormat("LLL yyyy") : start.toFormat("LLL d");
 }
 
 function toIso(value: DateTime<boolean>) {

@@ -41,7 +41,7 @@ export function CurrentHomeAddress({
 	}
 	const address = current.value;
 	return (
-		<dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+		<dl className="grid gap-x-6 gap-y-3 text-sm @lg/main:grid-cols-2">
 			<div className="min-w-0">
 				<dt className="text-muted-foreground">
 					{t("settings.personalDetails.homeAddress.address", "Address")}

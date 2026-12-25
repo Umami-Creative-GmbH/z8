@@ -54,6 +54,7 @@ async function PersonnelFileContent({ params, searchParams }: PersonnelFilePageP
 				initialCategory={
 					isDocumentCategory(category) && capability.categories.includes(category) ? category : null
 				}
+				layout="split"
 			/>
 			<DocumentRequestsSection capability={capability} former={!employee.isActive} />
 			{capability.categories.includes("sick_note") ? (
@@ -65,7 +66,7 @@ async function PersonnelFileContent({ params, searchParams }: PersonnelFilePageP
 
 function PersonnelFileLoading() {
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<EmployeeFileLoadingHeading />
 			<LoadingRegion
 				label={{

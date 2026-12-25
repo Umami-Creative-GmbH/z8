@@ -79,7 +79,7 @@ export function PasskeyManagement({
 		mutationFn: async () => {
 			const result = await authClient.passkey.addPasskey({
 				name: t("settings.passkeys.defaultName", "Passkey {date}", {
-					date: new Date().toLocaleDateString(),
+					date: new Date().toLocaleDateString(locale),
 				}),
 			});
 			if (result.error) {
@@ -294,7 +294,7 @@ export function PasskeyManagement({
 
 	if (variant === "card") {
 		return (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle as="h2">{title}</CardTitle>
 					<CardDescription>{description}</CardDescription>

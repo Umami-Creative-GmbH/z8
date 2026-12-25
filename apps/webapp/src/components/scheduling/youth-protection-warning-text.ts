@@ -101,7 +101,7 @@ export function youthProtectionWarningText(
 				{ used, limit },
 			);
 		case "jarbschg_night_work": {
-			const time = (value: string) => formatTimeStringForPreference(value, timeFormat);
+			const time = (value: string) => formatTimeStringForPreference(value, timeFormat, locale);
 			// Outside the hours § 14 Abs. 2, 3, 5, 6 allow for the minor's age: no exception. Only the
 			// minutes outside them are named, not the night work an exception could cover.
 			if (finding.acknowledgementStatus === null) {
@@ -142,7 +142,7 @@ export function youthProtectionWarningText(
 			return t(
 				"scheduling:scheduling.statutory.jarbschg.holidayProhibited",
 				"Under 18: {used} min of prohibited work: none after {cutoff} on 24 or 31 December, or on 25 December, 1 January, Easter Sunday or 1 May; no exception allows it",
-				{ used, cutoff: formatTimeStringForPreference("14:00", timeFormat) },
+				{ used, cutoff: formatTimeStringForPreference("14:00", timeFormat, locale) },
 			);
 		case "jarbschg_shift_span":
 			if (dayShownBeside) {

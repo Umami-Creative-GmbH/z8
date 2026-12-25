@@ -47,7 +47,7 @@ export function EmployeeWorkBalanceSection({ employeeId }: { employeeId: string 
 	}
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
 				<div className="space-y-1.5">
 					<CardTitle className="flex items-center gap-2">

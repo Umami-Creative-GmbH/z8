@@ -45,14 +45,19 @@ export function CustomFieldValueList({
 }) {
 	const valueText = useCustomFieldValueText();
 	return (
-		<dl className="grid gap-3 sm:grid-cols-2">
-			{fields.map((field) => (
-				<div key={field.id} className="grid gap-0.5">
-					<dt className="text-sm text-muted-foreground">{field.name}</dt>
-					<dd className="text-sm font-medium break-words">{valueText(field, values[field.id])}</dd>
-				</div>
-			))}
-		</dl>
+		// Its own container, because dialogs show this list too and sit outside the page's.
+		<div className="@container">
+			<dl className="grid gap-3 @md:grid-cols-2">
+				{fields.map((field) => (
+					<div key={field.id} className="grid gap-0.5">
+						<dt className="text-sm text-muted-foreground">{field.name}</dt>
+						<dd className="text-sm font-medium break-words">
+							{valueText(field, values[field.id])}
+						</dd>
+					</div>
+				))}
+			</dl>
+		</div>
 	);
 }
 
@@ -88,7 +93,7 @@ export function CustomFieldValuesSection({
 	const missing = new Set(section.missingRequiredFieldIds);
 
 	return (
-		<section className="grid gap-4 border-t pt-4" aria-labelledby={headingId}>
+		<section className="@container grid gap-4 border-t pt-4" aria-labelledby={headingId}>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h3 id={headingId} className="text-sm font-semibold">
 					{t("settings.customFields.values.title", "Custom fields")}
@@ -96,7 +101,7 @@ export function CustomFieldValuesSection({
 				{section.missingRequiredFieldIds.length > 0 ? <MissingRequiredValuesBadge /> : null}
 			</div>
 			{editable.length > 0 ? (
-				<div className="grid gap-4 md:grid-cols-2">
+				<div className="grid gap-4 @md:grid-cols-2">
 					{editable.map((field) => (
 						<CustomFieldInput
 							key={field.id}

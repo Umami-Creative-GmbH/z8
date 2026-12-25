@@ -70,6 +70,7 @@ import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { Textarea } from "@/components/ui/textarea";
 import { TimeInput } from "@/components/ui/time-input";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { projectTaskRefusalMessage } from "@/lib/projects/project-task-model";
 import { queryKeys } from "@/lib/query/keys";
 import { useInvalidatePeriodSubmissionReadiness } from "@/lib/query/period-submission-readiness";
@@ -794,8 +795,14 @@ function LiveWorkHint({
 	targetEmployeeName?: string;
 }) {
 	const timeFormat = useTimeFormat();
+	const locale = useFormattingLocale();
 	if (!context?.liveWorkStartedAt || !effectiveTimezone) return null;
-	const start = formatLiveWorkStart(context.liveWorkStartedAt, effectiveTimezone, timeFormat);
+	const start = formatLiveWorkStart(
+		context.liveWorkStartedAt,
+		effectiveTimezone,
+		timeFormat,
+		locale,
+	);
 	return (
 		<p role="status" className="text-xs text-muted-foreground">
 			{context.isOwnEntry
@@ -1448,6 +1455,7 @@ function announceCreatedEntry(
 	result: Extract<ManualTimeEntryResult, { success: true }>,
 	timezone: string,
 	timeFormat: ReturnType<typeof useTimeFormat>,
+	locale: string,
 	t: Translate,
 ) {
 	// Show adjusted times info if times were modified
@@ -1455,12 +1463,14 @@ function announceCreatedEntry(
 		const adjustedIn = formatTimeInZone(
 			result.data.adjustedTimes.clockIn,
 			timezone,
+			locale,
 			false,
 			timeFormat,
 		);
 		const adjustedOut = formatTimeInZone(
 			result.data.adjustedTimes.clockOut,
 			timezone,
+			locale,
 			false,
 			timeFormat,
 		);
@@ -1492,14 +1502,15 @@ function formatLiveWorkStart(
 	startedAt: string,
 	timezone: string,
 	timeFormat: ReturnType<typeof useTimeFormat>,
+	locale: string,
 ): string {
-	const time = formatTimeInZone(startedAt, timezone, false, timeFormat);
+	const time = formatTimeInZone(startedAt, timezone, locale, false, timeFormat);
 	const startedToday =
 		Temporal.PlainDate.compare(
 			Temporal.Instant.from(startedAt).toZonedDateTimeISO(timezone).toPlainDate(),
 			Temporal.Now.plainDateISO(timezone),
 		) === 0;
-	return startedToday ? time : `${formatDateInZone(startedAt, timezone)}, ${time}`;
+	return startedToday ? time : `${formatDateInZone(startedAt, timezone, locale)}, ${time}`;
 }
 
 /** An occupancy refusal naming the target's live work (#1492), worded with its start. */
@@ -1507,6 +1518,7 @@ function liveWorkOverlapText(
 	result: Extract<ManualTimeEntryResult, { success: false }>,
 	timezone: string,
 	timeFormat: ReturnType<typeof useTimeFormat>,
+	locale: string,
 	t: Translate,
 ): string | null {
 	if (result.rejection?.reason !== "occupancy_conflict") return null;
@@ -1515,7 +1527,7 @@ function liveWorkOverlapText(
 	return t(
 		"timeTracking.manualEntry.errors.overlapsLiveWork",
 		"This time overlaps work that has been running since {start}. A manual entry must end by then.",
-		{ start: formatLiveWorkStart(live.startAt, timezone, timeFormat) },
+		{ start: formatLiveWorkStart(live.startAt, timezone, timeFormat, locale) },
 	);
 }
 
@@ -1523,11 +1535,12 @@ function announceRefusedEntry(
 	result: Extract<ManualTimeEntryResult, { success: false }>,
 	timezone: string,
 	timeFormat: ReturnType<typeof useTimeFormat>,
+	locale: string,
 	t: Translate,
 ) {
 	const message = outcomeMessage(result);
 	toast.error(
-		liveWorkOverlapText(result, timezone, timeFormat, t) ??
+		liveWorkOverlapText(result, timezone, timeFormat, locale, t) ??
 			(message
 				? t(message[0], message[1])
 				: result.error ||
@@ -1548,6 +1561,7 @@ function ConnectedManualRecoveryPanel({
 	t: Translate;
 }) {
 	const timeFormat = useTimeFormat();
+	const locale = useFormattingLocale();
 	function refusalMessage(code: string, error: string) {
 		return code === MANUAL_ENTRY_CONTEXT_MISMATCH
 			? t(MESSAGES.contextMismatch[0], MESSAGES.contextMismatch[1])
@@ -1580,8 +1594,13 @@ function ConnectedManualRecoveryPanel({
 		}
 		const message = outcomeMessage(result);
 		toast.error(
-			liveWorkOverlapText(result, frozenManualCommand(record).zone.timezone, timeFormat, t) ??
-				(message ? t(message[0], message[1]) : result.error),
+			liveWorkOverlapText(
+				result,
+				frozenManualCommand(record).zone.timezone,
+				timeFormat,
+				locale,
+				t,
+			) ?? (message ? t(message[0], message[1]) : result.error),
 		);
 	}
 
@@ -1794,6 +1813,7 @@ export function ManualTimeEntryDialog({
 	const router = useRouter();
 	const invalidateReadiness = useInvalidatePeriodSubmissionReadiness();
 	const timeFormat = useTimeFormat();
+	const locale = useFormattingLocale();
 	const open = controlledOpen ?? internalOpen;
 	const targetContext = useManualEntryTargetContext(targetEmployeeId, open);
 	const context = targetContext.context;
@@ -1875,7 +1895,7 @@ export function ManualTimeEntryDialog({
 		}
 
 		if (result.success) {
-			announceCreatedEntry(result, timezone, timeFormat, t);
+			announceCreatedEntry(result, timezone, timeFormat, locale, t);
 			handleOpenChange(false);
 			router.refresh();
 			// Manual work can keep its submission period open (#1350).
@@ -1883,7 +1903,7 @@ export function ManualTimeEntryDialog({
 			onSuccess?.();
 			return true;
 		}
-		announceRefusedEntry(result, timezone, timeFormat, t);
+		announceRefusedEntry(result, timezone, timeFormat, locale, t);
 		if (needsReconfirmation(result)) clearOccurrences();
 		// The server rejected the draft; refresh the advisory context so the
 		// form reflects the target's current zone and eligible choices.

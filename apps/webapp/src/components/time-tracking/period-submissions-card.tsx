@@ -238,7 +238,7 @@ function ReadinessUnavailableAlert({
 	return (
 		<div
 			role="alert"
-			className="flex flex-col gap-2 rounded-md border border-destructive/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+			className="flex flex-col gap-2 rounded-md border border-destructive/40 p-3 text-sm @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 		>
 			<span className="flex items-start gap-1.5">
 				<IconAlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
@@ -289,7 +289,7 @@ function PeriodRow(props: PeriodRowProps) {
 		isPeriodSubmittable(period.status) &&
 		!(state.kind === "assessed" && state.readiness.refusals.includes("not_expected"));
 	return (
-		<li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
+		<li className="flex flex-col gap-2 py-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 			<PeriodRowSummary {...props} />
 			<PeriodRowActions {...props} submittable={submittable} />
 		</li>
@@ -358,7 +358,7 @@ function PeriodRowActions({
 	const reason = disabledReason(submitState);
 	const reasonId = `${idPrefix}-reason-${period.startDate}`;
 	return (
-		<div className="flex flex-col items-start gap-1 sm:items-end">
+		<div className="flex flex-col items-start gap-1 @xl/main:items-end">
 			<div className="flex items-center gap-3">
 				{/* A status another person changed is announced once, when it changes. */}
 				<span aria-live={liveRegion}>

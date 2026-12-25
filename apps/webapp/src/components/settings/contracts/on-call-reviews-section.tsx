@@ -377,7 +377,7 @@ export function OnCallReviewsSection({
 	if (query.isPending || (query.isSuccess && items.length === 0 && !showWhenEmpty)) return null;
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconPhoneCall aria-hidden="true" className="size-5" />

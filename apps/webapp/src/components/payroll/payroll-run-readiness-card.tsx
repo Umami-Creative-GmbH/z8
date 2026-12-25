@@ -77,7 +77,7 @@ export function PayrollRunReadinessList({ entries }: { entries: PayrollRunReadin
 				return (
 					<li
 						key={`${entry.source.type}:${entry.source.id}`}
-						className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between"
+						className="flex flex-col gap-2 py-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between"
 					>
 						<div className="min-w-0 space-y-1">
 							<p className="font-medium">

@@ -177,6 +177,13 @@ describe("absence request summary in the viewer's language (#1978)", () => {
 			absenceDays: days,
 		});
 
+	it("writes the fallback text in English, whatever the server's language is", () => {
+		const { subtitle, summary } = display(4, "2026-06-04");
+
+		expect(subtitle).toMatch(/ - Jun 4, 2026$/);
+		expect(summary).toMatch(/^4 days off - .* - Jun 4, 2026$/);
+	});
+
 	it("renders the category, dates and days in German with German date formats", async () => {
 		const de = await translatorFor("de", {
 			"approvals:approvals.absenceRequest.summary":

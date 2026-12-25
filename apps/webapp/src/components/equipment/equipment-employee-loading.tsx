@@ -13,7 +13,7 @@ export function EquipmentEmployeeLoading() {
 				labelDefault: "Loading equipment",
 			}}
 			role="status"
-			className="@container/main page-frame flex flex-1 flex-col gap-6"
+			className="page-standard flex flex-1 flex-col gap-6"
 		>
 			<Skeleton aria-hidden="true" className="h-8 w-40" />
 			<EquipmentEmployeeHeader />

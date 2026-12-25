@@ -36,7 +36,7 @@ interface GetWorkdayTimelineDataInput {
 	employeeId: string;
 	organizationId: string;
 	timezone: string;
-	locale?: string;
+	locale: string;
 	timeFormat?: TimeFormat;
 	dateParam: string | undefined;
 	now?: Date;
@@ -127,6 +127,7 @@ export async function getWorkdayTimelineData({
 				selectedDate,
 				timezone,
 				organizationTimezone,
+				locale,
 				timeFormat,
 				workPeriods,
 				shifts,

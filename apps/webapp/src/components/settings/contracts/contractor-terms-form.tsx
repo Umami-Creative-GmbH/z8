@@ -139,7 +139,7 @@ export function ContractorTermsForm({
 				if (form.state.isSubmitting) return;
 				void form.handleSubmit();
 			}}
-			className="space-y-4 rounded-lg border bg-muted/30 p-4"
+			className="@container space-y-4 rounded-lg border bg-muted/30 p-4"
 		>
 			<p className="text-sm text-muted-foreground">
 				{mode === "set"
@@ -197,7 +197,7 @@ export function ContractorTermsForm({
 
 			{mode === "set" && (
 				<>
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid gap-4 @md:grid-cols-2">
 						<form.Field name="basis">
 							{(field) => <CompensationBasisField field={field} />}
 						</form.Field>
@@ -267,7 +267,7 @@ export function ContractorTermsForm({
 										</form.Field>
 									)}
 									{rule === "prorated_by_standard_day" && (
-										<div className="grid gap-4 sm:grid-cols-2">
+										<div className="grid gap-4 @md:grid-cols-2">
 											<form.Field
 												name="standardDayMinutes"
 												validators={{

@@ -126,7 +126,7 @@ export function EmployeeCustomRolesCard({
 							<Badge
 								key={role.id}
 								variant="secondary"
-								className="gap-1 py-1 pl-2 pr-1"
+								className="max-w-full shrink gap-1 whitespace-normal py-1 pl-2 pr-1"
 								style={{
 									borderColor: role.color,
 									borderWidth: "1px",

@@ -38,60 +38,58 @@ export async function renderExportSettingsView({
 	const title = t("settings.dataExport.title", "Data Export");
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<PageHeader
-					title={title}
-					description={t(
-						"settings.dataExport.description",
-						"Export your organization's data",
-					)}
-				/>
+		<div className="page-standard min-w-0 space-y-6">
+			<PageHeader
+				title={title}
+				description={t(
+					"settings.dataExport.description",
+					"Export your organization's data",
+				)}
+			/>
 
-				<Tabs
-					defaultValue={initialTab ?? (s3Configured ? "export" : "storage")}
-					className="w-full min-w-0"
-				>
-					<TabsList aria-label={title}>
-						<TabsTrigger value="export">
-							{t("settings.dataExport.tabs.newExport", "New Export")}
-						</TabsTrigger>
-						<TabsTrigger value="history">
-							{t("settings.dataExport.tabs.exportHistory", "Export History")}
-						</TabsTrigger>
-						<TabsTrigger value="storage">
-							{t("settings.dataExport.tabs.storageSettings", "Storage Settings")}
-						</TabsTrigger>
-					</TabsList>
-					<TabsContent value="export" className="mt-4">
-						{s3Configured ? (
-							<ExportForm />
-						) : (
-							<Alert>
-								<IconAlertTriangle aria-hidden="true" />
-								<AlertTitle>
-									{t(
-										"settings.dataExport.storageNotConfigured.title",
-										"Storage Not Configured",
-									)}
-								</AlertTitle>
-								<AlertDescription>
-									{t(
-										"settings.dataExport.storageNotConfigured.descriptionWithTab",
-										"Configure S3 storage on the Storage Settings tab before creating exports.",
-									)}
-								</AlertDescription>
-							</Alert>
-						)}
-					</TabsContent>
-					<TabsContent value="history" className="mt-4">
-						<ExportHistory exports={exports} />
-					</TabsContent>
-					<TabsContent value="storage" className="mt-4">
-						<StorageSettingsForm initialConfig={storageConfig} />
-					</TabsContent>
-				</Tabs>
-			</div>
+			<Tabs
+				defaultValue={initialTab ?? (s3Configured ? "export" : "storage")}
+				className="w-full min-w-0"
+			>
+				<TabsList aria-label={title}>
+					<TabsTrigger value="export">
+						{t("settings.dataExport.tabs.newExport", "New Export")}
+					</TabsTrigger>
+					<TabsTrigger value="history">
+						{t("settings.dataExport.tabs.exportHistory", "Export History")}
+					</TabsTrigger>
+					<TabsTrigger value="storage">
+						{t("settings.dataExport.tabs.storageSettings", "Storage Settings")}
+					</TabsTrigger>
+				</TabsList>
+				<TabsContent value="export" className="mt-4">
+					{s3Configured ? (
+						<ExportForm />
+					) : (
+						<Alert>
+							<IconAlertTriangle aria-hidden="true" />
+							<AlertTitle>
+								{t(
+									"settings.dataExport.storageNotConfigured.title",
+									"Storage Not Configured",
+								)}
+							</AlertTitle>
+							<AlertDescription>
+								{t(
+									"settings.dataExport.storageNotConfigured.descriptionWithTab",
+									"Configure S3 storage on the Storage Settings tab before creating exports.",
+								)}
+							</AlertDescription>
+						</Alert>
+					)}
+				</TabsContent>
+				<TabsContent value="history" className="mt-4">
+					<ExportHistory exports={exports} />
+				</TabsContent>
+				<TabsContent value="storage" className="mt-4">
+					<StorageSettingsForm initialConfig={storageConfig} />
+				</TabsContent>
+			</Tabs>
 		</div>
 	);
 }

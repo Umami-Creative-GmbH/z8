@@ -39,7 +39,7 @@ export function PersonalDetailsHistoryList<Value>({
 				{history.history.map((entry) => (
 					<li
 						key={entry.validFrom}
-						className="flex flex-col gap-1 py-2 text-sm sm:flex-row sm:items-baseline sm:gap-4"
+						className="flex flex-col gap-1 py-2 text-sm @lg/main:flex-row @lg/main:items-baseline @lg/main:gap-4"
 					>
 						<span className="w-32 shrink-0 tabular-nums text-muted-foreground">
 							{t("settings.personalDetails.history.from", "From {date}", {

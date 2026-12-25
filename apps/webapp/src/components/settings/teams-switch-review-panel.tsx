@@ -589,7 +589,7 @@ function TenantImpactSummary(props: PanelState) {
 			aria-labelledby={summaryHeadingId}
 			className="min-w-0 space-y-4 rounded-lg border bg-muted/20 p-4 focus:outline-none focus:ring-2 focus:ring-ring"
 		>
-			<div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-1 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<h3 id={summaryHeadingId} className="text-sm font-semibold">
 					{t("settings.teamsSwitch.summaryHeading", "Multi-tenant switch impact summary")}
 				</h3>
@@ -635,7 +635,7 @@ function TenantImpactSummary(props: PanelState) {
 								key={tenant.installationId}
 								className="min-w-0 space-y-2 rounded-lg border bg-background p-3"
 							>
-								<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+								<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 									<div className="min-w-0 space-y-1">
 										<div className="flex flex-wrap items-center gap-2">
 											<p className="break-words text-sm font-medium">
@@ -673,7 +673,7 @@ function TenantImpactSummary(props: PanelState) {
 										type="button"
 										variant="outline"
 										size="sm"
-										className="w-full shrink-0 text-destructive hover:text-destructive sm:w-auto"
+										className="w-full shrink-0 text-destructive hover:text-destructive @xl/main:w-auto"
 										onClick={() =>
 											setRevokeTarget({
 												installationId: tenant.installationId,
@@ -693,7 +693,7 @@ function TenantImpactSummary(props: PanelState) {
 			</div>
 
 			{/* Reachability, Approvals, and In-Flight Metrics */}
-			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+			<div className="grid gap-3 @xl/main:grid-cols-2 @3xl/main:grid-cols-3">
 				<MetricTile
 					label={t("settings.teamsSwitch.metrics.verifiedReachable", "Verified reachable")}
 					value={preview.employeeImpact.verifiedReachableEmployees}
@@ -802,7 +802,7 @@ function SettingsDisagreementReview(props: PanelState) {
 				))}
 			</ul>
 
-			<div className="grid gap-3 sm:grid-cols-2">
+			<div className="grid gap-3 @xl/main:grid-cols-2">
 				<settingsForm.Field name="enableApprovals">
 					{(field) => (
 						<div className="flex items-center justify-between gap-2 rounded-md border bg-background p-3">
@@ -889,7 +889,7 @@ function SettingsDisagreementReview(props: PanelState) {
 				</settingsForm.Field>
 				<settingsForm.Field name="escalationTimeoutHours">
 					{(field) => (
-						<div className="space-y-1.5 rounded-md border bg-background p-3 sm:col-span-2">
+						<div className="space-y-1.5 rounded-md border bg-background p-3 @xl/main:col-span-2">
 							<Label htmlFor={`${idPrefix}-rep-esc-hours`} className="text-xs">
 								{t(
 									"settings.teamsSwitch.settingsField.escalationTimeoutHours",
@@ -947,7 +947,7 @@ function SwitchImpactCard(props: PanelState) {
 		ackCheckboxId,
 	} = props;
 	return candidate || hasAffectedTenants ? (
-		<Card>
+		<Card layout="split">
 			<SwitchReviewHeader
 				title={t("settings.teamsSwitch.title", "Review legacy Teams tenants & switch organization")}
 				description={t(
@@ -1019,7 +1019,7 @@ function SwitchImpactCard(props: PanelState) {
 function RetiringTenantsCard(props: PanelState) {
 	const { t, preview, setRevokeTarget, hasRetiringTenants } = props;
 	return hasRetiringTenants ? (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-base">
 					<IconClock className="size-4 shrink-0" aria-hidden="true" />
@@ -1039,7 +1039,7 @@ function RetiringTenantsCard(props: PanelState) {
 							key={retiring.installationId}
 							className="min-w-0 space-y-2 rounded-lg border bg-background p-3"
 						>
-							<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+							<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 								<div className="min-w-0 space-y-0.5">
 									<p className="break-words text-sm font-medium">
 										{retiring.tenantName ??
@@ -1116,7 +1116,7 @@ function RecoveryCard(props: PanelState) {
 		hasRestorable,
 	} = props;
 	return activeOrgOwned || hasRestorable ? (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-base">
 					<IconKey className="size-4 shrink-0" aria-hidden="true" />
@@ -1135,7 +1135,7 @@ function RecoveryCard(props: PanelState) {
 			<CardContent className="min-w-0 space-y-5">
 				{activeOrgOwned ? (
 					<div className="min-w-0 space-y-3 rounded-lg border bg-background p-4">
-						<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+						<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between">
 							<div className="min-w-0 space-y-1">
 								<div className="flex flex-wrap items-center gap-2">
 									<p className="break-words text-sm font-semibold">
@@ -1221,7 +1221,7 @@ function RecoveryCard(props: PanelState) {
 							{preview.restorableInstallations.map((inst) => (
 								<li
 									key={inst.id}
-									className="flex flex-col gap-2 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+									className="flex flex-col gap-2 rounded-lg border bg-background p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 								>
 									<div className="min-w-0 space-y-0.5">
 										<div className="flex flex-wrap items-center gap-2">
@@ -1453,7 +1453,7 @@ function SwitchConfirmation({
 	"t" | "preview" | "confirmMutation" | "candidate" | "canSubmitSwitch" | "handleConfirmSwitch"
 >) {
 	return candidate ? (
-		<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+		<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 			<p className="text-xs text-muted-foreground">
 				{preview.candidateReady
 					? t(
@@ -1469,7 +1469,7 @@ function SwitchConfirmation({
 				type="button"
 				disabled={!canSubmitSwitch}
 				onClick={handleConfirmSwitch}
-				className="w-full shrink-0 sm:w-auto"
+				className="w-full shrink-0 @xl/main:w-auto"
 			>
 				{confirmMutation.isPending ? (
 					<IconLoader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -1501,7 +1501,7 @@ function RestoreVerification({
 					"Need to re-verify credentials or trigger a fresh proactive private test for this candidate Teams app?",
 				)}
 			</p>
-			<div className="flex flex-col gap-2 sm:flex-row">
+			<div className="flex flex-col gap-2 @xl/main:flex-row">
 				<Input
 					type="password"
 					autoComplete="new-password"

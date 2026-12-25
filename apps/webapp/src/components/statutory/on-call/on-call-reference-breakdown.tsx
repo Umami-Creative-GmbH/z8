@@ -23,7 +23,7 @@ export function OnCallReferenceBreakdownView({
 		minutes === null ? t("common.onCall.reference.none", "—") : formatOnCallMinutes(minutes);
 
 	return (
-		<div className="space-y-3 text-sm">
+		<div className="@container space-y-3 text-sm">
 			<p className="text-muted-foreground">
 				{breakdown.method === "three_months"
 					? t(
@@ -37,7 +37,7 @@ export function OnCallReferenceBreakdownView({
 							{ from: day(breakdown.referenceStart), until: day(lastDay) },
 						)}
 			</p>
-			<dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
+			<dl className="grid grid-cols-2 gap-x-4 gap-y-1 @md:grid-cols-3">
 				<div>
 					<dt className="text-muted-foreground">
 						{t("common.onCall.reference.numerator", "Worked time")}

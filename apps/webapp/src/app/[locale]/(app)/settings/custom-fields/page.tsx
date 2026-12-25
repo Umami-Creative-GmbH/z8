@@ -25,32 +25,28 @@ async function CustomFieldsSettingsPageContent() {
 	const fields = await listCustomFieldDefinitions(db, organizationId, entities);
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<PageHeader
-					title={t("settings.customFields.title", "Custom fields")}
-					description={t(
-						"settings.customFields.description",
-						"Your own fields on employees, projects and customers",
-					)}
-				/>
-				<CustomFieldsSettings entities={entities} initialFields={fields} />
-			</div>
+		<div className="page-standard min-w-0 space-y-6">
+			<PageHeader
+				title={t("settings.customFields.title", "Custom fields")}
+				description={t(
+					"settings.customFields.description",
+					"Your own fields on employees, projects and customers",
+				)}
+			/>
+			<CustomFieldsSettings entities={entities} initialFields={fields} />
 		</div>
 	);
 }
 
 function CustomFieldsSettingsPageLoading() {
 	return (
-		<div className="page-frame">
-			<div className="page-measure min-w-0 space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-9 w-56 max-w-full" />
-					<Skeleton className="h-5 w-full max-w-xl" />
-				</div>
-				<Skeleton className="h-9 w-72" />
-				<Skeleton className="h-64 w-full" />
+		<div className="page-standard min-w-0 space-y-6">
+			<div className="space-y-2">
+				<Skeleton className="h-9 w-56 max-w-full" />
+				<Skeleton className="h-5 w-full max-w-xl" />
 			</div>
+			<Skeleton className="h-9 w-72" />
+			<Skeleton className="h-64 w-full" />
 		</div>
 	);
 }

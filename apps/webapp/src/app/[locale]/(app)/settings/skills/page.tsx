@@ -34,21 +34,19 @@ async function SkillsSettingsPageContent() {
 function SkillsSettingsPageLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame flex flex-1 flex-col gap-4"
+			className="page-standard flex-1 space-y-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.skillSettings",
 				labelDefault: "Loading skill settings",
 			}}
 		>
-			{/* Same measure as the loaded page: heading, then the skill catalog. */}
-			<div className="page-measure space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-56" aria-hidden="true" />
-					<Skeleton className="h-5 w-full max-w-xl" aria-hidden="true" />
-				</div>
-				<Skeleton className="h-64 w-full" aria-hidden="true" />
+			{/* Same width and order as the loaded page: heading, then the skill catalog. */}
+			<div className="space-y-2">
+				<Skeleton className="h-8 w-56" aria-hidden="true" />
+				<Skeleton className="h-5 w-full max-w-xl" aria-hidden="true" />
 			</div>
+			<Skeleton className="h-64 w-full" aria-hidden="true" />
 		</LoadingRegion>
 	);
 }

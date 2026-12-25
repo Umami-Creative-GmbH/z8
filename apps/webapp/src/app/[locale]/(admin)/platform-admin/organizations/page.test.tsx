@@ -16,7 +16,10 @@ vi.mock("@tanstack/react-query", () => ({
 	}),
 }));
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({
 		t: (_key: string, defaultValue?: string) => defaultValue ?? _key,
 	}),
@@ -141,6 +144,7 @@ import OrganizationsPage from "./page";
 
 describe("Platform admin organizations page", () => {
 	beforeEach(() => {
+		page.language = "en";
 		vi.clearAllMocks();
 		useQueryMock.mockReturnValue({
 			data: undefined,
@@ -163,6 +167,44 @@ describe("Platform admin organizations page", () => {
 		expect(screen.getByText("Unable to load organizations")).toBeTruthy();
 		expect(screen.getByText("Failed to list organizations")).toBeTruthy();
 		expect(screen.queryByText("No organizations found")).toBeNull();
+	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", created: "1. Mai 2026", deleted: "vor 2 Stunden" },
+		{ language: "en", created: "May 1, 2026", deleted: "2 hours ago" },
+	])("shows dates in the page language ($language)", ({ language, created, deleted }) => {
+		page.language = language;
+		useQueryMock.mockReturnValue({
+			data: {
+				data: [
+					{
+						id: "org-deleted",
+						name: "Deleted Org",
+						slug: "deleted-org",
+						logo: null,
+						createdAt: new Date(2026, 4, 1, 12),
+						employeeCount: 3,
+						memberCount: 4,
+						isSuspended: false,
+						suspendedReason: null,
+						deletedAt: new Date(Date.now() - 2 * 60 * 60 * 1000 - 1000),
+					},
+				],
+				total: 1,
+				page: 1,
+				pageSize: 20,
+				totalPages: 1,
+			},
+			isError: false,
+			isLoading: false,
+			error: null,
+		});
+
+		render(<OrganizationsPage />);
+
+		expect(screen.getByText(created)).toBeTruthy();
+		expect(screen.getByText(deleted)).toBeTruthy();
 	});
 
 	it("shows descriptive tooltips for organization action buttons", () => {

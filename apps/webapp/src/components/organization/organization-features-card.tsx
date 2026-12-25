@@ -285,7 +285,7 @@ function OrganizationFeaturesCardContent({
 		initialFeatures,
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2>{t("organization.features.title", "Features")}</h2>

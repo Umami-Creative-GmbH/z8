@@ -334,7 +334,7 @@ function KeyManagementCard({
 	t: Translate;
 }) {
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
 					<IconKey className="size-5" />

@@ -60,7 +60,7 @@ export function CustomDomainSummary({
 
 	return (
 		<div className="space-y-4">
-			<div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-3 rounded-lg border p-4 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<div className="flex min-w-0 items-center gap-4">
 					<div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
 						<IconWorld className="size-5 text-primary" aria-hidden="true" />

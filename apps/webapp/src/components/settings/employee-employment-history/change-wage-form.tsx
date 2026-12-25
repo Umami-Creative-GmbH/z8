@@ -101,7 +101,7 @@ export function ChangeWageForm({
 					"Creates new terms from this date. Contract type, weekly hours, work model, work policy and currency are copied from the terms in force on that date.",
 				)}
 			</p>
-			<div className="grid gap-4 md:grid-cols-2">
+			<div className="grid gap-4 @2xl/main:grid-cols-2">
 				<form.Field
 					name="effectiveOn"
 					validators={{

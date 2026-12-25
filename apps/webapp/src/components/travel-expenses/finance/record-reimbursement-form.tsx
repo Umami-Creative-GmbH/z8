@@ -320,7 +320,7 @@ export function RecordReimbursementForm({
 							"Record money already paid to the employee. Z8 does not transfer any money.",
 						)}
 			</p>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @md/settlement:grid-cols-2">
 				<form.Field name="amount" validators={validators("amount")}>
 					{(field) => (
 						<TFormItem>

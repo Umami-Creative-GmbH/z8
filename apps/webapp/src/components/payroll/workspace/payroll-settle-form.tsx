@@ -77,7 +77,7 @@ export function PayrollSettleForm({
 	);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle role="heading" aria-level={2}>
 					{t("payroll.settle.formTitle", "Settle days by hand")}
@@ -96,7 +96,7 @@ export function PayrollSettleForm({
 					action={() => form.handleSubmit()}
 					aria-label={t("payroll.settle.formTitle", "Settle days by hand")}
 				>
-					<div className="grid gap-4 sm:grid-cols-2 sm:max-w-md">
+					<div className="grid gap-4 @xl/main:grid-cols-2 @xl/main:max-w-md">
 						<form.Field name="startDate" validators={{ onSubmit: fieldError("startDate") }}>
 							{(field) => (
 								<TFormItem>
@@ -235,7 +235,7 @@ export function PayrollSettleForm({
 
 					<form.Subscribe selector={(state) => state.values}>
 						{(values) => (
-							<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+							<div className="flex flex-col-reverse gap-2 @xl/main:flex-row @xl/main:justify-end">
 								<Button
 									type="button"
 									variant="outline"

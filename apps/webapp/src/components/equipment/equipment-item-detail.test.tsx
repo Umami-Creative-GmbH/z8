@@ -114,6 +114,20 @@ function page(
 }
 
 describe("Item page (#2103)", () => {
+	it("puts the facts and actions before the photos, so many photos never push them down", () => {
+		page({}, { availableItems: view.availableItems }, { photos: <p>Photo gallery</p> });
+		const follows = (earlier: Element, later: Element) =>
+			Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+		const facts = screen.getByRole("region", { name: "Item details" });
+		const edit = screen.getByRole("button", { name: "Edit details" });
+		const photos = screen.getByText("Photo gallery");
+		const accessories = screen.getByRole("region", { name: "Accessories" });
+
+		expect(follows(facts, edit)).toBe(true);
+		expect(follows(edit, photos)).toBe(true);
+		expect(follows(photos, accessories)).toBe(true);
+	});
+
 	it("heads the page with the item and states its facts", () => {
 		page({}, { availableItems: view.availableItems });
 		expect(screen.getByRole("heading", { level: 1, name: "L-01" })).toBeTruthy();

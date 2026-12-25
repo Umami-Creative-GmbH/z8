@@ -60,7 +60,7 @@ export function ProjectBudgetUtilizationSummary({ totals }: ProjectBudgetUtiliza
 	];
 
 	return (
-		<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+		<div className="grid gap-4 @2xl/main:grid-cols-2 @3xl/main:grid-cols-4">
 			{cards.map((card) => {
 				const Icon = card.icon;
 

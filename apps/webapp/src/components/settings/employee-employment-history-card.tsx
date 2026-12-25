@@ -155,7 +155,7 @@ export function EmployeeEmploymentHistoryCard({
 	};
 	return (
 		<Card id="employment-history">
-			<CardHeader className="flex flex-row items-start justify-between gap-4">
+			<CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
 				<div>
 					<CardTitle>{t("settings.employmentHistory.title", "Contract & Work Model")}</CardTitle>
 					<CardDescription>
@@ -197,7 +197,7 @@ export function EmployeeEmploymentHistoryCard({
 			</CardHeader>
 			<CardContent className="space-y-6">
 				{canManage && notice}
-				<div className="grid gap-3 md:grid-cols-2">
+				<div className="grid gap-3 @2xl/main:grid-cols-2">
 					<EmploymentHistoryContext
 						label={t("settings.employmentHistory.currentConfirmed", "Current confirmed")}
 						entry={current}

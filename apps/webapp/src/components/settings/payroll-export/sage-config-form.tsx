@@ -139,7 +139,7 @@ export function SageConfigForm({
 					form.handleSubmit();
 				}}
 			>
-				<CardContent className="space-y-4">
+				<CardContent className="space-y-4 *:max-w-4xl">
 					<form.Field name="personnelNumberType">
 						{(field) => (
 							<div className="space-y-2">

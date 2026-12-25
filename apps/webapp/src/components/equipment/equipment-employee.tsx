@@ -117,7 +117,7 @@ export function EmployeeEquipment({
 				className="min-w-0 space-y-4"
 				aria-label={t("settings.equipment.title", "Equipment")}
 			>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @lg/main:flex-row @lg/main:items-start @lg/main:justify-between">
 					<div className="min-w-0 space-y-1">
 						<h2 className="text-lg font-semibold">
 							{t("settings.equipment.title", "Equipment")}
@@ -174,7 +174,7 @@ export function EmployeeEquipment({
 					"settings.equipment.employee.returns",
 					"Employee returns",
 				)}
-				className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card text-card-foreground @sm/main:grid-cols-2"
+				className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card text-card-foreground @sm/main:max-w-xl @sm/main:grid-cols-2"
 			>
 				<button
 					type="button"

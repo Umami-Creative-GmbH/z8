@@ -8,11 +8,7 @@ import {
 	IconUnlink,
 	IconUpload,
 } from "@tabler/icons-react";
-import {
-	type UseQueryResult,
-	useQuery,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { type UseQueryResult, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -26,6 +22,7 @@ import { DataTableToolbar } from "@/components/data-table-server/data-table-tool
 import { useOrganization } from "@/components/providers/organization-context-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Select,
 	SelectContent,
@@ -55,9 +52,12 @@ const ALL_CATEGORIES = "all";
 export function PersonnelFilePanel({
 	capability,
 	initialCategory = null,
+	layout = "plain",
 }: {
 	capability: PersonnelFilePanelCapability;
 	initialCategory?: DocumentCategory | null;
+	/** `split` puts the title and help text beside the documents, in a split card. */
+	layout?: "plain" | "split";
 }) {
 	const { t } = useTranslate();
 	const labels = usePersonnelFileLabels();
@@ -67,16 +67,12 @@ export function PersonnelFilePanel({
 		organizationId: scope.activeOrganizationId,
 	});
 	const queryClient = useQueryClient();
-	const [category, setCategory] = useState<DocumentCategory | null>(
-		initialCategory,
-	);
+	const [category, setCategory] = useState<DocumentCategory | null>(initialCategory);
 	const [uploading, setUploading] = useState(false);
 	const [editing, setEditing] = useState<EmployeeDocumentView | null>(null);
 	const [deleting, setDeleting] = useState<EmployeeDocumentView | null>(null);
 	const [linking, setLinking] = useState<EmployeeDocumentView | null>(null);
-	const [namingSkill, setNamingSkill] = useState<EmployeeDocumentView | null>(
-		null,
-	);
+	const [namingSkill, setNamingSkill] = useState<EmployeeDocumentView | null>(null);
 	const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
 	const unlinkPending = useRef(false);
 	const lifetime = useRef({});
@@ -102,8 +98,7 @@ export function PersonnelFilePanel({
 			return result.data.documents;
 		},
 	});
-	const unavailable =
-		query.isError && query.error.message === "Personnel file not found";
+	const unavailable = query.isError && query.error.message === "Personnel file not found";
 
 	function refresh() {
 		void queryClient.invalidateQueries({
@@ -148,12 +143,7 @@ export function PersonnelFilePanel({
 						);
 						return;
 					}
-					toast.success(
-						t(
-							"settings.personnelFiles.sickNotes.unlinked",
-							"Sick note unlinked",
-						),
-					);
+					toast.success(t("settings.personnelFiles.sickNotes.unlinked", "Sick note unlinked"));
 				})
 				.catch(() => {
 					if (lifetime.current === task)
@@ -171,89 +161,94 @@ export function PersonnelFilePanel({
 		});
 	}
 
-	return (
-		<section
-			aria-label={t("settings.personnelFiles.panel.title", "Personnel file")}
-			className="min-w-0 space-y-4"
-		>
-			<div className="space-y-4">
-				<div className="space-y-1.5">
-					<h2 className="text-lg font-semibold tracking-tight">
-						{t("settings.personnelFiles.panel.title", "Personnel file")}
-					</h2>
-					<p className="max-w-3xl text-sm text-muted-foreground">
-						{t(
-							"settings.personnelFiles.panel.description",
-							"Contracts, payslips, certificates and other documents of this employee. Shared documents are visible to the employee.",
-						)}
-					</p>
-				</div>
-				<DataTableToolbar
-					filterControls={
-						<Select
-							value={category ?? ALL_CATEGORIES}
-							onValueChange={(value) =>
-								setCategory(
-									value === ALL_CATEGORIES ? null : (value as DocumentCategory),
-								)
-							}
-						>
-							<SelectTrigger
-								className="w-44"
-								aria-label={t(
-									"settings.personnelFiles.panel.filter",
-									"Filter by category",
-								)}
-							>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value={ALL_CATEGORIES}>
-									{t(
-										"settings.personnelFiles.panel.allCategories",
-										"All categories",
-									)}
-								</SelectItem>
-								{capability.categories.map((option) => (
-									<SelectItem key={option} value={option}>
-										{labels.categories[option]}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+	const title = t("settings.personnelFiles.panel.title", "Personnel file");
+	const description = t(
+		"settings.personnelFiles.panel.description",
+		"Contracts, payslips, certificates and other documents of this employee. Shared documents are visible to the employee.",
+	);
+	const toolbar = (
+		<DataTableToolbar
+			filterControls={
+				<Select
+					value={category ?? ALL_CATEGORIES}
+					onValueChange={(value) =>
+						setCategory(value === ALL_CATEGORIES ? null : (value as DocumentCategory))
 					}
-					actions={
-						unavailable ? null : (
-							<>
-								<Button type="button" onClick={() => setUploading(true)}>
-									<IconUpload aria-hidden="true" className="size-4" />
-									{t("settings.personnelFiles.panel.upload", "Upload document")}
-								</Button>
-								<DownloadPersonnelFile employeeId={employeeId} />
-							</>
-						)
-					}
+				>
+					<SelectTrigger
+						className="w-44"
+						aria-label={t("settings.personnelFiles.panel.filter", "Filter by category")}
+					>
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value={ALL_CATEGORIES}>
+							{t("settings.personnelFiles.panel.allCategories", "All categories")}
+						</SelectItem>
+						{capability.categories.map((option) => (
+							<SelectItem key={option} value={option}>
+								{labels.categories[option]}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			}
+			actions={
+				unavailable ? null : (
+					<>
+						<Button type="button" onClick={() => setUploading(true)}>
+							<IconUpload aria-hidden="true" className="size-4" />
+							{t("settings.personnelFiles.panel.upload", "Upload document")}
+						</Button>
+						<DownloadPersonnelFile employeeId={employeeId} />
+					</>
+				)
+			}
+		/>
+	);
+	const records = (
+		<PersonnelFileRecords
+			query={query}
+			category={category}
+			actions={(document) => (
+				<PersonnelFileDocumentActions
+					document={document}
+					unlinkingId={unlinkReservation.isPending(document.id) ? document.id : unlinkingId}
+					onUnlink={unlink}
+					onLink={setLinking}
+					onSkill={setNamingSkill}
+					onEdit={setEditing}
+					onDelete={setDeleting}
 				/>
-			</div>
-			<PersonnelFileRecords
-				query={query}
-				category={category}
-				actions={(document) => (
-					<PersonnelFileDocumentActions
-						document={document}
-						unlinkingId={
-							unlinkReservation.isPending(document.id)
-								? document.id
-								: unlinkingId
-						}
-						onUnlink={unlink}
-						onLink={setLinking}
-						onSkill={setNamingSkill}
-						onEdit={setEditing}
-						onDelete={setDeleting}
-					/>
-				)}
-			/>
+			)}
+		/>
+	);
+
+	return (
+		<section aria-label={title} className="min-w-0 space-y-4">
+			{layout === "split" ? (
+				<Card layout="split">
+					<CardHeader>
+						<CardTitle as="h2">{title}</CardTitle>
+						<CardDescription>{description}</CardDescription>
+					</CardHeader>
+					<CardContent className="space-y-4">
+						{toolbar}
+						{records}
+					</CardContent>
+				</Card>
+			) : (
+				<>
+					<div className="space-y-4">
+						<div className="space-y-1.5">
+							<h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+							<p className="max-w-3xl text-sm text-muted-foreground">{description}</p>
+						</div>
+						{toolbar}
+					</div>
+					{records}
+				</>
+			)}
 
 			<DocumentDialog
 				mode="upload"
@@ -416,32 +411,22 @@ function PersonnelFileRecords({
 	actions: (document: EmployeeDocumentView) => ReactNode;
 }) {
 	const { t } = useTranslate();
-	const unavailable =
-		query.isError && query.error.message === "Personnel file not found";
+	const unavailable = query.isError && query.error.message === "Personnel file not found";
 	const documents = unavailable ? undefined : query.data;
 	return (
 		<div className="space-y-3" aria-busy={query.isFetching}>
 			{query.isFetching && !query.isPending ? (
 				<p role="status" className="text-sm text-muted-foreground">
-					{t(
-						"settings.personnelFiles.employeeFile.refreshing",
-						"Refreshing documents…",
-					)}
+					{t("settings.personnelFiles.employeeFile.refreshing", "Refreshing documents…")}
 				</p>
 			) : null}
-			<PersonnelFileReadFailure
-				query={query}
-				hasDocuments={Boolean(documents)}
-			/>
+			<PersonnelFileReadFailure query={query} hasDocuments={Boolean(documents)} />
 			{query.isPending ? (
 				<div
 					className="space-y-2"
 					aria-busy="true"
 					role="status"
-					aria-label={t(
-						"settings.personnelFiles.area.loadingFile",
-						"Loading the personnel file",
-					)}
+					aria-label={t("settings.personnelFiles.area.loadingFile", "Loading the personnel file")}
 				>
 					<Skeleton className="h-16 w-full" />
 					<Skeleton className="h-16 w-full" />
@@ -449,10 +434,7 @@ function PersonnelFileRecords({
 			) : !documents ? null : documents.length === 0 ? (
 				<p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
 					{category
-						? t(
-								"settings.personnelFiles.panel.emptyCategory",
-								"No documents in this category yet.",
-							)
+						? t("settings.personnelFiles.panel.emptyCategory", "No documents in this category yet.")
 						: t("settings.personnelFiles.panel.empty", "No documents yet.")}
 				</p>
 			) : (

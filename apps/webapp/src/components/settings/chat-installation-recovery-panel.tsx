@@ -602,7 +602,7 @@ function ActiveInstallationSection(props: PanelState) {
 	const { channelName, t, state, lastRotationResult, activeInstallation } = props;
 	return activeInstallation ? (
 		<div className="min-w-0 space-y-4 rounded-lg border bg-muted/20 p-4">
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<div className="min-w-0 space-y-1">
 					<p className="break-words text-sm font-medium">
 						{activeInstallation.externalDisplayName ??
@@ -700,7 +700,7 @@ function RestorableInstallationsSection(props: PanelState) {
 				{state.restorableInstallations.map((inst) => (
 					<li
 						key={inst.id}
-						className="flex flex-col gap-3 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+						className="flex flex-col gap-3 rounded-lg border bg-background p-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 					>
 						<div className="min-w-0 space-y-0.5">
 							<p className="break-words text-sm font-medium">
@@ -760,7 +760,7 @@ function RestoreVerificationSection(props: PanelState) {
 	} = props;
 	return restoreSetup ? (
 		<div className="min-w-0 space-y-4 rounded-lg border border-primary/30 bg-background p-4">
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<div className="min-w-0 space-y-0.5">
 					<h3 className="flex items-center gap-1.5 text-sm font-medium">
 						<IconShieldCheck className="size-4 shrink-0" aria-hidden="true" />
@@ -797,7 +797,7 @@ function RestoreVerificationSection(props: PanelState) {
 				}}
 				className="space-y-3"
 			>
-				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				<div className="grid grid-cols-1 gap-3 @xl/main:grid-cols-2">
 					<restoreVerifyForm.Field name="botToken">
 						{(field) => (
 							<TFormItem>
@@ -852,6 +852,7 @@ function RestoreVerificationSection(props: PanelState) {
 							</TFormLabel>
 							<TFormControl>
 								<Input
+									className="max-w-md"
 									id={restoreSlackUserId}
 									type="text"
 									autoComplete="off"
@@ -903,7 +904,7 @@ function CleanupJobsSection(props: PanelState) {
 				{state.pendingCleanupJobs.map((job) => (
 					<li
 						key={job.id}
-						className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
+						className="flex flex-col gap-1 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between"
 					>
 						<span className="break-words text-muted-foreground">
 							{job.kind === "credential_revision_cleanup"
@@ -1152,9 +1153,9 @@ export function ChatInstallationRecoveryPanel(props: ChatInstallationRecoveryPan
 	if (!model) return null;
 	const { channelName, t, announcement, refreshMutation } = model;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div className="flex flex-col gap-3 @xl/main:flex-row @xl/main:items-start @xl/main:justify-between @5xl/main:flex-col">
 					<div className="min-w-0 space-y-1">
 						<CardTitle className="flex items-center gap-2 text-base">
 							<IconRotateClockwise className="size-4 shrink-0" aria-hidden="true" />
@@ -1250,7 +1251,7 @@ function RestoreImpactReview({
 			tabIndex={-1}
 			className="space-y-3 rounded-lg border bg-muted/20 p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
 		>
-			<div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex flex-col gap-1 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between">
 				<p className="text-sm font-medium">
 					{t("settings.recovery.restore.impactHeading", "Fresh restore impact review")}
 				</p>
@@ -1271,7 +1272,7 @@ function RestoreImpactReview({
 				</div>
 			) : null}
 
-			<div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+			<div className="grid grid-cols-1 gap-2 @xl/main:grid-cols-3">
 				<div className="rounded border bg-background p-2.5 text-xs">
 					<p className="text-muted-foreground">
 						{t("settings.recovery.restore.metrics.reachable", "Verified reachable")}
@@ -1364,7 +1365,7 @@ function ActiveInstallationActions({
 	| "activeInstallation"
 > & { activeInstallation: NonNullable<PanelState["activeInstallation"]> }) {
 	return (
-		<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+		<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:flex-wrap">
 			{activeInstallation.canRotate ? (
 				<Button
 					ref={rotateTriggerRef}

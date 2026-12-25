@@ -193,7 +193,7 @@ export function SessionManagement() {
 
 	if (isLoading) {
 		return (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle as="h2">{t("settings.sessions.title", "Active Sessions")}</CardTitle>
 					<CardDescription>
@@ -215,7 +215,7 @@ export function SessionManagement() {
 	// A failed background refetch keeps the sessions already shown; only a missing list is an error state.
 	if (sessionsQuery.isError && !sessionsQuery.data) {
 		return (
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle as="h2">{t("settings.sessions.title", "Active Sessions")}</CardTitle>
 					<CardDescription>
@@ -265,7 +265,7 @@ export function SessionManagement() {
 		);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<div className="flex flex-wrap items-start justify-between gap-3">
 					<div className="min-w-0 flex-[1_1_16rem] space-y-1.5">

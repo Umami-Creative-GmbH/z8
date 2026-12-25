@@ -111,7 +111,7 @@ export function OrganizationAssignmentSection({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<AssignmentLevelCardHeader
 				icon={IconBuilding}
 				title={t("settings.workPolicies.orgLevel", "Organization Default")}
@@ -170,16 +170,16 @@ export function TeamAssignmentSection({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<div className="flex flex-wrap items-start justify-between gap-3">
-					<div className="flex min-w-0 items-center gap-2">
+					<div className="flex min-w-0 items-center gap-2 @5xl/main:items-start">
 						<IconUsers className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
 						<div className="min-w-0">
-							<CardTitle className="text-base">
+							<CardTitle className="flex flex-wrap items-center gap-x-2 text-base">
 								{t("settings.workPolicies.teamLevel", "Team Overrides")}
 								{assignments.length > 0 ? (
-									<Badge variant="secondary" className="ml-2 tabular-nums">
+									<Badge variant="secondary" className="tabular-nums">
 										{assignments.length}
 									</Badge>
 								) : null}
@@ -247,16 +247,16 @@ export function EmployeeAssignmentSection({
 	const { t } = useTranslate();
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<div className="flex flex-wrap items-start justify-between gap-3">
-					<div className="flex min-w-0 items-center gap-2">
+					<div className="flex min-w-0 items-center gap-2 @5xl/main:items-start">
 						<IconUser className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
 						<div className="min-w-0">
-							<CardTitle className="text-base">
+							<CardTitle className="flex flex-wrap items-center gap-x-2 text-base">
 								{t("settings.workPolicies.employeeLevel", "Employee Overrides")}
 								{assignments.length > 0 ? (
-									<Badge variant="secondary" className="ml-2 tabular-nums">
+									<Badge variant="secondary" className="tabular-nums">
 										{assignments.length}
 									</Badge>
 								) : null}

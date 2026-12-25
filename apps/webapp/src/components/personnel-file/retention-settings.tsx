@@ -69,7 +69,7 @@ function RetentionForm({ data }: { data: PersonnelFileRetentionSettings }) {
 			}}
 			className="grid gap-6"
 		>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @xl/main:grid-cols-2">
 				{DOCUMENT_CATEGORIES.map((category) => {
 					const suggested = data.suggestions[category].years;
 					return (
@@ -157,7 +157,7 @@ export function PersonnelFileRetentionSettingsCard() {
 		},
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.personnelFiles.retention.title", "Retention periods")}</CardTitle>
 				<CardDescription>

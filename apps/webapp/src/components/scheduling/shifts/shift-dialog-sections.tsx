@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TimeInput } from "@/components/ui/time-input";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import type { StaffingSuggestion } from "@/lib/scheduling/staffing/types";
 import { formatTimeStringForPreference } from "@/lib/user-preferences/time-format";
@@ -237,6 +238,7 @@ function ShiftTemplateField({
 }) {
 	const { t } = useTranslate();
 	const timeFormat = useTimeFormat();
+	const locale = useFormattingLocale();
 
 	return (
 		<form.Field name="templateId">
@@ -266,8 +268,8 @@ function ShiftTemplateField({
 									? [
 											<SelectItem key={template.id} value={template.id}>
 												{template.name} (
-												{formatTimeStringForPreference(template.startTime, timeFormat)} –{" "}
-												{formatTimeStringForPreference(template.endTime, timeFormat)})
+												{formatTimeStringForPreference(template.startTime, timeFormat, locale)} –{" "}
+												{formatTimeStringForPreference(template.endTime, timeFormat, locale)})
 											</SelectItem>,
 										]
 									: [],

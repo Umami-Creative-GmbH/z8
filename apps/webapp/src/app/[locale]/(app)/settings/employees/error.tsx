@@ -27,6 +27,7 @@ export default function EmployeesError({
 	return (
 		<AppErrorState
 			variant="error"
+			width="standard"
 			headingLevel={appPageOwnsHeading(pathname) ? 1 : 2}
 			titleKey="settings.employees.directory.loadFailed"
 			titleDefault="Employee directory could not be loaded"

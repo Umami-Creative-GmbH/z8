@@ -87,7 +87,7 @@ export function PayrollWorkspaceTabs({
 		<Tabs value={active} onValueChange={select} className="min-w-0 gap-4">
 			<TabsList
 				aria-label={t("payroll.tabs.label", "Payroll workspace sections")}
-				className="w-full sm:w-fit"
+				className="w-full @xl/main:w-fit"
 			>
 				{visibleTabs.map((tab) => (
 					<TabsTrigger key={tab} value={tab}>

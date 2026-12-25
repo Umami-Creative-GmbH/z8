@@ -131,7 +131,7 @@ export function OriginalDrivingCheckForm({
 						void form.handleSubmit();
 					}}
 				>
-					<fieldset className="grid gap-4 sm:grid-cols-2">
+					<fieldset className="grid gap-4 @xl/main:grid-cols-2">
 						<legend className="mb-3 font-medium">
 							{t(
 								"drivingLicence.check.documentDates",
@@ -374,7 +374,7 @@ function InspectionClassGrid({
 }) {
 	const selectedCodes = new Set(selected);
 	return (
-		<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+		<div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-4">
 			{classes.map((inspected, index) => (
 				<InspectionClassRow
 					key={inspected.code}
@@ -569,7 +569,7 @@ function InspectionClassRow({
 				) : null}
 			</div>
 			{chosen && (
-				<div className="mt-3 grid gap-3 sm:grid-cols-3">
+				<div className="mt-3 grid gap-3 @2xl/main:grid-cols-3">
 					<div className="space-y-1 text-sm">
 						<span id={`${id}-result`}>
 							{t("drivingLicence.check.result", "Result")}

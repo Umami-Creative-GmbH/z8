@@ -42,6 +42,11 @@ import type {
 	PreviewCsvLeavingDateImportResult,
 } from "@/lib/contracts/csv-import";
 import type { WorkModel } from "@/lib/contracts/types";
+import {
+	contractBatchExecutionModeLabel,
+	contractBatchOperationKindLabel,
+	contractBatchStatusLabel,
+} from "./contract-batch-labels";
 import { todayIsoDateInTimezone, useContractLabels } from "./contract-formatters";
 
 const ALL_VALUE = "__all__";
@@ -493,7 +498,7 @@ export function ContractsBulkCsvTab({
 			toast.success(
 				t("settings.contracts.bulk.submitted", "Batch started ({count} employees · {mode})", {
 					count: receipt.batch.totalItems,
-					mode: receipt.executionMode,
+					mode: contractBatchExecutionModeLabel(receipt.executionMode, t),
 				}),
 			);
 			clearBulkPreview();
@@ -586,7 +591,7 @@ export function ContractsBulkCsvTab({
 			toast.success(
 				t("settings.contracts.csv.committed", "CSV import batch created ({count} rows · {mode})", {
 					count: receipt.batch.totalItems,
-					mode: receipt.executionMode,
+					mode: contractBatchExecutionModeLabel(receipt.executionMode, t),
 				}),
 			);
 			clearCsvPreview();
@@ -637,7 +642,7 @@ export function ContractsBulkCsvTab({
 	return (
 		<div className="space-y-6">
 			{/* Section 1: Bulk Contract Operations */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>{t("settings.contracts.bulk.title", "Bulk Contract Updates")}</CardTitle>
 					<CardDescription>
@@ -648,7 +653,7 @@ export function ContractsBulkCsvTab({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<div className="grid gap-4 sm:grid-cols-3">
+					<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 						<div className="space-y-1.5">
 							<Label htmlFor="bulk-action-kind">
 								{t("settings.contracts.bulk.actionKind", "Action")}
@@ -660,7 +665,7 @@ export function ContractsBulkCsvTab({
 									clearBulkPreview();
 								}}
 							>
-								<SelectTrigger id="bulk-action-kind">
+								<SelectTrigger id="bulk-action-kind" className="w-full">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -709,7 +714,7 @@ export function ContractsBulkCsvTab({
 									clearBulkPreview();
 								}}
 							>
-								<SelectTrigger id="bulk-target-team">
+								<SelectTrigger id="bulk-target-team" className="w-full">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -760,7 +765,7 @@ export function ContractsBulkCsvTab({
 					)}
 
 					{bulkKind === "bulk_operational_update" && (
-						<div className="grid gap-4 sm:grid-cols-2">
+						<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 							<div className="space-y-1.5">
 								<Label htmlFor="bulk-work-model">
 									{t("settings.contracts.fields.workModel", "Work model")}
@@ -772,7 +777,7 @@ export function ContractsBulkCsvTab({
 										clearBulkPreview();
 									}}
 								>
-									<SelectTrigger id="bulk-work-model">
+									<SelectTrigger id="bulk-work-model" className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -797,7 +802,7 @@ export function ContractsBulkCsvTab({
 										clearBulkPreview();
 									}}
 								>
-									<SelectTrigger id="bulk-balance-mode">
+									<SelectTrigger id="bulk-balance-mode" className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -871,7 +876,7 @@ export function ContractsBulkCsvTab({
 									</Badge>
 									<Badge variant="outline">
 										{t("settings.contracts.bulk.executionMode", "Mode: {mode}", {
-											mode: bulkPreview.executionMode,
+											mode: contractBatchExecutionModeLabel(bulkPreview.executionMode, t),
 										})}
 									</Badge>
 									{bulkPreview.validationErrorCount > 0 && (
@@ -926,7 +931,7 @@ export function ContractsBulkCsvTab({
 			</Card>
 
 			{/* Section 2: CSV Upload & Validation Wizard */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<CardTitle>
 						{t("settings.contracts.csv.title", "CSV Import Wizard (Contracts & Leaving Dates)")}
@@ -939,7 +944,7 @@ export function ContractsBulkCsvTab({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<div className="grid gap-4 sm:grid-cols-3">
+					<div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2">
 						<div className="space-y-1.5">
 							<Label htmlFor="csv-import-kind">
 								{t("settings.contracts.csv.importType", "Import type")}
@@ -951,7 +956,7 @@ export function ContractsBulkCsvTab({
 									clearCsvPreview();
 								}}
 							>
-								<SelectTrigger id="csv-import-kind">
+								<SelectTrigger id="csv-import-kind" className="w-full">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -1083,7 +1088,7 @@ export function ContractsBulkCsvTab({
 								)}
 								<Badge variant="outline">
 									{t("settings.contracts.bulk.executionMode", "Mode: {mode}", {
-										mode: activeCsvPreview.executionMode,
+										mode: contractBatchExecutionModeLabel(activeCsvPreview.executionMode, t),
 									})}
 								</Badge>
 							</div>
@@ -1199,7 +1204,7 @@ export function ContractsBulkCsvTab({
 			</Card>
 
 			{/* Section 3: Batch Progress & Status Monitor */}
-			<Card>
+			<Card layout="split">
 				<CardHeader>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div>
@@ -1251,10 +1256,14 @@ export function ContractsBulkCsvTab({
 																: "secondary"
 													}
 												>
-													{batch.status}
+													{contractBatchStatusLabel(batch.status, t)}
 												</Badge>
-												<span className="font-medium">{batch.operationKind}</span>
-												<Badge variant="outline">{batch.executionMode}</Badge>
+												<span className="font-medium">
+													{contractBatchOperationKindLabel(batch.operationKind, t)}
+												</span>
+												<Badge variant="outline">
+													{contractBatchExecutionModeLabel(batch.executionMode, t)}
+												</Badge>
 											</div>
 											<Button
 												type="button"
@@ -1293,7 +1302,7 @@ export function ContractsBulkCsvTab({
 																<Badge
 																	variant={item.status === "failed" ? "destructive" : "outline"}
 																>
-																	{item.status}
+																	{contractBatchStatusLabel(item.status, t)}
 																</Badge>
 																{item.errorMessage && (
 																	<span className="text-destructive">{item.errorMessage}</span>

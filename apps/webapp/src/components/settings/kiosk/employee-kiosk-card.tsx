@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { KioskBadgeSection } from "./employee-kiosk-badge-section";
@@ -38,8 +39,8 @@ function kioskStateKey(employeeId: string) {
 	return ["kiosk", "employee-state", employeeId] as const;
 }
 
-function lockedUntilLabel(iso: string): string {
-	return Temporal.Instant.from(iso).toLocaleString(undefined, {
+function lockedUntilLabel(iso: string, locale: string): string {
+	return Temporal.Instant.from(iso).toLocaleString(locale, {
 		hour: "2-digit",
 		minute: "2-digit",
 	});
@@ -130,6 +131,7 @@ function KioskPinSection({
 	onChanged: () => Promise<unknown>;
 	t: Translate;
 }) {
+	const locale = useFormattingLocale();
 	const [shownPin, setShownPin] = useState<string | null>(null);
 	const [confirmingReset, setConfirmingReset] = useState(false);
 
@@ -174,7 +176,7 @@ function KioskPinSection({
 					? t(
 							"settings.employees.kioskPin.lockedUntil",
 							"Locked after too many wrong PINs until {time}.",
-							{ time: lockedUntilLabel(state.lockedUntil) },
+							{ time: lockedUntilLabel(state.lockedUntil, locale) },
 						)
 					: state.hasPin
 						? t("settings.employees.kioskPin.hasPin", "A kiosk PIN is set.")
@@ -196,7 +198,7 @@ function KioskPinSection({
 				</div>
 			)}
 
-			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+			<div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:flex-wrap">
 				{!state.hasPin ? (
 					<Button onClick={() => pinMutation.mutate("issue")} disabled={busy}>
 						{pinMutation.isPending && <IconLoader2 className="mr-2 size-4 animate-spin" />}

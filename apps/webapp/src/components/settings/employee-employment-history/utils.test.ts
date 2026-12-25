@@ -13,7 +13,7 @@ import {
 	parseFilterDate,
 } from "@/components/settings/surcharge-reports/helpers";
 import { parseInstant } from "@/lib/datetime/temporal-core";
-import { formatDate, isCurrentConfirmed, isFutureConfirmed } from "./utils";
+import { formatCurrency, formatDate, isCurrentConfirmed, isFutureConfirmed } from "./utils";
 
 describe("settings temporal utilities (de/en locale, UTC dates, and DST boundaries)", () => {
 	it("formats employment history dates in German (de) and English (en) without shifting UTC midnight", () => {
@@ -28,6 +28,13 @@ describe("settings temporal utilities (de/en locale, UTC dates, and DST boundari
 		expect(de).toContain("März");
 		expect(de).toContain("2026");
 		expect(de).not.toBe(en);
+	});
+
+	it("formats a wage in the given language, also after the same currency in another one", () => {
+		const wage = (locale: string) => formatCurrency(1234.5, "EUR", locale)?.replace(/\s/g, " ");
+
+		expect(wage("de")).toBe("1.234,50 €");
+		expect(wage("en")).toBe("€1,234.50");
 	});
 
 	it("evaluates current and future confirmed employment history entries with Temporal instants", () => {
