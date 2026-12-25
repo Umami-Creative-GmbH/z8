@@ -13,7 +13,7 @@ export default function EquipmentLayout({
 		<RouteTranslationBoundary
 			route="/settings/equipment"
 			params={params}
-			fallback={<SettingsContentLoading width="standard" />}
+			fallback={<SettingsContentLoading />}
 		>
 			{children}
 		</RouteTranslationBoundary>

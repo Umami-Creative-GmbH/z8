@@ -68,49 +68,54 @@ export interface TripSummary {
 	destinations: { place: string | null; countryCode: string | null }[];
 }
 
-/** Read-only shared trip facts, with travel dates as entered in their zone. */
+/**
+ * Read-only shared trip facts, with travel dates as entered in their zone. It has its
+ * own container because it also renders in the submit dialog, outside the page's.
+ */
 export function TripSummaryList({ trip }: { trip: TripSummary }) {
 	const { t } = useTranslate();
 	const locale = useLocale();
 	const dates = formatPlainDateRange(locale, trip.startDate, trip.endDate);
 	return (
-		<dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
-			<dt className="text-muted-foreground">
-				{t("travelExpenses.report.trip.purpose", "Purpose of the trip")}
-			</dt>
-			<dd>{trip.purpose}</dd>
-			<dt className="text-muted-foreground">
-				{t("travelExpenses.report.trip.dates", "Travel dates")}
-			</dt>
-			<dd>
-				{dates}{" "}
-				<span className="text-muted-foreground">
-					{t(
-						"travelExpenses.report.trip.datesZone",
-						"(calendar days in {timeZone})",
-						{
-							timeZone: trip.timeZone,
-						},
-					)}
-				</span>
-			</dd>
-			<dt className="text-muted-foreground">
-				{t("travelExpenses.report.trip.destinations", "Destinations")}
-			</dt>
-			<dd>
-				{trip.destinations
-					.map((destination) =>
-						[
-							destination.place,
-							destination.countryCode &&
-								formatCountry(locale, destination.countryCode),
-						]
-							.filter(Boolean)
-							.join(", "),
-					)
-					.join("; ")}
-			</dd>
-		</dl>
+		<div className="@container">
+			<dl className="grid gap-x-4 gap-y-1 text-sm @sm:grid-cols-[auto_1fr]">
+				<dt className="text-muted-foreground">
+					{t("travelExpenses.report.trip.purpose", "Purpose of the trip")}
+				</dt>
+				<dd>{trip.purpose}</dd>
+				<dt className="text-muted-foreground">
+					{t("travelExpenses.report.trip.dates", "Travel dates")}
+				</dt>
+				<dd>
+					{dates}{" "}
+					<span className="text-muted-foreground">
+						{t(
+							"travelExpenses.report.trip.datesZone",
+							"(calendar days in {timeZone})",
+							{
+								timeZone: trip.timeZone,
+							},
+						)}
+					</span>
+				</dd>
+				<dt className="text-muted-foreground">
+					{t("travelExpenses.report.trip.destinations", "Destinations")}
+				</dt>
+				<dd>
+					{trip.destinations
+						.map((destination) =>
+							[
+								destination.place,
+								destination.countryCode &&
+									formatCountry(locale, destination.countryCode),
+							]
+								.filter(Boolean)
+								.join(", "),
+						)
+						.join("; ")}
+				</dd>
+			</dl>
+		</div>
 	);
 }
 

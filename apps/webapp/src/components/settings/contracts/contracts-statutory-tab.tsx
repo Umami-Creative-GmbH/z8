@@ -622,7 +622,7 @@ function JarbschgPreferenceFields({ form }: { form: PreferencesForm }) {
 				{(field) => (
 					<div className="flex items-start justify-between gap-4 rounded-lg border p-4">
 						<div className="space-y-1">
-							<Label htmlFor="statutory-block-jarbschg" className="font-medium">
+							<Label htmlFor="statutory-block-jarbschg" className="font-medium leading-snug">
 								{t(
 									"settings.contracts.statutory.preferences.blockJarbschg",
 									"Block publishing shifts that break youth protection limits",
@@ -650,9 +650,9 @@ function JarbschgPreferenceFields({ form }: { form: PreferencesForm }) {
 						<div className="space-y-1">
 							<Label
 								htmlFor="statutory-jarbschg-minor-contractors"
-								className="flex items-center gap-2 font-medium"
+								className="flex items-center gap-2 font-medium leading-snug"
 							>
-								<IconUserShield className="size-4 text-primary" aria-hidden="true" />
+								<IconUserShield className="size-4 shrink-0 text-primary" aria-hidden="true" />
 								{t(
 									"settings.contracts.statutory.preferences.minorContractors",
 									"Apply youth protection (JArbSchG) to minor contractors",
@@ -860,9 +860,9 @@ function ArbzgDeviationFieldset({ form }: { form: PreferencesForm }) {
 						<div className="space-y-1">
 							<Label
 								htmlFor="statutory-arbzg-deviation"
-								className="flex items-center gap-2 font-medium"
+								className="flex items-center gap-2 font-medium leading-snug"
 							>
-								<IconCalendarStats className="size-4 text-primary" aria-hidden="true" />
+								<IconCalendarStats className="size-4 shrink-0 text-primary" aria-hidden="true" />
 								{t(
 									"settings.contracts.statutory.preferences.arbzgDeviation",
 									"Apply a collective or works agreement (§ 7 ArbZG)",

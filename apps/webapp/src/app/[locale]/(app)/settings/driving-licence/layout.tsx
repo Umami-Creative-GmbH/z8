@@ -13,7 +13,7 @@ export default function DrivingLicenceSettingsLayout({
 		<RouteTranslationBoundary
 			route="/settings/driving-licence"
 			params={params}
-			fallback={<SettingsContentLoading width="standard" />}
+			fallback={<SettingsContentLoading />}
 		>
 			{children}
 		</RouteTranslationBoundary>

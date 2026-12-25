@@ -32,7 +32,7 @@ export function MileageItemFields({
 	const locale = useLocale();
 	return (
 		<>
-			<div className="grid gap-4 sm:grid-cols-2">
+			<div className="grid gap-4 @xl/main:grid-cols-2">
 				<form.Field name="expenseDate">
 					{(field) => (
 						<TFormItem>

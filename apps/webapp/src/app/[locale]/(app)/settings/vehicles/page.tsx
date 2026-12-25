@@ -38,7 +38,6 @@ async function VehicleSettingsPageContent() {
 				"settings.vehicles.description",
 				"Vehicles your employees drive for work, and their assigned drivers",
 			)}
-			width="standard"
 			defaultTab="vehicles"
 			tabs={[
 				{

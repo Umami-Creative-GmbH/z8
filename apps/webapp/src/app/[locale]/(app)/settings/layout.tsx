@@ -96,7 +96,7 @@ function SettingsLayoutLoading() {
 					<SettingsMobileNavigationLoading />
 					<SettingsBreadcrumbsLoading />
 				</div>
-				<SettingsContentLoading width="standard" />
+				<SettingsContentLoading />
 			</main>
 		</div>
 	);
@@ -129,7 +129,7 @@ export default function SettingsLayout({
 							<SettingsBreadcrumbsRegion />
 						</Suspense>
 					</div>
-					<Suspense fallback={<SettingsContentLoading width="standard" />}>
+					<Suspense fallback={<SettingsContentLoading />}>
 						<div className="min-w-0 flex-1 overflow-auto overflow-x-hidden">{children}</div>
 					</Suspense>
 				</main>

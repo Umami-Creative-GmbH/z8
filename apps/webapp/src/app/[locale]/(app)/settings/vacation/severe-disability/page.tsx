@@ -40,7 +40,7 @@ async function SevereDisabilityPickerContent() {
 
 export default function SevereDisabilityPickerPage() {
 	return (
-		<Suspense fallback={<SettingsContentLoading width="standard" />}>
+		<Suspense fallback={<SettingsContentLoading />}>
 			<SevereDisabilityPickerContent />
 		</Suspense>
 	);

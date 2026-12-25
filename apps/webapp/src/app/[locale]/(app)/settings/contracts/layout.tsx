@@ -13,7 +13,7 @@ export default function ContractsSettingsLayout({
 		<RouteTranslationBoundary
 			route="/settings/contracts"
 			params={params}
-			fallback={<SettingsContentLoading width="standard" />}
+			fallback={<SettingsContentLoading />}
 		>
 			{children}
 		</RouteTranslationBoundary>

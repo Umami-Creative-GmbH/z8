@@ -91,9 +91,7 @@ describe("TeamDetailPage route boundary", () => {
 		);
 
 		expect(pageSource).not.toMatch(/^\s*["']use client["'];/);
-		expect(pageSource).toContain(
-			'<Suspense fallback={<SettingsContentLoading width="standard" />}>',
-		);
+		expect(pageSource).toContain("<Suspense fallback={<SettingsContentLoading />}>");
 		expect(pageSource).toContain("<TeamDetailPageClient params={params} />");
 		expect(pageSource).not.toContain("use(params)");
 		expect(clientSource).toMatch(/^\s*["']use client["'];/);

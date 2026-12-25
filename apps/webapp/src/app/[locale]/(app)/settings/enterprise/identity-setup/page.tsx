@@ -30,7 +30,6 @@ async function IdentitySettingsContent() {
 	return (
 		<SettingsTabbedPage
 			key={organizationId}
-			width="standard"
 			title={t("settings.navigation.identityAccess.title", "Identity & Access")}
 			defaultTab="setup"
 			tabs={[
@@ -93,7 +92,6 @@ export default function EnterpriseIdentitySetupPage() {
 		<Suspense
 			fallback={
 				<SettingsPageSkeleton
-					width="standard"
 					label={{
 						labelKey: "settings.loading",
 						labelDefault: "Loading settings",

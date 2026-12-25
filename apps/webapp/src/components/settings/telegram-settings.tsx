@@ -105,7 +105,7 @@ export function TelegramSettings({
 				/>
 			)}
 			{!isAdmin && !isConnected && (
-				<Card layout="split">
+				<Card>
 					<CardContent className="py-8 text-center text-muted-foreground">
 						{t(
 							"settings.telegram.notConfigured",

@@ -23,7 +23,6 @@ export function TravelExpenseSettingsTabs(panels: Record<TravelExpenseSettingsTa
 				"settings.travelExpenses.pageDescription",
 				"Choose who reviews expense reports, how missing receipts and foreign currencies are handled, which mileage and per diem rates apply, and which exceptions are authorized.",
 			)}
-			width="standard"
 			defaultTab="review"
 			tabs={[
 				{

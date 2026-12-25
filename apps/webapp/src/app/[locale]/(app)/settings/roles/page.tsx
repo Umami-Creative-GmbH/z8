@@ -15,7 +15,6 @@ async function CustomRolesSettingsPageContent() {
 
 	return (
 		<SettingsTabbedPage
-			width="standard"
 			key={organizationId}
 			title={t("settings.roles.title", "Custom Roles")}
 			defaultTab="roles"

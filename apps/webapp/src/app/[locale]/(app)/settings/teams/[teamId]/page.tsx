@@ -17,7 +17,7 @@ async function GuardedTeamDetailContent({ params }: { params: Promise<{ teamId: 
 
 export default function TeamDetailPage({ params }: { params: Promise<{ teamId: string }> }) {
 	return (
-		<Suspense fallback={<SettingsContentLoading width="standard" />}>
+		<Suspense fallback={<SettingsContentLoading />}>
 			<GuardedTeamDetailContent params={params} />
 		</Suspense>
 	);

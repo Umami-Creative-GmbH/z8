@@ -101,7 +101,7 @@ function BillingPageClientContent({
 
 export function BillingPageClient(props: BillingPageClientProps) {
 	return (
-		<Suspense fallback={<SettingsContentLoading variant="section" width="standard" />}>
+		<Suspense fallback={<SettingsContentLoading variant="section" />}>
 			<BillingPageClientContent {...props} />
 		</Suspense>
 	);

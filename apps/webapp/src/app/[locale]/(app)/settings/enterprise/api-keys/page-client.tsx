@@ -51,7 +51,7 @@ export function DeveloperAccessClient(props: DeveloperAccessProps) {
 				<div className="page-standard space-y-6">
 					<PageHeader title={title} />
 					{context.error ? (
-						<Alert>
+						<Alert className="max-w-xl">
 							<AlertTitle>
 								{t("settings.apiKeys.contextUnavailable", "Organization context unavailable")}
 							</AlertTitle>
@@ -82,7 +82,6 @@ export function DeveloperAccessClient(props: DeveloperAccessProps) {
 							context.role,
 							props.settingsAccess,
 						])}
-						width="standard"
 						title={title}
 						defaultTab="keys"
 						tabs={[

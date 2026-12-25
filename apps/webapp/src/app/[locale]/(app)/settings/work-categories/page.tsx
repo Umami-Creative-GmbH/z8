@@ -27,7 +27,6 @@ function WorkCategoriesSettingsLoading() {
 	return (
 		<SettingsPageSkeleton
 			variant="list"
-			width="standard"
 			label={{
 				labelKey: "common.loadingRegions.workCategorySettings",
 				labelDefault: "Loading work category settings",

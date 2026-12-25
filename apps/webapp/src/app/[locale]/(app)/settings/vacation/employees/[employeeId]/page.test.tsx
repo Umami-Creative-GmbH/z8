@@ -105,7 +105,7 @@ describe("EmployeeAllowanceEditPage route boundary", () => {
 
 		expect(pageSource).not.toMatch(/^\s*["']use client["'];/);
 		expect(pageSource).toContain(
-			"<Suspense fallback={<SettingsContentLoading width=\"standard\" />}>",
+			"<Suspense fallback={<SettingsContentLoading />}>",
 		);
 		expect(pageSource).toContain("<EmployeeAllowanceEditPageClient");
 		expect(pageSource).toContain("params={params}");

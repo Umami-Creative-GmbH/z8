@@ -33,7 +33,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardAction,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatDateOnly } from "@/components/ui/date-picker-utils";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -557,10 +564,10 @@ function RetentionRecords({
 							<span className="text-muted-foreground tabular-nums">({data.documents.length})</span>
 						</CardTitle>
 						{data.documents.length > 0 ? (
-							<CardDescription>
+							<CardAction>
 								<label
 									htmlFor={`${instance}-select-due`}
-									className="flex items-center gap-2 text-sm"
+									className="flex items-center gap-2 text-muted-foreground text-sm"
 								>
 									<Checkbox
 										id={`${instance}-select-due`}
@@ -585,7 +592,7 @@ function RetentionRecords({
 									/>
 									{t("settings.personnelFiles.due.selectDue", "Select due documents (up to 500)")}
 								</label>
-							</CardDescription>
+							</CardAction>
 						) : null}
 					</CardHeader>
 					<CardContent>

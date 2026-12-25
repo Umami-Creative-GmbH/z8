@@ -116,7 +116,6 @@ async function ApprovalPoliciesSettingsContent() {
 
 	return (
 		<SettingsTabbedPage
-			width="standard"
 			key={organizationId}
 			title={t("settings.navigation.approval.title", "Approval")}
 			description={t(

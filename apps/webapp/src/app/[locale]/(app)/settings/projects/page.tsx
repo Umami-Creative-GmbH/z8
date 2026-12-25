@@ -62,7 +62,6 @@ async function ProjectSettingsPageContent() {
 				"settings.projects.description",
 				"Manage projects, budgets, deadlines, and time assignments",
 			)}
-			width="standard"
 			defaultTab="projects"
 			tabs={[
 				{

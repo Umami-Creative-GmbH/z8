@@ -45,7 +45,6 @@ async function ShiftTemplatesPageContent() {
 		<SettingsTabbedPage
 			key={accessContext.organizationId}
 			title={t("settings.navigation.shiftPlanning.title", "Shift Planning")}
-			width="standard"
 			defaultTab={accessContext.canAccessShiftTemplates ? "templates" : "coverage"}
 			tabs={[
 				...(accessContext.canAccessShiftTemplates

@@ -42,7 +42,6 @@ async function ClockingSettingsContent() {
 		<SettingsTabbedPage
 			key={organizationId}
 			title={t("settings.navigation.clocking.title", "Clocking")}
-			width="standard"
 			defaultTab="tracking"
 			tabs={[
 				{
@@ -117,7 +116,6 @@ export default function ClockingSettingsPage() {
 		<Suspense
 			fallback={
 				<SettingsPageSkeleton
-					width="standard"
 					label={{
 						labelKey: "settings.loading",
 						labelDefault: "Loading settings",

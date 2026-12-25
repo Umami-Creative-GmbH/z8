@@ -248,7 +248,7 @@ export function HandOffForm({
 						)}
 					</form.Field>
 
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid gap-4 @xl/main:grid-cols-2">
 						<form.Field name="periodFrom">
 							{(field) => (
 								<TFormItem>
@@ -369,7 +369,7 @@ export function HandOffForm({
 						}}
 					</form.Subscribe>
 
-					<div className="grid gap-4 sm:grid-cols-2">
+					<div className="grid gap-4 @xl/main:grid-cols-2">
 						<form.Field name="includeTimesheet">
 							{(field) => (
 								<div className="flex items-start gap-3">

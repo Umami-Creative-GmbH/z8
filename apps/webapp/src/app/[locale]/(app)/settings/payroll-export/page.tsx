@@ -101,7 +101,6 @@ async function PayrollExportContent() {
 function PayrollExportLoading() {
 	return (
 		<SettingsPageSkeleton
-			width="standard"
 			label={{
 				labelKey: "common.loadingRegions.payrollExportSettings",
 				labelDefault: "Loading payroll export settings",

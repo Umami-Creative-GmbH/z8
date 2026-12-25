@@ -6,7 +6,6 @@ export default function TeamLoading() {
 		<div data-testid="team-shell" className="flex flex-1 flex-col">
 			<SettingsPageSkeleton
 				variant="list"
-				width="standard"
 				label={{
 					labelKey: "common.loadingRegions.team",
 					labelDefault: "Loading team",

@@ -116,11 +116,7 @@ describe("render-local feature SSR", () => {
 	});
 
 	it.each([
-		[
-			"/settings/teams",
-			<SettingsContentLoading key="settings" width="standard" />,
-			"Einstellungen werden geladen",
-		],
+		["/settings/teams", <SettingsContentLoading key="settings" />, "Einstellungen werden geladen"],
 		["/notifications", <NeutralPageLoading key="neutral" />, "Laden..."],
 	])(
 		"shows the translated fallback of %s while its catalog and then its page are pending",

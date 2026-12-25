@@ -45,7 +45,6 @@ async function AuditExportSettingsContent() {
 	return (
 		<SettingsTabbedPage
 			key={organizationId}
-			width="standard"
 			title={t("settings.navigation.audit.title", "Audit")}
 			defaultTab="activity"
 			tabs={[
@@ -152,7 +151,6 @@ async function AuditExportSettingsContent() {
 function AuditExportSettingsLoading() {
 	return (
 		<SettingsPageSkeleton
-			width="standard"
 			label={{
 				labelKey: "common.loadingRegions.auditExportSettings",
 				labelDefault: "Loading audit export settings",
