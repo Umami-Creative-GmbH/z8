@@ -759,7 +759,17 @@ describe("TimeInput", () => {
 			{ timeFormat: "12h", language: "en", keys: "5:30 PMx", shown: "05:30x", stored: "" },
 			{ timeFormat: "24h", language: "en", keys: "5:30 amx", shown: "05:30x", stored: "" },
 			{ timeFormat: "24h", language: "en", keys: "17:30 PM", shown: "17:30PM", stored: "" },
-			{ timeFormat: "24h", language: "en", keys: "a5b:3c0", shown: "5:30", stored: "05:30" },
+			{ timeFormat: "24h", language: "en", keys: "x5b:3c0", shown: "5:30", stored: "05:30" },
+			{ timeFormat: "24h", language: "en", keys: "PM 5:30", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "12h", language: "en", keys: "PM 5:30", shown: "05:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "en", keys: "am 5:30", shown: "05:30", stored: "05:30" },
+			{ timeFormat: "24h", language: "en", keys: "p.m. 0530", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "tr", keys: "ÖS 5:30", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "12h", language: "tr", keys: "ÖS 5:30", shown: "05:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "en", keys: "PM 5:3", shown: "PM 5:3", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "PM 17:30", shown: "PM 17:30", stored: "" },
+			{ timeFormat: "24h", language: "de", keys: "17:30 Uhr", shown: "17:30", stored: "17:30" },
+			{ timeFormat: "24h", language: "de", keys: "8:00 Uhr", shown: "08:00", stored: "08:00" },
 		] as const)(
 			"reads typed $keys in the $timeFormat setting ($language)",
 			async ({ timeFormat, language, keys, shown, stored }) => {
@@ -776,6 +786,16 @@ describe("TimeInput", () => {
 				}
 			},
 		);
+
+		it("reads a period typed in front of the shown time", async () => {
+			const user = userEvent.setup();
+			render(<DraftTimeInput language="en" start="05:30" timeFormat="24h" />);
+
+			await user.type(field(), "PM ", { initialSelectionStart: 0, initialSelectionEnd: 0 });
+			await settle();
+
+			expect(submitted()).toBe("17:30");
+		});
 
 		it("stores the time again once the added letters are deleted", async () => {
 			const user = userEvent.setup();

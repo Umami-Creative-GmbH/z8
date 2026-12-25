@@ -22,7 +22,7 @@ import {
 	timeFormatToPickerType,
 } from "@/lib/user-preferences/time-format";
 import { cn } from "@/lib/utils";
-import { parsePastedTime } from "./parse-pasted-time";
+import { parsePastedTime, startsLikePeriod } from "./parse-pasted-time";
 import { useTimePickerLabels } from "./use-time-picker-labels";
 
 type TimeInputProps = Omit<
@@ -341,11 +341,15 @@ function TimeInput({
 	}
 
 	/**
-	 * Typing is masked until a letter follows a time. From then on the text is a draft, until it is
-	 * one whole time or a plain partial one.
+	 * Typing is masked until a letter follows a time or a period starts the text. From then on the
+	 * text is a draft, until it is one whole time or a plain partial one.
 	 */
 	function handleTextChange(nextRawDisplayValue: string) {
-		if (isDraft || TIME_THEN_LETTER.test(nextRawDisplayValue)) {
+		if (
+			isDraft ||
+			TIME_THEN_LETTER.test(nextRawDisplayValue) ||
+			startsLikePeriod(nextRawDisplayValue, dayPeriods)
+		) {
 			const wholeTime = readWholeTime(nextRawDisplayValue);
 			if (wholeTime) return showWholeTime(wholeTime);
 			if (!PLAIN_TIME.test(nextRawDisplayValue)) return showDraft(nextRawDisplayValue);
