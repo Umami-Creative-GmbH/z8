@@ -6,15 +6,6 @@
  */
 
 export {
-	type AbsenceRequest,
-	type DateRange,
-	detectConflicts,
-	filterConfirmedEvents,
-	filterPublicEvents,
-	getConflictSummary,
-	hasBlockingConflicts,
-} from "./conflict-detector";
-export {
 	type EventMappingOptions,
 	generateEventTitle,
 	mapAbsencesToICSEvents,

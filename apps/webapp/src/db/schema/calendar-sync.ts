@@ -97,7 +97,6 @@ export const calendarConnection = pgTable(
 		// Sync settings
 		isActive: boolean("is_active").default(true).notNull(),
 		pushEnabled: boolean("push_enabled").default(true).notNull(), // Push absences to external
-		conflictDetectionEnabled: boolean("conflict_detection_enabled").default(true).notNull(),
 
 		// Sync state
 		lastSyncAt: timestamp("last_sync_at"),
@@ -259,7 +258,6 @@ export const organizationCalendarSettings = pgTable(
 
 		// Sync settings
 		autoSyncOnApproval: boolean("auto_sync_on_approval").default(true).notNull(),
-		conflictDetectionRequired: boolean("conflict_detection_required").default(false).notNull(),
 
 		// Event customization
 		eventTitleTemplate: text("event_title_template").default("Out of Office - {categoryName}"),

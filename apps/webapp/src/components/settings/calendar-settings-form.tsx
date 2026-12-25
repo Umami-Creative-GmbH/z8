@@ -43,7 +43,6 @@ const READ_ONLY_CALENDAR_SETTINGS_DEFAULTS: CalendarSettingsFormValues = {
 	icsFeedsEnabled: false,
 	teamIcsFeedsEnabled: false,
 	autoSyncOnApproval: false,
-	conflictDetectionRequired: false,
 	eventTitleTemplate: "",
 	eventDescriptionTemplate: null,
 };
@@ -64,8 +63,6 @@ function useCalendarSettingsForm(manageableSettings: CalendarSettings | null) {
 					icsFeedsEnabled: manageableSettings.icsFeedsEnabled,
 					teamIcsFeedsEnabled: manageableSettings.teamIcsFeedsEnabled,
 					autoSyncOnApproval: manageableSettings.autoSyncOnApproval,
-					conflictDetectionRequired:
-						manageableSettings.conflictDetectionRequired,
 					eventTitleTemplate: manageableSettings.eventTitleTemplate,
 					eventDescriptionTemplate: manageableSettings.eventDescriptionTemplate,
 				}
@@ -404,22 +401,6 @@ function SyncBehaviorCard({
 					)}
 					disabled={controlsDisabled}
 				/>
-				<div className="h-px bg-border" />
-				<CalendarSwitchField
-					form={form}
-					name="conflictDetectionRequired"
-					labelId="conflict-check-label"
-					descriptionId="conflict-check-desc"
-					label={t(
-						"settings.calendar.syncBehavior.conflictRequired",
-						"Require conflict check",
-					)}
-					description={t(
-						"settings.calendar.syncBehavior.conflictRequiredDesc",
-						"Require employees to check for calendar conflicts before submitting absences",
-					)}
-					disabled={controlsDisabled}
-				/>
 			</CardContent>
 		</Card>
 	);
@@ -435,7 +416,7 @@ function CalendarSwitchField({
 	disabled,
 }: {
 	form: CalendarSettingsFormApi;
-	name: "autoSyncOnApproval" | "conflictDetectionRequired";
+	name: "autoSyncOnApproval";
 	labelId: string;
 	descriptionId: string;
 	label: string;

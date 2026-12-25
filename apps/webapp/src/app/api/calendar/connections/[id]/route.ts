@@ -27,7 +27,6 @@ import {
 const updateConnectionSchema = z.object({
 	calendarId: z.string().optional(),
 	pushEnabled: z.boolean().optional(),
-	conflictDetectionEnabled: z.boolean().optional(),
 });
 
 // ============================================
@@ -114,7 +113,6 @@ export async function GET(
 			calendarId: conn.calendarId,
 			isActive: conn.isActive,
 			pushEnabled: conn.pushEnabled,
-			conflictDetectionEnabled: conn.conflictDetectionEnabled,
 			lastSyncAt: conn.lastSyncAt,
 			lastSyncError: conn.lastSyncError,
 			createdAt: conn.createdAt,
@@ -203,7 +201,6 @@ export async function PATCH(
 			providerAccountId: updated.providerAccountId,
 			calendarId: updated.calendarId,
 			pushEnabled: updated.pushEnabled,
-			conflictDetectionEnabled: updated.conflictDetectionEnabled,
 			updatedAt: updated.updatedAt,
 		});
 	} catch (error) {

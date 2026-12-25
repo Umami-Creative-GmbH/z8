@@ -15,7 +15,6 @@ function connection(id: string, employeeId: string, provider = "google") {
 		providerAccountId: `${id}@example.com`,
 		calendarId: "primary",
 		pushEnabled: true,
-		conflictDetectionEnabled: true,
 		lastSyncAt: null,
 		lastSyncError: null,
 		isActive: true,
@@ -60,7 +59,6 @@ const db = vi.hoisted(() => ({
 				icsFeedsEnabled: true,
 				teamIcsFeedsEnabled: false,
 				autoSyncOnApproval: true,
-				conflictDetectionRequired: true,
 				eventTitleTemplate: "Out of Office - {categoryName}",
 				eventDescriptionTemplate: "Managed by Z8",
 			}),
@@ -121,7 +119,6 @@ const settingsInput = {
 	icsFeedsEnabled: true,
 	teamIcsFeedsEnabled: true,
 	autoSyncOnApproval: true,
-	conflictDetectionRequired: false,
 	eventTitleTemplate: "Out of Office - {categoryName}",
 	eventDescriptionTemplate: null,
 };
