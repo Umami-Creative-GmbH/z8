@@ -159,15 +159,19 @@ Access via **Settings** > **Calendar** (requires admin permissions):
 | **ICS Feeds Enabled** | Allow personal ICS feed creation |
 | **Team ICS Feeds Enabled** | Allow team leads to create team feeds |
 | **Auto-sync on Approval** | Automatically sync absences when approved |
-| **Event Title Template** | Customize how events appear (e.g., "Out of Office - \{categoryName\}") |
-| **Event Description** | Optional description added to all synced events |
+| **Event Title Template** | The title of events in connected calendars (e.g., "Out of Office - \{categoryName\}") |
+| **Event Description** | Optional description of events in connected calendars. Without one, a neutral default text is used |
 
 ### Event Customization Variables
 
 Organization admins can use these variables in event templates:
 - `\{categoryName\}` - The absence type (e.g., "Vacation", "Sick Leave")
 - `\{employeeName\}` - The employee's display name
-- `\{status\}` - The approval status (Pending, Approved)
+- `\{status\}` - The approval status (`pending`, `approved`)
+
+The templates apply to events in connected Google and Microsoft 365 calendars. ICS feeds do not use them. After you change a template, events that are already in a calendar keep their text until the absence is updated.
+
+The note of an absence is never added to a connected calendar.
 
 ## Troubleshooting
 

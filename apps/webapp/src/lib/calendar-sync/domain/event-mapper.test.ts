@@ -36,7 +36,12 @@ describe("team feed events (#2470)", () => {
 				{ ...sickLeave, notes: "Knee surgery", employeeName: "Anna Example" },
 				{ ...sickLeave, id: "absence-2", employeeName: "Ben Example" },
 			],
-			{ organizationId: "org-1", includeEmployeeName: true },
+			{
+				organizationId: "org-1",
+				includeEmployeeName: true,
+				titleTemplate: "{employeeName}: {categoryName}",
+				descriptionTemplate: "{categoryName}",
+			},
 		);
 
 		expect(events.map((event) => event.summary)).toEqual([
