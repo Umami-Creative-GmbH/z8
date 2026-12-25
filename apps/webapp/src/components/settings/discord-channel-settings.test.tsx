@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => "en" }),
 	useTranslate: () => ({
 		t: (_key: string, defaultValue?: string, params?: Record<string, string | number>) => {
 			if (!defaultValue) return _key;

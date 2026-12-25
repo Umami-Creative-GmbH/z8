@@ -9,6 +9,7 @@ import {
 } from "./surcharge-rule-editor";
 
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => "en" }),
 	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
 }));
 

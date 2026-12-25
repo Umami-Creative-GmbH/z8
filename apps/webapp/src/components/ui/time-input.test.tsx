@@ -1,9 +1,10 @@
 /* @vitest-environment jsdom */
 
 import { act, fireEvent, screen } from "@testing-library/react";
+import { TolgeeProvider } from "@tolgee/react";
 import { StrictMode, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "@/test/render-with-translations";
+import { createTestTolgee, render } from "@/test/render-with-translations";
 
 const { createMock, destroyMock, instances } = vi.hoisted(() => ({
 	createMock: vi.fn(),
@@ -18,6 +19,7 @@ const { createMock, destroyMock, instances } = vi.hoisted(() => ({
 				appendModalSelector?: string;
 				editable?: boolean;
 			};
+			labels?: { am?: string; pm?: string };
 			callbacks?: {
 				onConfirm?: (data: {
 					hour?: string | null;
@@ -192,6 +194,49 @@ describe("TimeInput", () => {
 		expect(
 			screen.getByRole("button", { name: "Switch to AM" }).textContent,
 		).toBe("PM");
+	});
+
+	it.each([
+		{ language: "en", am: "AM", pm: "PM" },
+		{ language: "el", am: "π.μ.", pm: "μ.μ." },
+		{ language: "tr", am: "ÖÖ", pm: "ÖS" },
+	])("shows the day period in the page language ($language)", ({ language, am, pm }) => {
+		const handleChange = vi.fn();
+		const tolgee = createTestTolgee(language);
+		render(
+			<TolgeeProvider tolgee={tolgee}>
+				<TimeInput
+					aria-label="Start time"
+					onChange={handleChange}
+					timeFormat="12h"
+					value="09:00"
+				/>
+			</TolgeeProvider>,
+		);
+		const emitted = () => handleChange.mock.lastCall?.[0].target.value;
+
+		expect(instances).toHaveLength(1);
+		expect(instances[0]?.options.labels).toEqual({ am, pm });
+		// The picker parses its anchor, so that value stays English.
+		expect(instances[0]?.input.value).toBe("09:00 AM");
+
+		const toggle = screen.getByRole("button", { name: `Switch to ${pm}` });
+		expect(toggle.textContent).toBe(am);
+		fireEvent.click(toggle);
+		expect(toggle.textContent).toBe(pm);
+		expect(emitted()).toBe("21:00");
+
+		act(() => {
+			instances[0]?.options.callbacks?.onConfirm?.({ hour: "12", minutes: "00", type: "PM" });
+		});
+		expect(emitted()).toBe("12:00");
+		expect(toggle.textContent).toBe(pm);
+
+		act(() => {
+			instances[0]?.options.callbacks?.onConfirm?.({ hour: "12", minutes: "00", type: "AM" });
+		});
+		expect(emitted()).toBe("00:00");
+		expect(toggle.textContent).toBe(am);
 	});
 
 	it("displays controlled values with the 24-hour preference", () => {
