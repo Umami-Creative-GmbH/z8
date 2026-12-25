@@ -15,8 +15,22 @@ export interface PageFrame {
 	file: string;
 }
 
+/** A Suspense boundary, or another component that takes a `fallback`. */
+export interface FallbackFrames {
+	/** Where the fallback is written. */
+	file: string;
+	frames: PageFrame[];
+	/** Whether it stands in for content that brings the page width. */
+	replacesFrame: boolean;
+}
+
 export interface RenderedPage {
 	frames: PageFrame[];
+	/** Files that put a page width inside another one. */
+	nested: string[];
+	/** Files that render `AppErrorState` without a page width, which centers it. */
+	centeredErrors: string[];
+	fallbacks: FallbackFrames[];
 	/** Whether the page renders anything itself. A page that only redirects does not. */
 	hasContent: boolean;
 	redirects: boolean;
@@ -30,9 +44,30 @@ interface Component {
 	name: string;
 }
 
+/** A component where it is rendered. */
+interface Call extends Component {
+	/** Its props switch off the page width it would bring. */
+	isUnframed: boolean;
+	/** The components in its children and props. */
+	contains: Call[];
+	/** Page widths written in its children and props. */
+	containedWidths: PageWidth[];
+	/** Whether it passes on the `children` of the component around it. */
+	passesChildren: boolean;
+}
+
+/** What an element with a page width class holds. */
+type Scope = Pick<Call, "contains" | "containedWidths" | "passesChildren">;
+
 /** What one component contributes, and the components it renders. */
-interface RenderedComponent extends RenderedPage {
-	renders: Component[];
+interface RenderedComponent {
+	frames: PageFrame[];
+	hasContent: boolean;
+	redirects: boolean;
+	calls: Call[];
+	scopes: Scope[];
+	centersError: boolean;
+	fallbacks: { fallback: Scope; content: Scope }[];
 }
 
 /**
@@ -43,6 +78,7 @@ interface ReaderCache {
 	code: Map<string, string>;
 	declared: Map<string, Component | undefined>;
 	rendered: Map<string, RenderedComponent>;
+	pages: Map<string, RenderedPage>;
 }
 
 const caches = new WeakMap<ReadSource, ReaderCache>();
@@ -50,7 +86,7 @@ const caches = new WeakMap<ReadSource, ReaderCache>();
 function cacheOf(read: ReadSource): ReaderCache {
 	let cache = caches.get(read);
 	if (!cache) {
-		cache = { code: new Map(), declared: new Map(), rendered: new Map() };
+		cache = { code: new Map(), declared: new Map(), rendered: new Map(), pages: new Map() };
 		caches.set(read, cache);
 	}
 	return cache;
@@ -80,6 +116,89 @@ export function stripComments(source: string): string {
 export function pageWidthsIn(source: string): PageWidth[] {
 	const matches = stripComments(source).matchAll(PAGE_WIDTH_CLASS);
 	return [...new Set([...matches].map((match) => match[1] as PageWidth))];
+}
+
+export interface JsxTag {
+	tag: string;
+	attributes: string;
+	/** Where the opening tag starts, and where the element ends with its closing tag. */
+	start: number;
+	contentStart: number;
+	end: number;
+}
+
+/** Blanks what is inside `{...}` values, so nested elements do not count. Keeps positions. */
+export function maskExpressions(attributes: string): string {
+	let depth = 0;
+	return attributes.replace(/[\s\S]/g, (character) => {
+		if (character === "}") depth -= 1;
+		const isNested = depth > 0;
+		if (character === "{") depth += 1;
+		return isNested ? " " : character;
+	});
+}
+
+/** Cuts a `{...}` attribute value at its closing brace. */
+function bracedValue(value: string): string {
+	if (!value.startsWith("{")) return value;
+	let depth = 0;
+	for (let index = 0; index < value.length; index += 1) {
+		if (value[index] === "{") depth += 1;
+		if (value[index] === "}") depth -= 1;
+		if (depth === 0) return value.slice(0, index + 1);
+	}
+	return value;
+}
+
+/** The value of an element's own attribute with its quotes or braces, or an empty string. */
+export function attributeValue(attributes: string, name: string): string {
+	const start = maskExpressions(attributes).search(new RegExp(`(?<=\\s${name}=)["{]`));
+	if (start < 0) return "";
+	return bracedValue(attributes.slice(start).match(/^(?:"[^"]*"|\{[\s\S]*)/)?.[0] ?? "");
+}
+
+/** Every JSX element of a source without comments, in the order they open. */
+export function jsxTags(code: string): JsxTag[] {
+	// Type arguments, as in `<Page<Tab> title="…">`, are part of the opening. `<` directly
+	// after a name opens type arguments itself, as in `useState<Tab>`.
+	const opening = /(?<![\w$)\]])<([A-Za-z][\w.]*)(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?(?=[\s/>])/g;
+	const tags = [...code.matchAll(opening)].map((match) => {
+		const attributesStart = match.index + match[0].length;
+		let depth = 0;
+		let isQuoted = false;
+		let end = attributesStart;
+		for (; end < code.length; end += 1) {
+			const character = code[end];
+			if (depth === 0 && character === '"') isQuoted = !isQuoted;
+			if (isQuoted) continue;
+			if (character === "{") depth += 1;
+			else if (character === "}") depth -= 1;
+			else if (character === ">" && depth === 0) break;
+		}
+		const contentStart = Math.min(end + 1, code.length);
+		return {
+			tag: match[1],
+			attributes: code.slice(attributesStart, end),
+			start: match.index,
+			contentStart,
+			end: contentStart,
+		};
+	});
+
+	// Closing tags end the last element of their name that is still open.
+	const open = new Map<string, JsxTag[]>();
+	const closings = [...code.matchAll(/<\/([A-Za-z][\w.]*)\s*>/g)];
+	let next = 0;
+	for (const closing of closings) {
+		for (; next < tags.length && tags[next].start < closing.index; next += 1) {
+			const element = tags[next];
+			if (element.attributes.trimEnd().endsWith("/")) continue;
+			open.set(element.tag, [...(open.get(element.tag) ?? []), element]);
+		}
+		const element = open.get(closing[1])?.pop();
+		if (element) element.end = closing.index + closing[0].length;
+	}
+	return tags;
 }
 
 /** Drops `fallback={…}`: a loading state does not prove how wide the loaded page is. */
@@ -181,34 +300,141 @@ function dynamicImports(body: string, file: string, read: ReadSource): Component
 	});
 }
 
+const HOLDS_CHILDREN = /\bchildren\b|\.panel\b/;
+
+/**
+ * Shared components that bring a page width only with, or without, one of their props.
+ * A width passed as `frame` replaces the component's own and counts where it is written.
+ */
+function isUnframedCall({ tag, attributes }: JsxTag): boolean {
+	if (pageWidthsIn(attributeValue(attributes, "frame")).length > 0) return true;
+	if (tag === "SettingsPageSkeleton") return attributeValue(attributes, "framed") === "{false}";
+	return tag === "AppErrorState" && attributeValue(attributes, "width") === "";
+}
+
 function renderedComponent({ file, name }: Component, read: ReadSource): RenderedComponent {
-	const body = withoutFallbacks(declarationOf(codeOf(file, read), name) ?? "");
-	const tags = [...body.matchAll(/<([A-Za-z][\w.]*)(?=[\s/><])/g)]
-		// `<` directly after a name opens type arguments, as in `useState<Tab>`.
-		.filter((match) => !/[\w$)\]]/.test(body[match.index - 1] ?? ""))
-		.map((match) => match[1]);
-	const helpers = [...body.matchAll(/\brender[A-Z]\w*(?=\()/g)].map(([helper]) => helper);
-	const rendered = [...tags.filter((tag) => /^[A-Z]/.test(tag)), ...helpers]
-		.filter((tag) => !TRANSPARENT_TAGS.has(tag) && tag !== name)
-		.map((tag) => ({ file, name: tag }));
+	const declaration = declarationOf(codeOf(file, read), name) ?? "";
+	const loaded = withoutFallbacks(declaration);
+	const tags = jsxTags(declaration);
+	const isComponent = ({ tag }: JsxTag) =>
+		/^[A-Z]/.test(tag) && !TRANSPARENT_TAGS.has(tag) && tag !== name;
+
+	/** The calls and widths between two positions, with `own` left out. */
+	const scopeOf = (start: number, end: number, own?: JsxTag): Scope => ({
+		contains: callsIn(start, end, own),
+		containedWidths: pageWidthsIn(
+			own
+				? declaration.slice(start, end).replace(attributeValue(own.attributes, "className"), "")
+				: declaration.slice(start, end),
+		),
+		passesChildren: HOLDS_CHILDREN.test(declaration.slice(start, end)),
+	});
+	const callsIn = (start: number, end: number, own?: JsxTag): Call[] => [
+		...tags
+			.filter((tag) => tag !== own && tag.start >= start && tag.start < end && isComponent(tag))
+			.map((tag) => ({
+				file,
+				name: tag.tag,
+				isUnframed: isUnframedCall(tag),
+				...scopeOf(tag.start, tag.end, tag),
+			})),
+		...[...declaration.slice(start, end).matchAll(/\brender[A-Z]\w*(?=\()/g)].map(([helper]) => ({
+			file,
+			name: helper,
+			isUnframed: false,
+			contains: [],
+			containedWidths: [],
+			passesChildren: false,
+		})),
+	];
+
+	const fallbacks = tags.flatMap((tag) => {
+		const value = attributeValue(tag.attributes, "fallback");
+		if (!value) return [];
+		const start = declaration.indexOf(value, tag.start);
+		return [{ tag, start, end: start + value.length }];
+	});
+	const isLoaded = ({ start }: { start: number }) =>
+		!fallbacks.some((fallback) => start >= fallback.start && start < fallback.end);
+	const loadedTags = tags.filter(isLoaded);
+	const helpers = [...loaded.matchAll(/\brender[A-Z]\w*(?=\()/g)].map(([helper]) => helper);
 
 	return {
-		frames: pageWidthsIn(body).map((width) => ({ width, file })),
-		hasContent: tags.some((tag) => /^[a-z]/.test(tag)),
-		redirects: /\b(?:\w*R|r)edirect\w*\(/.test(body),
-		renders: [...rendered, ...dynamicImports(body, file, read)],
+		frames: pageWidthsIn(loaded).map((width) => ({ width, file })),
+		hasContent: loadedTags.some(({ tag }) => /^[a-z]/.test(tag)),
+		redirects: /\b(?:\w*R|r)edirect\w*\(/.test(loaded),
+		calls: [
+			...callsIn(0, declaration.length).filter(
+				(call) => helpers.includes(call.name) || loadedTags.some((tag) => tag.tag === call.name),
+			),
+			...dynamicImports(loaded, file, read).map((target) => ({
+				...target,
+				isUnframed: false,
+				contains: [],
+				containedWidths: [],
+				passesChildren: false,
+			})),
+		],
+		scopes: loadedTags
+			.filter((tag) => pageWidthsIn(attributeValue(tag.attributes, "className")).length > 0)
+			.map((tag) => scopeOf(tag.start, tag.end, tag)),
+		centersError: loadedTags.some((tag) => tag.tag === "AppErrorState" && isUnframedCall(tag)),
+		fallbacks: fallbacks.map(({ tag, start, end }) => ({
+			fallback: scopeOf(start, end),
+			content: scopeOf(tag.contentStart, tag.end),
+		})),
 	};
 }
 
-/** What a component, by default the file's default export, renders once its fallbacks are gone. */
+/** The page widths that some calls bring once loaded. */
+function framesOf({ contains, containedWidths }: Scope, file: string, read: ReadSource) {
+	return [
+		...containedWidths.map((width) => ({ width, file })),
+		...contains
+			.filter((call) => !call.isUnframed)
+			.flatMap((call) => renderedPage(call.file, read, call.name).frames),
+	];
+}
+
+/** Whether a component puts its children, or the panels it is given, inside a page width. */
+function framesChildren(component: Component, read: ReadSource, seen = new Set<string>()): boolean {
+	const declared = findComponent(component, read);
+	if (!declared || seen.has(keyOf(declared))) return false;
+	seen.add(keyOf(declared));
+	const { scopes, calls } = componentOf(declared, read);
+	return (
+		scopes.some((scope) => scope.passesChildren) ||
+		calls.some((call) => call.passesChildren && framesChildren(call, read, seen))
+	);
+}
+
+const componentOf = (component: Component, read: ReadSource) =>
+	memoized(cacheOf(read).rendered, keyOf(component), () => renderedComponent(component, read));
+
+/** What a component, by default the file's default export, renders. */
 export function renderedPage(
 	entry: string,
 	read: ReadSource,
 	componentName = "default",
 ): RenderedPage {
-	const page: RenderedPage = { frames: [], hasContent: false, redirects: false };
+	return memoized(cacheOf(read).pages, `${entry}#${componentName}`, () =>
+		renderPage({ file: entry, name: componentName }, read),
+	);
+}
+
+function renderPage(entry: Component, read: ReadSource): RenderedPage {
+	const page: RenderedPage = {
+		frames: [],
+		nested: [],
+		centeredErrors: [],
+		fallbacks: [],
+		hasContent: false,
+		redirects: false,
+	};
+	// A component may render itself through others; the entry then counts as empty meanwhile.
+	cacheOf(read).pages.set(keyOf(entry), page);
 	const seen = new Set<string>();
-	const queue: Component[] = [{ file: entry, name: componentName }];
+	const queue: Component[] = [entry];
 
 	for (let next = queue.pop(); next; next = queue.pop()) {
 		const component = findComponent(next, read);
@@ -220,11 +446,23 @@ export function renderedPage(
 		if (seen.has(key)) continue;
 		seen.add(key);
 
-		const own = memoized(cacheOf(read).rendered, key, () => renderedComponent(component, read));
+		const { file } = component;
+		const own = componentOf(component, read);
 		page.frames.push(...own.frames);
 		page.hasContent ||= own.hasContent;
 		page.redirects ||= own.redirects;
-		queue.push(...own.renders);
+		if (own.centersError) page.centeredErrors.push(file);
+		const framed = [...own.scopes, ...own.calls.filter((call) => framesChildren(call, read))];
+		if (framed.some((scope) => framesOf(scope, file, read).length > 0)) page.nested.push(file);
+		page.fallbacks.push(
+			...own.fallbacks.map(({ fallback, content }) => ({
+				file,
+				frames: framesOf(fallback, file, read),
+				replacesFrame: framesOf(content, file, read).length > 0,
+			})),
+		);
+		if (own.calls.some((call) => call.isUnframed)) page.hasContent = true;
+		queue.push(...own.calls.filter((call) => !call.isUnframed));
 	}
 	return page;
 }

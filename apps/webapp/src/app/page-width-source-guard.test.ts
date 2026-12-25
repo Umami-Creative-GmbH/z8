@@ -2,6 +2,9 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	attributeValue,
+	jsxTags,
+	maskExpressions,
 	type PageWidth,
 	pageWidthsIn,
 	renderedPage,
@@ -169,8 +172,9 @@ function layoutsAround(page: string): string[] {
 }
 
 /**
- * Follows what a page renders once loaded. It needs its route's width exactly once:
- * on the page itself or on a layout around it. Pages that only redirect need none.
+ * Follows what a page renders. Once loaded it needs its route's width exactly once: on
+ * the page itself or on a layout around it. A fallback that stands in for that width
+ * needs the same one. Pages that only redirect need none.
  */
 function routeWidthProblem(
 	page: string,
@@ -178,7 +182,10 @@ function routeWidthProblem(
 ): string | undefined {
 	const route = toRoute(page.slice(0, page.lastIndexOf("/")));
 	const expected = widthOfRoute(route);
-	const { frames, hasContent, redirects } = renderedPage(page, read);
+	const { frames, nested, centeredErrors, fallbacks, hasContent, redirects } = renderedPage(
+		page,
+		read,
+	);
 	const framedLayouts = layoutsAround(page)
 		.filter((layout) => read(layout) !== undefined)
 		.map((layout) => ({ layout, frames: renderedPage(layout, read).frames }))
@@ -191,6 +198,15 @@ function routeWidthProblem(
 	if (wrong) return `${route}: page-${wrong.width} in ${wrong.file}, but it is ${expected}`;
 	if (framedLayouts.length + Number(frames.length > 0) > 1)
 		return `${route}: a page width inside the one of ${framedLayouts[0].layout}`;
+	if (nested.length > 0) return `${route}: a page width inside another in ${nested[0]}`;
+	if (centeredErrors.length > 0) return `${route}: a centered error in ${centeredErrors[0]}`;
+	for (const fallback of fallbacks) {
+		const other = fallback.frames.find(({ width }) => width !== expected);
+		if (other)
+			return `${route}: loads as page-${other.width} in ${fallback.file}, but it is ${expected}`;
+		if (fallback.replacesFrame && fallback.frames.length === 0)
+			return `${route}: loads without a page width in ${fallback.file}`;
+	}
 	return undefined;
 }
 
@@ -211,57 +227,12 @@ function toClasses(value: string): string[] {
 
 function jsxElements(source: string): JsxElement[] {
 	const code = stripComments(source);
-	// Type arguments, as in `<Page<Tab> title="…">`, are part of the opening.
-	const opening = /<([A-Za-z][\w.]*)(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?(?=[\s/>])/g;
-	return [...code.matchAll(opening)].map((match) => {
-		const start = match.index + match[0].length;
-		let depth = 0;
-		let isQuoted = false;
-		let end = start;
-		for (; end < code.length; end += 1) {
-			const character = code[end];
-			if (depth === 0 && character === '"') isQuoted = !isQuoted;
-			if (isQuoted) continue;
-			if (character === "{") depth += 1;
-			else if (character === "}") depth -= 1;
-			else if (character === ">" && depth === 0) break;
-		}
-		const attributes = code.slice(start, end);
-		const classNameStart = maskExpressions(attributes).search(/(?<=\sclassName=)["{]/);
-		const className =
-			classNameStart < 0
-				? ""
-				: (attributes.slice(classNameStart).match(/^(?:"[^"]*"|\{[\s\S]*)/)?.[0] ?? "");
-		return {
-			tag: match[1],
-			isReturned: /\breturn\s*\(?\s*(?:<>\s*)?$/.test(code.slice(0, match.index)),
-			attributes,
-			classes: toClasses(classNameValue(className)),
-		};
-	});
-}
-
-/** Blanks what is inside `{...}` values, so nested elements do not count. Keeps positions. */
-function maskExpressions(attributes: string): string {
-	let depth = 0;
-	return attributes.replace(/[\s\S]/g, (character) => {
-		if (character === "}") depth -= 1;
-		const isNested = depth > 0;
-		if (character === "{") depth += 1;
-		return isNested ? " " : character;
-	});
-}
-
-/** Cuts a `{...}` attribute value at its closing brace. */
-function classNameValue(value: string): string {
-	if (!value.startsWith("{")) return value;
-	let depth = 0;
-	for (let index = 0; index < value.length; index += 1) {
-		if (value[index] === "{") depth += 1;
-		if (value[index] === "}") depth -= 1;
-		if (depth === 0) return value.slice(0, index + 1);
-	}
-	return value;
+	return jsxTags(code).map(({ tag, attributes, start }) => ({
+		tag,
+		isReturned: /\breturn\s*\(?\s*(?:<>\s*)?$/.test(code.slice(0, start)),
+		attributes,
+		classes: toClasses(attributeValue(attributes, "className")),
+	}));
 }
 
 const BLOCK_TAG = /^(?:div|section|main|article|form|fieldset|Card|LoadingRegion)$/;
@@ -371,8 +342,13 @@ describe("page width source guard", () => {
 	}, 60_000);
 
 	it.each(SHARED_STATES)("gives $component in $file the width of the routes it covers", (state) => {
-		const { frames } = renderedPage(state.file, readSource, state.component);
+		const { frames, nested, centeredErrors } = renderedPage(
+			state.file,
+			readSource,
+			state.component,
+		);
 		const expected = sharedWidthOf(routesOfFile(state.file, PAGE_DIRECTORIES));
+		expect({ nested, centeredErrors }).toEqual({ nested: [], centeredErrors: [] });
 
 		expect([...new Set(frames.map(({ width }) => width))]).toEqual([expected]);
 	});
@@ -447,6 +423,21 @@ describe("page width guard rules", () => {
 	const pageOf = (jsx: string) =>
 		`import { List } from "./list";\n\nexport default function Page() {\n\treturn ${jsx};\n}\n`;
 	const framedLoading = component("Loading", '<div className="page-standard" />');
+	const importing = (names: string, from: string, jsx: string) =>
+		`import { ${names} } from "${from}";\n\nexport default function Page() {\n\treturn ${jsx};\n}\n`;
+	const tabbedPage = component(
+		"SettingsTabbedPage",
+		'<div className="page-standard">{tabs.map((tab) => tab.panel)}</div>',
+	);
+	const placeholder = component("Placeholder", '<div className={cn(frame ?? "page-standard")} />');
+	const pageSkeleton = component(
+		"SettingsPageSkeleton",
+		'<div className={framed ? "page-standard" : undefined} />',
+	);
+	const errorState = component(
+		"AppErrorState",
+		'width === "standard" ? <div className="page-standard" /> : <p />',
+	);
 
 	it.each([
 		["has its width", { "team/page.tsx": pageOf('<div className="page-standard" />') }],
@@ -477,9 +468,46 @@ describe("page width guard rules", () => {
 				"team/page.tsx": `${framedLoading}function Redirect() {\n\treturn redirectWithLocale("/");\n}\n\n${pageOf("<Suspense fallback={<Loading />}><Redirect /></Suspense>").split("\n\n")[1]}`,
 			},
 		],
-	] as [string, Record<string, string>][])("accepts a route that %s", (_name, files) => {
-		expect(routeWidthProblem(PAGE, project(files))).toBeUndefined();
-	});
+		[
+			"has a width in each of its alternative states",
+			{
+				"team/page.tsx": importing(
+					"List",
+					"./list",
+					'missing ? <div className="page-standard" /> : <List />',
+				),
+				"team/list.tsx": component("List", '<div className="page-standard" />'),
+			},
+		],
+		[
+			"loads at its own width, given as a prop",
+			{
+				"today/page.tsx": importing(
+					"Placeholder",
+					"./list",
+					'<Suspense fallback={<Placeholder frame="page-wide" />}><div className="page-wide" /></Suspense>',
+				),
+				"today/list.tsx": placeholder,
+			},
+			"today/page.tsx",
+		],
+		[
+			"has a plain fallback inside its width",
+			{
+				"team/page.tsx": importing(
+					"SettingsPageSkeleton",
+					"./list",
+					'<div className="page-standard"><Suspense fallback={<SettingsPageSkeleton framed={false} />}><p /></Suspense></div>',
+				),
+				"team/list.tsx": pageSkeleton,
+			},
+		],
+	] as [string, Record<string, string>, string?][])(
+		"accepts a route that %s",
+		(_name, files, page = "team/page.tsx") => {
+			expect(routeWidthProblem(`${APP_ROUTES_DIR}/${page}`, project(files))).toBeUndefined();
+		},
+	);
 
 	it.each([
 		["has no width", { "team/page.tsx": pageOf("<p />") }, "no page width"],
@@ -512,12 +540,106 @@ describe("page width guard rules", () => {
 			},
 			"a page width inside",
 		],
+		[
+			"writes its width twice, one inside the other",
+			{
+				"team/page.tsx": pageOf(
+					'<div className="page-standard"><section className="page-standard" /></div>',
+				),
+			},
+			"a page width inside another",
+		],
+		[
+			"wraps a component that brings the width",
+			{
+				"team/page.tsx": importing(
+					"SettingsTabbedPage",
+					"./list",
+					'<div className="page-standard"><SettingsTabbedPage tabs={tabs} /></div>',
+				),
+				"team/list.tsx": tabbedPage,
+			},
+			"a page width inside another",
+		],
+		[
+			"puts a page inside a tab",
+			{
+				"team/page.tsx": importing(
+					"Loading, SettingsTabbedPage",
+					"./list",
+					"<SettingsTabbedPage tabs={[{ panel: <Loading /> }]} />",
+				),
+				"team/list.tsx": `${tabbedPage}\n${framedLoading}`,
+			},
+			"a page width inside another",
+		],
+		[
+			"renders a shared component without its width",
+			{
+				"team/page.tsx": importing(
+					"SettingsPageSkeleton",
+					"./list",
+					'<SettingsPageSkeleton framed={false} label="Loading" />',
+				),
+				"team/list.tsx": pageSkeleton,
+			},
+			"no page width",
+		],
+		[
+			"centers an error through a component outside the route folders",
+			{
+				"team/page.tsx": importing(
+					"TeamError",
+					"./list",
+					'failed ? <TeamError /> : <div className="page-standard" />',
+				),
+				"team/list.tsx": `${component("TeamError", '<AppErrorState variant="error" />')}\n${errorState}`,
+			},
+			"a centered error",
+		],
+		[
+			"loads with the placeholder of a wide route",
+			{
+				"team/page.tsx": importing(
+					"TodayLoading",
+					"./list",
+					'<Suspense fallback={<TodayLoading />}><div className="page-standard" /></Suspense>',
+				),
+				"team/list.tsx": component("TodayLoading", '<div className="page-wide" />'),
+			},
+			"loads as page-wide",
+		],
+		[
+			"loads without its width",
+			{
+				"team/page.tsx": pageOf(
+					'<Suspense fallback={<p />}><div className="page-standard" /></Suspense>',
+				),
+			},
+			"loads without a page width",
+		],
 	] as [string, Record<string, string>, string][])(
 		"reports a route that %s",
 		(_name, files, problem) => {
 			expect(routeWidthProblem(PAGE, project(files))).toContain(problem);
 		},
 	);
+
+	it.each([
+		['<SettingsPageSkeleton framed={false} label="Loading" />', []],
+		['<SettingsPageSkeleton label="Loading" />', ["standard"]],
+		["<TeamError />", []],
+	])("reads the width of a loading or error state that renders %s", (jsx, widths) => {
+		const { frames } = renderedPage(
+			"loading.tsx",
+			project({
+				"loading.tsx": importing("SettingsPageSkeleton, TeamError", "./shared", jsx),
+				"shared.tsx": `${pageSkeleton}\n${component("TeamError", '<AppErrorState variant="error" />')}\n${errorState}`,
+			}),
+		);
+
+		expect(frames.map(({ width }) => width)).toEqual(widths);
+	});
 
 	it("reports both a new user and a listed file that no longer needs its entry", () => {
 		expect(compareWithList(["kept.tsx", "new.tsx"], ["kept.tsx", "moved.tsx"])).toEqual({
