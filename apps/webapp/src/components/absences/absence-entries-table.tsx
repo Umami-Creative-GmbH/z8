@@ -7,6 +7,7 @@ import { useState } from "react";
 import { DataTable, DataTablePagination, DataTableToolbar } from "@/components/data-table-server";
 import type { DataTableFeatures } from "@/components/data-table-server/data-table-features";
 import { Badge } from "@/components/ui/badge";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { formatDateRange, formatDays } from "@/lib/absences/date-utils";
 import { getSickDetailLabel, getSickDetailLabelKey } from "@/lib/absences/sick-details";
 import type { AbsenceWithDays, DayPeriod } from "@/lib/absences/types";
@@ -190,7 +191,8 @@ function AbsenceStatusBadge({ status }: { status: AbsenceWithDays["status"] }) {
 
 function AbsenceDateRangeCell({ absence }: { absence: AbsenceWithDays }) {
 	const { t } = useTranslate();
-	const dateRangeText = formatDateRange(absence.startDate, absence.endDate);
+	const locale = useFormattingLocale();
+	const dateRangeText = formatDateRange(absence.startDate, absence.endDate, locale);
 	const showPeriods = absence.startPeriod !== "full_day" || absence.endPeriod !== "full_day";
 	const startPeriod = formatPeriod(absence.startPeriod, t);
 	const endPeriod = formatPeriod(absence.endPeriod, t);

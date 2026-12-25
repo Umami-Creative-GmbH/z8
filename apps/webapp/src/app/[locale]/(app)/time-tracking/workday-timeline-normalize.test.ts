@@ -22,6 +22,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [
 				{
 					id: "period-1",
@@ -70,6 +71,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [
 				{
 					id: "period-live",
@@ -98,6 +100,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate: { ...selectedDate, todayDateKey: "2026-05-04" },
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [
 				{
 					id: "period-pending",
@@ -138,6 +141,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [
 				{
 					id: "period-unlisted",
@@ -166,6 +170,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [
 				{
 					id: "done",
@@ -278,6 +283,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [
 				{
 					id: "period-manual",
@@ -318,6 +324,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [
 				{
 					id: "period-1",
@@ -344,6 +351,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate: { ...selectedDate, todayDateKey: "2026-05-04" },
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [
 				{
 					id: "period-pending",
@@ -374,6 +382,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [],
 			shifts: [
 				{
@@ -401,6 +410,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "America/New_York",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [],
 			shifts: [
 				{
@@ -430,6 +440,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			timeFormat: "12h",
 			workPeriods: [],
 			shifts: [
@@ -460,6 +471,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [
 				{
 					id: "z-period",
@@ -521,6 +533,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			workPeriods: [],
 			shifts: [],
 			absences: [],
@@ -562,6 +575,7 @@ describe("normalizeWorkdayTimeline", () => {
 			selectedDate,
 			timezone: "Europe/Berlin",
 			organizationTimezone: "Europe/Berlin",
+			locale: "en",
 			timeFormat: "12h",
 			workPeriods: [
 				{

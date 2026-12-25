@@ -37,11 +37,13 @@ export function calculateCarryoverExpiryDate(
  *
  * @param startDate - Start date (Date, DateTime, or YYYY-MM-DD string)
  * @param endDate - End date (Date, DateTime, or YYYY-MM-DD string)
+ * @param locale - The reader's app language
  * @returns Formatted date range string
  */
 export function formatDateRange(
 	startDate: Date | DateTime | string,
 	endDate: Date | DateTime | string,
+	locale: string,
 ): string {
 	// Convert to DateTime if needed
 	const toDateTime = (d: Date | DateTime | string): DateTime => {
@@ -54,8 +56,8 @@ export function formatDateRange(
 		return d;
 	};
 
-	const start = toDateTime(startDate);
-	const end = toDateTime(endDate);
+	const start = toDateTime(startDate).setLocale(locale);
+	const end = toDateTime(endDate).setLocale(locale);
 
 	const startStr = start.toLocaleString({ month: "short", day: "numeric" });
 	const endStr = end.toLocaleString({

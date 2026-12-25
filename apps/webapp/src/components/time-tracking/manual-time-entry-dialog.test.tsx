@@ -47,6 +47,7 @@ const targetContextState = vi.hoisted(() => ({
 // Kilometres are formatted in the app locale.
 vi.mock("next-intl", () => ({ useLocale: () => "en" }));
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => "en" }),
 	useTranslate: () => ({
 		t: (_key: string, fallback: string, params?: Record<string, string>) =>
 			fallback.replace(
@@ -429,10 +430,10 @@ describe("ManualTimeEntryDialog layout", () => {
 		expect(source).toContain("useTimeFormat");
 		expect(source).toContain("formatTimeInZone");
 		expect(source).toMatch(
-			/formatTimeInZone\(\s*result\.data\.adjustedTimes\.clockIn,\s*timezone,\s*false,\s*timeFormat,\s*\)/,
+			/formatTimeInZone\(\s*result\.data\.adjustedTimes\.clockIn,\s*timezone,\s*locale,\s*false,\s*timeFormat,\s*\)/,
 		);
 		expect(source).toMatch(
-			/formatTimeInZone\(\s*result\.data\.adjustedTimes\.clockOut,\s*timezone,\s*false,\s*timeFormat,\s*\)/,
+			/formatTimeInZone\(\s*result\.data\.adjustedTimes\.clockOut,\s*timezone,\s*locale,\s*false,\s*timeFormat,\s*\)/,
 		);
 	});
 
@@ -1001,6 +1002,7 @@ describe("ManualTimeEntryDialog layout", () => {
 			1,
 			"2026-05-12T14:00:00.000Z",
 			"America/New_York",
+			"en",
 			false,
 			"24h",
 		);
@@ -1008,6 +1010,7 @@ describe("ManualTimeEntryDialog layout", () => {
 			2,
 			"2026-05-12T22:00:00.000Z",
 			"America/New_York",
+			"en",
 			false,
 			"24h",
 		);

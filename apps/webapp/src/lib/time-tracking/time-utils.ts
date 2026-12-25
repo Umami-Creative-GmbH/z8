@@ -22,24 +22,6 @@ export function formatDurationWithSeconds(totalSeconds: number | null | undefine
 	return `${hours}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
 }
 
-export function formatDate(dateString: string | Date | DateTime): string {
-	let dt: DateTime;
-
-	if (typeof dateString === "string") {
-		dt = parseISO(dateString, "utc");
-	} else if (dateString instanceof Date) {
-		dt = fromJSDate(dateString, "utc");
-	} else {
-		dt = dateString;
-	}
-
-	return dt.toLocaleString({
-		weekday: "short",
-		month: "short",
-		day: "numeric",
-	});
-}
-
 export function formatTime(dateString: string | Date | DateTime): string {
 	let dt: DateTime;
 

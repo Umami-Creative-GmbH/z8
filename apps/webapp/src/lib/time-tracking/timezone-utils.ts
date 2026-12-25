@@ -73,12 +73,14 @@ export function getMonthRangeInTimezone(
  * Format time in a specific timezone with optional timezone indicator
  * @param date - UTC date from database
  * @param timezone - IANA timezone string (e.g., "America/New_York")
+ * @param locale - The reader's app language
  * @param showIndicator - Whether to append timezone abbreviation (e.g., "EST")
  * @returns Formatted time string (e.g., "09:00" or "09:00 EST")
  */
 export function formatTimeInZone(
 	date: string | Date | DateTime,
 	timezone: string,
+	locale: string,
 	showIndicator = false,
 	timeFormat: TimeFormat = "24h",
 ): string {
@@ -96,7 +98,7 @@ export function formatTimeInZone(
 	const normalizedTimeFormat = normalizeTimeFormat(timeFormat);
 	const time =
 		normalizedTimeFormat === "12h"
-			? inUserTz.toLocaleString(getTimeFormatDateTimeOptions(normalizedTimeFormat))
+			? inUserTz.toLocaleString(getTimeFormatDateTimeOptions(normalizedTimeFormat), { locale })
 			: inUserTz.toFormat("HH:mm");
 
 	if (showIndicator) {
@@ -111,9 +113,14 @@ export function formatTimeInZone(
  * Format date in a specific timezone
  * @param date - UTC date from database
  * @param timezone - IANA timezone string
+ * @param locale - The reader's app language
  * @returns Formatted date string (e.g., "Mon, Jan 15")
  */
-export function formatDateInZone(date: string | Date | DateTime, timezone: string): string {
+export function formatDateInZone(
+	date: string | Date | DateTime,
+	timezone: string,
+	locale: string,
+): string {
 	let dt: DateTime;
 
 	if (typeof date === "string") {
@@ -126,11 +133,7 @@ export function formatDateInZone(date: string | Date | DateTime, timezone: strin
 
 	const inUserTz = dt.setZone(timezone);
 
-	return inUserTz.toLocaleString({
-		weekday: "short",
-		month: "short",
-		day: "numeric",
-	});
+	return inUserTz.toLocaleString({ weekday: "short", month: "short", day: "numeric" }, { locale });
 }
 
 /**

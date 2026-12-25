@@ -55,6 +55,7 @@ describe("workday timeline shifts", () => {
 				employeeId: person.employeeId,
 				organizationId: org.organizationId,
 				timezone,
+				locale: "en",
 				dateParam: SHIFT_DAY,
 			});
 

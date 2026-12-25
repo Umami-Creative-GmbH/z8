@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type * as authSchema from "@/db/auth-schema";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import {
 	meetsSettingsAccess,
 	type SettingsAccess,
@@ -55,6 +56,7 @@ function RecoverOrganizationCard({
 	organization,
 }: Pick<OrganizationDangerZoneCardProps, "organization">) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	const router = useRouter();
 	const [recoverDialogOpen, setRecoverDialogOpen] = useState(false);
 	const [recoverError, setRecoverError] = useState<string | null>(null);
@@ -136,7 +138,7 @@ function RecoverOrganizationCard({
 								<div className="text-sm text-muted-foreground @2xl/main:text-right">
 									<p>{t("organization.delete.permanentDeletionOn", "Permanent deletion on:")}</p>
 									<p className="font-medium">
-										{permanentDeletionDate?.toLocaleString(DateTime.DATETIME_MED)}
+										{permanentDeletionDate?.toLocaleString(DateTime.DATETIME_MED, { locale })}
 									</p>
 								</div>
 							</div>

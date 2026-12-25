@@ -33,6 +33,7 @@ const actions = vi.hoisted(() => ({
 }));
 
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => "en" }),
 	useTranslate: () => ({
 		t: (_key: string, fallback: string, params?: Record<string, string>) =>
 			fallback.replace(/\{(\w+)\}/g, (_, key: string) => params?.[key] ?? `{${key}}`),
