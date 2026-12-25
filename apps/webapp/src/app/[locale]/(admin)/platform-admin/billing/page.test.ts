@@ -45,6 +45,13 @@ describe("platform admin billing page translations", () => {
 		expect(source).not.toContain("allOrgs");
 	});
 
+	it("lets the locale place the euro sign of the monthly recurring revenue", () => {
+		const source = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
+
+		expect(source).toContain("value={formatEuroCurrency(mrrCents, locale)}");
+		expect(source).not.toMatch(/€\$?\{/);
+	});
+
 	it("labels the sync action column for screen readers", () => {
 		const source = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
 

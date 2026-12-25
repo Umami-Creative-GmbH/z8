@@ -11,6 +11,7 @@ import { DateTime } from "luxon";
 import { connection } from "next/server";
 import { getLocale } from "next-intl/server";
 import { Suspense } from "react";
+import { formatEuroCurrency } from "@/components/billing/format-euro-currency";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -27,7 +28,7 @@ import { db } from "@/db";
 import { member, organization, user } from "@/db/auth-schema";
 import { subscription } from "@/db/schema";
 import { env } from "@/env";
-import { formatEuroAmount, monthlyRecurringRevenueCents } from "@/lib/billing/seat-prices";
+import { monthlyRecurringRevenueCents } from "@/lib/billing/seat-prices";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 import { cn } from "@/lib/utils";
 import { getTranslate } from "@/tolgee/server";
@@ -217,7 +218,7 @@ async function BillingStats() {
 		<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
 			<StatCard
 				title={t("admin:admin.billing.metrics.mrr", "MRR")}
-				value={`€${formatEuroAmount(mrrCents, locale)}`}
+				value={formatEuroCurrency(mrrCents, locale)}
 				description={t(
 					"admin:admin.billing.metrics.mrrDescription",
 					"Monthly recurring revenue",
