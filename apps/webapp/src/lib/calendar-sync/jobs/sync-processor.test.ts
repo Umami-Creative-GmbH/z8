@@ -8,6 +8,7 @@ import {
 	employee,
 	syncedAbsence,
 } from "@/db/schema";
+import type { CalendarSyncSettings } from "../organization-settings";
 import { generateZ8EventId } from "../providers/base";
 
 const mocks = vi.hoisted(() => {
@@ -127,6 +128,8 @@ const settings = {
 	icsFeedsEnabled: true,
 	teamIcsFeedsEnabled: true,
 	autoSyncOnApproval: true,
+	eventTitleTemplate: null,
+	eventDescriptionTemplate: null,
 };
 
 const absenceRow = {
@@ -390,10 +393,62 @@ describe("processCalendarSyncJob", () => {
 				{ eq: [absenceEntry.organizationId, "org-1"] },
 				{ eq: [absenceEntry.employeeId, "employee-1"] },
 				{ eq: [absenceCategory.organizationId, "org-1"] },
+				{ eq: [employee.organizationId, "org-1"] },
 			],
 		});
 		expect(mocks.getCalendarTokens).not.toHaveBeenCalled();
 		expect(mocks.getCalendarProvider).not.toHaveBeenCalled();
+	});
+
+	describe.each(["create", "update"] as const)("event text on %s (#2473)", (action) => {
+		const updateEvent = vi.fn();
+
+		async function syncedEvent(templates: Partial<CalendarSyncSettings>) {
+			updateEvent.mockReturnValue(Effect.succeed(undefined));
+			mocks.getCalendarProvider.mockReturnValue({ createEvent: mocks.createEvent, updateEvent });
+			mocks.calendarConnectionFindMany.mockResolvedValue([connection]);
+			mocks.loadCalendarSyncSettings.mockResolvedValue({ ...settings, ...templates });
+			mocks.selectRows = [
+				{ ...absenceRow, absence: { ...absenceRow.absence, notes: "Knee surgery" } },
+			];
+			if (action === "update") {
+				mocks.syncedAbsenceFindFirst.mockResolvedValue({
+					id: "sync-1",
+					externalEventId: "external-event-1",
+					syncStatus: "synced",
+				});
+			}
+
+			await expect(processCalendarSyncJob({ ...job, action })).resolves.toMatchObject({
+				success: true,
+			});
+			const send = action === "create" ? mocks.createEvent : updateEvent;
+			expect(send).toHaveBeenCalledOnce();
+			return send.mock.calls[0]?.[2];
+		}
+
+		it("follows the organization's templates and leaves the note out", async () => {
+			const event = await syncedEvent({
+				eventTitleTemplate: "{employeeName}: {categoryName}",
+				eventDescriptionTemplate: "{categoryName} is {status}",
+			});
+
+			expect(event).toMatchObject({
+				title: "Ada Lovelace: Vacation",
+				description: "Vacation is approved",
+			});
+			expect(JSON.stringify(event)).not.toContain("Knee surgery");
+		});
+
+		it("uses neutral defaults instead of the note without templates", async () => {
+			const event = await syncedEvent({});
+
+			expect(event).toMatchObject({
+				title: "Out of Office - Vacation",
+				description: "Absence recorded in Z8",
+			});
+			expect(JSON.stringify(event)).not.toContain("Knee surgery");
+		});
 	});
 
 	it("includes organization context in failure logs", async () => {

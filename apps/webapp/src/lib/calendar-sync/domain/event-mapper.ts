@@ -17,9 +17,9 @@ export interface EventMappingOptions {
 	organizationName?: string;
 	employeeName?: string;
 	/** Template for event title. Supports: {categoryName}, {employeeName}, {status} */
-	titleTemplate?: string;
-	/** Template for event description */
-	descriptionTemplate?: string;
+	titleTemplate?: string | null;
+	/** Template for the description of events in a connected calendar. Supports the same variables. */
+	descriptionTemplate?: string | null;
 	/**
 	 * For team feeds: names the employee and says only that they are absent. The
 	 * category and the note can reveal health details, and a feed address works for
@@ -52,7 +52,8 @@ function applyTemplate(template: string, variables: Record<string, string>): str
 // ============================================
 
 /**
- * Map a Z8 absence to a calendar event for pushing to external calendar
+ * Map a Z8 absence to a calendar event for pushing to external calendar. The absence note stays
+ * out of it: it can contain health details, and colleagues may be able to read the calendar.
  */
 export function mapAbsenceToCalendarEvent(
 	absence: AbsenceWithCategory,
@@ -64,10 +65,11 @@ export function mapAbsenceToCalendarEvent(
 		status: absence.status,
 	};
 
-	const title = applyTemplate(options.titleTemplate ?? DEFAULT_TITLE_TEMPLATE, variables);
-	const description = options.descriptionTemplate
-		? applyTemplate(options.descriptionTemplate, variables)
-		: (absence.notes ?? DEFAULT_DESCRIPTION_TEMPLATE);
+	const title = applyTemplate(options.titleTemplate || DEFAULT_TITLE_TEMPLATE, variables);
+	const description = applyTemplate(
+		options.descriptionTemplate || DEFAULT_DESCRIPTION_TEMPLATE,
+		variables,
+	);
 
 	// Parse dates from YYYY-MM-DD strings
 	const startDate = new Date(absence.startDate);
@@ -104,7 +106,7 @@ export function mapAbsenceToICSEvent(
 	const summary = applyTemplate(
 		options.includeEmployeeName
 			? TEAM_FEED_TITLE_TEMPLATE
-			: (options.titleTemplate ?? DEFAULT_TITLE_TEMPLATE),
+			: options.titleTemplate || DEFAULT_TITLE_TEMPLATE,
 		variables,
 	);
 
