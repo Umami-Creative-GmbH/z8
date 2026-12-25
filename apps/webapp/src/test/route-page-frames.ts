@@ -26,7 +26,7 @@ export interface FallbackFrames {
 
 export interface RenderedPage {
 	frames: PageFrame[];
-	/** Files that put a page width inside another one. */
+	/** Files that put a page width inside another one, once loaded or in a fallback. */
 	nested: string[];
 	/** Files that render `AppErrorState` without a page width, which centers it. */
 	centeredErrors: string[];
@@ -375,10 +375,10 @@ function renderedComponent({ file, name }: Component, read: ReadSource): Rendere
 				passesChildren: false,
 			})),
 		],
-		scopes: loadedTags
+		scopes: tags
 			.filter((tag) => pageWidthsIn(attributeValue(tag.attributes, "className")).length > 0)
 			.map((tag) => scopeOf(tag.start, tag.end, tag)),
-		centersError: loadedTags.some((tag) => tag.tag === "AppErrorState" && isUnframedCall(tag)),
+		centersError: tags.some((tag) => tag.tag === "AppErrorState" && isUnframedCall(tag)),
 		fallbacks: fallbacks.map(({ tag, start, end }) => ({
 			fallback: scopeOf(start, end),
 			content: scopeOf(tag.contentStart, tag.end),
@@ -454,6 +454,19 @@ function renderPage(entry: Component, read: ReadSource): RenderedPage {
 		if (own.centersError) page.centeredErrors.push(file);
 		const framed = [...own.scopes, ...own.calls.filter((call) => framesChildren(call, read))];
 		if (framed.some((scope) => framesOf(scope, file, read).length > 0)) page.nested.push(file);
+		for (const { fallback } of own.fallbacks) {
+			if (
+				fallback.contains.some(
+					(call) => framesChildren(call, read) && framesOf(call, file, read).length > 0,
+				)
+			)
+				page.nested.push(file);
+			for (const call of fallback.contains.filter(({ isUnframed }) => !isUnframed)) {
+				const loading = renderedPage(call.file, read, call.name);
+				page.nested.push(...loading.nested);
+				page.centeredErrors.push(...loading.centeredErrors);
+			}
+		}
 		page.fallbacks.push(
 			...own.fallbacks.map(({ fallback, content }) => ({
 				file,

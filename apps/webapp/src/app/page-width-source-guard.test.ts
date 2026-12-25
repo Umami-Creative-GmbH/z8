@@ -610,6 +610,42 @@ describe("page width guard rules", () => {
 			"loads as page-wide",
 		],
 		[
+			"nests its width while it loads",
+			{
+				"team/page.tsx": importing(
+					"Loading",
+					"./list",
+					'<Suspense fallback={<Loading />}><div className="page-standard" /></Suspense>',
+				),
+				"team/list.tsx": component(
+					"Loading",
+					'<div className="page-standard"><div className="page-standard" /></div>',
+				),
+			},
+			"a page width inside another",
+		],
+		[
+			"nests its width in a fallback written in place",
+			{
+				"team/page.tsx": pageOf(
+					'<Suspense fallback={<div className="page-standard"><p className="page-standard" /></div>}><div className="page-standard" /></Suspense>',
+				),
+			},
+			"a page width inside another",
+		],
+		[
+			"loads with a centered error",
+			{
+				"team/page.tsx": importing(
+					"TeamError",
+					"./list",
+					'<div className="page-standard"><Suspense fallback={<TeamError />}><p /></Suspense></div>',
+				),
+				"team/list.tsx": `${component("TeamError", '<AppErrorState variant="error" />')}\n${errorState}`,
+			},
+			"a centered error",
+		],
+		[
 			"loads without its width",
 			{
 				"team/page.tsx": pageOf(
