@@ -46,7 +46,7 @@ async function PayrollWorkBalanceContent({ params }: PayrollWorkBalancePageProps
 
 function PayrollWorkBalanceLoading() {
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<EmployeeBalanceLoadingHeading />
 			<LoadingRegion
 				label={{

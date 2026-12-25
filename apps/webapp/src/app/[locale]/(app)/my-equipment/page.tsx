@@ -28,7 +28,7 @@ async function PersonalEquipmentContent({ searchParams }: Props = {}) {
 		Array.isArray(requested) ? requested[0] : requested,
 	);
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			{result.success ? (
 				<PersonalEquipment
 					data={result.data}

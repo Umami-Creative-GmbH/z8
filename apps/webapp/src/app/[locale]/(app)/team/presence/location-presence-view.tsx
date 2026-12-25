@@ -49,9 +49,9 @@ export function LocationPresenceView({
 		return children;
 	}
 	return (
-		<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<PageHeader title={t("team.presence.title", "Who is in")} />
-			<div className="space-y-3 rounded-lg border bg-card p-6 text-sm">
+			<div className="max-w-2xl space-y-3 rounded-lg border bg-card p-6 text-sm">
 				<p role="status">
 					{t(
 						"team.presence.scopeChanged",

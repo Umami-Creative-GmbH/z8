@@ -183,22 +183,27 @@ export function ExpenseSummaryList({ items }: { items: ExpenseSummary[] }) {
 					{item.receipts.length > 0 && (
 						<ul className="mt-2 flex flex-wrap gap-2 text-sm">
 							{item.receipts.map((receipt) => (
-								<li key={receipt.id} className="flex items-center gap-1">
+								<li
+									key={receipt.id}
+									className="flex min-w-0 items-center gap-1"
+								>
 									<IconFileText
 										aria-hidden="true"
-										className="size-4 text-muted-foreground"
+										className="size-4 shrink-0 text-muted-foreground"
 									/>
 									{receipt.href ? (
 										<a
 											href={receipt.href}
 											target="_blank"
 											rel="noopener noreferrer"
-											className="text-primary underline underline-offset-4 hover:text-primary/80"
+											className="min-w-0 break-all text-primary underline underline-offset-4 hover:text-primary/80"
 										>
 											{receipt.fileName}
 										</a>
 									) : (
-										<span>{receipt.fileName}</span>
+										<span className="min-w-0 break-all">
+											{receipt.fileName}
+										</span>
 									)}
 								</li>
 							))}

@@ -73,7 +73,7 @@ export async function TeamAbsencesPageContent({ searchParams }: TeamAbsencesPage
 
 	if (!currentEmployee) {
 		return (
-			<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+			<div className="page-standard flex flex-1 flex-col gap-6">
 				<PageHeader title={title} />
 				<NoEmployeeError feature={t("team.absences.feature", "manage team absences")} />
 			</div>
@@ -126,7 +126,7 @@ export async function TeamAbsencesPageContent({ searchParams }: TeamAbsencesPage
 	]);
 
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<div>
 				<h1 className="text-pretty text-2xl font-semibold">{title}</h1>
 				<p className="text-muted-foreground">{description}</p>
@@ -171,7 +171,7 @@ export async function TeamAbsencesPageContent({ searchParams }: TeamAbsencesPage
 
 function TeamAbsencesPageLoading() {
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<div className="space-y-2">
 				<TeamAbsencesHeading />
 				<Skeleton className="h-5 w-full max-w-2xl" />

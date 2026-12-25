@@ -63,7 +63,7 @@ function TravelExpenseDecisionHistory({ data }: { data: TravelExpenseClaimDetail
 				: "created";
 	const stateOf = (step: typeof lastStep) => (step === lastStep && !pending ? "current" : "done");
 	return (
-		<Card className="min-w-0 shadow-none">
+		<Card layout="split" className="shadow-none">
 			<CardHeader>
 				<h2 className="font-semibold leading-none">
 					{t("travelExpenses.detail.history", "Decision history")}
@@ -264,7 +264,7 @@ function LegacyClaimEvidence({
 	const { claim } = data;
 	return (
 		<>
-			<Card className="min-w-0 shadow-none">
+			<Card layout="split" className="shadow-none">
 				<CardHeader>
 					<p className="text-sm text-muted-foreground">
 						{t("travelExpenses.detail.earlierClaim", "Earlier claim")}
@@ -275,7 +275,7 @@ function LegacyClaimEvidence({
 					</h2>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<dl className="grid min-w-0 gap-6 sm:grid-cols-2">
+					<dl className="grid min-w-0 gap-6 @xl/main:grid-cols-2">
 						<div className="min-w-0">
 							<dt className="text-sm text-muted-foreground">
 								{t("travelExpenses.list.amount", "Amount")}
@@ -332,7 +332,7 @@ function LegacyClaimEvidence({
 				<LegacyDraftConversionPanel claimId={claim.id} />
 			)}
 			{claim.status === "approved" && (
-				<SettlementPanel source={{ type: "legacy_claim", id: claim.id }} />
+				<SettlementPanel source={{ type: "legacy_claim", id: claim.id }} layout="split" />
 			)}
 		</>
 	);
@@ -342,7 +342,7 @@ function LegacyClaimReceipts({ data }: { data: TravelExpenseClaimDetailData }) {
 	const { t } = useTranslate();
 	const { claim } = data;
 	return (
-		<Card className="min-w-0 shadow-none">
+		<Card layout="split" className="shadow-none">
 			<CardHeader>
 				<h2 className="font-semibold leading-none">
 					{t("travelExpenses.detail.receipts", "Receipts")}

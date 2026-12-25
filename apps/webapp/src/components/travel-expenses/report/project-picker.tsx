@@ -379,7 +379,7 @@ export function ItemProjectField({
 				onValueChange={(value) => void change(value)}
 				disabled={saving}
 			>
-				<SelectTrigger id={id} className="w-full">
+				<SelectTrigger id={id} className="w-full max-w-md">
 					<SelectValue />
 				</SelectTrigger>
 				<SelectContent>
@@ -479,7 +479,7 @@ export function TripProjectField({
 				onValueChange={(value) => void change(value)}
 				disabled={saving}
 			>
-				<SelectTrigger id={id} className="w-full">
+				<SelectTrigger id={id} className="w-full max-w-md">
 					<SelectValue />
 				</SelectTrigger>
 				<SelectContent>

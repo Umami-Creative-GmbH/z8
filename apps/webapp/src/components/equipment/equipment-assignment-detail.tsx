@@ -72,7 +72,7 @@ function AssignmentFacts({
 	return (
 		<Card className="gap-4">
 			<CardContent className="space-y-5">
-				<dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm @3xl/main:grid-cols-3">
+				<dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm @3xl/main:grid-cols-3 @7xl/main:grid-cols-4">
 					<Fact
 						label={t(
 							"settings.equipment.custody.issuedQuantity",

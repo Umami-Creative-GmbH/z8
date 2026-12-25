@@ -16,7 +16,7 @@ describe("PayrollLoading", () => {
 
 	it.each([
 		[null, "page-wide"],
-		["work-balances", "page-frame"],
+		["work-balances", "page-standard"],
 	])("has the width of the route it stands in for (segment %s)", (current, width) => {
 		segment.current = current;
 		render(<PayrollLoading />);

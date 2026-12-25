@@ -80,7 +80,7 @@ export function MileageItemFields({
 
 			<form.Field name="route">
 				{(field) => (
-					<TFormItem>
+					<TFormItem className="max-w-2xl">
 						<TFormLabel hasError={!!fieldError("route")}>
 							{t("travelExpenses.report.mileage.fields.route", "Route")}
 						</TFormLabel>
@@ -140,7 +140,7 @@ export function MileageItemFields({
 
 			<form.Field name="accountingReference">
 				{(field) => (
-					<TFormItem>
+					<TFormItem className="max-w-md">
 						<TFormLabel hasError={!!fieldError("accountingReference")}>
 							{t(
 								"travelExpenses.report.fields.accountingReference",

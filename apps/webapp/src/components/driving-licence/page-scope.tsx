@@ -17,7 +17,7 @@ export function DrivingLicencePageTitle({ kind }: { kind: DrivingLicencePageKind
 export function DrivingLicencePageLoading({ kind }: { kind: DrivingLicencePageKind }) {
 	const { t } = useTranslate();
 	return (
-		<div aria-busy="true" className="page-frame space-y-4">
+		<div aria-busy="true" className="page-standard space-y-4">
 			<PageHeader title={<DrivingLicencePageTitle kind={kind} />} />
 			<p role="status" className="text-sm text-muted-foreground">
 				{t(

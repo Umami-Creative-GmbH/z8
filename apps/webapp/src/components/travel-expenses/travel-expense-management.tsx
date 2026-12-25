@@ -52,7 +52,7 @@ export function TravelExpenseManagement({
 	}, []);
 	if (!matches)
 		return (
-			<div className="page-frame space-y-4">
+			<div className="page-standard space-y-4">
 				<PageHeader title={t("travelExpenses.title", "Travel Expenses")} />
 				<p role="status">
 					{t(
@@ -87,7 +87,7 @@ function TravelExpenseWorkspace({
 	const { t } = useTranslate();
 
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<PageHeader
 				title={t("travelExpenses.title", "Travel Expenses")}
 				description={t(
@@ -97,7 +97,7 @@ function TravelExpenseWorkspace({
 			/>
 			<section
 				aria-label={t("travelExpenses.workspace.create", "Create an expense report")}
-				className="grid gap-3 sm:grid-cols-3"
+				className="card-grid [--card-grid-min:16rem]"
 			>
 				<NewReceiptExpenseButton />
 				<NewMileageExpenseButton />
@@ -115,7 +115,7 @@ function TravelExpenseWorkspace({
 			{banners && (
 				<aside
 					aria-label={t("travelExpenses.workspace.otherWork", "Review and finance")}
-					className="grid gap-3 lg:grid-cols-2"
+					className="grid gap-3 @4xl/main:grid-cols-2"
 				>
 					{banners}
 				</aside>

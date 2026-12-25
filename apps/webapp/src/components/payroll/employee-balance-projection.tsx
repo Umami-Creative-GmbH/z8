@@ -21,7 +21,7 @@ export function EmployeeBalanceProjection({
 	return (
 		<section
 			aria-label={t("settings.employees.workBalance.current", "Current work balance")}
-			className="flex flex-wrap items-center justify-between gap-5 rounded-lg border bg-card p-5 sm:p-6"
+			className="flex flex-wrap items-center gap-x-12 gap-y-5 rounded-lg border bg-card p-5 sm:p-6"
 		>
 			<div className="space-y-1">
 				<h2 className="text-sm text-muted-foreground">

@@ -428,7 +428,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/travel-expenses/page.tsx",
 		fallbackComponent: "TravelExpensesPageLoading",
 		contentComponent: "TravelExpensesPageContent",
-		fallbackFrameClass: "@container/main page-frame flex flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading travel expenses",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -439,7 +439,7 @@ const SHELL_WORK_QUEUE = [
 		fallbackAriaLabel: "Loading your requests",
 		resolvedComponentFile: "src/app/[locale]/(app)/my-requests/my-requests-client.tsx",
 		resolvedComponent: "MyRequestsClient",
-		resolvedOuterFrameClass: "@container/main page-frame flex flex-1 flex-col gap-6",
+		resolvedOuterFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		requiresSynchronousDefaultExport: true,
 	},
 	{
@@ -673,7 +673,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/absences/page.tsx",
 		fallbackComponent: "AbsencesPageLoading",
 		contentComponent: "AbsencesPageContent",
-		fallbackFrameClass: "@container/main page-frame flex flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading absences",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -681,7 +681,7 @@ const SHELL_WORK_QUEUE = [
 		file: "src/app/[locale]/(app)/works-council/page.tsx",
 		fallbackComponent: "WorksCouncilPageLoading",
 		contentComponent: "WorksCouncilPageContent",
-		fallbackFrameClass: "page-frame flex flex-1 flex-col gap-6",
+		fallbackFrameClass: "page-standard flex flex-1 flex-col gap-6",
 		fallbackAriaLabel: "Loading Works Council portal",
 		requiresSynchronousDefaultExport: true,
 	},
@@ -1069,13 +1069,217 @@ const PEOPLE_SETTINGS_ROUTES: readonly PageWidthContract[] = [
 
 const APP_ROUTES = "src/app/[locale]/(app)";
 
+type AppSource = readonly [file: string, component: string];
+
+const appSource = ([file, component]: AppSource): PageWidthSource => ({
+	file: file.startsWith("src/") ? file : `${APP_ROUTES}/${file}`,
+	component,
+});
+
+/** An app route on the standard width: its fallback, then every loaded state with a frame. */
+const appRoute = (
+	fallback: AppSource,
+	...loaded: readonly [AppSource, ...AppSource[]]
+): PageWidthContract => ({
+	width: "page-standard",
+	fallback: appSource(fallback),
+	loaded: loaded.map(appSource) as [PageWidthSource, ...PageWidthSource[]],
+});
+
+const EQUIPMENT_LOADING = [
+	"src/components/equipment/equipment-loading.tsx",
+	"EquipmentLoading",
+] as const;
+const DRIVING_LICENCE_LOADING = [
+	"src/components/driving-licence/page-scope.tsx",
+	"DrivingLicencePageLoading",
+] as const;
+
+const TEAM_CONTRACTS: readonly PageWidthContract[] = [
+	appRoute(
+		["team/team-directory-feedback.tsx", "TeamDirectoryLoading"],
+		["team/team-directory.tsx", "TeamDirectory"],
+		["team/team-directory-records.tsx", "TeamDirectoryRecords"],
+	),
+	appRoute(
+		["team/absences/page.tsx", "TeamAbsencesPageLoading"],
+		["team/absences/page.tsx", "TeamAbsencesPageContent"],
+	),
+	appRoute(
+		["team/driving/page.tsx", "TeamDrivingLoading"],
+		["team/driving/page.tsx", "TeamDrivingContent"],
+	),
+	appRoute(DRIVING_LICENCE_LOADING, [
+		"src/components/driving-licence/role-tabs.tsx",
+		"DrivingLicenceTeamTabs",
+	]),
+	appRoute(DRIVING_LICENCE_LOADING, [
+		"team/driving-licence/[employee]/page.tsx",
+		"DrivingLicenceCheckContent",
+	]),
+	appRoute(
+		["team/period-submissions/period-submissions-client.tsx", "PeriodSubmissionsLoading"],
+		["team/period-submissions/period-submissions-client.tsx", "PeriodSubmissionsClient"],
+		["team/period-submissions/period-submissions-client.tsx", "Workspace"],
+	),
+	// The layout frames the loading state and every loaded state.
+	appRoute(
+		["team/presence/location-selection.tsx", "SelectionLayout"],
+		["team/presence/location-selection.tsx", "SelectionLayout"],
+	),
+	appRoute(
+		["team/presence/[locationId]/location-presence-loading.tsx", "LocationPresenceLoading"],
+		["team/presence/[locationId]/page.tsx", "LocationPresencePageContent"],
+		["team/presence/location-presence-view.tsx", "LocationPresenceView"],
+	),
+];
+
+/** Lists and detail pages outside settings (#2401). */
+const LIST_AND_DETAIL_CONTRACTS: readonly PageWidthContract[] = [
+	...TEAM_CONTRACTS,
+	{
+		width: "page-standard",
+		// Next shows it before any page below `/team`.
+		fallback: appSource(["team/loading.tsx", "TeamLoading"]),
+		loaded: TEAM_CONTRACTS.flatMap(({ loaded }) => loaded) as [
+			PageWidthSource,
+			...PageWidthSource[],
+		],
+	},
+	appRoute(
+		["absences/page.tsx", "AbsencesPageLoading"],
+		["absences/page.tsx", "AbsencesPageContent"],
+	),
+	appRoute(
+		["src/components/shells/neutral-page-loading.tsx", "NeutralPageLoading"],
+		["approvals/inbox/approval-inbox-gate.tsx", "ApprovalInboxGate"],
+		["approvals/inbox/approval-inbox-view.tsx", "ApprovalInboxPanels"],
+		["approvals/inbox/components/approval-inbox-loading-state.tsx", "ApprovalInboxLoadingState"],
+		["approvals/inbox/components/approval-inbox-error-state.tsx", "ApprovalInboxErrorState"],
+	),
+	appRoute(
+		["approvals/deputy-decisions/[absenceId]/page.tsx", "DeputyDecisionsLoading"],
+		["approvals/deputy-decisions/[absenceId]/deputy-decisions-view.tsx", "DeputyDecisionsView"],
+	),
+	appRoute(
+		[
+			"approvals/review/[organizationId]/[kind]/[id]/approval-review-view.tsx",
+			"ApprovalReviewLoading",
+		],
+		[
+			"approvals/review/[organizationId]/[kind]/[id]/approval-review-view.tsx",
+			"ApprovalReviewOutcome",
+		],
+	),
+	appRoute(
+		["billable-time/hand-off/page.tsx", "BillableHandOffLoading"],
+		["billable-time/hand-off/page.tsx", "BillableHandOffPageContent"],
+	),
+	appRoute(
+		[
+			"src/components/compliance-command-center/compliance-command-center-page.tsx",
+			"CompliancePageLoading",
+		],
+		[
+			"src/components/compliance-command-center/compliance-command-center-page.tsx",
+			"ComplianceCommandCenterPage",
+		],
+	),
+	appRoute(DRIVING_LICENCE_LOADING, ["driving-licence/page.tsx", "MyDrivingLicenceContent"]),
+	appRoute(
+		EQUIPMENT_LOADING,
+		["equipment/page.tsx", "EquipmentContent"],
+		["equipment/assignments/[assignmentId]/page.tsx", "AssignmentContent"],
+		["equipment/items/[itemId]/page.tsx", "ItemContent"],
+	),
+	appRoute(
+		["src/components/equipment/equipment-employee-loading.tsx", "EquipmentEmployeeLoading"],
+		["equipment/employees/[employeeId]/page.tsx", "EquipmentEmployeeContent"],
+	),
+	appRoute(
+		["src/components/equipment/equipment-personal-loading.tsx", "EquipmentPersonalLoading"],
+		["my-equipment/page.tsx", "PersonalEquipmentContent"],
+	),
+	appRoute(
+		["my-documents/page.tsx", "MyDocumentsLoading"],
+		["my-documents/page.tsx", "MyDocumentsContent"],
+	),
+	appRoute(
+		["my-requests/page.tsx", "MyRequestsPageLoading"],
+		["my-requests/page.tsx", "MyRequestsPageContent"],
+		["my-requests/my-requests-client.tsx", "MyRequestsClient"],
+	),
+	appRoute(
+		["payroll/work-balances/page.tsx", "PayrollWorkBalancesLoading"],
+		["payroll/work-balances/work-balances-view.tsx", "WorkBalancesView"],
+	),
+	appRoute(
+		["payroll/work-balances/[employeeId]/page.tsx", "PayrollWorkBalanceLoading"],
+		["src/components/payroll/employee-balance-workspace.tsx", "EmployeeBalanceWorkspace"],
+		["src/components/payroll/employee-balance-workspace.tsx", "EmployeeBalanceArrival"],
+	),
+	appRoute(
+		["personnel-files/page.tsx", "PersonnelFilesLoading"],
+		["src/components/personnel-file/personnel-files-workspace.tsx", "PersonnelFilesWorkspace"],
+	),
+	appRoute(
+		["personnel-files/[employeeId]/page.tsx", "PersonnelFileLoading"],
+		["src/components/personnel-file/employee-file-workspace.tsx", "EmployeeFileWorkspace"],
+	),
+	appRoute(
+		["personnel-files/document-requests/page.tsx", "DocumentRequestsLoading"],
+		["src/components/personnel-file/document-requests-workspace.tsx", "DocumentRequestsWorkspace"],
+	),
+	appRoute(
+		["personnel-files/due-for-deletion/page.tsx", "DueForDeletionLoading"],
+		["personnel-files/due-for-deletion/page.tsx", "DueForDeletionContent"],
+	),
+	appRoute(
+		["personnel-files/payslip-batches/page.tsx", "PayslipBatchesLoading"],
+		["personnel-files/payslip-batches/page.tsx", "PayslipBatchesContent"],
+		["src/components/personnel-file/payslip-batches-scope.tsx", "PayslipBatchesScope"],
+	),
+	appRoute(
+		["personnel-files/payslip-batches/[batchId]/page.tsx", "PayslipBatchLoading"],
+		["personnel-files/payslip-batches/[batchId]/page.tsx", "PayslipBatchContent"],
+	),
+	appRoute(
+		["personnel-files/sick-leave/page.tsx", "SickLeaveLoading"],
+		["personnel-files/sick-leave/page.tsx", "SickLeaveContent"],
+	),
+	appRoute(
+		["travel-expenses/page.tsx", "TravelExpensesPageLoading"],
+		["travel-expenses/page.tsx", "TravelExpensesPageContent"],
+		["src/components/travel-expenses/travel-expense-management.tsx", "TravelExpenseManagement"],
+		["src/components/travel-expenses/travel-expense-management.tsx", "TravelExpenseWorkspace"],
+	),
+	// These two pages frame their fallback and content together.
+	appRoute(
+		["travel-expenses/[claimId]/page.tsx", "TravelExpenseClaimPage"],
+		["travel-expenses/[claimId]/page.tsx", "TravelExpenseClaimPage"],
+	),
+	appRoute(
+		["travel-expenses/finance/page.tsx", "TravelExpenseFinancePage"],
+		["travel-expenses/finance/page.tsx", "TravelExpenseFinancePage"],
+	),
+	appRoute(
+		["travel-expenses/reports/[reportId]/page.tsx", "TravelExpenseReportPage"],
+		["travel-expenses/reports/[reportId]/page.tsx", "ReportContent"],
+	),
+	appRoute(
+		["works-council/page.tsx", "WorksCouncilPageLoading"],
+		["src/components/works-council/works-council-dashboard.tsx", "WorksCouncilDashboard"],
+	),
+];
+
 const PAGE_WIDTH_CONTRACTS: readonly PageWidthContract[] = [
 	...ENTERPRISE_AND_EXPORT_CONTRACTS,
 	...OPERATIONAL_SETTINGS_CONTRACTS,
 	...PEOPLE_SETTINGS_ROUTES,
+	...LIST_AND_DETAIL_CONTRACTS,
 	{
 		// The fallback of the notifications layout's translation boundary (#2424).
-		width: "page-frame",
+		width: "page-standard",
 		fallback: {
 			file: "src/components/shells/neutral-page-loading.tsx",
 			component: "NeutralPageLoading",
@@ -1648,8 +1852,8 @@ function pageWidthsOf(source: string, component: string): string[] {
 		.map((openingTag) =>
 			/\swidth="standard"/.test(withoutExpressions(openingTag)) ? "page-standard" : "page-frame",
 		);
-	// Without a `frame`, whose class counts as an own frame, it uses the old page frame.
-	const neutralFrames = [...body.matchAll(/<NeutralPageLoading\s*\/>/g)].map(() => "page-frame");
+	// Without a `frame`, whose class counts as an own frame, it uses the standard width.
+	const neutralFrames = [...body.matchAll(/<NeutralPageLoading\s*\/>/g)].map(() => "page-standard");
 	return [...new Set([...ownFrames, ...sharedFrames, ...neutralFrames])].sort();
 }
 

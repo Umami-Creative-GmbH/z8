@@ -235,7 +235,7 @@ function SickLeaveRecord(props: SickLeaveOverviewProps) {
 		>
 			<section
 				aria-label={t("common.filters", "Filters")}
-				className="grid gap-4 border-b p-4 sm:grid-cols-2 xl:grid-cols-4"
+				className="grid gap-4 border-b p-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-4"
 			>
 				<FilterField
 					label={t("settings.personnelFiles.sickLeave.filters.from", "From")}

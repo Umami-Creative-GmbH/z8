@@ -10,6 +10,7 @@ export default function WorkspaceNotFound() {
 		<AppErrorState
 			variant="not-found"
 			recovery="workspace"
+			width="standard"
 			headingLevel={appPageOwnsHeading(pathname) ? 1 : 2}
 			titleKey="errors.notFound.title"
 			titleDefault="Page not found"

@@ -98,7 +98,7 @@ export function ExpiringDocumentsCard({
 	} | null>(null);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2 className="flex flex-wrap items-center gap-2">

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ComplianceText } from "@/lib/compliance-command-center/types";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import { renderComplianceText } from "./localized-text";
@@ -30,35 +31,38 @@ export function CoverageFooter({
 	const refreshedLabel = formatRefreshedUtc(refreshedAt);
 
 	return (
-		<section
-			aria-labelledby="compliance-coverage"
-			className="space-y-3 rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground"
-		>
-			<h2 id="compliance-coverage" className="text-lg font-semibold text-foreground text-balance">
-				{t("compliance.commandCenter.coverage.title", "Coverage")}
-			</h2>
-			{children}
-			<p>
-				{t("compliance.commandCenter.footer.lastRefreshed", "Last refreshed: {time}", {
-					time: refreshedLabel,
-				})}
-			</p>
-			<time className="sr-only" dateTime={refreshedAt}>
-				{refreshedLabel}
-			</time>
-			<p>
-				{t(
-					"compliance.commandCenter.footer.refreshMeaning",
-					"Refresh reloads recorded signals; it does not reevaluate findings under a new policy.",
-				)}
-			</p>
-			<ul className="space-y-1">
-				{notes.map((note) => (
-					<li className="break-words" key={typeof note === "string" ? note : note.key}>
-						{renderComplianceText(t, note)}
-					</li>
-				))}
-			</ul>
+		<section aria-labelledby="compliance-coverage">
+			<Card layout="split" className="bg-muted/30 text-sm shadow-none">
+				<CardHeader>
+					<CardTitle as="h2" className="text-base" id="compliance-coverage">
+						{t("compliance.commandCenter.coverage.title", "Coverage")}
+					</CardTitle>
+				</CardHeader>
+				<CardContent className="space-y-3 text-muted-foreground">
+					{children}
+					<p>
+						{t("compliance.commandCenter.footer.lastRefreshed", "Last refreshed: {time}", {
+							time: refreshedLabel,
+						})}
+					</p>
+					<time className="sr-only" dateTime={refreshedAt}>
+						{refreshedLabel}
+					</time>
+					<p>
+						{t(
+							"compliance.commandCenter.footer.refreshMeaning",
+							"Refresh reloads recorded signals; it does not reevaluate findings under a new policy.",
+						)}
+					</p>
+					<ul className="space-y-1">
+						{notes.map((note) => (
+							<li className="break-words" key={typeof note === "string" ? note : note.key}>
+								{renderComplianceText(t, note)}
+							</li>
+						))}
+					</ul>
+				</CardContent>
+			</Card>
 		</section>
 	);
 }

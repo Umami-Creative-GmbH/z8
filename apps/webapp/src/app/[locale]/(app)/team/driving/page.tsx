@@ -32,7 +32,7 @@ async function TeamDrivingContent({ searchParams }: TeamDrivingPageProps) {
 		: null;
 	if (!scope) return redirectWithLocale("/");
 	return (
-		<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<PageHeader
 				title={t("nav.missing-vehicle-logs", "Missing vehicle logs")}
 				scope={
@@ -67,7 +67,7 @@ async function TeamDrivingContent({ searchParams }: TeamDrivingPageProps) {
 async function TeamDrivingLoading() {
 	const t = await getTranslate();
 	return (
-		<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<PageHeader title={t("nav.missing-vehicle-logs", "Missing vehicle logs")} />
 			<LoadingRegion
 				label={{ labelKey: "team.driving.loading", labelDefault: "Loading driving details" }}

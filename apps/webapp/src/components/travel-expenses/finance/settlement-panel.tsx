@@ -7,7 +7,7 @@ import {
 	getTravelExpenseSettlement,
 	type SettlementAccountView,
 } from "@/app/[locale]/(app)/travel-expenses/finance-actions";
-import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, type CardLayout } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { queryKeys } from "@/lib/query/keys";
 import type { SettlementAccount, SettlementSource } from "@/lib/travel-expenses/settlement-store";
@@ -36,7 +36,14 @@ type SettlementEntry = SettlementAccount["entries"][number];
  * employee sees their own; finance sees any approved one and, with the settle
  * permission, records reimbursements. Everyone else sees nothing.
  */
-export function SettlementPanel({ source }: { source: SettlementSource }) {
+export function SettlementPanel({
+	source,
+	layout,
+}: {
+	source: SettlementSource;
+	/** `split` when the panel has the page's full width instead of a side column. */
+	layout?: CardLayout;
+}) {
 	const { t } = useTranslate();
 	return (
 		<FinanceReadBoundary
@@ -46,7 +53,7 @@ export function SettlementPanel({ source }: { source: SettlementSource }) {
 				"Unable to load the reimbursement balance. Please retry.",
 			)}
 		>
-			<SettlementReader source={source} />
+			<SettlementReader source={source} layout={layout} />
 		</FinanceReadBoundary>
 	);
 }
@@ -63,7 +70,7 @@ function SettlementLoading() {
 	);
 }
 
-function SettlementReader({ source }: { source: SettlementSource }) {
+function SettlementReader({ source, layout }: { source: SettlementSource; layout?: CardLayout }) {
 	const { t } = useTranslate();
 	const scope = useFinanceReadScope();
 	const queryKey = [...queryKeys.travelExpenses.settlement(source.type, source.id), scope];
@@ -111,6 +118,7 @@ function SettlementReader({ source }: { source: SettlementSource }) {
 				queryKey={queryKey}
 				data={data}
 				available={!isError && !isFetching}
+				layout={layout}
 			/>
 		</>
 	);
@@ -122,11 +130,13 @@ function SettlementAccountCard({
 	queryKey,
 	data,
 	available,
+	layout,
 }: {
 	source: SettlementSource;
 	queryKey: QueryKey;
 	data: SettlementAccountView;
 	available: boolean;
+	layout?: CardLayout;
 }) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
@@ -148,8 +158,9 @@ function SettlementAccountCard({
 
 	return (
 		<section aria-labelledby={headingId}>
-			<Card>
-				<CardHeader>
+			<Card layout={layout}>
+				{/* The badge wraps below the title in the narrow side column. */}
+				<CardHeader className="flex flex-wrap items-center justify-between gap-2">
 					<h2 id={headingId} className="font-semibold leading-none">
 						{t("travelExpenses.settlement.title", "Reimbursement")}
 					</h2>
@@ -157,7 +168,7 @@ function SettlementAccountCard({
 						<SettlementStateBadge state={account.summary.state} />
 					</CardAction>
 				</CardHeader>
-				<CardContent className="space-y-4">
+				<CardContent className="@container/settlement space-y-4">
 					<SettlementBalance account={account} viewer={viewer} />
 
 					{account.entries.length > 0 && (

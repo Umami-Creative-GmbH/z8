@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
@@ -40,7 +41,7 @@ async function LocationPresencePageContent({ params }: LocationPresencePageProps
 		<LocationPresenceView
 			view={{ userId: result.viewer.userId, organizationId: result.viewer.organizationId }}
 		>
-			<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+			<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 				<PageHeader
 					scope={<AllLocationsLink />}
 					title={t("team.presence.locationTitle", "Who is in: {location}", {
@@ -58,14 +59,21 @@ async function LocationPresencePageContent({ params }: LocationPresencePageProps
 								)
 					}
 				/>
-				<section aria-label={t("team.presence.title", "Who is in")} className="min-w-0 space-y-3">
-					<LocationPresenceList rows={rows} />
-					<p className="max-w-3xl text-pretty text-sm text-muted-foreground">
-						{t(
-							"team.presence.assignmentContext",
-							"Location assignment is not evidence of device position. Times use the zone captured when work or the break began. Presence refreshes every minute.",
-						)}
-					</p>
+				<section aria-label={t("team.presence.title", "Who is in")} className="min-w-0">
+					<Card layout="split">
+						<CardHeader>
+							<CardTitle as="h2">{t("team.presence.title", "Who is in")}</CardTitle>
+							<CardDescription>
+								{t(
+									"team.presence.assignmentContext",
+									"Location assignment is not evidence of device position. Times use the zone captured when work or the break began. Presence refreshes every minute.",
+								)}
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<LocationPresenceList rows={rows} />
+						</CardContent>
+					</Card>
 				</section>
 			</div>
 		</LocationPresenceView>

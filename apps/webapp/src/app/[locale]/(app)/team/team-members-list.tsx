@@ -375,7 +375,7 @@ function TeamMemberCards({
 }: TeamMemberPresentationProps) {
 	const { t } = useTranslate();
 	return (
-		<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+		<div className="card-grid [--card-grid-min:19rem]">
 			{employees.map((employee) => (
 				// The name is the link, stretched over the card, so the balance badge
 				// can be its own control (#996).
@@ -515,7 +515,10 @@ function TeamMembersTable({
 				accessorKey: "position",
 				header: t("team.table.position", "Position"),
 				enableSorting: false,
-				cell: ({ row }) => row.original.position || "—",
+				// A long position wraps, so the table keeps fitting its card.
+				cell: ({ row }) => (
+					<span className="block min-w-32 whitespace-normal">{row.original.position || "—"}</span>
+				),
 			},
 			{
 				accessorKey: "team.name",

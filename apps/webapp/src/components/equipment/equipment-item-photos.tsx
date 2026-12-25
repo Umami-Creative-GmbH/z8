@@ -96,7 +96,7 @@ export function EquipmentItemPhotos({
 			</CardHeader>
 			<CardContent className="space-y-4">
 				{photos.photos.length ? (
-					<ul className="grid grid-cols-2 gap-3 @xl/main:grid-cols-4">
+					<ul className="card-grid gap-3 [--card-grid-min:9rem]">
 						{photos.photos.map((photo, index) => (
 							<li key={photo.id} className="min-w-0 space-y-2">
 								<div className="relative">
@@ -120,6 +120,7 @@ export function EquipmentItemPhotos({
 												type="button"
 												variant="outline"
 												size="sm"
+												className="h-auto min-h-8 max-w-full whitespace-normal px-2"
 												disabled={busy}
 												aria-label={t(
 													"settings.equipment.photos.makeCoverNamed",

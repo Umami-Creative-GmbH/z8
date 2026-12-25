@@ -5,8 +5,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EquipmentOverviewHeader } from "./equipment-overview-header";
 
-const SHELL = "@container/main page-frame flex flex-1 flex-col gap-6";
-
 function HeaderSkeleton() {
 	return (
 		<div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
@@ -33,7 +31,7 @@ export function EquipmentLoading({
 				labelDefault: "Loading equipment",
 			}}
 			role="status"
-			className={SHELL}
+			className="page-standard flex flex-1 flex-col gap-6"
 		>
 			{variant === "detail" || variant === "employee" ? (
 				<Skeleton aria-hidden="true" className="h-8 w-40" />

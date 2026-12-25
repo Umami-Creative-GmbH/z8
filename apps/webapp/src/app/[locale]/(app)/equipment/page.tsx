@@ -28,7 +28,7 @@ async function EquipmentContent({
 	]);
 	if (!result.success && result.code === "AuthorizationError") notFound();
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			{result.success ? (
 				<EquipmentOverview
 					data={result.data}

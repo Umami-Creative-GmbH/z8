@@ -88,7 +88,7 @@ export function DrivingLicenceHistoryPanel({
 		router.refresh();
 	};
 	return (
-		<Card role="region" aria-labelledby={titleId}>
+		<Card layout="split" role="region" aria-labelledby={titleId}>
 			<CardHeader>
 				<CardTitle>
 					<h2 id={titleId} className="text-lg font-semibold">

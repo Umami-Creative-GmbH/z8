@@ -225,7 +225,7 @@ export function ReceiptItemFields({
 
 			<form.Field name="accountingReference">
 				{(field) => (
-					<TFormItem>
+					<TFormItem className="max-w-md">
 						<TFormLabel hasError={!!fieldError("accountingReference")}>
 							{t(
 								"travelExpenses.report.fields.accountingReference",

@@ -5,7 +5,7 @@ export default async function NotificationsPage() {
 	await requireUser();
 
 	return (
-		<div className="page-frame flex flex-1 flex-col gap-4 md:gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-4 md:gap-6">
 			<NotificationsInbox />
 		</div>
 	);

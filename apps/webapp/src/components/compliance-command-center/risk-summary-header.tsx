@@ -13,7 +13,7 @@ export function RiskSummaryHeader({
 }) {
 	return (
 		<section className="rounded-xl border bg-card p-5">
-			<div className="flex flex-wrap items-start justify-between gap-3">
+			<div className="flex flex-wrap items-end gap-3">
 				<div className="min-w-0 space-y-1">
 					<p className="text-sm text-muted-foreground">
 						{t("compliance.commandCenter.overview", "Compliance overview")}

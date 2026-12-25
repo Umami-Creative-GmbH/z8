@@ -56,6 +56,7 @@ import { perDiemDraftMatches, perDiemDraftOf } from "./per-diem-item-draft";
 import { PerDiemItemEditor } from "./per-diem-item-editor";
 import { ReceiptItemEditor } from "./receipt-item-editor";
 import { AdjustmentNotice } from "./report-adjustments";
+import { ReportColumns } from "./report-columns";
 import { ReportHeader } from "./report-header";
 import { useReportQueryKey } from "./report-read-scope";
 import { ReportReviewFeedback } from "./report-review-cycle";
@@ -435,51 +436,58 @@ function StandaloneReportBody({
 				actions={<DeleteDraftAction report={report} />}
 			/>
 			{notices}
-			<Card>
-				<CardContent>
-					{isMileage ? (
-						<MileageItemEditor
-							key={item.id}
-							reportId={report.id}
-							item={item}
-							reimbursementCurrency={report.reimbursementCurrency}
-							onSaved={() => void Promise.all([refreshReport(), refreshDrafts()])}
-							onDraftChange={(draft) => setMileageDrafts({ [item.id]: draft })}
-							project={{ isTrip: false, tripProjectId: null }}
-							now={now}
+			<ReportColumns
+				side={
+					<>
+						<ReportTotals
+							id={report.id}
+							totals={liveTotals(report.items, drafts, report.reimbursementCurrency, mileageDrafts)}
 						/>
-					) : (
-						<ReceiptItemEditor
-							key={item.id}
+						<SubmitReportPanel
 							reportId={report.id}
-							item={item}
-							receipts={item.receipts}
-							reimbursementCurrency={report.reimbursementCurrency}
-							maxReceiptBytes={maxReceiptBytes}
-							receiptExceptionsAllowed={report.receiptExceptionsAllowed}
-							onReceiptsChanged={refreshReport}
-							onSaved={(saved) => {
-								void refreshDrafts();
-								if (referenceRateReloadNeeded(report.referenceRateProvider, item, saved)) {
-									void refreshReport();
-								}
-							}}
-							onDraftChange={(draft) => setDrafts({ [item.id]: draft })}
-							project={{ isTrip: false, tripProjectId: null }}
-							now={now}
+							blocker={blocker}
+							loadSavedReport={() => loadSavedReport(drafts, null, mileageDrafts)}
 						/>
-					)}
-				</CardContent>
-			</Card>
-			<ReportTotals
-				id={report.id}
-				totals={liveTotals(report.items, drafts, report.reimbursementCurrency, mileageDrafts)}
-			/>
-			<SubmitReportPanel
-				reportId={report.id}
-				blocker={blocker}
-				loadSavedReport={() => loadSavedReport(drafts, null, mileageDrafts)}
-			/>
+					</>
+				}
+			>
+				<Card>
+					<CardContent>
+						{isMileage ? (
+							<MileageItemEditor
+								key={item.id}
+								reportId={report.id}
+								item={item}
+								reimbursementCurrency={report.reimbursementCurrency}
+								onSaved={() => void Promise.all([refreshReport(), refreshDrafts()])}
+								onDraftChange={(draft) => setMileageDrafts({ [item.id]: draft })}
+								project={{ isTrip: false, tripProjectId: null }}
+								now={now}
+							/>
+						) : (
+							<ReceiptItemEditor
+								key={item.id}
+								reportId={report.id}
+								item={item}
+								receipts={item.receipts}
+								reimbursementCurrency={report.reimbursementCurrency}
+								maxReceiptBytes={maxReceiptBytes}
+								receiptExceptionsAllowed={report.receiptExceptionsAllowed}
+								onReceiptsChanged={refreshReport}
+								onSaved={(saved) => {
+									void refreshDrafts();
+									if (referenceRateReloadNeeded(report.referenceRateProvider, item, saved)) {
+										void refreshReport();
+									}
+								}}
+								onDraftChange={(draft) => setDrafts({ [item.id]: draft })}
+								project={{ isTrip: false, tripProjectId: null }}
+								now={now}
+							/>
+						)}
+					</CardContent>
+				</Card>
+			</ReportColumns>
 		</div>
 	);
 }
@@ -609,199 +617,206 @@ function TripReportBody({
 				actions={<DeleteDraftAction report={report} />}
 			/>
 			{notices}
-
-			<TripDetailsEditor
-				reportId={report.id}
-				details={trip}
-				onDetailsChange={setDetails}
-				onSaved={() =>
-					// A per diem is calculated from the saved trip's destinations (#609).
-					void Promise.all([
-						refreshDrafts(),
-						...(items.some((item) => item.type === "per_diem") ? [refreshReport()] : []),
-					])
-				}
-				project={{
-					initialProjectId: report.projectId ?? null,
-					onSaved: setTripProjectId,
-				}}
-			/>
-
-			<section aria-labelledby={`${report.id}-expenses`} className="space-y-3 pt-2">
-				<h2 id={`${report.id}-expenses`} className="text-lg font-semibold tracking-tight">
-					{t("travelExpenses.report.items.title", "Expenses")}
-				</h2>
-				{items.length === 0 && (
-					<Empty className="border bg-card md:p-8">
-						<EmptyHeader>
-							<EmptyMedia variant="icon">
-								<IconReceipt aria-hidden="true" />
-							</EmptyMedia>
-							<EmptyTitle>
-								{t("travelExpenses.report.items.emptyTitle", "No expenses yet")}
-							</EmptyTitle>
-							<EmptyDescription>
-								{t(
-									"travelExpenses.report.items.empty",
-									"Add each receipt of this trip as its own expense. The trip details above apply to all of them.",
+			<ReportColumns
+				side={
+					<>
+						<div className="grid gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-1">
+							<ReportTotals
+								id={report.id}
+								totals={liveTotals(
+									items,
+									drafts,
+									report.reimbursementCurrency,
+									mileageDrafts,
+									perDiemDrafts,
 								)}
-							</EmptyDescription>
-						</EmptyHeader>
-					</Empty>
-				)}
-				{items.map((item, index) => {
-					const title = itemTitle(t, item.type, index + 1);
-					const removeLabel = t("travelExpenses.report.items.removeItem", "Remove {item}", {
-						item: title,
-					});
-					const headingId = `expense-${item.id}`;
-					return (
-						<section key={item.id} aria-labelledby={headingId}>
-							<Card>
-								<CardHeader className="flex items-center gap-2">
-									<ItemTypeIcon type={item.type} />
-									<h3
-										id={headingId}
-										tabIndex={-1}
-										className="scroll-mt-20 font-semibold leading-none outline-none focus-visible:underline"
-									>
-										{title}
-									</h3>
-								</CardHeader>
-								<CardContent className="space-y-4">
-									{removeErrors[item.id] && (
-										<Alert variant="destructive">
-											<IconAlertTriangle aria-hidden="true" className="size-4" />
-											<AlertDescription>{removeErrors[item.id]}</AlertDescription>
-										</Alert>
-									)}
-									{item.type === "per_diem" ? (
-										<PerDiemItemEditor
-											reportId={report.id}
-											item={item}
-											reimbursementCurrency={report.reimbursementCurrency}
-											trip={{
-												startDate: details?.startDate ?? trip.startDate,
-												endDate: details?.endDate ?? trip.endDate,
-												timeZone: details?.timeZone ?? trip.timeZone,
-												destinations: details?.destinations ?? trip.destinations,
-											}}
-											onSaved={() => void Promise.all([refreshReport(), refreshDrafts()])}
-											onDraftChange={(draft) =>
-												setPerDiemDrafts((current) => ({
-													...current,
-													[item.id]: draft,
-												}))
-											}
-											now={now}
-											removal={{
-												label: removeLabel,
-												remove: (expectedVersion) => removeItem(item.id, expectedVersion),
-											}}
-										/>
-									) : item.type === "mileage" ? (
-										<MileageItemEditor
-											reportId={report.id}
-											item={item}
-											reimbursementCurrency={report.reimbursementCurrency}
-											onSaved={() => {
-												void Promise.all([refreshReport(), refreshDrafts()]);
-												// A saved date may change which project the expense can use.
-												void projectIssues.recheck();
-											}}
-											onDraftChange={(draft) =>
-												setMileageDrafts((current) => ({
-													...current,
-													[item.id]: draft,
-												}))
-											}
-											project={{ isTrip: true, tripProjectId }}
-											now={now}
-											removal={{
-												label: removeLabel,
-												remove: (expectedVersion) => removeItem(item.id, expectedVersion),
-											}}
-										/>
-									) : (
-										<ReceiptItemEditor
-											reportId={report.id}
-											item={item}
-											receipts={item.receipts}
-											reimbursementCurrency={report.reimbursementCurrency}
-											maxReceiptBytes={maxReceiptBytes}
-											receiptExceptionsAllowed={report.receiptExceptionsAllowed}
-											onReceiptsChanged={refreshReport}
-											onSaved={(saved) => {
-												void refreshDrafts();
-												// A saved date may change which project the expense can use.
-												void projectIssues.recheck();
-												if (referenceRateReloadNeeded(report.referenceRateProvider, item, saved)) {
-													void refreshReport();
-												}
-											}}
-											onDraftChange={(draft) =>
-												setDrafts((current) => ({
-													...current,
-													[item.id]: draft,
-												}))
-											}
-											removal={{
-												label: removeLabel,
-												remove: (expectedVersion) => removeItem(item.id, expectedVersion),
-											}}
-											project={{ isTrip: true, tripProjectId }}
-											now={now}
-										/>
-									)}
-								</CardContent>
-							</Card>
-						</section>
-					);
-				})}
-				<AddExpenseButtons
-					addButton={addButton}
-					adding={adding}
-					canAddPerDiem={!items.some((item) => item.type === "per_diem")}
-					onAdd={(type) => void addItem(type)}
-				/>
-			</section>
-
-			<div className="grid gap-4 sm:grid-cols-2">
-				<ReportTotals
-					id={report.id}
-					totals={liveTotals(
-						items,
-						drafts,
-						report.reimbursementCurrency,
-						mileageDrafts,
-						perDiemDrafts,
-					)}
-				/>
-				<TripRequirements
-					id={report.id}
-					trip={requirements?.trip ?? null}
-					endDate={details?.endDate ?? null}
-					incompleteExpenses={incompleteExpenses}
-				/>
-			</div>
-			<SubmitReportPanel
-				reportId={report.id}
-				blocker={
-					!details ||
-					items.some((item) =>
-						item.type === "per_diem"
-							? !perDiemSaved(item, perDiemDrafts)
-							: item.type === "mileage"
-								? !mileageSaved(item, mileageDrafts)
-								: liveDraft(item, drafts) === null,
-					)
-						? "unsaved"
-						: (requirements?.trip.length ?? 0) > 0 || incompleteExpenses.length > 0
-							? "incomplete"
-							: null
+							/>
+							<TripRequirements
+								id={report.id}
+								trip={requirements?.trip ?? null}
+								endDate={details?.endDate ?? null}
+								incompleteExpenses={incompleteExpenses}
+							/>
+						</div>
+						<SubmitReportPanel
+							reportId={report.id}
+							blocker={
+								!details ||
+								items.some((item) =>
+									item.type === "per_diem"
+										? !perDiemSaved(item, perDiemDrafts)
+										: item.type === "mileage"
+											? !mileageSaved(item, mileageDrafts)
+											: liveDraft(item, drafts) === null,
+								)
+									? "unsaved"
+									: (requirements?.trip.length ?? 0) > 0 || incompleteExpenses.length > 0
+										? "incomplete"
+										: null
+							}
+							loadSavedReport={() => loadSavedReport(drafts, details, mileageDrafts, perDiemDrafts)}
+						/>
+					</>
 				}
-				loadSavedReport={() => loadSavedReport(drafts, details, mileageDrafts, perDiemDrafts)}
-			/>
+			>
+				<TripDetailsEditor
+					reportId={report.id}
+					details={trip}
+					onDetailsChange={setDetails}
+					onSaved={() =>
+						// A per diem is calculated from the saved trip's destinations (#609).
+						void Promise.all([
+							refreshDrafts(),
+							...(items.some((item) => item.type === "per_diem") ? [refreshReport()] : []),
+						])
+					}
+					project={{
+						initialProjectId: report.projectId ?? null,
+						onSaved: setTripProjectId,
+					}}
+				/>
+
+				<section aria-labelledby={`${report.id}-expenses`} className="space-y-3 pt-2">
+					<h2 id={`${report.id}-expenses`} className="text-lg font-semibold tracking-tight">
+						{t("travelExpenses.report.items.title", "Expenses")}
+					</h2>
+					{items.length === 0 && (
+						<Empty className="border bg-card md:p-8">
+							<EmptyHeader>
+								<EmptyMedia variant="icon">
+									<IconReceipt aria-hidden="true" />
+								</EmptyMedia>
+								<EmptyTitle>
+									{t("travelExpenses.report.items.emptyTitle", "No expenses yet")}
+								</EmptyTitle>
+								<EmptyDescription>
+									{t(
+										"travelExpenses.report.items.empty",
+										"Add each receipt of this trip as its own expense. The trip details above apply to all of them.",
+									)}
+								</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
+					)}
+					{items.map((item, index) => {
+						const title = itemTitle(t, item.type, index + 1);
+						const removeLabel = t("travelExpenses.report.items.removeItem", "Remove {item}", {
+							item: title,
+						});
+						const headingId = `expense-${item.id}`;
+						return (
+							<section key={item.id} aria-labelledby={headingId}>
+								<Card>
+									<CardHeader className="flex items-center gap-2">
+										<ItemTypeIcon type={item.type} />
+										<h3
+											id={headingId}
+											tabIndex={-1}
+											className="scroll-mt-20 font-semibold leading-none outline-none focus-visible:underline"
+										>
+											{title}
+										</h3>
+									</CardHeader>
+									<CardContent className="space-y-4">
+										{removeErrors[item.id] && (
+											<Alert variant="destructive">
+												<IconAlertTriangle aria-hidden="true" className="size-4" />
+												<AlertDescription>{removeErrors[item.id]}</AlertDescription>
+											</Alert>
+										)}
+										{item.type === "per_diem" ? (
+											<PerDiemItemEditor
+												reportId={report.id}
+												item={item}
+												reimbursementCurrency={report.reimbursementCurrency}
+												trip={{
+													startDate: details?.startDate ?? trip.startDate,
+													endDate: details?.endDate ?? trip.endDate,
+													timeZone: details?.timeZone ?? trip.timeZone,
+													destinations: details?.destinations ?? trip.destinations,
+												}}
+												onSaved={() => void Promise.all([refreshReport(), refreshDrafts()])}
+												onDraftChange={(draft) =>
+													setPerDiemDrafts((current) => ({
+														...current,
+														[item.id]: draft,
+													}))
+												}
+												now={now}
+												removal={{
+													label: removeLabel,
+													remove: (expectedVersion) => removeItem(item.id, expectedVersion),
+												}}
+											/>
+										) : item.type === "mileage" ? (
+											<MileageItemEditor
+												reportId={report.id}
+												item={item}
+												reimbursementCurrency={report.reimbursementCurrency}
+												onSaved={() => {
+													void Promise.all([refreshReport(), refreshDrafts()]);
+													// A saved date may change which project the expense can use.
+													void projectIssues.recheck();
+												}}
+												onDraftChange={(draft) =>
+													setMileageDrafts((current) => ({
+														...current,
+														[item.id]: draft,
+													}))
+												}
+												project={{ isTrip: true, tripProjectId }}
+												now={now}
+												removal={{
+													label: removeLabel,
+													remove: (expectedVersion) => removeItem(item.id, expectedVersion),
+												}}
+											/>
+										) : (
+											<ReceiptItemEditor
+												reportId={report.id}
+												item={item}
+												receipts={item.receipts}
+												reimbursementCurrency={report.reimbursementCurrency}
+												maxReceiptBytes={maxReceiptBytes}
+												receiptExceptionsAllowed={report.receiptExceptionsAllowed}
+												onReceiptsChanged={refreshReport}
+												onSaved={(saved) => {
+													void refreshDrafts();
+													// A saved date may change which project the expense can use.
+													void projectIssues.recheck();
+													if (
+														referenceRateReloadNeeded(report.referenceRateProvider, item, saved)
+													) {
+														void refreshReport();
+													}
+												}}
+												onDraftChange={(draft) =>
+													setDrafts((current) => ({
+														...current,
+														[item.id]: draft,
+													}))
+												}
+												removal={{
+													label: removeLabel,
+													remove: (expectedVersion) => removeItem(item.id, expectedVersion),
+												}}
+												project={{ isTrip: true, tripProjectId }}
+												now={now}
+											/>
+										)}
+									</CardContent>
+								</Card>
+							</section>
+						);
+					})}
+					<AddExpenseButtons
+						addButton={addButton}
+						adding={adding}
+						canAddPerDiem={!items.some((item) => item.type === "per_diem")}
+						onAdd={(type) => void addItem(type)}
+					/>
+				</section>
+			</ReportColumns>
 		</div>
 	);
 }
