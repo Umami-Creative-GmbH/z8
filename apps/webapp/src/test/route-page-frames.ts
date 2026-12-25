@@ -309,7 +309,7 @@ const HOLDS_CHILDREN = /\bchildren\b|\.panel\b/;
 function isUnframedCall({ tag, attributes }: JsxTag): boolean {
 	if (pageWidthsIn(attributeValue(attributes, "frame")).length > 0) return true;
 	if (tag === "SettingsPageSkeleton") return attributeValue(attributes, "framed") === "{false}";
-	return tag === "AppErrorState" && attributeValue(attributes, "width") === "";
+	return tag === "AppErrorState" && attributeValue(attributes, "width") !== '"standard"';
 }
 
 function renderedComponent({ file, name }: Component, read: ReadSource): RenderedComponent {
@@ -319,33 +319,43 @@ function renderedComponent({ file, name }: Component, read: ReadSource): Rendere
 	const isComponent = ({ tag }: JsxTag) =>
 		/^[A-Z]/.test(tag) && !TRANSPARENT_TAGS.has(tag) && tag !== name;
 
-	/** The calls and widths between two positions, with `own` left out. */
-	const scopeOf = (start: number, end: number, own?: JsxTag): Scope => ({
-		contains: callsIn(start, end, own),
-		containedWidths: pageWidthsIn(
-			own
-				? declaration.slice(start, end).replace(attributeValue(own.attributes, "className"), "")
-				: declaration.slice(start, end),
-		),
-		passesChildren: HOLDS_CHILDREN.test(declaration.slice(start, end)),
-	});
-	const callsIn = (start: number, end: number, own?: JsxTag): Call[] => [
+	/** The calls and widths between two positions, with the element `own` itself left out. */
+	const scopeOf = (start: number, end: number, own?: JsxTag): Scope => {
+		const text = declaration.slice(start, end);
+		const ownWidths = own
+			? ["className", "frame"].map((prop) => attributeValue(own.attributes, prop))
+			: [];
+		return {
+			contains: callsIn(start, end, (tag) => tag !== own),
+			containedWidths: pageWidthsIn(
+				ownWidths.reduce((rest, value) => rest.replace(value, ""), text),
+			),
+			passesChildren: HOLDS_CHILDREN.test(text),
+		};
+	};
+	const callsIn = (
+		start: number,
+		end: number,
+		accepts: (position: JsxTag | { start: number }) => boolean,
+	): Call[] => [
 		...tags
-			.filter((tag) => tag !== own && tag.start >= start && tag.start < end && isComponent(tag))
+			.filter((tag) => tag.start >= start && tag.start < end && isComponent(tag) && accepts(tag))
 			.map((tag) => ({
 				file,
 				name: tag.tag,
 				isUnframed: isUnframedCall(tag),
 				...scopeOf(tag.start, tag.end, tag),
 			})),
-		...[...declaration.slice(start, end).matchAll(/\brender[A-Z]\w*(?=\()/g)].map(([helper]) => ({
-			file,
-			name: helper,
-			isUnframed: false,
-			contains: [],
-			containedWidths: [],
-			passesChildren: false,
-		})),
+		...[...declaration.slice(start, end).matchAll(/\brender[A-Z]\w*(?=\()/g)]
+			.filter((match) => accepts({ start: start + match.index }))
+			.map(([helper]) => ({
+				file,
+				name: helper,
+				isUnframed: false,
+				contains: [],
+				containedWidths: [],
+				passesChildren: false,
+			})),
 	];
 
 	const fallbacks = tags.flatMap((tag) => {
@@ -357,16 +367,13 @@ function renderedComponent({ file, name }: Component, read: ReadSource): Rendere
 	const isLoaded = ({ start }: { start: number }) =>
 		!fallbacks.some((fallback) => start >= fallback.start && start < fallback.end);
 	const loadedTags = tags.filter(isLoaded);
-	const helpers = [...loaded.matchAll(/\brender[A-Z]\w*(?=\()/g)].map(([helper]) => helper);
 
 	return {
 		frames: pageWidthsIn(loaded).map((width) => ({ width, file })),
 		hasContent: loadedTags.some(({ tag }) => /^[a-z]/.test(tag)),
 		redirects: /\b(?:\w*R|r)edirect\w*\(/.test(loaded),
 		calls: [
-			...callsIn(0, declaration.length).filter(
-				(call) => helpers.includes(call.name) || loadedTags.some((tag) => tag.tag === call.name),
-			),
+			...callsIn(0, declaration.length, isLoaded),
 			...dynamicImports(loaded, file, read).map((target) => ({
 				...target,
 				isUnframed: false,

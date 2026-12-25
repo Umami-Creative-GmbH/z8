@@ -492,6 +492,32 @@ describe("page width guard rules", () => {
 			"today/page.tsx",
 		],
 		[
+			"uses one component framed while it loads and plain inside its width",
+			{
+				"team/page.tsx": importing(
+					"SettingsPageSkeleton",
+					"./list",
+					'<Suspense fallback={<SettingsPageSkeleton label="Loading" />}><div className="page-standard"><SettingsPageSkeleton framed={false} /></div></Suspense>',
+				),
+				"team/list.tsx": pageSkeleton,
+			},
+		],
+		[
+			"passes its own width to a wrapper",
+			{
+				"today/page.tsx": importing(
+					"Wrapper",
+					"./list",
+					'<Wrapper frame="page-wide"><p /></Wrapper>',
+				),
+				"today/list.tsx": component(
+					"Wrapper",
+					'<div className={cn(frame ?? "page-standard")}>{children}</div>',
+				),
+			},
+			"today/page.tsx",
+		],
+		[
 			"has a plain fallback inside its width",
 			{
 				"team/page.tsx": importing(
@@ -632,6 +658,18 @@ describe("page width guard rules", () => {
 				),
 			},
 			"a page width inside another",
+		],
+		[
+			"has its width only in the fallback of a component it also renders plain",
+			{
+				"team/page.tsx": importing(
+					"SettingsPageSkeleton",
+					"./list",
+					'<Suspense fallback={<SettingsPageSkeleton label="Loading" />}><SettingsPageSkeleton framed={false} /></Suspense>',
+				),
+				"team/list.tsx": pageSkeleton,
+			},
+			"no page width",
 		],
 		[
 			"loads with a centered error",
