@@ -1138,7 +1138,7 @@ function ProfileImprovementPreference({
 				<div className="rounded-lg border bg-muted/30 p-4">
 					<div className="flex items-start justify-between gap-4">
 						<div className="space-y-1">
-							<Label htmlFor="profile-help-improve-product">
+							<Label htmlFor="profile-help-improve-product" className="leading-snug">
 								{t(
 									"settings.profile.helpImproveProduct",
 									"Help us improve this app",
