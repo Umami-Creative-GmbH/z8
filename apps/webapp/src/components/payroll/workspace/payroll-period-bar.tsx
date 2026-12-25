@@ -94,7 +94,7 @@ export function PayrollPeriodBar({
 					) : null}
 				</div>
 
-				<div className="grid grid-cols-3 gap-2 @max-md/main:flex @max-md/main:flex-wrap @max-md/main:*:grow @3xl/main:w-auto">
+				<div className="flex flex-wrap gap-2 *:grow @3xl/main:grid @3xl/main:shrink-0 @3xl/main:grid-cols-3">
 					<Button
 						type="button"
 						variant="outline"
