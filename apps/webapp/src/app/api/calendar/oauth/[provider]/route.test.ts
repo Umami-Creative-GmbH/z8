@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	employees: [] as { id: string; userId: string; organizationId: string }[],
+	googleEnabled: true,
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -30,6 +31,9 @@ vi.mock("@/lib/calendar-sync/providers", () => ({
 vi.mock("@/db", () => ({
 	db: {
 		query: {
+			organizationCalendarSettings: {
+				findFirst: async () => ({ googleEnabled: mocks.googleEnabled }),
+			},
 			employee: {
 				// Returns the first record that matches every value the route filters by.
 				findFirst: async ({ where }: { where: SQL }) => {
@@ -52,6 +56,7 @@ const connect = () =>
 
 describe("starting a calendar connection (#2469)", () => {
 	beforeEach(() => {
+		mocks.googleEnabled = true;
 		mocks.employees = [{ id: "employee-other", userId: "user", organizationId: "org-other" }];
 	});
 
@@ -66,6 +71,17 @@ describe("starting a calendar connection (#2469)", () => {
 			employeeId: "employee-active",
 			organizationId: "org-active",
 		});
+	});
+
+	it("does not start when the organization turned the provider off (#2470)", async () => {
+		mocks.employees.push({ id: "employee-active", userId: "user", organizationId: "org-active" });
+		mocks.googleEnabled = false;
+
+		const response = await connect();
+
+		expect(response.headers.get("location")).toBe(
+			"https://app.test/settings/calendar-connections?error=not_available",
+		);
 	});
 
 	it("refuses someone who is an employee only in another organization", async () => {

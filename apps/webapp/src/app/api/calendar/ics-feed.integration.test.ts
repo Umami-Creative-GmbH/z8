@@ -32,7 +32,7 @@ vi.mock("@/lib/auth", () => ({
 	},
 }));
 vi.mock("@/lib/auth-helpers", () => ({
-	getAbility: async () => ({ can: () => true, cannot: () => false }),
+	getCurrentSettingsAccess: async () => null,
 }));
 
 const feeds = await import("./ics-feeds/route");

@@ -8,7 +8,7 @@ icon: Calendar
 
 Calendar Sync allows you to integrate offdot.time with your external calendar applications, keeping your work schedule and absences synchronized across platforms. This feature supports:
 
-- **Two-way OAuth connections** with Google Calendar and Microsoft Outlook
+- **Connections** to Google Calendar and Microsoft Outlook
 - **ICS feed subscriptions** for read-only calendar access
 - **Automatic syncing** of approved absences to your connected calendars
 
@@ -24,9 +24,9 @@ Before connecting Google Calendar, ensure:
 
 ### Connecting Your Account
 
-1. Navigate to **Settings** > **Calendar Connections**
-2. In the Calendar Providers section, locate **Google Calendar**
-3. Click the **Connect** button next to Google Calendar
+1. Navigate to **Settings** > **Calendar connections**
+2. Under **Your calendars**, find **Google Calendar**
+3. Click **Connect**
 4. You will be redirected to Google's authorization page
 5. Sign in with your Google account (if not already signed in)
 6. Review the requested permissions:
@@ -55,9 +55,9 @@ Before connecting Microsoft Outlook, ensure:
 
 ### Connecting Your Account
 
-1. Navigate to **Settings** > **Calendar Connections**
-2. In the Calendar Providers section, locate **Microsoft 365**
-3. Click the **Connect** button next to Microsoft 365
+1. Navigate to **Settings** > **Calendar connections**
+2. Under **Your calendars**, find **Microsoft 365**
+3. Click **Connect**
 4. You will be redirected to Microsoft's login page
 5. Sign in with your Microsoft account
 6. Review the requested permissions:
@@ -86,14 +86,13 @@ ICS (iCalendar) feeds provide a read-only way to subscribe to absence calendars 
 
 ### Personal ICS Feed
 
-A personal ICS feed shows all your absences (approved and optionally pending).
+A personal ICS feed shows your approved absences with their type and note. You can also include requests that are not approved yet.
 
-**Creating a Personal Feed:**
+**Creating a personal feed:**
 
-1. Go to **Settings** > **Calendar Connections**
-2. Scroll to the **ICS Feeds** section
-3. Click **Create Personal Feed**
-4. Copy the generated URL
+1. Go to **Settings** > **Calendar connections**
+2. Under **Personal calendar feed**, click **Create feed**
+3. Copy the address. It is shown only once.
 
 **Subscribing in Google Calendar:**
 
@@ -113,17 +112,14 @@ A personal ICS feed shows all your absences (approved and optionally pending).
 
 ### Team ICS Feeds
 
-Team leads can create feeds showing all team member absences. This requires:
-- Team ICS feeds to be enabled by your organization
-- You to have team lead permissions
+A team feed shows when the people of a team are absent. It names the person, but never the type of absence or a note. You can create one for each team you manage, if your organization allows team feeds.
 
-**Creating a Team Feed:**
+**Creating a team feed:**
 
-1. Go to **Settings** > **Calendar Connections**
-2. Click **Create Team Feed**
-3. Select the team from the dropdown
-4. Configure feed options (include pending requests, etc.)
-5. Copy the generated URL
+1. Go to **Settings** > **Calendar connections**
+2. Under **Team feeds**, choose the team
+3. Click **Create team feed**
+4. Copy the address. It is shown only once.
 
 ### Security Considerations
 
@@ -133,10 +129,11 @@ ICS feed URLs contain a secret token for authentication. Anyone with the URL can
 - **Regenerate** the URL if you suspect it has been compromised
 - **Revoke** feeds you no longer need
 
-To regenerate or revoke a feed:
-1. Go to **Settings** > **Calendar Connections**
-2. Find the feed in the ICS Feeds section
-3. Click **Regenerate** to create a new URL, or **Delete** to remove it
+To renew or delete a feed:
+1. Go to **Settings** > **Calendar connections**
+2. Click **Renew address** to replace the address, or **Delete feed** to remove the feed
+
+The old address stops working at once.
 
 ## Settings
 
@@ -144,11 +141,12 @@ Calendar sync settings are managed at two levels: personal settings for your con
 
 ### Personal Settings
 
-Access via **Settings** > **Calendar Connections**:
+Access via **Settings** > **Calendar connections**:
 
 | Setting | Description |
 |---------|-------------|
-| **Push to Calendar** | Enable/disable syncing absences to this connected calendar |
+| **Add my absences to this calendar** | Turn the sync to this calendar on or off |
+| **Also show requests that are not approved yet** | Include open requests in an ICS feed |
 
 ### Organization Settings (Administrators)
 
@@ -185,7 +183,7 @@ Organization admins can use these variables in event templates:
 - For Google: Check if your Google admin has restricted third-party app access
 
 **Events not appearing in external calendar**
-- Verify "Push to Calendar" is enabled in your connection settings
+- Check that "Add my absences to this calendar" is on in **Settings** > **Calendar connections**
 - Check that "Auto-sync on Approval" is enabled (or manually trigger sync)
 - Ensure the absence is approved (pending absences may not sync depending on settings)
 

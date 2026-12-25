@@ -20,7 +20,11 @@ export interface EventMappingOptions {
 	titleTemplate?: string;
 	/** Template for event description */
 	descriptionTemplate?: string;
-	/** Whether to include employee name in title (for team feeds) */
+	/**
+	 * For team feeds: names the employee and says only that they are absent. The
+	 * category and the note can reveal health details, and a feed address works for
+	 * anyone who has it.
+	 */
 	includeEmployeeName?: boolean;
 }
 
@@ -29,7 +33,7 @@ export interface EventMappingOptions {
 // ============================================
 
 const DEFAULT_TITLE_TEMPLATE = "Out of Office - {categoryName}";
-const DEFAULT_TEAM_TITLE_TEMPLATE = "{employeeName} - {categoryName}";
+const TEAM_FEED_TITLE_TEMPLATE = "{employeeName} - Absent";
 const DEFAULT_DESCRIPTION_TEMPLATE = "Absence recorded in Z8";
 
 /**
@@ -60,11 +64,7 @@ export function mapAbsenceToCalendarEvent(
 		status: absence.status,
 	};
 
-	const titleTemplate = options.includeEmployeeName
-		? (options.titleTemplate ?? DEFAULT_TEAM_TITLE_TEMPLATE)
-		: (options.titleTemplate ?? DEFAULT_TITLE_TEMPLATE);
-
-	const title = applyTemplate(titleTemplate, variables);
+	const title = applyTemplate(options.titleTemplate ?? DEFAULT_TITLE_TEMPLATE, variables);
 	const description = options.descriptionTemplate
 		? applyTemplate(options.descriptionTemplate, variables)
 		: (absence.notes ?? DEFAULT_DESCRIPTION_TEMPLATE);
@@ -101,11 +101,12 @@ export function mapAbsenceToICSEvent(
 		status: absence.status,
 	};
 
-	const titleTemplate = options.includeEmployeeName
-		? (options.titleTemplate ?? DEFAULT_TEAM_TITLE_TEMPLATE)
-		: (options.titleTemplate ?? DEFAULT_TITLE_TEMPLATE);
-
-	const summary = applyTemplate(titleTemplate, variables);
+	const summary = applyTemplate(
+		options.includeEmployeeName
+			? TEAM_FEED_TITLE_TEMPLATE
+			: (options.titleTemplate ?? DEFAULT_TITLE_TEMPLATE),
+		variables,
+	);
 
 	// Parse dates from YYYY-MM-DD strings
 	const startDate = new Date(absence.startDate);
@@ -114,25 +115,32 @@ export function mapAbsenceToICSEvent(
 	return {
 		uid: generateAbsenceUID(absence.id, options.organizationId),
 		summary,
-		description: absence.notes ?? undefined,
+		description: options.includeEmployeeName ? undefined : (absence.notes ?? undefined),
 		startDate,
 		endDate,
 		isAllDay: true,
 		status: mapAbsenceStatusToICS(absence.status),
-		categories: [absence.category.type, absence.category.name],
+		categories: options.includeEmployeeName
+			? undefined
+			: [absence.category.type, absence.category.name],
 		created: absence.createdAt,
 		lastModified: absence.approvedAt ?? absence.createdAt,
 	};
 }
 
 /**
- * Map multiple absences to ICS events
+ * Map multiple absences to ICS events. In a team feed each absence carries its employee's name.
  */
 export function mapAbsencesToICSEvents(
-	absences: AbsenceWithCategory[],
+	absences: Array<AbsenceWithCategory & { employeeName?: string }>,
 	options: EventMappingOptions,
 ): ICSEvent[] {
-	return absences.map((absence) => mapAbsenceToICSEvent(absence, options));
+	return absences.map((absence) =>
+		mapAbsenceToICSEvent(absence, {
+			...options,
+			employeeName: absence.employeeName ?? options.employeeName,
+		}),
+	);
 }
 
 /**

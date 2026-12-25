@@ -146,6 +146,7 @@ export const ROUTE_NAMESPACES: Record<string, AppNamespace[]> = {
 	],
 	"/settings/audit-export": ["common", "settings/generic", "settings/auditExport"],
 	"/settings/calendar": ["common", "settings/generic", "settings/integrations"],
+	"/settings/calendar-connections": ["common", "settings/generic", "settings/integrations"],
 	// scheduling: the Reviews & Conflicts inbox words statutory findings as Scheduling does (#1994).
 	"/settings/contracts": [
 		"common",

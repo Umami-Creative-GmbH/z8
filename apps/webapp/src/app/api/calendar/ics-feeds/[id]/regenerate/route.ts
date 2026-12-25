@@ -15,10 +15,14 @@ import { employee, icsFeed } from "@/db/schema";
 import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
 import { auth } from "@/lib/auth";
-import { getAbility } from "@/lib/auth-helpers";
 import { ForbiddenError, toHttpError } from "@/lib/authorization";
 import { recordIcsFeedAudit } from "@/lib/calendar-sync/ics-feed-audit";
 import { issueIcsFeedSecret } from "@/lib/calendar-sync/ics-feed-secret";
+import {
+	isFeedTypeEnabled,
+	loadCalendarSyncSettings,
+} from "@/lib/calendar-sync/organization-settings";
+import { coversTeam, getCurrentTeamFeedScope } from "@/lib/calendar-sync/team-feed-scope";
 
 // ============================================
 // POST - Regenerate secret
@@ -83,14 +87,18 @@ export async function POST(
 		}
 
 		if (feed.feedType === "team") {
-			// Get CASL ability for permission checks
-			const ability = await getAbility();
-
-			if (!ability || ability.cannot("manage", "Calendar")) {
+			if (!coversTeam(await getCurrentTeamFeedScope(), feed.teamId)) {
 				const error = new ForbiddenError("manage", "Calendar");
 				const httpError = toHttpError(error);
 				return NextResponse.json(httpError.body, { status: httpError.status });
 			}
+		}
+
+		if (!isFeedTypeEnabled(await loadCalendarSyncSettings(db, activeOrgId), feed.feedType)) {
+			return NextResponse.json(
+				{ error: "Your organization has turned these feeds off", code: "feeds_disabled" },
+				{ status: 403 },
+			);
 		}
 
 		// Replace the stored digest; the old URL stops resolving
