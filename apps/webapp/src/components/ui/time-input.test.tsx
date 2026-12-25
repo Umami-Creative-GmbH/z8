@@ -771,6 +771,9 @@ describe("TimeInput", () => {
 			{ timeFormat: "24h", language: "en", keys: "8:00 - 17:00", shown: "8:00- 17:00", stored: "" },
 			{ timeFormat: "24h", language: "en", keys: "08:00–17:00", shown: "08:00–17:00", stored: "" },
 			{ timeFormat: "24h", language: "en", keys: "2026-12-25 17:30", shown: "20:26-12-25 17:30", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "08 - 17", shown: "08- 17", stored: "" },
+			{ timeFormat: "24h", language: "en", keys: "12/25/2026", shown: "12/25/2026", stored: "" },
+			{ timeFormat: "12h", language: "en", keys: "8-10", shown: "8-10", stored: "" },
 			{ timeFormat: "24h", language: "en", keys: "8:00:45", shown: "8:00", stored: "08:00" },
 			{ timeFormat: "24h", language: "de", keys: "17:30 Uhr", shown: "17:30", stored: "17:30" },
 			{ timeFormat: "24h", language: "de", keys: "8:00 Uhr", shown: "08:00", stored: "08:00" },
@@ -821,6 +824,31 @@ describe("TimeInput", () => {
 			await settle();
 			expect(field().value).toBe("05:30");
 		});
+
+		it.each([
+			{ typed: "14:3", from: "24h", to: "12h", shown: "14:3" },
+			{ typed: "14:", from: "12h", to: "24h", shown: "14:" },
+			// Valid in the new format only: shown but not stored, it would look like a saved time.
+			{ typed: "14:30", from: "12h", to: "24h", shown: "" },
+		] as const)(
+			"shows $shown after $typed when the format changes from $from to $to",
+			async ({ typed, from, to, shown }) => {
+				const user = userEvent.setup();
+				const onChange = vi.fn();
+				const view = (timeFormat: "12h" | "24h") => (
+					<TimeInput aria-label="Start time" onChange={onChange} timeFormat={timeFormat} value="" />
+				);
+				const { rerender } = render(view(from));
+				await user.type(field(), typed);
+				await settle();
+				expect(field().value).toBe(typed);
+
+				rerender(view(to));
+				await settle();
+
+				expect(field().value).toBe(shown);
+			},
+		);
 
 		it("reads a period typed in front of the shown time", async () => {
 			const user = userEvent.setup();
@@ -961,7 +989,7 @@ describe("TimeInput", () => {
 			});
 			expect(field().value).toBe("14:30");
 
-			await user.type(field(), "{Backspace}-0");
+			await user.type(field(), "{Backspace}x0");
 			expect(field().value).toBe("14:30");
 			expect(submitted()).toBe("14:30");
 		});
