@@ -386,7 +386,6 @@ export function EquipmentItemDetail({
 			/>
 			<div className="grid items-start gap-6 @5xl/main:grid-cols-[minmax(0,1fr)_20rem]">
 				<div className="flex min-w-0 flex-col gap-6">
-					{photos}
 					<ItemFacts item={item} timezone={data.timezone} />
 					<div className="flex flex-wrap items-center gap-2">
 						{!item.archived ? (
@@ -452,6 +451,7 @@ export function EquipmentItemDetail({
 						) : null}
 						{labelAction}
 					</div>
+					{photos}
 					<ItemAccessories
 						item={item}
 						pending={pending}
