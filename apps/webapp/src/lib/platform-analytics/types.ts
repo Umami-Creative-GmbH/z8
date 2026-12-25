@@ -18,7 +18,6 @@ export type ParsedPlatformAnalyticsParams = {
 
 export type PlatformAnalyticsBucketInfo = {
 	key: string;
-	label: string;
 	startIso: string;
 	endIso: string;
 };
@@ -38,8 +37,8 @@ export type PlatformAnalyticsAggregateRow = {
 };
 
 export type PlatformAnalyticsPoint = {
+	/** `YYYY-MM-DD` for days and weeks, `YYYY-MM` for months; in UTC. */
 	bucketKey: string;
-	label: string;
 	signups: number;
 	organizations: number;
 	activeUsers: number;

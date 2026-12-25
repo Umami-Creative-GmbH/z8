@@ -38,7 +38,10 @@ const {
 	calendarProps: [] as Array<{ endMonth?: Date }>,
 }));
 
+const page = vi.hoisted(() => ({ language: "en" }));
+
 vi.mock("@tolgee/react", () => ({
+	useTolgee: () => ({ getLanguage: () => page.language }),
 	useTranslate: () => ({
 		t: tMock,
 	}),
@@ -147,6 +150,7 @@ function renderProfileForm(user?: {
 
 describe("ProfileForm", () => {
 	beforeEach(() => {
+		page.language = "en";
 		vi.clearAllMocks();
 		calendarProps.length = 0;
 		getCurrentEmployeeMock.mockResolvedValue({
@@ -168,6 +172,17 @@ describe("ProfileForm", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
+	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", birthday: "2. Januar 2020" },
+		{ language: "en", birthday: "January 2, 2020" },
+	])("shows the birthday in the page language ($language)", async ({ language, birthday }) => {
+		page.language = language;
+		renderProfileForm();
+
+		expect(await screen.findByText(birthday)).toBeTruthy();
 	});
 
 	it("captures a fresh UTC calendar limit for each mounted form", async () => {
