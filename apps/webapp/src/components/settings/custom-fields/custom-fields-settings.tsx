@@ -52,6 +52,12 @@ import { actionErrorMessage } from "@/lib/organization-action/action-error-messa
 import { CustomFieldDialog } from "./custom-field-dialog";
 import { CUSTOM_FIELD_REFUSALS, entityLabel, levelLabel, typeLabel } from "./custom-field-labels";
 
+/**
+ * A row's name and details beside its buttons. The name wraps in full, as touch
+ * devices show no tooltip; the buttons move below it when it would get too narrow.
+ */
+const FIELD_TEXT = "min-w-0 grow basis-24";
+
 export type RunCustomFieldChange = (change: CustomFieldChange) => Promise<boolean>;
 
 /** `session` remounts the dialog each time it opens; `fieldId` null creates a field. */
@@ -306,9 +312,9 @@ function EntityFields({
 								className="divide-y rounded-lg border"
 							>
 								{archived.map((field) => (
-									<li key={field.id} className="flex items-center gap-3 p-3">
-										<div className="min-w-0 flex-1">
-											<p className="truncate font-medium text-muted-foreground" title={field.name}>
+									<li key={field.id} className="flex flex-wrap items-center gap-3 p-3">
+										<div className={FIELD_TEXT}>
+											<p className="wrap-anywhere font-medium text-muted-foreground">
 												{field.name}
 											</p>
 											<p className="text-xs text-muted-foreground">{typeLabel(t, field.type)}</p>
@@ -317,6 +323,7 @@ function EntityFields({
 											type="button"
 											variant="outline"
 											size="sm"
+											className="ml-auto max-w-full"
 											disabled={pending}
 											onClick={() => void runChange({ kind: "restore", fieldId: field.id })}
 											aria-label={t("settings.customFields.restoreField", "Restore {name}", {
@@ -363,7 +370,7 @@ function SortableFieldRow({
 		<li
 			ref={setNodeRef}
 			style={{ transform: CSS.Transform.toString(transform), transition }}
-			className={`flex items-center gap-2 bg-card p-3 first:rounded-t-lg last:rounded-b-lg sm:gap-3 ${isDragging ? "relative z-10 shadow-md" : ""}`}
+			className={`flex flex-wrap items-center gap-2 bg-card p-3 first:rounded-t-lg last:rounded-b-lg sm:gap-3 ${isDragging ? "relative z-10 shadow-md" : ""}`}
 		>
 			<button
 				type="button"
@@ -375,12 +382,11 @@ function SortableFieldRow({
 			>
 				<IconGripVertical aria-hidden="true" className="size-4" />
 			</button>
-			<div className="min-w-0 flex-1 space-y-1">
+			<div className={`${FIELD_TEXT} space-y-1`}>
 				<div className="flex flex-wrap items-center gap-2">
 					<span
 						data-testid="custom-field-name"
-						className="min-w-0 max-w-full truncate font-medium"
-						title={field.name}
+						className="min-w-0 max-w-full wrap-anywhere font-medium"
 					>
 						{field.name}
 					</span>
@@ -403,26 +409,30 @@ function SortableFieldRow({
 					)}
 				</p>
 			</div>
-			<Button
-				type="button"
-				variant="ghost"
-				size="sm"
-				disabled={pending}
-				onClick={onEdit}
-				aria-label={t("settings.customFields.editField", "Edit {name}", { name: field.name })}
-			>
-				<IconPencil aria-hidden="true" className="size-4" />
-			</Button>
-			<Button
-				type="button"
-				variant="ghost"
-				size="sm"
-				disabled={pending}
-				onClick={onArchive}
-				aria-label={t("settings.customFields.archiveField", "Archive {name}", { name: field.name })}
-			>
-				<IconArchive aria-hidden="true" className="size-4" />
-			</Button>
+			<div className="ml-auto flex items-center gap-2 sm:gap-3">
+				<Button
+					type="button"
+					variant="ghost"
+					size="sm"
+					disabled={pending}
+					onClick={onEdit}
+					aria-label={t("settings.customFields.editField", "Edit {name}", { name: field.name })}
+				>
+					<IconPencil aria-hidden="true" className="size-4" />
+				</Button>
+				<Button
+					type="button"
+					variant="ghost"
+					size="sm"
+					disabled={pending}
+					onClick={onArchive}
+					aria-label={t("settings.customFields.archiveField", "Archive {name}", {
+						name: field.name,
+					})}
+				>
+					<IconArchive aria-hidden="true" className="size-4" />
+				</Button>
+			</div>
 		</li>
 	);
 }
