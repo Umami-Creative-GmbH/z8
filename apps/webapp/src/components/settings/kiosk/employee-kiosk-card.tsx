@@ -39,10 +39,12 @@ function kioskStateKey(employeeId: string) {
 	return ["kiosk", "employee-state", employeeId] as const;
 }
 
-function lockedUntilLabel(iso: string, locale: string): string {
+/** The lockout end in the organization's zone, never the viewer's. */
+function lockedUntilLabel(iso: string, zone: string, locale: string): string {
 	return Temporal.Instant.from(iso).toLocaleString(locale, {
 		hour: "2-digit",
 		minute: "2-digit",
+		timeZone: zone,
 	});
 }
 
@@ -176,7 +178,7 @@ function KioskPinSection({
 					? t(
 							"settings.employees.kioskPin.lockedUntil",
 							"Locked after too many wrong PINs until {time}.",
-							{ time: lockedUntilLabel(state.lockedUntil, locale) },
+							{ time: lockedUntilLabel(state.lockedUntil, state.timezone, locale) },
 						)
 					: state.hasPin
 						? t("settings.employees.kioskPin.hasPin", "A kiosk PIN is set.")
