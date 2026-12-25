@@ -60,6 +60,8 @@ export type EmployeeKioskState = {
 	hasPin: boolean;
 	/** ISO instant while the employee is locked out. */
 	lockedUntil: string | null;
+	/** The organization's zone, in which `lockedUntil` is shown. */
+	timezone: string;
 	kioskOnly: boolean;
 	/** Whether the viewer may add a real email (owners and admins, kiosk-only employees only). */
 	canAddEmail: boolean;
@@ -156,6 +158,7 @@ export const getEmployeeKioskStateAction = organizationAction(
 					canManagePin,
 					hasPin: status.hasPin,
 					lockedUntil: status.lockedUntil ? instantToCanonicalString(status.lockedUntil) : null,
+					timezone,
 					kioskOnly,
 					canAddEmail: kioskOnly && isAdmin,
 					badge: badge && {

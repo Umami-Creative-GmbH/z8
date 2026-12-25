@@ -31,6 +31,7 @@ const baseState = {
 	canManagePin: true,
 	hasPin: false,
 	lockedUntil: null,
+	timezone: "Europe/Berlin",
 	kioskOnly: false,
 	canAddEmail: false,
 };
@@ -110,6 +111,21 @@ describe("EmployeeKioskCard (#857)", () => {
 		renderCard();
 
 		expect(await screen.findByText(until)).toBeTruthy();
+	});
+
+	// Two zones, so at least one of them differs from the zone the test runs in.
+	it.each([
+		{ timezone: "Asia/Tokyo", time: "17:15" },
+		{ timezone: "America/New_York", time: "03:15" },
+	])("shows the lockout end in the organization's zone ($timezone)", async ({ timezone, time }) => {
+		page.language = "de";
+		actions.getEmployeeKioskStateAction.mockResolvedValue({
+			success: true,
+			data: { ...baseState, hasPin: true, lockedUntil: "2026-03-02T08:15:00Z", timezone },
+		});
+		renderCard();
+
+		expect(await screen.findByText(`Locked after too many wrong PINs until ${time}.`)).toBeTruthy();
 	});
 
 	it("adds a real email to a kiosk-only employee", async () => {
