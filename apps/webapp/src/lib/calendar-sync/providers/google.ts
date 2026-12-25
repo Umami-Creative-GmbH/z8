@@ -25,7 +25,7 @@ import {
 	TokenExpiredError,
 	type TokenRefreshResult,
 } from "../types";
-import { addOneDay, formatDateOnly, type ICalendarProvider, isTokenExpired } from "./base";
+import { addOneDay, formatDateOnly, type ICalendarProvider } from "./base";
 
 // ============================================
 // CONSTANTS
@@ -38,8 +38,9 @@ const GOOGLE_CALENDAR_API = "https://www.googleapis.com/calendar/v3";
 
 // Scopes needed for calendar sync
 const CALENDAR_SCOPES = [
-	"https://www.googleapis.com/auth/calendar.events", // Read/write events
-	"https://www.googleapis.com/auth/calendar.readonly", // Read calendars list
+	"openid",
+	"email", // The account's address from the userinfo endpoint
+	"https://www.googleapis.com/auth/calendar.events", // Create, change and delete absence events
 ];
 
 // ============================================
@@ -61,12 +62,6 @@ interface GoogleEvent {
 	extendedProperties?: {
 		private?: Record<string, string>;
 	};
-}
-
-interface GoogleCalendar {
-	id: string;
-	summary: string;
-	primary?: boolean;
 }
 
 interface GoogleTokenResponse {
@@ -478,68 +473,6 @@ export class GoogleCalendarProvider implements ICalendarProvider {
 					"google",
 					"DELETE_EVENT_FAILED",
 					"Failed to delete calendar event",
-					error,
-				);
-			},
-		});
-	}
-
-	validateCredentials(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<boolean, CalendarProviderError> {
-		return Effect.tryPromise({
-			try: async () => {
-				// Check if token is expired locally first
-				if (isTokenExpired(credentials.expiresAt)) {
-					return false;
-				}
-
-				// Try to access calendar list to validate token
-				const response = await fetch(`${GOOGLE_CALENDAR_API}/users/me/calendarList?maxResults=1`, {
-					headers: { Authorization: `Bearer ${credentials.accessToken}` },
-				});
-
-				return response.ok;
-			},
-			catch: (error) => {
-				return new CalendarProviderError(
-					"google",
-					"VALIDATION_FAILED",
-					"Failed to validate credentials",
-					error,
-				);
-			},
-		});
-	}
-
-	listCalendars(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<Array<{ id: string; name: string; primary: boolean }>, CalendarProviderError> {
-		return Effect.tryPromise({
-			try: async () => {
-				const response = await fetch(`${GOOGLE_CALENDAR_API}/users/me/calendarList`, {
-					headers: { Authorization: `Bearer ${credentials.accessToken}` },
-				});
-
-				if (!response.ok) {
-					throw await handleGoogleApiError(response);
-				}
-
-				const data = (await response.json()) as { items?: GoogleCalendar[] };
-				return (data.items ?? []).map((cal) => ({
-					id: cal.id,
-					name: cal.summary,
-					primary: cal.primary ?? false,
-				}));
-			},
-			catch: (error) => {
-				if (error instanceof CalendarProviderError) {
-					return error;
-				}
-				return new CalendarProviderError(
-					"google",
-					"LIST_CALENDARS_FAILED",
-					"Failed to list calendars",
 					error,
 				);
 			},

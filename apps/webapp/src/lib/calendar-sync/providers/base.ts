@@ -99,21 +99,6 @@ export interface ICalendarProvider {
 		calendarId: string,
 		eventId: string,
 	): Effect.Effect<void, CalendarProviderError>;
-
-	/**
-	 * Validate that credentials are still valid
-	 * Returns false if tokens are expired/invalid
-	 */
-	validateCredentials(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<boolean, CalendarProviderError>;
-
-	/**
-	 * List available calendars for the user
-	 */
-	listCalendars(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<Array<{ id: string; name: string; primary: boolean }>, CalendarProviderError>;
 }
 
 // ============================================

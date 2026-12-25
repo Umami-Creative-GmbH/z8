@@ -30,28 +30,20 @@ Before connecting Google Calendar, ensure:
 4. You will be redirected to Google's authorization page
 5. Sign in with your Google account (if not already signed in)
 6. Review the requested permissions:
-   - **View your calendars** - Allows offdot.time to see your calendars
-   - **Manage events on your calendars** - Allows offdot.time to create absence events
+   - **See your email address** - Shows which Google account is connected
+   - **View and edit events on your calendars** - Allows offdot.time to add your absences and to update or remove them
 7. Click **Allow** to grant access
 8. You will be redirected back to offdot.time with a success message
 
 ### Permissions Explained
 
-offdot.time requests the following Google Calendar scopes:
-- `calendar.events` - Read and write calendar events
-- `calendar.readonly` - View your calendar list
+offdot.time requests the following Google scopes:
+- `calendar.events` - Create, update and delete calendar events
+- `openid`, `email` - The address of the connected account
 
 These permissions allow offdot.time to:
 - Create "Out of Office" events for your approved absences
 - Update or delete events when absence dates change
-
-### Selecting a Calendar
-
-After connecting, you can choose which calendar to sync absences to:
-1. By default, offdot.time syncs to your primary calendar
-2. To change the target calendar, go to **Settings** > **Calendar Connections**
-3. Click the **Settings** icon next to your Google connection
-4. Select the desired calendar from the dropdown
 
 ## Microsoft Outlook Setup
 
@@ -157,7 +149,6 @@ Access via **Settings** > **Calendar Connections**:
 | Setting | Description |
 |---------|-------------|
 | **Push to Calendar** | Enable/disable syncing absences to this connected calendar |
-| **Target Calendar** | Which calendar to create events in (default: primary) |
 
 ### Organization Settings (Administrators)
 
@@ -205,8 +196,7 @@ Organization admins can use these variables in event templates:
 - offdot.time tracks synced events to prevent duplicates; contact support if the issue persists
 
 **Wrong calendar showing events**
-- Check your target calendar setting in connection preferences
-- The default is your primary calendar
+- offdot.time adds events to the primary calendar of the connected account
 
 **Events not updating when absence dates change**
 - Updates are processed asynchronously; allow a few minutes
