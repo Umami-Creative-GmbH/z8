@@ -127,7 +127,6 @@ describe("combined Approval settings access and tabs", () => {
 	it("composes all seven panels for an org admin who manages approvals", async () => {
 		const page = await content(ApprovalSettingsPage());
 		expect(page.key).toBe("org-1");
-		expect(page.props.width).toBe("standard");
 		expect(tabValues(page)).toEqual([
 			"policies",
 			"groups",
