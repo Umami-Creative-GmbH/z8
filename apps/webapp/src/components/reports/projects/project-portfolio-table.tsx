@@ -20,6 +20,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import type { ProjectSummary } from "@/lib/reports/project-types";
 import { cn } from "@/lib/utils";
 import { MarginValue, useBillableFigureFormat } from "./billable-figures";
@@ -49,6 +50,7 @@ function getBudgetProgressColor(percent: number | null) {
 
 function usePortfolioColumns({ projects, onProjectSelect }: ProjectPortfolioTableProps) {
 	const { t } = useTranslate();
+	const locale = useFormattingLocale();
 	const format = useBillableFigureFormat();
 	const hoursFormat = useProjectHoursFormat();
 
@@ -261,9 +263,7 @@ function usePortfolioColumns({ projects, onProjectSelect }: ProjectPortfolioTabl
 				}
 				return (
 					<div className="flex flex-col gap-1">
-						<span className="text-sm">
-							{project.deadline.toLocaleDateString()}
-						</span>
+						<span className="text-sm">{project.deadline.toLocaleDateString(locale)}</span>
 						{formatDeadlineStatus(project.daysUntilDeadline)}
 					</div>
 				);

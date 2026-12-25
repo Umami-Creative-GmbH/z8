@@ -10,6 +10,7 @@ import type {
 } from "recharts/types/component/DefaultTooltipContent";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { cn } from "@/lib/utils";
 
 const ResponsiveContainer = React.lazy(() =>
@@ -189,6 +190,7 @@ function ChartTooltipContent({
 		label?: string | number;
 	}) {
 	const { config } = useChart();
+	const locale = useFormattingLocale();
 
 	const tooltipLabel = (() => {
 		if (hideLabel || !payload?.length) {
@@ -288,7 +290,9 @@ function ChartTooltipContent({
 										</div>
 										{item.value && (
 											<span className="font-medium font-mono text-foreground tabular-nums">
-												{item.value.toLocaleString()}
+												{typeof item.value === "string"
+													? item.value
+													: item.value.toLocaleString(locale)}
 											</span>
 										)}
 									</div>

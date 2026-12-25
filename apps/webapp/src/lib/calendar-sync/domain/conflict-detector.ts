@@ -26,6 +26,9 @@ export interface AbsenceRequest {
 // HELPER FUNCTIONS
 // ============================================
 
+/** Conflict messages are English text, so their dates are too, whatever the server's language is. */
+const MESSAGE_LOCALE = "en";
+
 /**
  * Check if two date ranges overlap
  */
@@ -59,8 +62,8 @@ function getOverlapRange(range1: DateRange, range2: DateRange): DateRange {
  * Format a date range for display
  */
 function formatDateRange(range: DateRange): string {
-	const startStr = range.start.toLocaleDateString();
-	const endStr = range.end.toLocaleDateString();
+	const startStr = range.start.toLocaleDateString(MESSAGE_LOCALE);
+	const endStr = range.end.toLocaleDateString(MESSAGE_LOCALE);
 	return startStr === endStr ? startStr : `${startStr} - ${endStr}`;
 }
 
@@ -113,7 +116,7 @@ export function detectConflicts(
 			conflicts.push({
 				type: "adjacent",
 				severity: "info",
-				message: `Adjacent to "${event.title}" on ${event.startDate.toLocaleDateString()}`,
+				message: `Adjacent to "${event.title}" on ${event.startDate.toLocaleDateString(MESSAGE_LOCALE)}`,
 				externalEvent: event,
 				conflictingDates: {
 					start: event.startDate,

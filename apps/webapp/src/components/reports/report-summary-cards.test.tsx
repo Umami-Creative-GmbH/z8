@@ -5,11 +5,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HourlyEarningsData, ReportData } from "@/lib/reports/types";
 import { ReportSummaryCards } from "./report-summary-cards";
 
+const page = vi.hoisted(() => ({ language: "en" }));
 vi.mock("@tolgee/react", () => ({
-	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
+	useTolgee: () => ({ getLanguage: () => page.language }),
+	useTranslate: () => ({
+		t: (_key: string, fallback: string, values: Record<string, unknown> = {}) =>
+			fallback.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name])),
+	}),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	page.language = "en";
+});
 
 function reportData(
 	contractType: "fixed" | "hourly",
@@ -59,6 +67,23 @@ describe("ReportSummaryCards", () => {
 		render(<ReportSummaryCards reportData={reportData("fixed", earnings)} />);
 
 		expect(screen.getByText("Total Earnings")).toBeTruthy();
+	});
+
+	// Both languages, so ignoring the app's language fails whatever the runtime's own language is.
+	it.each([
+		{ language: "de", total: "1.234,50 €", rate: "154,31 €" },
+		{ language: "en", total: "€1,234.50", rate: "€154.31" },
+	])("shows earnings in the page language ($language)", ({ language, total, rate }) => {
+		page.language = language;
+		const { container } = render(
+			<ReportSummaryCards
+				reportData={reportData("hourly", { ...earnings, totalEarnings: 1234.5 })}
+			/>,
+		);
+
+		const text = container.textContent?.replace(/\s/g, " ");
+		expect(text).toContain(total);
+		expect(text).toContain(`8h @ avg ${rate}/h`);
 	});
 
 	it("shows no earnings when no hourly terms were in force", () => {
