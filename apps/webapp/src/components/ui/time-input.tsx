@@ -116,9 +116,10 @@ function formatTypedTimeInput(value: string): string {
 
 /**
  * Text that goes on after a time, as in `5:30P`, or that a sign makes a range or date, as in `08-`
- * or `12/`. Letters inside an unfinished time are slips and stay dropped.
+ * or `12/`. Letters inside an unfinished time are slips and stay dropped, and so does the comma
+ * of a German keypad (`08,30`).
  */
-const MORE_THAN_TIME = /^\s*(?:(?:\d{1,2}[:.]\d{2}|\d{4}).*\p{L}|\d.*[^\p{L}\d\s:.])/u;
+const MORE_THAN_TIME = /^\s*(?:(?:\d{1,2}[:.]\d{2}|\d{4}).*\p{L}|\d.*[^\p{L}\d\s:.,])/u;
 
 /** Digits with at most one separator, whole or partial, such as `14:3`. The mask reads these. */
 const PLAIN_TIME = /^\s*(?:\d{0,4}|\d{0,2}[:.]\d{0,2})\s*$/;

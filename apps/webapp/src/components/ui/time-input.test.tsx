@@ -774,6 +774,8 @@ describe("TimeInput", () => {
 			{ timeFormat: "24h", language: "en", keys: "08 - 17", shown: "08- 17", stored: "" },
 			{ timeFormat: "24h", language: "en", keys: "12/25/2026", shown: "12/25/2026", stored: "" },
 			{ timeFormat: "12h", language: "en", keys: "8-10", shown: "8-10", stored: "" },
+			{ timeFormat: "24h", language: "de", keys: "08,30", shown: "08:30", stored: "08:30" },
+			{ timeFormat: "24h", language: "de", keys: "17.30", shown: "17:30", stored: "17:30" },
 			{ timeFormat: "24h", language: "en", keys: "8:00:45", shown: "8:00", stored: "08:00" },
 			{ timeFormat: "24h", language: "de", keys: "17:30 Uhr", shown: "17:30", stored: "17:30" },
 			{ timeFormat: "24h", language: "de", keys: "8:00 Uhr", shown: "08:00", stored: "08:00" },
