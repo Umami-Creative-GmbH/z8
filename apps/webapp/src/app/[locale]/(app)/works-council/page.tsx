@@ -131,7 +131,7 @@ function WorksCouncilPageLoading() {
 			}}
 			aria-labelledby="works-council-loading-label"
 			aria-live="polite"
-			className="page-frame flex flex-1 flex-col gap-6"
+			className="page-standard flex flex-1 flex-col gap-6"
 			data-testid="works-council-loading"
 			role="status"
 		>

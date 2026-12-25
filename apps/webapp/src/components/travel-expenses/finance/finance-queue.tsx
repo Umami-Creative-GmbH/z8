@@ -234,7 +234,7 @@ function QueueFilters({
 					isRetrying={isFetching}
 				/>
 			)}
-			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_auto] xl:items-end">
+			<div className="grid gap-3 @xl/main:grid-cols-2 @5xl/main:grid-cols-[repeat(3,minmax(0,1fr))_auto] @5xl/main:items-end">
 				<div className="space-y-2">
 					<Label htmlFor={employeeId}>
 						{t("travelExpenses.finance.filter.employee.label", "Employee")}

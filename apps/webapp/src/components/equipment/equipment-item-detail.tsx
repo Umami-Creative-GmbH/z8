@@ -70,7 +70,7 @@ function ItemFacts({
 				<h2 className="font-semibold leading-none">{title}</h2>
 			</CardHeader>
 			<CardContent>
-				<dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm @3xl/main:grid-cols-3">
+				<dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm @3xl/main:grid-cols-3 @7xl/main:grid-cols-4">
 					<Fact label={t("settings.equipment.handover.identifier", "Equipment identifier")}>
 						<span translate="no">{item.identifier}</span>
 					</Fact>

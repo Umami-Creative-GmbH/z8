@@ -174,7 +174,7 @@ export function EmployeeEquipment({
 					"settings.equipment.employee.returns",
 					"Employee returns",
 				)}
-				className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card text-card-foreground @sm/main:grid-cols-2"
+				className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card text-card-foreground @sm/main:max-w-xl @sm/main:grid-cols-2"
 			>
 				<button
 					type="button"

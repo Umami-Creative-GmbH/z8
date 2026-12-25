@@ -9,7 +9,13 @@ import {
 	PayslipBatchesScope,
 } from "@/components/personnel-file/payslip-batches-scope";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,7 +65,7 @@ async function PayslipBatchesContent({
 	};
 	return (
 		<PayslipBatchesScope {...expectedScope}>
-			<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+			<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 				<PageHeader
 					title={t(
 						"settings.personnelFiles.batch.pageTitle",
@@ -79,43 +85,39 @@ async function PayslipBatchesContent({
 					expectedScope={expectedScope}
 					defaultPayPeriod={{ year: today.year, month: today.month }}
 				/>
-				<section
-					aria-labelledby="batch-history-heading"
-					className="min-w-0 space-y-3"
-				>
-					<h2
-						id="batch-history-heading"
-						className="text-lg font-semibold tracking-tight"
-					>
-						{t("settings.personnelFiles.batch.recent", "Your batches")}
-					</h2>
-					<p className="text-sm text-muted-foreground">
-						{t(
-							"settings.personnelFiles.batch.historyScope",
-							"Your 20 most recent batches in this organization. Only the person who started a batch can open it.",
-						)}
-					</p>
-					{history.failed ? (
-						<div role="alert" className="space-y-3 rounded-lg border p-4">
-							<p>
+				<section aria-labelledby="batch-history-heading" className="min-w-0">
+					<Card layout="split">
+						<CardHeader>
+							<CardTitle as="h2" id="batch-history-heading">
+								{t("settings.personnelFiles.batch.recent", "Your batches")}
+							</CardTitle>
+							<CardDescription>
 								{t(
-									"settings.personnelFiles.batch.historyFailed",
-									"Could not load your batches. Retry to refresh the history; your start form choices are kept.",
+									"settings.personnelFiles.batch.historyScope",
+									"Your 20 most recent batches in this organization. Only the person who started a batch can open it.",
 								)}
-							</p>
-							<PayslipBatchesRetry />
-						</div>
-					) : batches.length === 0 ? (
-						<p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-							{t(
-								"settings.personnelFiles.batch.historyEmpty",
-								"You have not started any payslip batches in this organization.",
-							)}
-						</p>
-					) : (
-						<Card className="py-0">
-							<CardContent className="px-0">
-								<ul className="divide-y">
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							{history.failed ? (
+								<div role="alert" className="space-y-3 rounded-lg border p-4">
+									<p>
+										{t(
+											"settings.personnelFiles.batch.historyFailed",
+											"Could not load your batches. Retry to refresh the history; your start form choices are kept.",
+										)}
+									</p>
+									<PayslipBatchesRetry />
+								</div>
+							) : batches.length === 0 ? (
+								<p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+									{t(
+										"settings.personnelFiles.batch.historyEmpty",
+										"You have not started any payslip batches in this organization.",
+									)}
+								</p>
+							) : (
+								<ul className="divide-y rounded-md border">
 									{batches.map((batch) => (
 										<li key={batch.id}>
 											<Link
@@ -166,9 +168,9 @@ async function PayslipBatchesContent({
 										</li>
 									))}
 								</ul>
-							</CardContent>
-						</Card>
-					)}
+							)}
+						</CardContent>
+					</Card>
 				</section>
 			</div>
 		</PayslipBatchesScope>
@@ -182,7 +184,7 @@ function PayslipBatchesLoading() {
 				labelKey: "settings.personnelFiles.batch.loading",
 				labelDefault: "Loading payslip batches",
 			}}
-			className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6"
+			className="page-standard flex min-w-0 flex-1 flex-col gap-6"
 			role="status"
 		>
 			<PayslipBatchesHeading />

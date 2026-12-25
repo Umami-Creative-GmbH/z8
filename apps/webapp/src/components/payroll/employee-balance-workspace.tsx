@@ -21,6 +21,7 @@ import {
 import { isMarkedFormer } from "@/components/former-employees/former-employee-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import {
 	BalanceAdjustmentHistory,
@@ -74,7 +75,7 @@ export function EmployeeBalanceWorkspace(props: Props) {
 		scope.activeOrganizationId !== props.organizationId
 	)
 		return (
-			<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+			<div className="page-standard flex flex-1 flex-col gap-6">
 				<EmployeeBalanceLoadingHeading />
 				<p role="status">
 					{t("payroll.workBalances.scopeChanged", "Loading the current payroll scope…")}
@@ -133,7 +134,7 @@ function EmployeeBalanceArrival(props: Props) {
 	const [cancelling, setCancelling] = useState<{ id: string; summary: string } | null>(null);
 
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
+		<div className="page-standard flex flex-1 flex-col gap-6">
 			<PageHeader
 				title={
 					<span className="flex flex-wrap items-center gap-2">
@@ -197,25 +198,28 @@ function EmployeeBalanceArrival(props: Props) {
 							{t("payroll.workBalances.refreshing", "Refreshing work balance…")}
 						</p>
 					) : null}
-					<section
-						aria-labelledby="payroll-balance-ledger"
-						className="min-w-0 space-y-3 wrap-anywhere"
-					>
-						<h2 id="payroll-balance-ledger" className="text-lg font-semibold">
-							{t("settings.employees.workBalance.history", "Balance adjustments")}
-						</h2>
-						<BalanceAdjustmentHistory
-							adjustments={data.adjustments}
-							onCancel={
-								canManage && fresh
-									? (adjustment) =>
-											setCancelling({
-												id: adjustment.id,
-												summary: `${label.kind(adjustment)} ${formatSignedWorkBalance(adjustment.minutes)}, ${label.day(adjustment.day)}`,
-											})
-									: undefined
-							}
-						/>
+					<section aria-labelledby="payroll-balance-ledger" className="min-w-0 wrap-anywhere">
+						<Card layout="split">
+							<CardHeader>
+								<CardTitle as="h2" id="payroll-balance-ledger">
+									{t("settings.employees.workBalance.history", "Balance adjustments")}
+								</CardTitle>
+							</CardHeader>
+							<CardContent>
+								<BalanceAdjustmentHistory
+									adjustments={data.adjustments}
+									onCancel={
+										canManage && fresh
+											? (adjustment) =>
+													setCancelling({
+														id: adjustment.id,
+														summary: `${label.kind(adjustment)} ${formatSignedWorkBalance(adjustment.minutes)}, ${label.day(adjustment.day)}`,
+													})
+											: undefined
+									}
+								/>
+							</CardContent>
+						</Card>
 					</section>
 					{canManage ? (
 						<>

@@ -19,7 +19,7 @@ export async function ApprovalInboxGate() {
 		// The route owns its heading, so the missing-employee state keeps the page frame and h1.
 		const t = await getTranslate();
 		return (
-			<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
+			<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 				<PageHeader title={t("approvals:approvals.inbox", "Approval Inbox")} />
 				<NoEmployeeError feature={t("approvals:approvals.featureName", "approve requests")} />
 			</div>

@@ -27,7 +27,7 @@ async function PayrollWorkBalancesContent() {
 
 function PayrollWorkBalancesLoading() {
 	return (
-		<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<WorkBalancesHeader />
 			<LoadingRegion
 				label={{

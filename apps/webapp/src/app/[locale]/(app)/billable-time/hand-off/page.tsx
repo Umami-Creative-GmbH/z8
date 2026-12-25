@@ -14,25 +14,23 @@ async function BillableHandOffPageContent() {
 	const t = await getTranslate();
 
 	return (
-		<div className="page-frame">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("nav.billable-hand-off", "Billable Hand-off")}
-					description={t(
-						"settings.billableTime.handOff.description",
-						"Create invoice drafts from billable work, check tool status, download timesheets, and resolve post-invoicing changes.",
-					)}
-					actions={
-						<Button variant="outline" asChild>
-							<Link href="/settings/billable-time">
-								<IconSettings aria-hidden="true" className="mr-2 size-4" />
-								{t("settings.billableTime.handOff.configureSettings", "Billable Time settings")}
-							</Link>
-						</Button>
-					}
-				/>
-				<HandOffView />
-			</div>
+		<div className="page-standard min-w-0 space-y-6">
+			<PageHeader
+				title={t("nav.billable-hand-off", "Billable Hand-off")}
+				description={t(
+					"settings.billableTime.handOff.description",
+					"Create invoice drafts from billable work, check tool status, download timesheets, and resolve post-invoicing changes.",
+				)}
+				actions={
+					<Button variant="outline" asChild>
+						<Link href="/settings/billable-time">
+							<IconSettings aria-hidden="true" className="mr-2 size-4" />
+							{t("settings.billableTime.handOff.configureSettings", "Billable Time settings")}
+						</Link>
+					</Button>
+				}
+			/>
+			<HandOffView />
 		</div>
 	);
 }
@@ -40,13 +38,13 @@ async function BillableHandOffPageContent() {
 function BillableHandOffLoading() {
 	return (
 		<LoadingRegion
-			className="page-frame"
+			className="page-standard"
 			label={{
 				labelKey: "common.loadingRegions.billableHandOff",
 				labelDefault: "Loading billable hand-off",
 			}}
 		>
-			<div className="page-measure space-y-6" aria-hidden="true">
+			<div className="space-y-6" aria-hidden="true">
 				<div className="space-y-2">
 					<Skeleton className="h-8 w-56" />
 					<Skeleton className="h-5 w-full max-w-xl" />

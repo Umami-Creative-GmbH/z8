@@ -177,7 +177,7 @@ export function HandOffForm({
 		onHandedOff,
 	});
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>{t("settings.billableTime.handOff.new.title", "New hand-off")}</CardTitle>
 				<CardDescription>

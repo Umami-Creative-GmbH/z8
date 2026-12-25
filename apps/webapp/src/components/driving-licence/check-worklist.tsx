@@ -454,7 +454,7 @@ function WorklistTable({
 			<TableBody>
 				{rows.map((person) => (
 					<TableRow key={person.employeeId}>
-						<TableCell className="font-medium">{person.name}</TableCell>
+						<TableCell className="whitespace-normal font-medium">{person.name}</TableCell>
 						<TableCell>
 							<div className="flex flex-wrap items-center gap-1.5">
 								<Badge variant={STATUS_BADGE[person.status]}>
@@ -494,8 +494,10 @@ function WorklistTable({
 								t("drivingLicence.checks.dueNow", "Check due now")
 							)}
 						</TableCell>
-						<TableCell>{person.team ? person.team.name : "—"}</TableCell>
-						<TableCell className="text-right">
+						<TableCell className="whitespace-normal">
+							{person.team ? person.team.name : "—"}
+						</TableCell>
+						<TableCell className="min-w-36 text-right">
 							<Button
 								asChild
 								variant="outline"

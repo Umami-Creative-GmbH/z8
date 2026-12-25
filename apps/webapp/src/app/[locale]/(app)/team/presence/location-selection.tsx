@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "
 import { useOrganization } from "@/components/providers/organization-context-provider";
 import { useViewRefresh } from "@/components/providers/view-refresh-provider";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSession } from "@/lib/auth-client";
@@ -55,17 +56,15 @@ export function LocationSelectionLoading() {
 function SelectionLayout({ children }: { children: ReactNode }) {
 	const { t } = useTranslate();
 	return (
-		<div className="@container/main page-frame flex flex-1 flex-col">
-			<div className="page-measure space-y-6">
-				<PageHeader
-					title={t("team.presence.title", "Who is in")}
-					description={t(
-						"team.presence.description",
-						"Choose a location to see who is clocked in or on a break there.",
-					)}
-				/>
-				{children}
-			</div>
+		<div className="page-standard min-w-0 flex-1 space-y-6">
+			<PageHeader
+				title={t("team.presence.title", "Who is in")}
+				description={t(
+					"team.presence.description",
+					"Choose a location to see who is clocked in or on a break there.",
+				)}
+			/>
+			{children}
 		</div>
 	);
 }
@@ -85,7 +84,7 @@ function SelectionLoading() {
 function SelectionUnavailable() {
 	const { t } = useTranslate();
 	return (
-		<div className="space-y-3 rounded-lg border bg-card p-6 text-sm">
+		<div className="max-w-2xl space-y-3 rounded-lg border bg-card p-6 text-sm">
 			<p role="status">
 				{t(
 					"team.presence.unavailable",
@@ -157,75 +156,79 @@ function SelectionArrival({ userId, organizationId }: PresenceSelectionScope) {
 
 	if (state.failure === "forbidden") return <SelectionUnavailable />;
 	return (
-		<section
-			aria-labelledby="presence-locations-title"
-			aria-busy={state.pending}
-			className="space-y-4"
-		>
-			<h2 id="presence-locations-title" className="text-base font-semibold">
-				{t("team.presence.chooseLocation", "Choose a location")}
-			</h2>
-			{state.failure ? (
-				<div className="space-y-3 rounded-lg border bg-card p-4 text-sm">
-					<p role="alert">
-						{state.locations
-							? t(
-									"team.presence.refreshFailed",
-									"Locations could not be refreshed. Showing the last loaded locations.",
-								)
-							: t(
-									"team.presence.loadFailed",
-									"Locations could not be loaded for the current organization.",
-								)}
-					</p>
-					<Button
-						variant="outline"
-						disabled={state.pending}
-						onClick={() => void load().catch(() => {})}
-					>
-						{t("common.retry", "Retry")}
-					</Button>
-				</div>
-			) : null}
-			{state.pending ? (
-				state.locations ? (
-					<p role="status" className="text-sm text-muted-foreground">
-						{t("team.presence.refreshingLocations", "Refreshing locations…")}
-					</p>
-				) : (
-					<SelectionLoading />
-				)
-			) : null}
-			{state.locations ? (
-				state.locations.length === 0 ? (
-					<div className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
-						{t("team.presence.noLocations", "Your organization has no active locations yet.")}
-					</div>
-				) : (
-					<ul className="divide-y overflow-hidden rounded-lg border bg-card">
-						{state.locations.map((location) => (
-							<li key={location.id}>
-								<Link
-									href={`/team/presence/${location.id}`}
-									className="flex min-h-16 items-center gap-3 px-4 py-4 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:gap-4"
-								>
-									<IconMapPin
-										className="size-5 shrink-0 text-muted-foreground"
-										aria-hidden="true"
-									/>
-									<span className="min-w-0 flex-1 break-words font-medium">{location.name}</span>
-									<span className="flex shrink-0 items-center gap-2 text-sm text-foreground">
-										<span className="hidden sm:inline">
-											{t("team.presence.viewPresence", "View presence")}
-										</span>
-										<IconArrowRight className="size-4" aria-hidden="true" />
-									</span>
-								</Link>
-							</li>
-						))}
-					</ul>
-				)
-			) : null}
+		<section aria-labelledby="presence-locations-title" aria-busy={state.pending}>
+			<Card layout="split">
+				<CardHeader>
+					<CardTitle as="h2" id="presence-locations-title">
+						{t("team.presence.chooseLocation", "Choose a location")}
+					</CardTitle>
+				</CardHeader>
+				<CardContent className="space-y-4">
+					{state.failure ? (
+						<div className="space-y-3 text-sm">
+							<p role="alert">
+								{state.locations
+									? t(
+											"team.presence.refreshFailed",
+											"Locations could not be refreshed. Showing the last loaded locations.",
+										)
+									: t(
+											"team.presence.loadFailed",
+											"Locations could not be loaded for the current organization.",
+										)}
+							</p>
+							<Button
+								variant="outline"
+								disabled={state.pending}
+								onClick={() => void load().catch(() => {})}
+							>
+								{t("common.retry", "Retry")}
+							</Button>
+						</div>
+					) : null}
+					{state.pending ? (
+						state.locations ? (
+							<p role="status" className="text-sm text-muted-foreground">
+								{t("team.presence.refreshingLocations", "Refreshing locations…")}
+							</p>
+						) : (
+							<SelectionLoading />
+						)
+					) : null}
+					{state.locations ? (
+						state.locations.length === 0 ? (
+							<div className="text-sm text-muted-foreground">
+								{t("team.presence.noLocations", "Your organization has no active locations yet.")}
+							</div>
+						) : (
+							<ul className="divide-y overflow-hidden rounded-md border">
+								{state.locations.map((location) => (
+									<li key={location.id}>
+										<Link
+											href={`/team/presence/${location.id}`}
+											className="flex min-h-16 items-center gap-3 px-4 py-4 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:gap-4"
+										>
+											<IconMapPin
+												className="size-5 shrink-0 text-muted-foreground"
+												aria-hidden="true"
+											/>
+											<span className="min-w-0 flex-1 break-words font-medium">
+												{location.name}
+											</span>
+											<span className="flex shrink-0 items-center gap-2 text-sm text-foreground">
+												<span className="hidden sm:inline">
+													{t("team.presence.viewPresence", "View presence")}
+												</span>
+												<IconArrowRight className="size-4" aria-hidden="true" />
+											</span>
+										</Link>
+									</li>
+								))}
+							</ul>
+						)
+					) : null}
+				</CardContent>
+			</Card>
 		</section>
 	);
 }

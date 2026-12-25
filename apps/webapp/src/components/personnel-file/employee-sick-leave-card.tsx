@@ -34,7 +34,7 @@ export function EmployeeSickLeaveCard({ employeeId }: { employeeId: string }) {
 	const [selected, setSelected] = useState<LinkableSickLeave | null>(null);
 
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					<h2>

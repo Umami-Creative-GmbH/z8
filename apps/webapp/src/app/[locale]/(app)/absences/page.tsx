@@ -35,7 +35,7 @@ async function AbsencesPageContent({ searchParams }: AbsencesPageProps) {
 	]);
 	if (!employee) {
 		return (
-			<div className="page-frame flex flex-1 flex-col gap-6">
+			<div className="page-standard flex flex-1 flex-col gap-6">
 				<PageHeader title={t("absences.title", "Absences")} />
 				<NoEmployeeError feature={t("absences.featureName", "manage absences")} />
 			</div>
@@ -79,7 +79,7 @@ async function AbsencesPageContent({ searchParams }: AbsencesPageProps) {
 	]);
 
 	return (
-		<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<PageHeader
 				title={t("absences.title", "Absences")}
 				// The year lives with the balance and the year navigation, which can differ.
@@ -139,7 +139,7 @@ async function AbsencesPageLoading() {
 	const t = await getTranslate();
 	return (
 		<LoadingRegion
-			className="@container/main page-frame flex flex-1 flex-col gap-6"
+			className="page-standard flex flex-1 flex-col gap-6"
 			role="status"
 			label={{
 				labelKey: "common.loadingRegions.absences",

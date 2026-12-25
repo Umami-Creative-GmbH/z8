@@ -8,6 +8,7 @@ export default function LocationPresenceNotFound() {
 		<AppErrorState
 			variant="not-found"
 			recovery="workspace"
+			width="standard"
 			titleKey="team.presence.locationUnavailable"
 			titleDefault="Location unavailable"
 			descriptionKey="team.presence.locationUnavailableDescription"

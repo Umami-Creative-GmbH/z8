@@ -1,3 +1,4 @@
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import {
 	formatInstant,
@@ -123,7 +124,7 @@ export async function WorksCouncilDashboard({
 	const displayTimezone = resolveDisplayTimezone(timezone);
 	if (model.state === "disabled") {
 		return (
-			<section className="page-frame space-y-2" aria-labelledby="works-council-title">
+			<section className="page-standard space-y-2" aria-labelledby="works-council-title">
 				<h1 id="works-council-title" className="text-balance text-2xl font-semibold tracking-tight">
 					{t("common.worksCouncil.title", "Works Council")}
 				</h1>
@@ -141,7 +142,7 @@ export async function WorksCouncilDashboard({
 	const toValue = formatDateInput(model.dateRange.end);
 
 	return (
-		<section className="page-frame space-y-6" aria-labelledby="works-council-title">
+		<section className="page-standard space-y-6" aria-labelledby="works-council-title">
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 				<div className="space-y-1">
 					<h1
@@ -171,7 +172,7 @@ export async function WorksCouncilDashboard({
 			</div>
 
 			<form method="get" className="rounded-lg border bg-card p-4 text-card-foreground shadow-sm">
-				<div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+				<div className="grid gap-4 @xl/main:grid-cols-[repeat(2,minmax(0,14rem))_auto] @xl/main:items-end @xl/main:justify-start">
 					<div className="space-y-2">
 						<label className="font-medium text-sm" htmlFor="works-council-from">
 							{t("common.worksCouncil.from", "From")}
@@ -209,7 +210,7 @@ export async function WorksCouncilDashboard({
 				</div>
 			</form>
 
-			<div className="grid gap-4 md:grid-cols-3">
+			<div className="grid gap-4 @2xl/main:grid-cols-3">
 				<MetricCard
 					t={t}
 					label={t("common.worksCouncil.policyChanges", "Policy changes")}
@@ -227,71 +228,75 @@ export async function WorksCouncilDashboard({
 				/>
 			</div>
 
-			<div className="rounded-lg border bg-card text-card-foreground shadow-sm">
-				<div className="border-b px-4 py-3">
-					<h2 className="font-semibold tracking-tight">
+			<Card layout="split">
+				<CardHeader>
+					<CardTitle as="h2">
 						{t("common.worksCouncil.changeReviewLog", "Change review log")}
-					</h2>
-					<p className="text-sm text-muted-foreground">
+					</CardTitle>
+					<CardDescription>
 						{t(
 							"common.worksCouncil.changeLogDescription",
 							"Workforce-impacting changes scoped to this organization and period.",
 						)}
-					</p>
-				</div>
-				{model.changeLog.length === 0 ? (
-					<p className="px-4 py-6 text-sm text-muted-foreground">
-						{t("common.worksCouncil.changeLogEmpty", "No changes found for this period.")}
-					</p>
-				) : (
-					<ul className="divide-y">
-						{model.changeLog.map((entry) => (
-							<li key={entry.id} className="px-4 py-3">
-								<p className="break-words font-medium">{entry.summary}</p>
-								<p className="text-sm text-muted-foreground">
-									{entry.actorLabel} - {formatTimestamp(entry.timestamp, locale, displayTimezone)}
-								</p>
-							</li>
-						))}
-					</ul>
-				)}
-			</div>
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					{model.changeLog.length === 0 ? (
+						<p className="text-sm text-muted-foreground">
+							{t("common.worksCouncil.changeLogEmpty", "No changes found for this period.")}
+						</p>
+					) : (
+						<ul className="divide-y rounded-md border">
+							{model.changeLog.map((entry) => (
+								<li key={entry.id} className="px-4 py-3">
+									<p className="break-words font-medium">{entry.summary}</p>
+									<p className="text-sm text-muted-foreground">
+										{entry.actorLabel} - {formatTimestamp(entry.timestamp, locale, displayTimezone)}
+									</p>
+								</li>
+							))}
+						</ul>
+					)}
+				</CardContent>
+			</Card>
 
-			<div className="rounded-lg border bg-card text-card-foreground shadow-sm">
-				<div className="border-b px-4 py-3">
-					<h2 className="font-semibold tracking-tight">
+			<Card layout="split">
+				<CardHeader>
+					<CardTitle as="h2">
 						{t("common.worksCouncil.scheduleReview", "Schedule review")}
-					</h2>
-					<p className="text-sm text-muted-foreground">
+					</CardTitle>
+					<CardDescription>
 						{t(
 							"common.worksCouncil.scheduleDescription",
 							"Privacy-filtered schedule entries for the selected period.",
 						)}
-					</p>
-				</div>
-				{model.scheduleReview.length === 0 ? (
-					<p className="px-4 py-6 text-sm text-muted-foreground">
-						{t("common.worksCouncil.scheduleEmpty", "No schedule entries found for this period.")}
-					</p>
-				) : (
-					<ul className="divide-y">
-						{model.scheduleReview.map((entry) => (
-							<li key={entry.id} className="px-4 py-3">
-								<p className="break-words font-medium">
-									{entry.teamName ?? t("common.worksCouncil.unassignedTeam", "Unassigned team")}
-								</p>
-								<p className="text-sm text-muted-foreground">
-									{t("common.worksCouncil.scheduleEntry", "{identity} - {start} to {end}", {
-										identity: formatIdentityLabel(entry, t),
-										start: formatTimestamp(entry.startsAt, locale, displayTimezone),
-										end: formatTimestamp(entry.endsAt, locale, displayTimezone),
-									})}
-								</p>
-							</li>
-						))}
-					</ul>
-				)}
-			</div>
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					{model.scheduleReview.length === 0 ? (
+						<p className="text-sm text-muted-foreground">
+							{t("common.worksCouncil.scheduleEmpty", "No schedule entries found for this period.")}
+						</p>
+					) : (
+						<ul className="divide-y rounded-md border">
+							{model.scheduleReview.map((entry) => (
+								<li key={entry.id} className="px-4 py-3">
+									<p className="break-words font-medium">
+										{entry.teamName ?? t("common.worksCouncil.unassignedTeam", "Unassigned team")}
+									</p>
+									<p className="text-sm text-muted-foreground">
+										{t("common.worksCouncil.scheduleEntry", "{identity} - {start} to {end}", {
+											identity: formatIdentityLabel(entry, t),
+											start: formatTimestamp(entry.startsAt, locale, displayTimezone),
+											end: formatTimestamp(entry.endsAt, locale, displayTimezone),
+										})}
+									</p>
+								</li>
+							))}
+						</ul>
+					)}
+				</CardContent>
+			</Card>
 
 			{positionCapture && (
 				<PositionCaptureReviewSection

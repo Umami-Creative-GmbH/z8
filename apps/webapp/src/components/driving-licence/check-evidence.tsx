@@ -1,7 +1,7 @@
 "use client";
 import { useTranslate } from "@tolgee/react";
 import { useId } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, type CardLayout, CardTitle } from "@/components/ui/card";
 import type { AuthorizationStatus } from "@/lib/organization/driving-licence/check-types";
 import type { DrivingLicenceEmployeeRecord } from "@/lib/organization/driving-licence/checks";
 
@@ -86,13 +86,16 @@ export function DrivingClassReason({ reason }: { reason: string }) {
 /** The original checks as recorded, newest first. */
 export function DrivingLicenceCheckEvidence({
 	record,
+	layout,
 }: {
 	record: Pick<DrivingLicenceEmployeeRecord, "checks">;
+	/** `split` when the card has the page's full width. */
+	layout?: CardLayout;
 }) {
 	const { t } = useTranslate();
 	const titleId = useId();
 	return (
-		<Card role="region" aria-labelledby={titleId}>
+		<Card layout={layout} role="region" aria-labelledby={titleId}>
 			<CardHeader>
 				<CardTitle>
 					<h2 id={titleId} className="text-lg font-semibold">

@@ -30,7 +30,7 @@ async function DrivingLicenceCheckContent({ params }: DrivingLicenceCheckPagePro
 			organizationId={actor.organizationId}
 			userId={actor.userId}
 		>
-			<div className="page-frame flex min-w-0 flex-col gap-6">
+			<div className="page-standard flex min-w-0 flex-col gap-6">
 				<PageHeader
 					scope={
 						<Link

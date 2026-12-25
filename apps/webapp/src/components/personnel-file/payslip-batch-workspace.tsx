@@ -413,7 +413,7 @@ function BatchProgress({
 	return (
 		<ol
 			aria-label={t("settings.personnelFiles.batch.steps", "Batch progress")}
-			className="grid gap-2 border-y py-4 text-sm sm:grid-cols-3"
+			className="grid gap-2 border-y py-4 text-sm @xl/main:grid-cols-3"
 		>
 			<li
 				className="font-medium"
@@ -452,7 +452,7 @@ function BatchSummary({ preview }: { preview: PayslipBatchPreview }) {
 			aria-label={t("settings.personnelFiles.batch.summary", "Batch summary")}
 			className="space-y-3"
 		>
-			<div className="flex flex-wrap items-start justify-between gap-3">
+			<div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
 				<h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
 					{t(
 						"settings.personnelFiles.batch.titleFor",
@@ -596,7 +596,7 @@ function AddFilesCard({
 
 	const done = progress.staged + progress.failed.length;
 	return (
-		<Card>
+		<Card layout="split">
 			<CardHeader>
 				<CardTitle>
 					{t("settings.personnelFiles.batch.addTitle", "Add payslips")}
@@ -863,8 +863,8 @@ function FileRow({ file, preview }: { file: PayslipBatchFileView; preview: Paysl
 		employeeLabel,
 	} = usePayslipFileRow({ file, preview });
 	return (
-		<li className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center">
-			<div className="flex min-w-0 flex-1 items-start gap-3">
+		<li className="grid gap-3 px-4 py-3 @2xl/main:grid-cols-2 @2xl/main:items-center">
+			<div className="flex min-w-0 items-start gap-3">
 				<Checkbox
 					checked={file.included}
 					disabled={!editable || saving}
@@ -888,7 +888,7 @@ function FileRow({ file, preview }: { file: PayslipBatchFileView; preview: Paysl
 					failureLabels={failureLabels}
 				/>
 			</div>
-			<div className="w-full md:w-72">
+			<div className="w-full min-w-0 max-w-md">
 				{editable ? (
 					<EmployeeSingleSelect
 						className="space-y-0"

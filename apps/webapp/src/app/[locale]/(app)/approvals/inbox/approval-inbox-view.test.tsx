@@ -334,7 +334,7 @@ describe("ApprovalInboxPage", () => {
 		rejectMutateAsyncMock.mockResolvedValue({ success: true });
 	});
 
-	it("provides an accessible toolbar, table, and detail shell while URL state loads", () => {
+	it("provides an accessible toolbar and table shell while URL state loads", () => {
 		translateMock.mockImplementation((key: string, defaultValue?: string) =>
 			key === "approvals:approvals.loadingInbox"
 				? "Posteingang wird geladen"
@@ -356,7 +356,8 @@ describe("ApprovalInboxPage", () => {
 		);
 		expect(screen.getByTestId("approval-toolbar-loading")).toBeTruthy();
 		expect(screen.getByTestId("approval-table-loading")).toBeTruthy();
-		expect(screen.getByTestId("approval-detail-loading")).toBeTruthy();
+		// The loaded inbox has no detail column, so its placeholder has none either.
+		expect(screen.queryByTestId("approval-detail-loading")).toBeNull();
 		expect(screen.queryByText(/avery|employee|request/i)).toBeNull();
 	});
 
@@ -393,7 +394,7 @@ describe("ApprovalInboxPage", () => {
 		const { container } = render(<ApprovalInboxPage />);
 
 		expect(container.firstElementChild?.className).toContain(
-			"@container/main page-frame flex flex-1 flex-col gap-6",
+			"page-standard flex flex-1 flex-col gap-6",
 		);
 		expect(
 			container.querySelectorAll(":scope > div > .px-4.lg\\:px-6"),

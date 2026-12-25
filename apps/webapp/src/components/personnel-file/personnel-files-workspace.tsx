@@ -14,6 +14,7 @@ import { EmployeeDirectoryCard } from "@/components/employees/employee-directory
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { PageHeader } from "@/components/ui/page-header";
 import type { ManagedEmployee } from "@/lib/personnel-file/access-store";
@@ -84,7 +85,7 @@ export function PersonnelFilesWorkspace({
 	const workflowsHeading = useId();
 	if (!snapshot.visible)
 		return (
-			<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-8">
+			<div className="page-standard flex min-w-0 flex-1 flex-col gap-8">
 				<PersonnelFilesHeading />
 				{snapshot.pending ? (
 					<LoadingRegion
@@ -105,46 +106,52 @@ export function PersonnelFilesWorkspace({
 			</div>
 		);
 	return (
-		<div className="@container/main page-frame flex min-w-0 flex-1 flex-col gap-8">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-8">
 			<PersonnelFilesHeading />
 			{attention}
-			<section aria-labelledby={directoryHeading} className="min-w-0 space-y-4">
-				<div className="flex flex-wrap items-center gap-3">
-					<h2 id={directoryHeading} className="text-lg font-semibold">
-						{t("settings.personnelFiles.area.employeeRecords", "Employee records")}
-					</h2>
-					{employees ? (
-						<Badge variant="secondary" className="tabular-nums">
-							{employees.length}
-						</Badge>
-					) : null}
-				</div>
-				{employees === null ? (
-					<PersonnelFilesReadFailure>
-						{t(
-							"settings.personnelFiles.area.employeesFailed",
-							"Employee records could not be loaded. Try again.",
+			<section aria-labelledby={directoryHeading} className="min-w-0">
+				<Card layout="split">
+					<CardHeader>
+						<CardTitle as="h2" className="flex flex-wrap items-center gap-2">
+							<span id={directoryHeading}>
+								{t("settings.personnelFiles.area.employeeRecords", "Employee records")}
+							</span>
+							{employees ? (
+								<Badge variant="secondary" className="tabular-nums">
+									{employees.length}
+								</Badge>
+							) : null}
+						</CardTitle>
+					</CardHeader>
+					<CardContent>
+						{employees === null ? (
+							<PersonnelFilesReadFailure>
+								{t(
+									"settings.personnelFiles.area.employeesFailed",
+									"Employee records could not be loaded. Try again.",
+								)}
+							</PersonnelFilesReadFailure>
+						) : employees.length === 0 ? (
+							<div className="space-y-2 text-sm">
+								<p className="font-medium">
+									{t("settings.personnelFiles.area.empty", "No employees are in your scope yet.")}
+								</p>
+								<p className="text-muted-foreground">
+									{t(
+										"settings.personnelFiles.area.emptyGuidance",
+										"Contact an organization administrator to review the employees, teams and document categories assigned to you.",
+									)}
+								</p>
+							</div>
+						) : (
+							<EmployeeDirectoryCard
+								employees={employees}
+								basePath="/personnel-files"
+								formerEmployeeLabel={t("settings.personnelFiles.area.former", "Former employee")}
+							/>
 						)}
-					</PersonnelFilesReadFailure>
-				) : employees.length === 0 ? (
-					<div className="space-y-2 rounded-lg border bg-card p-6 text-sm">
-						<p className="font-medium">
-							{t("settings.personnelFiles.area.empty", "No employees are in your scope yet.")}
-						</p>
-						<p className="text-muted-foreground">
-							{t(
-								"settings.personnelFiles.area.emptyGuidance",
-								"Contact an organization administrator to review the employees, teams and document categories assigned to you.",
-							)}
-						</p>
-					</div>
-				) : (
-					<EmployeeDirectoryCard
-						employees={employees}
-						basePath="/personnel-files"
-						formerEmployeeLabel={t("settings.personnelFiles.area.former", "Former employee")}
-					/>
-				)}
+					</CardContent>
+				</Card>
 			</section>
 			<nav aria-labelledby={workflowsHeading} className="space-y-3 border-t pt-6">
 				<h2 id={workflowsHeading} className="text-sm font-semibold">

@@ -109,7 +109,7 @@ export function DrivingLicenceCheckPanel({
 				) : null}
 				<DrivingLicenceStatusSummary record={current} audience="verifier" />
 			</div>
-			<div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+			<div className="grid items-start gap-6 @5xl/main:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
 				<div className="min-w-0 space-y-6">
 					{!intendedDriver ? (
 						<p role="status" className="text-sm text-muted-foreground">

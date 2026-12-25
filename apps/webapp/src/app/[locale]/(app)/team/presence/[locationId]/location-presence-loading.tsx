@@ -8,7 +8,7 @@ import { AllLocationsLink } from "./all-locations-link";
 export function LocationPresenceLoading() {
 	const { t } = useTranslate();
 	return (
-		<div className="page-frame flex min-w-0 flex-1 flex-col gap-6">
+		<div className="page-standard flex min-w-0 flex-1 flex-col gap-6">
 			<PageHeader title={t("team.presence.title", "Who is in")} scope={<AllLocationsLink />} />
 			<div
 				role="status"

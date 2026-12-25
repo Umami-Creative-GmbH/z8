@@ -323,7 +323,7 @@ export function TeamAbsenceYearCalendar({
 				</div>
 			</div>
 
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+			<div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-2 @4xl/main:grid-cols-4 @6xl/main:grid-cols-6">
 				{MONTH_NUMBERS.map((month) => (
 					<TeamAbsenceMonth
 						key={month}
