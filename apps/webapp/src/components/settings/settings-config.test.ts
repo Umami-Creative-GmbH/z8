@@ -47,7 +47,7 @@ describe("feature switch locations", () => {
 describe("settings visibility and minimumAccess (ADR 0003)", () => {
 	it("declares null minimumAccess for account-only settings and member for org self-service settings", () => {
 		const accountOnlyIds = ["profile", "security", "notifications", "wellness"];
-		const orgSelfServiceIds = ["position-stamps", "my-data"];
+		const orgSelfServiceIds = ["position-stamps", "calendar-connections", "my-data"];
 
 		for (const id of accountOnlyIds) {
 			expect(SETTINGS_ENTRIES.find((entry) => entry.id === id)?.minimumAccess, id).toBeNull();
@@ -131,6 +131,7 @@ describe("settings visibility and minimumAccess (ADR 0003)", () => {
 			"notifications",
 			"wellness",
 			"position-stamps",
+			"calendar-connections",
 			"my-data",
 		]);
 	});

@@ -19,6 +19,7 @@ import {
 import { createLogger } from "@/lib/logger";
 import type { CalendarSyncJobData, JobResult } from "@/lib/queue";
 import { mapAbsenceToCalendarEvent } from "../domain/event-mapper";
+import { isProviderEnabled, loadCalendarSyncSettings } from "../organization-settings";
 import { generateZ8EventId, getCalendarProvider, isTokenExpired } from "../providers";
 import { getCalendarTokens, storeCalendarTokens } from "../token-store";
 
@@ -37,8 +38,8 @@ export async function processCalendarSyncJob(data: CalendarSyncJobData): Promise
 	logger.info({ organizationId, absenceId, employeeId, action }, "Processing calendar sync job");
 
 	try {
-		// Get calendar connection for the employee
-		const connection = await db.query.calendarConnection.findFirst({
+		// An employee can connect one calendar per provider
+		const connections = await db.query.calendarConnection.findMany({
 			where: and(
 				eq(calendarConnection.organizationId, organizationId),
 				eq(calendarConnection.employeeId, employeeId),
@@ -47,14 +48,47 @@ export async function processCalendarSyncJob(data: CalendarSyncJobData): Promise
 			),
 		});
 
-		if (!connection) {
+		if (connections.length === 0) {
 			return {
 				success: true,
 				message: "No calendar connection found, skipping sync",
 			};
 		}
 
-		// Handle different actions
+		// The organization can turn the sync or a provider off. Events that are already in a
+		// calendar are still removed when the absence is.
+		const settings = await loadCalendarSyncSettings(db, organizationId);
+		const targets =
+			action === "delete"
+				? connections
+				: connections.filter(
+						(connection) =>
+							settings.autoSyncOnApproval && isProviderEnabled(settings, connection.provider),
+					);
+		if (targets.length === 0) {
+			return {
+				success: true,
+				message: "Calendar sync is turned off by the organization, skipping sync",
+			};
+		}
+
+		const results: JobResult[] = [];
+		for (const connection of targets) {
+			results.push(await syncConnection(data, connection));
+		}
+		// A calendar that already has the event is skipped on a retry, so one failure repeats the job.
+		return results.find((result) => !result.success) ?? results[0];
+	} catch (error) {
+		return failedJob(data, error);
+	}
+}
+
+async function syncConnection(
+	data: CalendarSyncJobData,
+	connection: typeof calendarConnection.$inferSelect,
+): Promise<JobResult> {
+	const { organizationId, absenceId, employeeId, action } = data;
+	try {
 		switch (action) {
 			case "create":
 				return await handleCreate(organizationId, employeeId, absenceId, connection);
@@ -69,15 +103,20 @@ export async function processCalendarSyncJob(data: CalendarSyncJobData): Promise
 				};
 		}
 	} catch (error) {
-		logger.error(
-			{ organizationId, absenceId, employeeId, action, error },
-			"Calendar sync job failed",
-		);
-		return {
-			success: false,
-			error: error instanceof Error ? error.message : "Unknown error",
-		};
+		return failedJob(data, error);
 	}
+}
+
+function failedJob(data: CalendarSyncJobData, error: unknown): JobResult {
+	const { organizationId, absenceId, employeeId, action } = data;
+	logger.error(
+		{ organizationId, absenceId, employeeId, action, error },
+		"Calendar sync job failed",
+	);
+	return {
+		success: false,
+		error: error instanceof Error ? error.message : "Unknown error",
+	};
 }
 
 // ============================================

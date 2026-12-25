@@ -126,6 +126,7 @@ const NESTED_NAMESPACE_PREFIXES = [
 	["settings.discord.", "settings/integrations"],
 	["settings.teamsNotifications.", "settings/integrations"],
 	["settings.calendar.", "settings/integrations"],
+	["settings.calendarConnections.", "settings/integrations"],
 	["settings.clockodoImport.", "settings/integrations"],
 	["settings.clockinImport.", "settings/integrations"],
 ];

@@ -270,6 +270,17 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 		group: "account",
 	},
 	{
+		id: "calendar-connections",
+		titleKey: "settings.calendarConnections.title",
+		titleDefault: "Calendar connections",
+		descriptionKey: "settings.calendarConnections.description",
+		descriptionDefault: "Show your absences in your own calendar",
+		href: "/settings/calendar-connections",
+		icon: "calendar-sync",
+		minimumAccess: "member",
+		group: "account",
+	},
+	{
 		id: "my-data",
 		titleKey: "settings.myData.title",
 		titleDefault: "My data",

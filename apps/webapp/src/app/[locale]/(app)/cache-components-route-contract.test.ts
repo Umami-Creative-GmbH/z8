@@ -886,6 +886,10 @@ const OPERATIONAL_SETTINGS_CONTRACTS: readonly PageWidthContract[] = [
 		["clocking/page.tsx", "ClockingSettingsContent"],
 	),
 	settingsRoute(
+		["calendar-connections/page.tsx", "CalendarConnectionsPageLoading"],
+		["calendar-connections/page.tsx", "CalendarConnectionsPageContent"],
+	),
+	settingsRoute(
 		["customers/page.tsx", "CustomerSettingsPageLoading"],
 		["src/components/settings/customer-management.tsx", "CustomerManagement"],
 	),

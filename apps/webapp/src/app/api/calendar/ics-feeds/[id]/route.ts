@@ -17,8 +17,8 @@ import { employee, icsFeed } from "@/db/schema";
 import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
 import { auth } from "@/lib/auth";
-import { getAbility } from "@/lib/auth-helpers";
 import { recordIcsFeedAudit } from "@/lib/calendar-sync/ics-feed-audit";
+import { coversTeam, getCurrentTeamFeedScope } from "@/lib/calendar-sync/team-feed-scope";
 
 // ============================================
 // VALIDATION
@@ -61,17 +61,14 @@ async function verifyFeedAccess(
 
 	if (!emp) return null;
 
-	// Get ability for CASL checks
-	const ability = await getAbility();
-
 	// Check access:
 	// - User feeds: only the owner can access
-	// - Team feeds: only users who can manage calendars can access
+	// - Team feeds: only people who manage the team can access
 	let canAccess = false;
 	if (feed.feedType === "user" && feed.employeeId === emp.id) {
 		canAccess = true;
-	} else if (feed.feedType === "team" && ability?.can("manage", "Calendar")) {
-		canAccess = true;
+	} else if (feed.feedType === "team") {
+		canAccess = coversTeam(await getCurrentTeamFeedScope(), feed.teamId);
 	}
 
 	return { feed, employee: emp, canAccess };

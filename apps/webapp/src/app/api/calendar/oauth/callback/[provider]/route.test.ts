@@ -58,8 +58,8 @@ it("rechecks current org SSO access before exchanging tokens from previously sig
 		} as never,
 		{ params: Promise.resolve({ provider: "google" }) },
 	);
-	expect(response.headers.get("location")).toContain(
-		"Organization%20access%20denied",
+	expect(response.headers.get("location")).toBe(
+		"https://app.test/settings/calendar-connections?error=not_allowed",
 	);
 	expect(mocks.exchange).not.toHaveBeenCalled();
 	expect(mocks.employee).not.toHaveBeenCalled();

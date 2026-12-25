@@ -23,6 +23,7 @@ import {
 	digestIcsFeedSecret,
 	isWellFormedIcsFeedSecret,
 } from "@/lib/calendar-sync/ics-feed-secret";
+import { isFeedTypeEnabled, loadCalendarSyncSettings } from "@/lib/calendar-sync/organization-settings";
 import type { ICSFeedOptions } from "@/lib/calendar-sync/types";
 import { todayCalendarDateKey } from "@/lib/calendar/date-keys";
 import { isFormerEmployee } from "@/lib/employee-lifecycle/current-roster";
@@ -60,7 +61,11 @@ async function handleCalendarIcsFeed(
 			return createRateLimitResponse(rateLimit, request);
 		}
 
-		if (!feed) {
+		// A feed type the organization turned off stops answering, like a revoked feed.
+		if (
+			!feed ||
+			!isFeedTypeEnabled(await loadCalendarSyncSettings(db, feed.organizationId), feed.feedType)
+		) {
 			return new NextResponse("Feed not found", { status: 404 });
 		}
 

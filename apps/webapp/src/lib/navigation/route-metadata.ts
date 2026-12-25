@@ -54,6 +54,7 @@ const SETTINGS_PAGE_HEADING_ROUTES: ReadonlySet<string> = new Set([
 	"/settings/billable-time/cost-rates",
 	"/settings/billing",
 	"/settings/calendar",
+	"/settings/calendar-connections",
 	"/settings/clocking",
 	// `/settings/compliance` only redirects to the Approval inbox (#1977).
 	"/settings/compliance/works-council",
