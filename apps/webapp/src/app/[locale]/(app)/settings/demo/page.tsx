@@ -49,7 +49,6 @@ async function DemoSettingsContent() {
 function DemoSettingsLoading() {
 	return (
 		<SettingsPageSkeleton
-			width="standard"
 			label={{
 				labelKey: "common.loadingRegions.demoDataSettings",
 				labelDefault: "Loading demo data settings",

@@ -100,7 +100,6 @@ async function ChatSettingsContent() {
 	return (
 		<SettingsTabbedPage
 			key={organizationId}
-			width="standard"
 			title={t("settings.navigation.chat-integrations.title", "Chat Integrations")}
 			defaultTab="slack"
 			tabs={[
@@ -241,7 +240,6 @@ export default function ChatSettingsPage() {
 		<Suspense
 			fallback={
 				<SettingsPageSkeleton
-					width="standard"
 					label={{
 						labelKey: "settings.loading",
 						labelDefault: "Loading settings",

@@ -13,7 +13,7 @@ export default function EnterpriseLayout({
 		<RouteTranslationBoundary
 			route="/settings/enterprise"
 			params={params}
-			fallback={<SettingsContentLoading width="standard" />}
+			fallback={<SettingsContentLoading />}
 		>
 			{children}
 		</RouteTranslationBoundary>

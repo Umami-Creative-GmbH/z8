@@ -13,7 +13,7 @@ export default function FeatureLayout({
 		<RouteTranslationBoundary
 			route="/settings/demo"
 			params={params}
-			fallback={<SettingsContentLoading width="standard" />}
+			fallback={<SettingsContentLoading />}
 		>
 			{children}
 		</RouteTranslationBoundary>

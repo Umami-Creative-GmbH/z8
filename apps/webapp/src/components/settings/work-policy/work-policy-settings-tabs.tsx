@@ -13,7 +13,6 @@ export function WorkPolicySettingsTabs({
 	return (
 		<SettingsTabbedPage
 			title={t("settings.workPolicies.title", "Work Policies")}
-			width="standard"
 			defaultTab="work"
 			tabs={[
 				{

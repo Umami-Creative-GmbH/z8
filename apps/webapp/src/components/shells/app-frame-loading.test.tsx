@@ -73,23 +73,17 @@ describe("SettingsContentLoading", () => {
 		expect(container.textContent).toBe("");
 	});
 
-	it("stands in for a single-section configuration page in the same measured frame", () => {
+	it("stands in for a single-section configuration page", () => {
 		const { container } = render(<SettingsContentLoading variant="section" />);
 
-		const status = screen.getByRole("status", {
-			name: "Einstellungen werden geladen",
-		});
-		expect(status.className).toContain("page-frame");
-		expect(status.querySelector(".page-measure")).toBeTruthy();
 		expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
 	});
 
-	it("fills the standard page width for the routes that have it", () => {
-		const { container } = render(<SettingsContentLoading width="standard" />);
+	it.each(["grid", "section"] as const)("has the standard page width as a %s", (variant) => {
+		render(<SettingsContentLoading variant={variant} />);
 
 		const status = screen.getByRole("status", { name: "Einstellungen werden geladen" });
-		expect(status.className).toContain("page-standard");
-		expect(container.querySelector(".page-frame, .page-measure")).toBeNull();
+		expect(status.classList.contains("page-standard")).toBe(true);
 	});
 
 	it("defines localized loading labels in every common catalog", () => {

@@ -29,7 +29,7 @@ function snapshotDetail(scope: EmployeeReadScope, data: EmployeeDetailRecord) {
 
 export default function EmployeeDetailPage(props: EmployeeDetailPageProps) {
 	return (
-		<Suspense fallback={<SettingsContentLoading width="standard" />}>
+		<Suspense fallback={<SettingsContentLoading />}>
 			<EmployeeDetailPageContent {...props} />
 		</Suspense>
 	);

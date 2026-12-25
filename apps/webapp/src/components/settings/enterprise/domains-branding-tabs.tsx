@@ -42,7 +42,6 @@ export function DomainsAndBrandingTabs({
 	return (
 		<SettingsTabbedPage
 			key={organizationId}
-			width="standard"
 			title={t("settings.customDomains.title", "Domain & Branding")}
 			defaultTab="domains"
 			tabs={[

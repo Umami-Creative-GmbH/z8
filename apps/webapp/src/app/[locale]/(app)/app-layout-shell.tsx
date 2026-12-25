@@ -53,7 +53,8 @@ export function AuthenticatedAppShell() {
 					<Skeleton className="h-5 w-36" />
 					<Skeleton className="ml-auto h-8 w-24" />
 				</header>
-				<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-hidden p-4 lg:p-6">
+				{/* It stands in for every app page, so it has the default width. */}
+				<div className="page-standard flex min-h-0 flex-1 flex-col gap-6 overflow-hidden">
 					<Skeleton className="h-8 w-48" />
 					<Skeleton className="h-5 w-full max-w-2xl" />
 					<Skeleton className="min-h-64 w-full flex-1" />

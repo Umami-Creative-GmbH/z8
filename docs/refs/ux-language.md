@@ -43,7 +43,7 @@ Keep personal work and team oversight distinct. Manager and organization section
 
 ### Page widths
 
-Every app route has one width, defined as utilities in [globals.css](../../apps/webapp/src/app/globals.css). The route owns it: the header, tab strip, every tab, and every loading, empty, denied and error state share it. Tabs, cards and components never set a page width. A loading state that covers several routes uses the width they all share.
+Every app route has one width, defined as utilities in [globals.css](../../apps/webapp/src/app/globals.css). The route owns it: the header, tab strip, every tab, and every loading, empty, denied and error state share it. Tabs, cards and components never set a page width. A loading state that covers several routes uses the width they all share, or the standard width if they differ, as in the app shell.
 
 | Width | Class on the page root | Limit | Used by |
 | --- | --- | --- | --- |
@@ -51,19 +51,17 @@ Every app route has one width, defined as utilities in [globals.css](../../apps/
 | Wide | `page-wide` | 120rem, including the gutters | `/`, `/today`, `/time-tracking`, `/analytics/*`, `/reports/*`, `/payroll` (its work balances pages are standard) |
 | Canvas | `page-canvas` | None | `/calendar`, `/calendar/:employeeId`, `/scheduling`, `/organization` |
 
-To place a new page: if you pan or plan on it, it is a canvas. If it is a dashboard, or a report with one column per day or month, it is wide. Everything else is standard, and everything under `/settings` is always standard. Wide and canvas are closed lists in the [page width guard](../../apps/webapp/src/app/page-width-source-guard.test.ts); a new entry needs a one-line reason and a review.
+To place a new page: if you pan or plan on it, it is a canvas. If it is a dashboard, or a report with one column per day or month, it is wide. Everything else is standard, and everything under `/settings` is always standard. Wide and canvas are closed lists in the [page width guard](../../apps/webapp/src/app/page-width-source-guard.test.ts); a new entry needs a one-line reason and a review. The guard also follows what every route renders, so a new page without its width fails. Suspended billing, which renders without the app navigation, is the only exception.
 
 - All three widths start at the same left edge and carry the shared gutters and vertical padding. Do not center page content, bound it with `max-w-*`, or add page gutters in children.
 - Each width is the container named `main`. Lay out columns inside a page with container variants such as `@5xl/main:grid-cols-3`, not viewport variants, because the navigation takes a varying share of the screen. The page root cannot query itself, so put these classes on its descendants.
-- `SettingsTabbedPage` and `SettingsPageSkeleton` take `width="standard"`.
+- `SettingsTabbedPage`, `SettingsPageSkeleton` and `SettingsContentLoading` always have the standard width and take no width option. `AppErrorState` centers its message for pages without the app navigation, so give it `width="standard"` in every app route.
 - Messages that stand in for a page, such as `NoEmployeeError`, sit at the left edge directly below the page title. `NoEmployeeError` bounds itself; do not center, stretch or wrap it.
 - A table that does not fit scrolls inside its card. The page is never widened for it.
 
 Use a split card (`<Card layout="split">`) for forms, rows of switches, short lists of a name plus an action, running text, and tables of up to three columns. It puts the title and help text in a 20rem column beside the content and footer, which take at most 56rem, and stacks them when the main container is narrower than 64rem. Keep `CardHeader` as its first child; a form may wrap the content and footer. Actions in the header sit below the help text. Other tables, record lists, and editors with side rails use a normal full-width card.
 
 Lay out grids of small repeated cards with `card-grid`, which adds columns when there is room instead of stretching the cards. Set the minimum card width with `[--card-grid-min:16rem]`; the default is 20rem.
-
-The older utilities `page-frame`, `page-frame-full` and `page-measure`, and the `measure` options of the shared settings components, are being phased out (#2395). Do not use them in new code. The guard lists the files that still do, and that list may only shrink.
 
 ## Navigation and shared shell
 

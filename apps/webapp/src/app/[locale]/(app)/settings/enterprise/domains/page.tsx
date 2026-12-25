@@ -53,7 +53,6 @@ export default function CustomDomainsPage(props: { searchParams: Promise<{ tab?:
 		<Suspense
 			fallback={
 				<SettingsPageSkeleton
-					width="standard"
 					label={{
 						labelKey: "settings.loading",
 						labelDefault: "Loading settings",

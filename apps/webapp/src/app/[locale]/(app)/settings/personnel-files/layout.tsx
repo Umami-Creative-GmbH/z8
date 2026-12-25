@@ -13,7 +13,7 @@ export default function PersonnelFileSettingsLayout({
 		<RouteTranslationBoundary
 			route="/settings/personnel-files"
 			params={params}
-			fallback={<SettingsContentLoading width="standard" />}
+			fallback={<SettingsContentLoading />}
 		>
 			{children}
 		</RouteTranslationBoundary>

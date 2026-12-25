@@ -16,7 +16,7 @@ import { getRenderSettingsCapabilities } from "@/lib/settings/capabilities.serve
 
 export default function SettingsPage() {
 	return (
-		<Suspense fallback={<SettingsContentLoading width="standard" />}>
+		<Suspense fallback={<SettingsContentLoading />}>
 			<SettingsPageContent />
 		</Suspense>
 	);

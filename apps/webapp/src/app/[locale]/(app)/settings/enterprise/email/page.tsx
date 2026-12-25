@@ -33,7 +33,6 @@ async function EmailConfigContent() {
 	return (
 		<SettingsTabbedPage
 			key={organizationId}
-			width="standard"
 			title={t("settings.navigation.email.title", "Email")}
 			defaultTab="delivery"
 			tabs={[

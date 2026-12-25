@@ -12,7 +12,6 @@ async function ExportSettingsContent() {
 function ExportSettingsLoading() {
 	return (
 		<SettingsPageSkeleton
-			width="standard"
 			label={{
 				labelKey: "common.loadingRegions.dataExportSettings",
 				labelDefault: "Loading data export settings",

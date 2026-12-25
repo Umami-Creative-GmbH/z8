@@ -1,6 +1,12 @@
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+	type PageWidth,
+	pageWidthsIn,
+	renderedPage,
+	stripComments,
+} from "@/test/route-page-frames";
 
 /**
  * Guards the page width rules in docs/refs/ux-language.md. It reads source text,
@@ -9,8 +15,6 @@ import { describe, expect, it } from "vitest";
 
 const WEBAPP_ROOT = process.cwd();
 const APP_ROUTES_DIR = "src/app/[locale]/(app)";
-
-type PageWidth = "standard" | "wide" | "canvas";
 
 /** Closed lists: every other route is standard. Adding one is a reviewed change. */
 const WIDE_ROUTES: Record<string, string> = {
@@ -38,20 +42,11 @@ const SHARED_WIDTH_COMPONENTS: Record<string, string> = {
 	"src/components/payroll/payroll-workspace.tsx": "/payroll",
 };
 
-/** Files that still use the old widths. This list may only shrink (#2395). */
-const LEGACY_WIDTH_FILES: readonly string[] = [
-	"src/app/[locale]/(app)/settings/closed-months/page.tsx",
-	"src/app/[locale]/(app)/settings/payroll-readiness/page.tsx",
-	"src/app/[locale]/(app)/settings/statistics/page.tsx",
-	"src/components/settings/settings-skeletons.tsx",
-	"src/components/settings/settings-tabbed-page.tsx",
-	"src/components/shells/settings-content-loading.tsx",
-];
-
-/** Page roots that still center their content or bound it themselves. May only shrink (#2395). */
-const SELF_SIZED_PAGE_FILES: readonly string[] = [];
-
-/** Suspended billing renders without the page chrome, as one centered notice. */
+/**
+ * Suspended billing is the only app route without a page width. It renders without
+ * the app navigation, as one centered notice.
+ */
+const ROUTE_WITHOUT_WIDTH = "/billing/suspended";
 const CENTERED_BY_DESIGN: readonly string[] = [
 	"src/app/[locale]/(app)/billing/suspended/suspended-billing-loading.tsx",
 	"src/app/[locale]/(app)/billing/suspended/suspended-billing-content.tsx",
@@ -62,35 +57,23 @@ interface SourceFile {
 	source: string;
 }
 
-function stripComments(source: string): string {
-	// `/*` counts only after whitespace or an opening bracket, so "image/*" survives.
-	return source.replace(/(^|[\s{(,;])\/\*[\s\S]*?\*\//g, "$1").replace(/^\s*\/\/.*$/gm, "");
-}
+/** The widths and options that the three page widths replaced. */
+const OLD_CLASS = /(?<![\w/.-])page-(?:frame-full|frame|measure)(?![\w-])/;
+const OLD_TAB_OPTION = /(?<![\w.$-])measure\s*\??\s*:/;
+const OLD_ATTRIBUTE = /\smeasure(?=[\s=]|$)/;
+/** They always have the standard width, so they take no width option. */
+const FIXED_WIDTH_TAG = /^Settings(?:TabbedPage|PageSkeleton|ContentLoading)$/;
 
-const LEGACY_CLASS = /(?<![\w/.-])page-(?:frame-full|frame|measure)(?![\w-])/;
-const LEGACY_OPTION = /(?<![\w.$-])measure\s*\??\s*:/;
-const TABBED_PAGE_OR_SKELETON_TAG = /^(?:SettingsTabbedPage|SettingsPageSkeleton)$/;
-const LEGACY_OPTION_ON_COMPONENT = /\smeasure(?=[\s=]|$)/;
-
-/**
- * An element that passes the old option, or a shared settings piece that renders the
- * old frame because it neither opts in nor renders inside the caller's frame.
- */
-function hasLegacyElement(source: string): boolean {
-	return jsxElements(source).some(({ tag, attributes }) => {
-		const ownAttributes = maskExpressions(attributes);
-		if (LEGACY_OPTION_ON_COMPONENT.test(ownAttributes.replace(/"[^"]*"/g, '""'))) return true;
-		return (
-			TABBED_PAGE_OR_SKELETON_TAG.test(tag) &&
-			!/\swidth="standard"/.test(ownAttributes) &&
-			!(tag === "SettingsPageSkeleton" && /\sframed=\{false\}/.test(attributes))
-		);
-	});
-}
-
-function usesLegacyWidth({ source }: SourceFile): boolean {
+function usesOldWidth({ source }: SourceFile): boolean {
 	const code = stripComments(source);
-	return LEGACY_CLASS.test(code) || LEGACY_OPTION.test(code) || hasLegacyElement(source);
+	return (
+		OLD_CLASS.test(code) ||
+		OLD_TAB_OPTION.test(code) ||
+		jsxElements(source).some(({ tag, attributes }) => {
+			const own = maskExpressions(attributes).replace(/"[^"]*"/g, '""');
+			return OLD_ATTRIBUTE.test(own) || (FIXED_WIDTH_TAG.test(tag) && /\swidth=/.test(own));
+		})
+	);
 }
 
 /** Differences between a recorded list and the files that really need an entry. */
@@ -99,13 +82,6 @@ function compareWithList(actual: readonly string[], listed: readonly string[]) {
 		unlisted: actual.filter((file) => !listed.includes(file)),
 		stale: listed.filter((file) => !actual.includes(file)),
 	};
-}
-
-function usedPageWidths(source: string): PageWidth[] {
-	const matches = stripComments(source).matchAll(
-		/(?<![\w/.-])page-(standard|wide|canvas)(?![\w-])/g,
-	);
-	return [...new Set([...matches].map((match) => match[1] as PageWidth))];
 }
 
 function matchesRoute(route: string, pattern: string): boolean {
@@ -119,6 +95,12 @@ function widthOfRoute(route: string): PageWidth {
 		Object.keys(routes).some((pattern) => matchesRoute(route, pattern));
 	if (isListed(CANVAS_ROUTES)) return "canvas";
 	return isListed(WIDE_ROUTES) ? "wide" : "standard";
+}
+
+/** One width for a file: routes that differ share the default, as in the app shell. */
+function sharedWidthOf(routes: readonly string[]): PageWidth {
+	const widths = new Set(routes.map(widthOfRoute));
+	return widths.size === 1 ? [...widths][0] : "standard";
 }
 
 function toRoute(directory: string): string {
@@ -163,14 +145,53 @@ function widthViolations(
 			? [sharedRoute]
 			: [];
 
-	return usedPageWidths(source).flatMap((width) => {
+	return pageWidthsIn(source).flatMap((width) => {
 		if (routes.length === 0) {
 			return width === "standard" ? [] : [`${file}: page-${width} outside an allowed route`];
 		}
-		return routes
-			.filter((route) => widthOfRoute(route) !== width)
-			.map((route) => `${file}: page-${width}, but ${route} is ${widthOfRoute(route)}`);
+		const expected = sharedWidthOf(routes);
+		if (width === expected) return [];
+		return [`${file}: page-${width}, but ${routes.join(", ")} should be ${expected}`];
 	});
+}
+
+/** The layouts around a page, closest first, without the one that holds the navigation. */
+function layoutsAround(page: string): string[] {
+	const layouts: string[] = [];
+	for (
+		let directory = page.slice(0, page.lastIndexOf("/"));
+		directory.startsWith(`${APP_ROUTES_DIR}/`);
+		directory = directory.slice(0, directory.lastIndexOf("/"))
+	) {
+		layouts.push(`${directory}/layout.tsx`);
+	}
+	return layouts;
+}
+
+/**
+ * Follows what a page renders once loaded. It needs its route's width exactly once:
+ * on the page itself or on a layout around it. Pages that only redirect need none.
+ */
+function routeWidthProblem(
+	page: string,
+	read: (file: string) => string | undefined,
+): string | undefined {
+	const route = toRoute(page.slice(0, page.lastIndexOf("/")));
+	const expected = widthOfRoute(route);
+	const { frames, hasContent, redirects } = renderedPage(page, read);
+	const framedLayouts = layoutsAround(page)
+		.filter((layout) => read(layout) !== undefined)
+		.map((layout) => ({ layout, frames: renderedPage(layout, read).frames }))
+		.filter((layout) => layout.frames.length > 0);
+	if (!hasContent && redirects && frames.length === 0) return undefined;
+
+	const all = [...frames, ...framedLayouts.flatMap((layout) => layout.frames)];
+	if (all.length === 0) return `${route}: no page width`;
+	const wrong = all.find(({ width }) => width !== expected);
+	if (wrong) return `${route}: page-${wrong.width} in ${wrong.file}, but it is ${expected}`;
+	if (framedLayouts.length + Number(frames.length > 0) > 1)
+		return `${route}: a page width inside the one of ${framedLayouts[0].layout}`;
+	return undefined;
 }
 
 interface JsxElement {
@@ -245,7 +266,7 @@ function classNameValue(value: string): string {
 
 const BLOCK_TAG = /^(?:div|section|main|article|form|fieldset|Card|LoadingRegion)$/;
 const OWN_MAX_WIDTH = /^(?:max-w-(?!full$|none$)|container$)/;
-/** From the 56rem of the old narrow page. Smaller limits on a nested block bound its text. */
+/** From 56rem, the widest column inside a page. Smaller limits on a nested block bound its text. */
 const PAGE_SCALE_MAX_WIDTH = /^(?:max-w-(?:[4-7]xl|screen-\w+)|container)$/;
 const AUTO_MARGIN = /^(?:m|mx|ms|me|ml|mr)-auto$/;
 const CENTERS_CHILDREN = /^(?:justify|justify-items|place-items|place-content)-center$/;
@@ -260,6 +281,15 @@ function isPageScale(name: string): boolean {
 	return PAGE_SCALE_MAX_WIDTH.test(name);
 }
 
+/** `AppErrorState` centers its message unless it gets the page width of the app routes. */
+function isCenteredError({ tag, attributes }: JsxElement, { file }: SourceFile): boolean {
+	return (
+		tag === "AppErrorState" &&
+		file.startsWith(`${APP_ROUTES_DIR}/`) &&
+		!/\swidth="standard"/.test(maskExpressions(attributes))
+	);
+}
+
 /** Whether a file can hold a page root: anything in the route folders, or a component with the page heading. */
 function ownsPage({ file, source }: SourceFile): boolean {
 	return (
@@ -272,7 +302,9 @@ function hasSelfSizedPageRoot(candidate: SourceFile): boolean {
 	const isRouteEntry = /\/(?:page|layout|loading|error|not-found|template)\.tsx$/.test(
 		candidate.file,
 	);
-	return jsxElements(candidate.source).some(({ tag, isReturned, classes }) => {
+	return jsxElements(candidate.source).some((element) => {
+		if (isCenteredError(element, candidate)) return true;
+		const { tag, isReturned, classes } = element;
 		const has = (pattern: RegExp) => classes.some((name) => pattern.test(name));
 		const centers = has(AUTO_MARGIN) || has(CENTERING);
 		if (has(/^page-(?:standard|wide|canvas)$/)) return centers || has(OWN_MAX_WIDTH);
@@ -303,29 +335,62 @@ const PAGE_DIRECTORIES = SOURCE_FILES.filter(
 	({ file }) => file.startsWith(`${APP_ROUTES_DIR}/`) && file.endsWith("/page.tsx"),
 ).map(({ file }) => file.slice(0, -"/page.tsx".length));
 
-describe("page width source guard", () => {
-	it("finds the old widths only in the recorded files", () => {
-		const actual = SOURCE_FILES.filter(usesLegacyWidth).map(({ file }) => file);
+/** The loading, error and not-found states that Next shows for every route below them. */
+const SHARED_STATES = [
+	...SOURCE_FILES.filter(
+		({ file }) =>
+			file.startsWith(`${APP_ROUTES_DIR}/`) && /\/(?:loading|error|not-found)\.tsx$/.test(file),
+	).map(({ file }) => ({ file, component: "default" })),
+	{ file: `${APP_ROUTES_DIR}/app-layout-shell.tsx`, component: "AuthenticatedAppShell" },
+	{ file: `${APP_ROUTES_DIR}/settings/layout.tsx`, component: "SettingsLayoutLoading" },
+];
 
-		expect(compareWithList(actual, LEGACY_WIDTH_FILES)).toEqual({ unlisted: [], stale: [] });
+const SOURCES = new Map(SOURCE_FILES.map(({ file, source }) => [file, source]));
+const readSource = (file: string) => {
+	const known = SOURCES.get(file);
+	if (known !== undefined) return known;
+	const path = join(WEBAPP_ROOT, file);
+	const source = existsSync(path) ? readFileSync(path, "utf8") : undefined;
+	if (source !== undefined) SOURCES.set(file, source);
+	return source;
+};
+
+describe("page width source guard", () => {
+	it("finds no old width or width option", () => {
+		expect(SOURCE_FILES.filter(usesOldWidth).map(({ file }) => file)).toEqual([]);
 	});
 
-	it("uses each new width only for the routes that have it", () => {
+	it("gives every app route its width, except suspended billing", () => {
+		const problems = PAGE_DIRECTORIES.map((directory) =>
+			routeWidthProblem(`${directory}/page.tsx`, readSource),
+		).filter((problem) => problem !== undefined);
+
+		expect(PAGE_DIRECTORIES.length).toBeGreaterThan(100);
+		expect(problems).toEqual([`${ROUTE_WITHOUT_WIDTH}: no page width`]);
+	});
+
+	it.each(SHARED_STATES)("gives $component in $file the width of the routes it covers", (state) => {
+		const { frames } = renderedPage(state.file, readSource, state.component);
+		const expected = sharedWidthOf(routesOfFile(state.file, PAGE_DIRECTORIES));
+
+		expect([...new Set(frames.map(({ width }) => width))]).toEqual([expected]);
+	});
+
+	it("uses each width only for the routes that have it", () => {
 		expect(SOURCE_FILES.flatMap((file) => widthViolations(file, PAGE_DIRECTORIES))).toEqual([]);
 	});
 
 	it("keeps page roots from centering or bounding themselves", () => {
 		const actual = SOURCE_FILES.filter(hasSelfSizedPageRoot).map(({ file }) => file);
-		const listed = [...SELF_SIZED_PAGE_FILES, ...CENTERED_BY_DESIGN];
 
-		expect(compareWithList(actual, listed)).toEqual({ unlisted: [], stale: [] });
+		expect(compareWithList(actual, CENTERED_BY_DESIGN)).toEqual({ unlisted: [], stale: [] });
 	});
 
 	it("lists only wide and canvas routes and components that exist, each with a reason", () => {
 		const routes = PAGE_DIRECTORIES.map(toRoute);
 		const entries = Object.entries({ ...WIDE_ROUTES, ...CANVAS_ROUTES });
 		const wideComponents = SOURCE_FILES.filter(({ source }) =>
-			usedPageWidths(source).some((width) => width !== "standard"),
+			pageWidthsIn(source).some((width) => width !== "standard"),
 		).map(({ file }) => file);
 
 		expect(
@@ -350,16 +415,14 @@ describe("page width guard rules", () => {
 		"<SettingsTabbedPage\n\tmeasure\n\ttabs={tabs}\n/>",
 		"<SettingsTabbedPage measure={isForm} tabs={tabs} />",
 		'<SettingsPageSkeleton measure label="Loading" />',
-		"<SettingsTabbedPage tabs={tabs} />",
-		"<SettingsTabbedPage<HubTab> tabs={tabs} />",
-		"<SettingsTabbedPage tabs={[{ panel: <SettingsPageSkeleton framed={false} /> }]} />",
-		'<SettingsTabbedPage width="standard" measure tabs={tabs} />',
-		'<SettingsPageSkeleton label="Loading" />',
-		'<SettingsTabbedPage tabs={[{ panel: <Chart width="standard" /> }]} />',
+		'<SettingsTabbedPage width="standard" tabs={tabs} />',
+		'<SettingsTabbedPage<HubTab> width="standard" tabs={tabs} />',
+		'<SettingsPageSkeleton width="wide" label="Loading" />',
+		"<SettingsContentLoading width={width} />",
 		'const tabs = [{ value: "a", measure: true }];',
 		'<input accept="image/*" /><div className="page-frame" />{/* note */}',
 	])("reports an old width in %s", (source) => {
-		expect(usesLegacyWidth(file(source))).toBe(true);
+		expect(usesOldWidth(file(source))).toBe(true);
 	});
 
 	it.each([
@@ -367,13 +430,93 @@ describe("page width guard rules", () => {
 		'import { payrollPdfPage } from "./page-frame";',
 		"/** Used to be `page-frame`. */",
 		"// page-measure\nmeasure();\nnew ResizeObserver(measure);",
-		'<SettingsTabbedPage width="standard" tabs={tabs} />',
-		'<SettingsTabbedPage<HubTab> width="standard" tabs={tabs} />',
-		'<SettingsPageSkeleton label="Loading" framed={false} />',
-		'<SettingsPageSkeleton width="standard" label="Loading measure settings" /><p>We measure time</p>',
+		"<SettingsTabbedPage tabs={tabs} />",
+		'<SettingsTabbedPage tabs={[{ panel: <Chart width="standard" /> }]} />',
+		'<SettingsPageSkeleton label="Loading measure settings" /><p>We measure time</p>',
+		'<AppErrorState width="standard" />',
 	])("accepts %s", (source) => {
-		expect(usesLegacyWidth(file(source))).toBe(false);
+		expect(usesOldWidth(file(source))).toBe(false);
 	});
+
+	const PAGE = `${APP_ROUTES_DIR}/team/page.tsx`;
+	const project = (files: Record<string, string>) => (name: string) =>
+		files[name.replace(`${APP_ROUTES_DIR}/`, "")];
+	const component = (name: string, jsx: string) =>
+		`export function ${name}() {\n\treturn ${jsx};\n}\n`;
+	const pageOf = (jsx: string) =>
+		`import { List } from "./list";\n\nexport default function Page() {\n\treturn ${jsx};\n}\n`;
+	const framedLoading = component("Loading", '<div className="page-standard" />');
+
+	it.each([
+		["has its width", { "team/page.tsx": pageOf('<div className="page-standard" />') }],
+		[
+			"renders a component with its width",
+			{
+				"team/page.tsx": pageOf("<Suspense fallback={<List />}><List /></Suspense>"),
+				"team/list.tsx": component("List", '<div className="page-standard" />'),
+			},
+		],
+		[
+			"loads that component on demand",
+			{
+				"team/page.tsx": `const List = dynamic(() => import("./list").then((m) => m.List));\n\nexport default function Page() {\n\treturn <List />;\n}\n`,
+				"team/list.tsx": component("List", '<div className="page-standard" />'),
+			},
+		],
+		[
+			"has a layout with its width",
+			{
+				"team/page.tsx": pageOf("<p />"),
+				"team/layout.tsx": pageOf('<div className="page-standard">{children}</div>'),
+			},
+		],
+		[
+			"only redirects",
+			{
+				"team/page.tsx": `${framedLoading}function Redirect() {\n\treturn redirectWithLocale("/");\n}\n\n${pageOf("<Suspense fallback={<Loading />}><Redirect /></Suspense>").split("\n\n")[1]}`,
+			},
+		],
+	] as [string, Record<string, string>][])("accepts a route that %s", (_name, files) => {
+		expect(routeWidthProblem(PAGE, project(files))).toBeUndefined();
+	});
+
+	it.each([
+		["has no width", { "team/page.tsx": pageOf("<p />") }, "no page width"],
+		[
+			"has its width only while it loads",
+			{
+				"team/page.tsx": pageOf("<Suspense fallback={<List />}><p /></Suspense>"),
+				"team/list.tsx": component("List", '<div className="page-standard" />'),
+			},
+			"no page width",
+		],
+		[
+			"redirects some people and has no width for the others",
+			{ "team/page.tsx": pageOf('allowed ? <p /> : redirect("/")') },
+			"no page width",
+		],
+		[
+			"renders a component with another width",
+			{
+				"team/page.tsx": pageOf("<List />"),
+				"team/list.tsx": component("List", '<div className="page-wide" />'),
+			},
+			"but it is standard",
+		],
+		[
+			"repeats the width of its layout",
+			{
+				"team/page.tsx": pageOf('<div className="page-standard" />'),
+				"team/layout.tsx": pageOf('<div className="page-standard">{children}</div>'),
+			},
+			"a page width inside",
+		],
+	] as [string, Record<string, string>, string][])(
+		"reports a route that %s",
+		(_name, files, problem) => {
+			expect(routeWidthProblem(PAGE, project(files))).toContain(problem);
+		},
+	);
 
 	it("reports both a new user and a listed file that no longer needs its entry", () => {
 		expect(compareWithList(["kept.tsx", "new.tsx"], ["kept.tsx", "moved.tsx"])).toEqual({
@@ -397,6 +540,10 @@ describe("page width guard rules", () => {
 		["page.tsx", "page-wide", true],
 		["layout.tsx", "page-wide", false],
 		["app-layout-shell.tsx", "page-wide", false],
+		// Routes of several widths below: they share the default.
+		["app-layout-shell.tsx", "page-standard", true],
+		["payroll/loading.tsx", "page-standard", true],
+		["scheduling/loading.tsx", "page-standard", false],
 		["settings/page.tsx", "page-standard", true],
 		["settings/calendar/page.tsx", "page-canvas", false],
 		["team/loading.tsx", "page-standard", true],
@@ -434,12 +581,14 @@ describe("page width guard rules", () => {
 		'return <div title="a > b" className="page-standard mx-auto" />;',
 		'return <Frame header={<div className="flex" />} className="page-standard mx-auto" />;',
 		'return <div className="grid place-items-center" />;',
+		'return <AppErrorState variant="error" />;',
 	])("reports a page root that sizes or centers itself in %s", (source) => {
 		expect(hasSelfSizedPageRoot(routeFile("team/page.tsx", source))).toBe(true);
 	});
 
 	it.each([
 		'return <div className="page-standard flex flex-1 flex-col gap-6" />;',
+		'return <AppErrorState variant="error" width="standard" />;',
 		'return <div className="page-standard max-w-full [&>p]:max-w-prose" />;',
 		'return <div className="page-standard"><p className="max-w-3xl" /></div>;',
 		'return <div className="page-standard"><div className="max-w-3xl" /></div>;',

@@ -44,7 +44,6 @@ function renderAuditPage() {
 					value: "config",
 					label: "Configuration",
 					description: "Export hardening",
-					measure: true,
 					panel: <form aria-label="Audit configuration" />,
 				},
 			]}
@@ -61,31 +60,27 @@ afterEach(() => {
 });
 
 describe("SettingsTabbedPage", () => {
-	it("leaves a table panel the full page frame", () => {
-		const { container } = renderAuditPage();
+	it("shows the page title with the description of the active tab", () => {
+		renderAuditPage();
 
-		expect(container.firstElementChild?.className).toContain("page-frame");
-		const activityPanel = screen.getByRole("table", { name: "Activity log" }).parentElement;
-		expect(activityPanel?.className).not.toContain("page-measure");
+		expect(screen.getByRole("table", { name: "Activity log" })).toBeTruthy();
 		expect(screen.getByRole("heading", { level: 1, name: "Audit" })).toBeTruthy();
 		expect(screen.getByText("Every action in the organization")).toBeTruthy();
 	});
 
-	it("bounds a measured form panel at the settings measure", () => {
+	it("opens the tab in the URL with its own description", () => {
 		window.history.replaceState(null, "", "/en/settings/audit?tab=config");
 		renderAuditPage();
 
-		const configPanel = screen.getByRole("form", { name: "Audit configuration" }).parentElement;
-		expect(configPanel?.className).toContain("page-measure");
+		expect(screen.getByRole("form", { name: "Audit configuration" })).toBeTruthy();
 		expect(screen.getByText("Export hardening")).toBeTruthy();
 	});
 
-	it("supports page-level measure framing and shared description with per-tab overrides", async () => {
-		const { container } = render(
+	it("supports a shared description with per-tab overrides", async () => {
+		render(
 			<SettingsTabbedPage
 				title="Approval"
 				description="Shared approval settings description"
-				measure
 				defaultTab="policies"
 				tabs={[
 					{
@@ -103,7 +98,6 @@ describe("SettingsTabbedPage", () => {
 			/>,
 		);
 
-		expect(container.querySelector(".page-frame .page-measure")).toBeTruthy();
 		expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 		expect(screen.getByText("Shared approval settings description")).toBeTruthy();
 
@@ -111,21 +105,22 @@ describe("SettingsTabbedPage", () => {
 		await waitFor(() => expect(screen.getByText("Custom triage description")).toBeTruthy());
 	});
 
-	it("gives every tab the page's standard width and ignores the old per-tab bound", () => {
+	it("gives the header and every tab the page's one standard width", () => {
 		const tabs = [
 			{ value: "policies", label: "Policies", panel: <p>Policies body</p> },
-			{ value: "triage", label: "Triage", measure: true, panel: <p>Triage body</p> },
+			{ value: "triage", label: "Triage", panel: <p>Triage body</p> },
 		];
-		const { container } = render(
-			<SettingsTabbedPage title="Approval" width="standard" tabs={tabs} />,
-		);
+		const { container } = render(<SettingsTabbedPage title="Approval" tabs={tabs} />);
 		fireEvent.click(screen.getByRole("tab", { name: "Triage" }));
 
-		expect(screen.getByText("Triage body")).toBeTruthy();
-		expect(container.firstElementChild?.classList.contains("page-standard")).toBe(true);
+		const page = container.firstElementChild;
+		expect(page?.classList.contains("page-standard")).toBe(true);
 		expect(container.querySelectorAll(".page-standard")).toHaveLength(1);
-		expect(container.querySelector(".page-frame, .page-measure")).toBeNull();
+		expect(page?.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
+		for (const panel of container.querySelectorAll("[role=tabpanel]"))
+			expect(panel.className).not.toMatch(/max-w-|page-/);
 	});
+
 	it("syncs ?tab= via replaceState, preserves other URL state, lazily mounts panels, and keeps visited state", async () => {
 		window.history.replaceState(null, "", "/de/settings/vehicles?from=setup#details");
 		const replaceStateSpy = vi.spyOn(window.history, "replaceState");
