@@ -300,20 +300,22 @@ export function OwnChildrenSection({
 					<IconClockHour4 className="size-4 text-muted-foreground" aria-hidden="true" />
 					{openChildRequestTitle(t, request.action)}
 				</div>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					disabled={withdrawing}
-					onClick={() => withdraw(request.id)}
-				>
-					{withdrawing ? (
-						<IconLoader2 className="size-4 animate-spin" aria-hidden="true" />
-					) : (
-						<IconX className="size-4" aria-hidden="true" />
-					)}
-					{t("settings.profile.personalDetails.request.withdraw", "Withdraw request")}
-				</Button>
+				<div className={PART_ACTIONS}>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={withdrawing}
+						onClick={() => withdraw(request.id)}
+					>
+						{withdrawing ? (
+							<IconLoader2 className="size-4 animate-spin" aria-hidden="true" />
+						) : (
+							<IconX className="size-4" aria-hidden="true" />
+						)}
+						{t("settings.profile.personalDetails.request.withdraw", "Withdraw request")}
+					</Button>
+				</div>
 			</div>
 			{request.externalContractor ? (
 				<p className="text-sm text-muted-foreground">
@@ -346,15 +348,17 @@ export function OwnChildrenSection({
 					{t("settings.personalDetails.children.title", "Children")}
 				</h3>
 				{requestable && editing === null ? (
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() => setEditing({ mode: "requestAdd" })}
-					>
-						<IconPlus className="size-4" aria-hidden="true" />
-						{t("settings.profile.personalDetails.request.childAdd", "Request to add a child")}
-					</Button>
+					<div className={PART_ACTIONS}>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => setEditing({ mode: "requestAdd" })}
+						>
+							<IconPlus className="size-4" aria-hidden="true" />
+							{t("settings.profile.personalDetails.request.childAdd", "Request to add a child")}
+						</Button>
+					</div>
 				) : null}
 			</div>
 			{rejected ? (
