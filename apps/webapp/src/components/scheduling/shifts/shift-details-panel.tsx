@@ -62,8 +62,8 @@ export function ShiftDetailsPanel({
 							</ShiftDetail>
 							<ShiftDetail label={t("scheduling:scheduling.shiftDetails.time", "Time")}>
 								<span className="tabular-nums">
-									{formatTimeStringForPreference(shift.startTime, timeFormat)} –{" "}
-									{formatTimeStringForPreference(shift.endTime, timeFormat)}
+									{formatTimeStringForPreference(shift.startTime, timeFormat, locale)} –{" "}
+									{formatTimeStringForPreference(shift.endTime, timeFormat, locale)}
 								</span>
 								{shiftEndsNextDay(shift) && (
 									<span className="text-muted-foreground">

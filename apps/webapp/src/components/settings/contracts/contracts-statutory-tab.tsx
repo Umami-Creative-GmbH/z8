@@ -55,6 +55,7 @@ import {
 	TFormMessage,
 } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
+import { useFormattingLocale } from "@/hooks/use-formatting-locale";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import {
@@ -374,7 +375,7 @@ function formatValue(
 				value: number(row.value),
 			});
 		case "minute_of_day":
-			return formatMinuteOfDayForPreference(row.value, timeFormat);
+			return formatMinuteOfDayForPreference(row.value, timeFormat, locale);
 	}
 }
 
@@ -679,6 +680,7 @@ function JarbschgPreferenceFields({ form }: { form: PreferencesForm }) {
 function DaytimeBandFieldset({ form }: { form: PreferencesForm }) {
 	const { t } = useTranslate();
 	const timeFormat = useTimeFormat();
+	const locale = useFormattingLocale();
 
 	const bandOrderError = (startMinute: number, endMinute: number) =>
 		startMinute < endMinute
@@ -743,7 +745,7 @@ function DaytimeBandFieldset({ form }: { form: PreferencesForm }) {
 								<SelectContent>
 									{BAND_STARTS.map((minute) => (
 										<SelectItem key={minute} value={minute} className="tabular-nums">
-											{formatMinuteOfDayForPreference(minute, timeFormat)}
+											{formatMinuteOfDayForPreference(minute, timeFormat, locale)}
 										</SelectItem>
 									))}
 								</SelectContent>
@@ -770,7 +772,7 @@ function DaytimeBandFieldset({ form }: { form: PreferencesForm }) {
 								<SelectContent>
 									{BAND_ENDS.map((minute) => (
 										<SelectItem key={minute} value={minute} className="tabular-nums">
-											{formatMinuteOfDayForPreference(minute, timeFormat)}
+											{formatMinuteOfDayForPreference(minute, timeFormat, locale)}
 										</SelectItem>
 									))}
 								</SelectContent>

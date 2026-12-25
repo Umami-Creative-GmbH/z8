@@ -807,8 +807,13 @@ export function WorkingStudentMonitorCard({
 									start: formatMinuteOfDayForPreference(
 										query.data.daytimeBand.startMinute,
 										timeFormat,
+										locale,
 									),
-									end: formatMinuteOfDayForPreference(query.data.daytimeBand.endMinute, timeFormat),
+									end: formatMinuteOfDayForPreference(
+										query.data.daytimeBand.endMinute,
+										timeFormat,
+										locale,
+									),
 								},
 							)
 						: t(

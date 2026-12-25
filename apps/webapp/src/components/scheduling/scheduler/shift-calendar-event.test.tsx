@@ -9,11 +9,13 @@ import {
 	createViewWeek,
 } from "@schedule-x/calendar";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { TolgeeProvider } from "@tolgee/react";
 import { act as actPreact } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UserPreferencesProvider } from "@/components/providers/user-preferences-provider";
 import { scheduleXTimeAxisFormat } from "@/lib/calendar/schedule-x-locale";
 import type { TimeFormat } from "@/lib/user-preferences/time-format";
+import { createTestTolgee } from "@/test/render-with-translations";
 import { createScheduleXDragAndDropPlugin } from "./schedule-x-drag-and-drop";
 import { ScheduleXPortalCalendar } from "./schedule-x-portal-calendar";
 import { shiftCalendarEventComponents } from "./shift-calendar-event-components";
@@ -76,13 +78,16 @@ function renderPlanner(
 			end: Temporal.ZonedDateTime.from(`${event.end}[${BERLIN}]`),
 		})),
 	});
+	const tolgee = createTestTolgee(locale.split("-")[0]);
 	render(
-		<UserPreferencesProvider timeFormat={timeFormat}>
-			<ScheduleXPortalCalendar
-				calendarApp={calendarApp}
-				customComponents={shiftCalendarEventComponents}
-			/>
-		</UserPreferencesProvider>,
+		<TolgeeProvider tolgee={tolgee}>
+			<UserPreferencesProvider timeFormat={timeFormat}>
+				<ScheduleXPortalCalendar
+					calendarApp={calendarApp}
+					customComponents={shiftCalendarEventComponents}
+				/>
+			</UserPreferencesProvider>
+		</TolgeeProvider>,
 	);
 }
 
@@ -150,6 +155,13 @@ describe("planner shifts in Schedule-X", () => {
 		const event = await shiftEvent("Ada Lovelace");
 		expect(event.textContent).toBe("Ada Lovelace2:00 PM – 10:30 PM");
 		expect(screen.queryByText(/14:00 – 22:30/)).toBeNull();
+	});
+
+	it("shows a Greek planner on the 12-hour clock the shift with Greek day periods", async () => {
+		renderPlanner(createViewWeek, "12h", { locale: "el-GR" });
+
+		const event = await shiftEvent("Ada Lovelace");
+		expect(event.textContent).toBe("Ada Lovelace2:00 μ.μ. – 10:30 μ.μ.");
 	});
 
 	it("shows the start time on the month grid", async () => {

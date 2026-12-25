@@ -1,3 +1,5 @@
+import { Temporal } from "temporal-polyfill";
+
 export type TimeFormat = "24h" | "12h";
 
 export const DEFAULT_TIME_FORMAT: TimeFormat = "24h";
@@ -25,7 +27,15 @@ export function getTimeFormatDateTimeOptions(timeFormat: TimeFormat): Intl.DateT
 		: { hour: "2-digit", minute: "2-digit", hour12: false };
 }
 
-export function formatTimeStringForPreference(value: string, timeFormat: TimeFormat): string {
+/**
+ * A stored `HH:mm` wall-clock time in the reader's 12h/24h preference and app language. It is no
+ * instant, so no time zone applies. Anything else is returned unchanged.
+ */
+export function formatTimeStringForPreference(
+	value: string,
+	timeFormat: TimeFormat,
+	locale: string,
+): string {
 	const match = /^(\d{2}):(\d{2})$/.exec(value);
 	if (!match) {
 		return value;
@@ -41,7 +51,8 @@ export function formatTimeStringForPreference(value: string, timeFormat: TimeFor
 		return value;
 	}
 
-	const suffix = hour >= 12 ? "PM" : "AM";
-	const displayHour = hour % 12 || 12;
-	return `${displayHour}:${match[2]} ${suffix}`;
+	return new Temporal.PlainTime(hour, minute).toLocaleString(
+		locale,
+		getTimeFormatDateTimeOptions(timeFormat),
+	);
 }
