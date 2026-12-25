@@ -22,6 +22,7 @@ import {
 	timeFormatToPickerType,
 } from "@/lib/user-preferences/time-format";
 import { cn } from "@/lib/utils";
+import { parsePastedTime } from "./parse-pasted-time";
 
 type TimeInputProps = Omit<
 	React.ComponentProps<"input">,
@@ -291,6 +292,24 @@ function TimeInput({
 		emitChange(nextValue ?? "");
 	}
 
+	/** A pasted whole time replaces the field and sets the period; other text is masked like typing. */
+	function handlePaste(event: React.ClipboardEvent<HTMLInputElement>) {
+		props.onPaste?.(event);
+		if (event.defaultPrevented || props.disabled) return;
+
+		const pastedTime = parsePastedTime(event.clipboardData.getData("text"), {
+			timeFormat: pickerFormat,
+			currentPeriod: period,
+			labels: { AM: amLabel, PM: pmLabel },
+		});
+		if (!pastedTime) return;
+
+		event.preventDefault();
+		setDisplayValue(formatTimeForMaskedInput(pastedTime, pickerFormat));
+		setPeriod(getPeriodFromTime(pastedTime));
+		emitChange(pastedTime);
+	}
+
 	function handlePeriodToggle() {
 		const nextPeriod = period === "AM" ? "PM" : "AM";
 		setPeriod(nextPeriod);
@@ -323,6 +342,7 @@ function TimeInput({
 					onChange={(event) =>
 						handleMaskedValueChange(event.currentTarget.value)
 					}
+					onPaste={handlePaste}
 					ref={inputRef}
 					type="text"
 					value={typeof displayValue === "string" ? displayValue : ""}

@@ -545,6 +545,61 @@ describe("TimeInput", () => {
 		expect(screen.getByLabelText("Submitted time").textContent).toBe("14:30");
 	});
 
+	it.each([
+		{ timeFormat: "12h", text: "05:30 PM", shown: "05:30", stored: "17:30" },
+		{ timeFormat: "24h", text: "5:30 PM", shown: "17:30", stored: "17:30" },
+		{ timeFormat: "12h", text: "17:30", shown: "05:30", stored: "17:30" },
+		{ timeFormat: "12h", text: "8:00", shown: "08:00", stored: "08:00" },
+	] as const)(
+		"replaces the field with a pasted $text in the $timeFormat setting",
+		({ timeFormat, text, shown, stored }) => {
+			const handleChange = vi.fn();
+			render(
+				<TimeInput
+					aria-label="Start time"
+					onChange={handleChange}
+					timeFormat={timeFormat}
+					value="09:00"
+				/>,
+			);
+			const input = screen.getByLabelText<HTMLInputElement>("Start time");
+
+			const notPrevented = fireEvent.paste(input, { clipboardData: { getData: () => text } });
+
+			expect(notPrevented).toBe(false);
+			expect(input.value).toBe(shown);
+			expect(handleChange).toHaveBeenCalledTimes(1);
+			expect(handleChange.mock.calls[0]?.[0].target.value).toBe(stored);
+			if (timeFormat === "12h") {
+				const period = stored === "17:30" ? "PM" : "AM";
+				expect(screen.getByText(period)).toBeTruthy();
+			}
+		},
+	);
+
+	it("leaves a pasted text that is no time to the browser and the mask", () => {
+		const handleChange = vi.fn();
+		render(<TimeInput aria-label="Start time" onChange={handleChange} value="09:00" />);
+		const input = screen.getByLabelText<HTMLInputElement>("Start time");
+
+		const notPrevented = fireEvent.paste(input, { clipboardData: { getData: () => "14:3" } });
+
+		expect(notPrevented).toBe(true);
+		expect(input.value).toBe("09:00");
+		expect(handleChange).not.toHaveBeenCalled();
+	});
+
+	it("does not take a pasted time while disabled", () => {
+		const handleChange = vi.fn();
+		render(<TimeInput aria-label="Start time" disabled onChange={handleChange} value="09:00" />);
+
+		fireEvent.paste(screen.getByLabelText("Start time"), {
+			clipboardData: { getData: () => "5:30 PM" },
+		});
+
+		expect(handleChange).not.toHaveBeenCalled();
+	});
+
 	it("emits an empty string when clearing a populated time", () => {
 		const handleChange = vi.fn();
 		render(
