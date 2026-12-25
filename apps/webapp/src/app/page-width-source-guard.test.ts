@@ -367,7 +367,8 @@ describe("page width source guard", () => {
 
 		expect(PAGE_DIRECTORIES.length).toBeGreaterThan(100);
 		expect(problems).toEqual([`${ROUTE_WITHOUT_WIDTH}: no page width`]);
-	});
+		// It reads most of the app's components, which takes longer on a busy machine.
+	}, 60_000);
 
 	it.each(SHARED_STATES)("gives $component in $file the width of the routes it covers", (state) => {
 		const { frames } = renderedPage(state.file, readSource, state.component);

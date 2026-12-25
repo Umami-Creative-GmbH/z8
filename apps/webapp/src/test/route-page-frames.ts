@@ -30,6 +30,43 @@ interface Component {
 	name: string;
 }
 
+/** What one component contributes, and the components it renders. */
+interface RenderedComponent extends RenderedPage {
+	renders: Component[];
+}
+
+/**
+ * Pages share most of their components, so each one is read once per reader. The
+ * sources behind a reader must not change while it is in use.
+ */
+interface ReaderCache {
+	code: Map<string, string>;
+	declared: Map<string, Component | undefined>;
+	rendered: Map<string, RenderedComponent>;
+}
+
+const caches = new WeakMap<ReadSource, ReaderCache>();
+
+function cacheOf(read: ReadSource): ReaderCache {
+	let cache = caches.get(read);
+	if (!cache) {
+		cache = { code: new Map(), declared: new Map(), rendered: new Map() };
+		caches.set(read, cache);
+	}
+	return cache;
+}
+
+function memoized<Value>(values: Map<string, Value>, key: string, compute: () => Value): Value {
+	if (!values.has(key)) values.set(key, compute());
+	return values.get(key) as Value;
+}
+
+const keyOf = ({ file, name }: Component) => `${file}#${name}`;
+
+/** A file's source without comments, empty when there is no such file. */
+const codeOf = (file: string, read: ReadSource) =>
+	memoized(cacheOf(read).code, file, () => stripComments(read(file) ?? ""));
+
 const PAGE_WIDTH_CLASS = /(?<![\w/.-])page-(standard|wide|canvas)(?![\w-])/g;
 /** They render only their children, whose tags are followed anyway. */
 const TRANSPARENT_TAGS = new Set(["Suspense", "Fragment"]);
@@ -90,7 +127,7 @@ function importedComponent(
 	keyword: "import" | "export",
 	read: ReadSource,
 ): Component | undefined {
-	const source = stripComments(read(file) ?? "");
+	const source = codeOf(file, read);
 	const statements = source.matchAll(
 		new RegExp(`^${keyword}\\s+(?!type\\b)([^;"']*?)\\s*from\\s*["']([^"']+)["']`, "gm"),
 	);
@@ -113,8 +150,14 @@ function importedComponent(
 
 /** Where a component is declared, following default exports, imports and re-exports. */
 function findComponent(component: Component, read: ReadSource): Component | undefined {
+	return memoized(cacheOf(read).declared, keyOf(component), () =>
+		declaredComponent(component, read),
+	);
+}
+
+function declaredComponent(component: Component, read: ReadSource): Component | undefined {
 	const { file, name } = component;
-	const source = stripComments(read(file) ?? "");
+	const source = codeOf(file, read);
 	if (name === "default") {
 		const local = source.match(
 			/^export\s+default\s+(?:(?:async\s+)?function\s+)?([A-Za-z_$][\w$]*)/m,
@@ -138,6 +181,25 @@ function dynamicImports(body: string, file: string, read: ReadSource): Component
 	});
 }
 
+function renderedComponent({ file, name }: Component, read: ReadSource): RenderedComponent {
+	const body = withoutFallbacks(declarationOf(codeOf(file, read), name) ?? "");
+	const tags = [...body.matchAll(/<([A-Za-z][\w.]*)(?=[\s/><])/g)]
+		// `<` directly after a name opens type arguments, as in `useState<Tab>`.
+		.filter((match) => !/[\w$)\]]/.test(body[match.index - 1] ?? ""))
+		.map((match) => match[1]);
+	const helpers = [...body.matchAll(/\brender[A-Z]\w*(?=\()/g)].map(([helper]) => helper);
+	const rendered = [...tags.filter((tag) => /^[A-Z]/.test(tag)), ...helpers]
+		.filter((tag) => !TRANSPARENT_TAGS.has(tag) && tag !== name)
+		.map((tag) => ({ file, name: tag }));
+
+	return {
+		frames: pageWidthsIn(body).map((width) => ({ width, file })),
+		hasContent: tags.some((tag) => /^[a-z]/.test(tag)),
+		redirects: /\b(?:\w*R|r)edirect\w*\(/.test(body),
+		renders: [...rendered, ...dynamicImports(body, file, read)],
+	};
+}
+
 /** What a component, by default the file's default export, renders once its fallbacks are gone. */
 export function renderedPage(
 	entry: string,
@@ -154,25 +216,15 @@ export function renderedPage(
 			page.hasContent = true;
 			continue;
 		}
-		const { file, name } = component;
-		if (seen.has(`${file}#${name}`)) continue;
-		seen.add(`${file}#${name}`);
+		const key = keyOf(component);
+		if (seen.has(key)) continue;
+		seen.add(key);
 
-		const declaration = declarationOf(stripComments(read(file) ?? ""), name) ?? "";
-		const body = withoutFallbacks(declaration);
-		page.frames.push(...pageWidthsIn(body).map((width) => ({ width, file })));
-		page.redirects ||= /\b(?:\w*R|r)edirect\w*\(/.test(body);
-
-		const tags = [...body.matchAll(/<([A-Za-z][\w.]*)(?=[\s/><])/g)]
-			// `<` directly after a name opens type arguments, as in `useState<Tab>`.
-			.filter((match) => !/[\w$)\]]/.test(body[match.index - 1] ?? ""))
-			.map((match) => match[1]);
-		if (tags.some((tag) => /^[a-z]/.test(tag))) page.hasContent = true;
-		const helpers = [...body.matchAll(/\brender[A-Z]\w*(?=\()/g)].map(([helper]) => helper);
-		const rendered = [...tags.filter((tag) => /^[A-Z]/.test(tag)), ...helpers]
-			.filter((tag) => !TRANSPARENT_TAGS.has(tag) && tag !== name)
-			.map((tag) => ({ file, name: tag }));
-		queue.push(...rendered, ...dynamicImports(body, file, read));
+		const own = memoized(cacheOf(read).rendered, key, () => renderedComponent(component, read));
+		page.frames.push(...own.frames);
+		page.hasContent ||= own.hasContent;
+		page.redirects ||= own.redirects;
+		queue.push(...own.renders);
 	}
 	return page;
 }
