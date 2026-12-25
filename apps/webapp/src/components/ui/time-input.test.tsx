@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
 
 import { act, fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TolgeeProvider } from "@tolgee/react";
 import { StrictMode, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -619,6 +620,95 @@ describe("TimeInput", () => {
 		});
 
 		expect(handleChange).not.toHaveBeenCalled();
+	});
+
+	describe("typing key by key", () => {
+		function TypedTimeInput({
+			start,
+			timeFormat,
+			onBlur,
+		}: {
+			start: string;
+			timeFormat: "12h" | "24h";
+			onBlur?: () => void;
+		}) {
+			const [value, setValue] = useState(start);
+			return (
+				<>
+					<TimeInput
+						aria-label="Start time"
+						onBlur={onBlur}
+						onChange={(event) => setValue(event.target.value)}
+						timeFormat={timeFormat}
+						value={value}
+					/>
+					<output aria-label="Submitted time">{value}</output>
+				</>
+			);
+		}
+		const field = () => screen.getByLabelText<HTMLInputElement>("Start time");
+		const submitted = () => screen.getByLabelText("Submitted time").textContent;
+
+		it.each([
+			{ timeFormat: "24h", keys: "8:00", typed: "8:00", left: "08:00", stored: "08:00" },
+			{ timeFormat: "24h", keys: "9:30", typed: "9:30", left: "09:30", stored: "09:30" },
+			{ timeFormat: "12h", keys: "8:00", typed: "8:00", left: "08:00", stored: "08:00" },
+			{ timeFormat: "24h", keys: "0800", typed: "08:00", left: "08:00", stored: "08:00" },
+			{ timeFormat: "24h", keys: "17:30", typed: "17:30", left: "17:30", stored: "17:30" },
+			{ timeFormat: "24h", keys: "800", typed: "80:0", left: "80:0", stored: "" },
+			{ timeFormat: "24h", keys: "8:75", typed: "8:75", left: "8:75", stored: "" },
+			{ timeFormat: "24h", keys: "8:", typed: "8:", left: "8:", stored: "" },
+			{ timeFormat: "24h", keys: ":", typed: "", left: "", stored: "" },
+		] as const)(
+			"reads $keys in the $timeFormat setting",
+			async ({ timeFormat, keys, typed, left, stored }) => {
+				const user = userEvent.setup();
+				const handleBlur = vi.fn();
+				render(<TypedTimeInput onBlur={handleBlur} start="" timeFormat={timeFormat} />);
+
+				await user.type(field(), keys);
+				expect(field().value).toBe(typed);
+				expect(submitted()).toBe(stored);
+
+				await user.tab();
+				expect(field().value).toBe(left);
+				expect(submitted()).toBe(stored);
+				expect(handleBlur).toHaveBeenCalledTimes(1);
+			},
+		);
+
+		it("follows the AM/PM button for a one-digit hour and gives the picker two digits", async () => {
+			const user = userEvent.setup();
+			render(<TypedTimeInput start="14:00" timeFormat="12h" />);
+
+			await user.clear(field());
+			await user.type(field(), "8:00");
+
+			expect(submitted()).toBe("20:00");
+			expect(field().value).toBe("8:00");
+			expect(instances[0]?.input.value).toBe("08:00 PM");
+		});
+
+		it("lets the hour be replaced digit by digit", async () => {
+			const user = userEvent.setup();
+			render(<TypedTimeInput start="08:00" timeFormat="24h" />);
+
+			await user.click(field());
+			field().setSelectionRange(0, 0);
+			await user.keyboard("{Delete}");
+			expect(field().value).toBe("8:00");
+			await user.keyboard("1");
+			expect(field().value).toBe("18:00");
+			expect(submitted()).toBe("18:00");
+
+			field().setSelectionRange(0, 0);
+			await user.keyboard("{Delete}{Delete}");
+			expect(field().value).toBe(":00");
+			expect(submitted()).toBe("");
+			await user.keyboard("07");
+			expect(field().value).toBe("07:00");
+			expect(submitted()).toBe("07:00");
+		});
 	});
 
 	it("emits an empty string when clearing a populated time", () => {
