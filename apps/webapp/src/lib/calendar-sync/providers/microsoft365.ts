@@ -25,7 +25,7 @@ import {
 	TokenExpiredError,
 	type TokenRefreshResult,
 } from "../types";
-import { formatDateOnly, type ICalendarProvider, isTokenExpired } from "./base";
+import { formatDateOnly, type ICalendarProvider } from "./base";
 
 // ============================================
 // CONSTANTS
@@ -56,12 +56,6 @@ interface MSGraphEvent {
 	attendees?: Array<{ emailAddress: { address: string } }>;
 	iCalUId?: string;
 	"@odata.etag"?: string;
-}
-
-interface MSGraphCalendar {
-	id: string;
-	name: string;
-	isDefaultCalendar?: boolean;
 }
 
 interface MSTokenResponse {
@@ -449,66 +443,6 @@ export class Microsoft365CalendarProvider implements ICalendarProvider {
 					"microsoft365",
 					"DELETE_EVENT_FAILED",
 					"Failed to delete calendar event",
-					error,
-				);
-			},
-		});
-	}
-
-	validateCredentials(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<boolean, CalendarProviderError> {
-		return Effect.tryPromise({
-			try: async () => {
-				if (isTokenExpired(credentials.expiresAt)) {
-					return false;
-				}
-
-				const response = await fetch(`${MS_GRAPH_API}/me/calendars?$top=1`, {
-					headers: { Authorization: `Bearer ${credentials.accessToken}` },
-				});
-
-				return response.ok;
-			},
-			catch: (error) => {
-				return new CalendarProviderError(
-					"microsoft365",
-					"VALIDATION_FAILED",
-					"Failed to validate credentials",
-					error,
-				);
-			},
-		});
-	}
-
-	listCalendars(
-		credentials: CalendarProviderCredentials,
-	): Effect.Effect<Array<{ id: string; name: string; primary: boolean }>, CalendarProviderError> {
-		return Effect.tryPromise({
-			try: async () => {
-				const response = await fetch(`${MS_GRAPH_API}/me/calendars`, {
-					headers: { Authorization: `Bearer ${credentials.accessToken}` },
-				});
-
-				if (!response.ok) {
-					throw await handleMSGraphError(response);
-				}
-
-				const data = (await response.json()) as { value?: MSGraphCalendar[] };
-				return (data.value ?? []).map((cal) => ({
-					id: cal.id,
-					name: cal.name,
-					primary: cal.isDefaultCalendar ?? false,
-				}));
-			},
-			catch: (error) => {
-				if (error instanceof CalendarProviderError) {
-					return error;
-				}
-				return new CalendarProviderError(
-					"microsoft365",
-					"LIST_CALENDARS_FAILED",
-					"Failed to list calendars",
 					error,
 				);
 			},

@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEventToCreate, CalendarProviderCredentials } from "../types";
 import { GoogleCalendarProvider } from "./google";
 
+vi.mock("@/env", () => ({
+	env: { GOOGLE_CLIENT_ID: "client-id", GOOGLE_CLIENT_SECRET: "client-secret" },
+}));
+
 const originalFetch = globalThis.fetch;
 const idempotencyKey = "a".repeat(64);
 const credentials: CalendarProviderCredentials = {
@@ -58,5 +62,22 @@ describe("GoogleCalendarProvider.createEvent", () => {
 		);
 
 		expect(result).toEqual({ id: idempotencyKey });
+	});
+});
+
+describe("GoogleCalendarProvider.getAuthorizationUrl", () => {
+	it("asks only for the account's email and access to events (#2467)", () => {
+		const url = new URL(
+			new GoogleCalendarProvider().getAuthorizationUrl({
+				redirectUri: "https://app.example/callback",
+				state: "state",
+			}),
+		);
+
+		expect(url.searchParams.get("scope")?.split(" ")).toEqual([
+			"openid",
+			"email",
+			"https://www.googleapis.com/auth/calendar.events",
+		]);
 	});
 });
